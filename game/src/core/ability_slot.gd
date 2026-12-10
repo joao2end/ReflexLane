@@ -4,10 +4,10 @@ extends Panel
 ## overlay proportional to the cooldown left and the seconds left, rounded up.
 ## The label text only changes when the integer second changes (no per-frame strings).
 
-const SIZE: Vector2 = Vector2(104.0, 76.0)
-const KEY_FONT_SIZE: int = 26
-const SECONDS_FONT_SIZE: int = 30
-const NAME_FONT_SIZE: int = 13
+const SIZE: Vector2 = Vector2(148.0, 92.0)
+const KEY_FONT_SIZE: int = 28
+const SECONDS_FONT_SIZE: int = 36
+const NAME_FONT_SIZE: int = 18
 const BORDER_WIDTH: int = 2
 const CORNER_RADIUS: int = 6
 const KEY_MARGIN: Vector2 = Vector2(6.0, 2.0)
