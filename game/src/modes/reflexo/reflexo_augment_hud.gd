@@ -18,9 +18,9 @@ const TEAM_RING_NODE: String = "TeamRing"
 ## Below the augment cards (ReflexoAugments.LAYER), above the ability bar.
 const LAYER: int = 2
 const MARGIN: float = 16.0
-const PANEL_WIDTH: float = 300.0
+const PANEL_WIDTH: float = 280.0
 const PANEL_GAP: int = 4
-const PANEL_ALPHA: float = 0.7
+const PANEL_ALPHA: float = 0.85
 const PANEL_PAD: float = 10.0
 const ENTRY_FONT: int = 20
 const HEADER_FONT: int = 16
