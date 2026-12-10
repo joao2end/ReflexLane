@@ -253,6 +253,11 @@ func cooldown_remaining(slot: String) -> float:
 	return _cooldowns[i]
 
 
+## Seconds until the next basic attack can fire; 0 = ready.
+func attack_cooldown_remaining() -> float:
+	return _cooldown_left
+
+
 func attack_damage() -> float:
 	return base_attack_damage + (kit.r_bonus_ad if _r_left > 0.0 else 0.0)
 
@@ -281,6 +286,9 @@ func cast_q(point: Vector3) -> void:
 	if not _active or _cooldowns[SLOT_Q] > 0.0:
 		return
 	_cooldowns[SLOT_Q] = kit.q_cooldown
+	# D-056: like Vayne's Tumble, Q resets the basic-attack timer; the empowered
+	# attack fires as soon as the dash ends (the dash blocks attacking).
+	_cooldown_left = 0.0
 	_dash_dir = _ground_dir_to(point)
 	_facing = _dash_dir
 	_dash_left = kit.q_dash_distance
