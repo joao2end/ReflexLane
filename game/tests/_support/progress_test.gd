@@ -24,6 +24,11 @@ var _tmp_paths: Array[String] = []
 var _overrode_default: bool = false
 
 
+## Nao usa o isolamento global de contract_test.gd: estes testes controlam o caminho do save.
+func before_each() -> void:
+	pass
+
+
 func after_each() -> void:
 	if _overrode_default and ResourceLoader.exists(STORE):
 		var s: GDScript = load(STORE) as GDScript
