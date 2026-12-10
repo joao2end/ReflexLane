@@ -467,3 +467,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Todos os modos ganham luz ambiente com sol (luz direcional com sombras) e céu (céu procedural no WorldEnvironment, iluminando a cena), mais desfoque de profundidade (DoF leve nas bordas da cena, sem borrar a área de jogo) e motion blur (efeito de pós-processamento próprio, já que o Godot 4 não tem nativo). Cada efeito é uma opção gráfica que o jogador liga/desliga numa tela de Opções; padrão ligado, como pedido. Tudo dentro do orçamento de performance (D-002); se o motion blur atrapalhar a leitura do treino, o usuário pode desligar.
 - Porquê: pedido do usuário.
 
+### D-064 · Reflexo: perigos sempre escapáveis e lista de novos tipos
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modos-futuros
+- Decisão: Refina D-051. (1) Todo perigo precisa ser escapável só andando, com o tempo de reação típico do elo (D-055): raio e largura limitados pelo tempo de aviso e pela velocidade do herói; o círculo atual fica menor/com mais aviso. (2) Novos tipos de perigo, inspirados em habilidades desviáveis do LoL mas com nomes e visual originais, implementados um por vez (teste primeiro), cada um com cartão no quadro: Bolha de Lentidão; Leque de Disparos; Orbe Pesado; Anel em Expansão; Varredura em Cone; Bumerangue; Disparo Ricochete; Míssil Teleguiado Lento; Raio de Longo Alcance; Linha de Arremesso; Poça Persistente; Feixe Giratório; Investida de Ida e Volta; Chuva de Fragmentos; Muralha Temporária; Gancho.
+- Porquê: pedido do usuário (círculo grande demais e pouca variedade).
+
