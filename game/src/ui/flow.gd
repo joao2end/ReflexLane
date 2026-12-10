@@ -13,6 +13,7 @@ const MODE_SCENES: Dictionary = {
 	"kiting": "res://src/modes/kiting/kiting_mode.tscn",
 	"farm": "res://src/modes/farm/farm_mode.tscn",
 	"wave": "res://src/modes/wave/wave_mode.tscn",
+	"combos": "res://src/modes/combos/combos_mode.tscn",
 	"reflexo": "res://src/modes/reflexo/reflexo_mode.tscn",
 }
 ## Button / title text for each mode (menu order).
@@ -20,6 +21,7 @@ const MODE_NAMES: Dictionary = {
 	"kiting": "Kiting",
 	"farm": "Farm",
 	"wave": "Controle de Wave",
+	"combos": "Combos",
 	"reflexo": "Reflexo",
 }
 ## D-009: display names for Rules.ELOS.

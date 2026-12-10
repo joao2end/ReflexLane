@@ -12,11 +12,14 @@ const MODE_DESCRIPTIONS: Dictionary = {
 	"kiting": "Fuja e ataque sem ser atingido: 5 fases",
 	"farm": "Dê o último golpe nos minions por 5 minutos",
 	"wave": "Controle a wave entre as torres: um objetivo por partida",
+	"combos": "Execute o combo dentro da janela de tempo",
 	"reflexo": "Desvie das habilidades: mede desvios e tempo de reação",
 }
 const WAVE_MODE: String = "wave"
+const MODE_COMBOS: String = "combos"
+const EXERCISE_BUTTON_SIZE: Vector2 = Vector2(320.0, 60.0)
 const ELO_COLUMNS: int = 5
-const MODE_BUTTON_SIZE: Vector2 = Vector2(460.0, 76.0)
+const MODE_BUTTON_SIZE: Vector2 = Vector2(296.0, 76.0)
 const ELO_BUTTON_SIZE: Vector2 = Vector2(220.0, 60.0)
 const PLAY_BUTTON_SIZE: Vector2 = Vector2(420.0, 84.0)
 const SECTION_GAP: int = 28
@@ -33,6 +36,10 @@ var _objective: String = WaveObjectives.DEFAULT_OBJECTIVE
 var _objective_buttons: Dictionary = {}
 ## Objective row, shown only with the Wave Control mode selected.
 var _objective_box: Control
+## D-049: exercise of the Combos mode ("" = the default, first in combos.tres).
+var _exercise: String = ""
+var _exercise_buttons: Dictionary = {}
+var _exercise_box: VBoxContainer
 
 
 func _ready() -> void:
@@ -79,8 +86,21 @@ func get_objective() -> String:
 	return _objective
 
 
+func select_exercise(id: String) -> void:
+	_exercise = id
+	_refresh()
+
+
+func get_exercise() -> String:
+	return _exercise
+
+
 func start() -> Node:
-	var extra: Dictionary = {"objective": _objective} if _mode == WAVE_MODE else {}
+	var extra: Dictionary = {}
+	if _mode == WAVE_MODE:
+		extra["objective"] = _objective
+	if _mode == MODE_COMBOS and _exercise != "":
+		extra["exercise"] = _exercise
 	var next: Node = Flow.build_mode(_mode, _elo, extra)
 	scene_requested.emit(next)
 	if auto_navigate:
@@ -149,6 +169,7 @@ func _build() -> void:
 		_mode_buttons[mode] = b
 	col.add_child(modes)
 	_build_objectives(col)
+	_build_exercises(col)
 
 	col.add_child(UiStyle.label("Elo", UiStyle.SIZE_HEADING))
 	var grid: GridContainer = GridContainer.new()
@@ -210,6 +231,29 @@ func _build_objectives(col: VBoxContainer) -> void:
 	col.add_child(_objective_box)
 
 
+## D-049: one toggle per exercise of combos.tres, shown only with Combos selected.
+func _build_exercises(col: VBoxContainer) -> void:
+	var table: ComboTable = ComboTable.load_table()
+	if table == null or table.exercises.is_empty():
+		return
+	_exercise = table.exercises[0].id
+	_exercise_box = VBoxContainer.new()
+	_exercise_box.add_child(UiStyle.label("Exercício", UiStyle.SIZE_HEADING))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override(&"separation", ROW_GAP)
+	var group: ButtonGroup = ButtonGroup.new()
+	for ex: ComboExercise in table.exercises:
+		var b: Button = UiStyle.button(ex.display_name, UiStyle.SIZE_BODY, Palette.VAZIO_BASE, true)
+		b.button_group = group
+		b.custom_minimum_size = EXERCISE_BUTTON_SIZE
+		b.pressed.connect(select_exercise.bind(ex.id))
+		row.add_child(b)
+		_exercise_buttons[ex.id] = b
+	_exercise_box.add_child(row)
+	col.add_child(_exercise_box)
+
+
 func _on_play_pressed() -> void:
 	start()
 
@@ -232,3 +276,7 @@ func _refresh() -> void:
 		(_objective_buttons[obj] as Button).set_pressed_no_signal(obj == _objective)
 	if _objective_box != null:
 		_objective_box.visible = _mode == WAVE_MODE
+	for id: String in _exercise_buttons:
+		(_exercise_buttons[id] as Button).set_pressed_no_signal(id == _exercise)
+	if _exercise_box != null:
+		_exercise_box.visible = _mode == MODE_COMBOS

@@ -6,6 +6,7 @@ extends RefCounted
 const MODE_FARM: String = "farm"
 const MODE_KITING: String = "kiting"
 const MODE_WAVE: String = "wave"
+const MODE_COMBOS: String = "combos"
 const MODE_REFLEXO: String = "reflexo"
 const SECONDS_PER_MINUTE: float = 60.0
 
@@ -45,6 +46,23 @@ static func wave(elo_played: String, objective: String, met: bool, seconds: floa
 		"met": met,
 		"seconds": seconds,
 		"rating": EloScore.rate_wave(1 if met else 0, 1, seconds),
+	}
+
+
+## D-049: hit_rate = successes / attempts (0 without attempts).
+static func combos(elo_played: String, exercise: String, attempts: int, successes: int,
+		avg_seconds: float, seconds: float) -> Dictionary:
+	var hit_rate: float = float(successes) / float(attempts) if attempts > 0 else 0.0
+	return {
+		"mode": MODE_COMBOS,
+		"elo_played": elo_played,
+		"exercise": exercise,
+		"attempts": attempts,
+		"successes": successes,
+		"hit_rate": hit_rate,
+		"avg_seconds": avg_seconds,
+		"seconds": seconds,
+		"rating": EloScore.rate_combos(hit_rate, avg_seconds),
 	}
 
 

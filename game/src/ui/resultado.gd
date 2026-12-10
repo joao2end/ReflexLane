@@ -42,7 +42,11 @@ func get_rating() -> String:
 
 
 func play_again() -> void:
-	var extra: Dictionary = {"objective": str(_result.get("objective"))} if _result.has("objective") else {}
+	var extra: Dictionary = {}
+	if _result.has("objective"):
+		extra["objective"] = str(_result.get("objective"))
+	if _result.has("exercise"):
+		extra["exercise"] = str(_result.get("exercise"))
 	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")), extra)
 	_request(next)
 
@@ -129,6 +133,10 @@ func _build() -> void:
 	elif mode == MatchResult.MODE_WAVE:
 		_tile(tiles, WaveObjectives.display_name(str(_result.get("objective", ""))), "Objetivo")
 		_tile(tiles, WAVE_MET_TEXT if bool(_result.get("met", false)) else WAVE_NOT_MET_TEXT, "Status")
+	elif mode == MatchResult.MODE_COMBOS:
+		_tile(tiles, ComboTable.display_name_of(str(_result.get("exercise", ""))), "Exercício")
+		_tile(tiles, "%d/%d" % [int(_result.get("successes", 0)), int(_result.get("attempts", 0))], "Acertos")
+		_tile(tiles, "%s s" % ("%.1f" % float(_result.get("avg_seconds", 0.0))).replace(".", ","), "Tempo médio")
 	elif mode == MatchResult.MODE_REFLEXO:
 		var avg: float = float(_result.get("avg_reaction_ms", -1.0))
 		_tile(tiles, "%d%%" % roundi(float(_result.get("dodge_rate", 0.0)) * PERCENT), "Taxa de desvio")
