@@ -499,6 +499,6 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Status: Aceita
 - Data: 2026-12-10
 - Área: modos-futuros
-- Decisão: Substitui a cadência da D-066. A partida do Reflexo é dividida em turnos de 30 s, com o número do turno e uma contagem regressiva na tela. As cartas de aprimoramento aparecem só no fim de cada turno (uma oferta por turno, com o jogo pausado); não há mais oferta no início da partida nem a cada 10 desvios. Uma partida de 5 minutos tem 10 turnos (até 9 ofertas).
-- Porquê: pedido do usuário ("as cartas estão vindo muito rápido; preciso de um turno de 30 segundos").
+- Decisão: Substitui a cadência da D-066. A partida do Reflexo é dividida em turnos de 30 s, com o número do turno e uma contagem regressiva na tela. As cartas de aprimoramento aparecem no fim de cada 1 minuto de jogo, ou seja, a cada 2 turnos (com o jogo pausado); não há mais oferta no início da partida nem a cada 10 desvios. Uma partida de 5 minutos tem 10 turnos e até 4 ofertas (aos 1, 2, 3 e 4 minutos).
+- Porquê: pedido do usuário ("as cartas estão vindo muito rápido; preciso de um turno de 30 segundos"; "a carta aparece no final de cada 1 minuto").
 
