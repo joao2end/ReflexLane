@@ -9,7 +9,9 @@ const DEFAULT_ELO: String = "bronze"
 const MODE_DESCRIPTIONS: Dictionary = {
 	"kiting": "Fuja e ataque sem ser atingido: 5 fases",
 	"farm": "Dê o último golpe nos minions por 5 minutos",
+	"wave": "Controle a wave entre as torres: um objetivo por partida",
 }
+const WAVE_MODE: String = "wave"
 const ELO_COLUMNS: int = 5
 const MODE_BUTTON_SIZE: Vector2 = Vector2(460.0, 76.0)
 const ELO_BUTTON_SIZE: Vector2 = Vector2(220.0, 60.0)
@@ -24,6 +26,10 @@ var _elo: String = DEFAULT_ELO
 var _mode_buttons: Dictionary = {}
 var _elo_buttons: Dictionary = {}
 var _play_button: Button
+var _objective: String = WaveObjectives.DEFAULT_OBJECTIVE
+var _objective_buttons: Dictionary = {}
+## Objective row, shown only with the Wave Control mode selected.
+var _objective_box: Control
 
 
 func _ready() -> void:
@@ -55,8 +61,20 @@ func get_elo() -> String:
 	return _elo
 
 
+func select_objective(objective: String) -> void:
+	if not WaveObjectives.is_objective(objective):
+		return
+	_objective = objective
+	_refresh()
+
+
+func get_objective() -> String:
+	return _objective
+
+
 func start() -> Node:
-	var next: Node = Flow.build_mode(_mode, _elo)
+	var extra: Dictionary = {"objective": _objective} if _mode == WAVE_MODE else {}
+	var next: Node = Flow.build_mode(_mode, _elo, extra)
 	scene_requested.emit(next)
 	if auto_navigate:
 		Flow.go_to(self, next)
@@ -103,6 +121,7 @@ func _build() -> void:
 		modes.add_child(box)
 		_mode_buttons[mode] = b
 	col.add_child(modes)
+	_build_objectives(col)
 
 	col.add_child(UiStyle.label("Elo", UiStyle.SIZE_HEADING))
 	var grid: GridContainer = GridContainer.new()
@@ -133,6 +152,25 @@ func _build() -> void:
 		UiStyle.SIZE_SMALL, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
 
 
+## Wave Control objectives (D-012): one per match, chosen here.
+func _build_objectives(col: VBoxContainer) -> void:
+	_objective_box = VBoxContainer.new()
+	_objective_box.add_child(UiStyle.label("Objetivo", UiStyle.SIZE_HEADING))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override(&"separation", ROW_GAP)
+	var group: ButtonGroup = ButtonGroup.new()
+	for obj: String in WaveObjectives.OBJECTIVES:
+		var b: Button = UiStyle.button(WaveObjectives.display_name(obj), UiStyle.SIZE_BODY, Palette.CRISTAL_BASE, true)
+		b.button_group = group
+		b.custom_minimum_size = ELO_BUTTON_SIZE
+		b.pressed.connect(select_objective.bind(obj))
+		row.add_child(b)
+		_objective_buttons[obj] = b
+	_objective_box.add_child(row)
+	col.add_child(_objective_box)
+
+
 func _on_play_pressed() -> void:
 	start()
 
@@ -143,3 +181,7 @@ func _refresh() -> void:
 		(_mode_buttons[mode] as Button).set_pressed_no_signal(mode == _mode)
 	for elo: String in _elo_buttons:
 		(_elo_buttons[elo] as Button).set_pressed_no_signal(elo == _elo)
+	for obj: String in _objective_buttons:
+		(_objective_buttons[obj] as Button).set_pressed_no_signal(obj == _objective)
+	if _objective_box != null:
+		_objective_box.visible = _mode == WAVE_MODE

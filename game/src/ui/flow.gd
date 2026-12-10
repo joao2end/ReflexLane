@@ -11,11 +11,13 @@ const RESULT_LAYER: int = 10
 const MODE_SCENES: Dictionary = {
 	"kiting": "res://src/modes/kiting/kiting_mode.tscn",
 	"farm": "res://src/modes/farm/farm_mode.tscn",
+	"wave": "res://src/modes/wave/wave_mode.tscn",
 }
 ## Button / title text for each mode (menu order).
 const MODE_NAMES: Dictionary = {
 	"kiting": "Kiting",
 	"farm": "Farm",
+	"wave": "Controle de Wave",
 }
 ## D-009: display names for Rules.ELOS.
 const ELO_NAMES: Dictionary = {

@@ -16,6 +16,10 @@ const STATE_TITLES: Dictionary = {
 	"time_up": "Tempo esgotado",
 }
 const DEFAULT_TITLE: String = "Fim da partida"
+const WAVE_MET_TITLE: String = "Objetivo cumprido!"
+const WAVE_NOT_MET_TITLE: String = "Tempo esgotado"
+const WAVE_MET_TEXT: String = "Cumprido"
+const WAVE_NOT_MET_TEXT: String = "Não cumprido"
 
 var auto_navigate: bool = true
 
@@ -36,7 +40,8 @@ func get_rating() -> String:
 
 
 func play_again() -> void:
-	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")))
+	var extra: Dictionary = {"objective": str(_result.get("objective"))} if _result.has("objective") else {}
+	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")), extra)
 	_request(next)
 
 
@@ -77,7 +82,7 @@ func _build() -> void:
 
 	var mode: String = str(_result.get("mode", ""))
 	var muted: Color = UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)
-	col.add_child(UiStyle.label(str(STATE_TITLES.get(str(_result.get("state", "")), DEFAULT_TITLE)),
+	col.add_child(UiStyle.label(_title(mode),
 		UiStyle.SIZE_HEADING, Palette.AGUA_BASE))
 	col.add_child(UiStyle.label("%s  ·  jogado no elo %s" % [
 		Flow.mode_name(mode), Flow.elo_name(str(_result.get("elo_played", "")))], UiStyle.SIZE_SMALL, muted))
@@ -101,6 +106,9 @@ func _build() -> void:
 	elif mode == MatchResult.MODE_KITING:
 		_tile(tiles, "%d/%d" % [int(_result.get("phases_cleared", 0)), Rules.KITING_MAX_ENEMIES], "Fases vencidas")
 		_tile(tiles, str(int(_result.get("restarts", 0))), "Reinícios")
+	elif mode == MatchResult.MODE_WAVE:
+		_tile(tiles, WaveObjectives.display_name(str(_result.get("objective", ""))), "Objetivo")
+		_tile(tiles, WAVE_MET_TEXT if bool(_result.get("met", false)) else WAVE_NOT_MET_TEXT, "Status")
 	_tile(tiles, _clock_text(seconds), "Tempo")
 
 	var buttons: HBoxContainer = HBoxContainer.new()
@@ -116,6 +124,12 @@ func _build() -> void:
 	buttons.add_child(menu_button)
 	col.add_child(buttons)
 	col.add_child(UiStyle.label("Enter: escolher   ·   Esc: menu", UiStyle.SIZE_SMALL, muted))
+
+
+func _title(mode: String) -> String:
+	if mode == MatchResult.MODE_WAVE:
+		return WAVE_MET_TITLE if bool(_result.get("met", false)) else WAVE_NOT_MET_TITLE
+	return str(STATE_TITLES.get(str(_result.get("state", "")), DEFAULT_TITLE))
 
 
 ## Value on top, caption below (reads "4 / Reinícios").

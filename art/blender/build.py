@@ -123,6 +123,10 @@ def check_palette(errors):
     return sorted(used)
 
 
+def _uses_vendor_materials():
+    return any(m is not None and m.get("rl_vendor") for o in mesh_objects() for m in o.data.materials)
+
+
 def preview(out_dir, name):
     os.makedirs(out_dir, exist_ok=True)
     scn = bpy.context.scene
@@ -232,7 +236,7 @@ def main():
         "height": round(height, 3),
         "budget": budget,
         "palette_ok": not any("paleta" in e or "rl.mat" in e for e in errors),
-        "palette_rule": PALETTE_RULE_VENDOR if meta.get("source") else PALETTE_RULE_OWN,
+        "palette_rule": PALETTE_RULE_VENDOR if _uses_vendor_materials() else PALETTE_RULE_OWN,
         "scale_ok": scale_ok,
         "errors": errors,
         "blender": bpy.app.version_string,

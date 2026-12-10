@@ -1,0 +1,27 @@
+{
+  "file": "torre.glb",
+  "kind": "efeito",
+  "tris": 212,
+  "bones": 0,
+  "materials": [
+    "core",
+    "dark",
+    "stone",
+    "trim"
+  ],
+  "animations": [],
+  "events": {},
+  "fps": 30,
+  "height": 3.15,
+  "budget": {
+    "tris": 8000,
+    "bones": 0,
+    "materials": 4
+  },
+  "palette_ok": true,
+  "palette_rule": "every material comes from rl.mat() with a base color inside art/palette.json",
+  "scale_ok": true,
+  "errors": [],
+  "blender": "5.2.3 LTS",
+  "source": "TODO(D-043): placeholder original (art/blender/assets/torre.py); trocar pelo Quaternius Steampunk Turret Pack quando o download do Google Drive funcionar"
+}
