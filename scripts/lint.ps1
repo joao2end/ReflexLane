@@ -4,7 +4,7 @@
 #   - no raw key checks (use Input Map actions from Rules)
 #   - no hardcoded match length / enemy cap (use Rules)
 #   - no get_node / find_child inside _process / _physics_process bodies (cache with @onready)
-#   - every .gd parses (godot --check-only)
+#   - every .gd compiles with autoloads registered (harness/tools/lint_parse.gd)
 . "$PSScriptRoot\_env.ps1"
 $godot = Get-GodotBin
 $src = Join-Path $GameDir 'src'
@@ -28,11 +28,18 @@ if (Test-Path $src) {
             }
         }
     }
-    foreach ($f in $files) {
-        $res = 'res://' + $f.FullName.Substring($GameDir.Length + 1).Replace('\', '/')
-        & $godot --headless --path $GameDir --check-only -s $res 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) { $violations += "$res does not parse (run: godot --check-only -s $res)" }
+    # Compile with autoloads registered (--check-only does not know Log/PerfProbe).
+    # Native stderr must not trip $ErrorActionPreference = 'Stop' from _env.ps1.
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $out = & $godot --headless --path $GameDir -s 'res://harness/tools/lint_parse.gd' -- 'res://src' 2>&1 | ForEach-Object { "$_" }
+    $parseCode = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
+    foreach ($line in $out) {
+        if ($line -match 'PARSE FAIL: (\S+)') { $violations += "$($Matches[1]) does not compile" }
+        elseif ($line -match 'SCRIPT ERROR|Parse Error|Compile Error') { Write-Host "  $line" -ForegroundColor DarkYellow }
     }
+    if ($parseCode -ne 0 -and -not ($violations -match 'does not compile')) { $violations += "lint_parse exited $parseCode" }
 }
 if ($violations.Count -gt 0) { $violations | ForEach-Object { Write-Host "LINT: $_" -ForegroundColor Red }; exit 1 }
 Write-Host 'LINT OK' -ForegroundColor Green
