@@ -26,6 +26,9 @@ extends Resource
 @export var ranged_windup: float = 0.7
 ## Seconds between shots.
 @export var ranged_attack_cooldown: float = 2.0
+@export_group("Farm")
+## D-065: damage of each poke of the Farm opponent on the player (never lower at a higher elo).
+@export var opponent_harass_damage: float = 40.0
 @export_group("UI")
 ## D-011: attack range markers visible in low elos, hidden in high elos.
 @export var show_range_markers: bool = true
