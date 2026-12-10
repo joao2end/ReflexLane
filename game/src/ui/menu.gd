@@ -11,6 +11,7 @@ const CONTROLS_BUTTON_SIZE: Vector2 = Vector2(320.0, 60.0)
 const MODE_DESCRIPTIONS: Dictionary = {
 	"kiting": "Fuja e ataque sem ser atingido: 5 fases",
 	"farm": "Dê o último golpe nos minions por 5 minutos",
+	"reflexo": "Desvie das habilidades: mede desvios e tempo de reação",
 }
 const ELO_COLUMNS: int = 5
 const MODE_BUTTON_SIZE: Vector2 = Vector2(460.0, 76.0)

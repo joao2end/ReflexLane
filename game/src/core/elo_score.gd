@@ -23,6 +23,14 @@ const KITING_RESTARTS_PER_BAND: int = 2
 const KITING_FAST_WIN_SECONDS: float = 180.0
 const KITING_FAST_WIN_BONUS: int = 1
 
+## D-051 Reflexo: average reaction (ms) at or below which reaction costs nothing...
+const REFLEXO_FAST_MS: float = 150.0
+## ...and at or above which it keeps only REFLEXO_SLOW_FACTOR of the dodge rate.
+const REFLEXO_SLOW_MS: float = 1000.0
+const REFLEXO_SLOW_FACTOR: float = 0.5
+## Float slack so an exact score (100% at 150 ms) lands on its band.
+const REFLEXO_EPSILON: float = 0.000001
+
 
 static func rate(cs_per_min: float, hp_ratio: float, _seconds: float) -> String:
 	var band: int = 0
@@ -44,6 +52,23 @@ static func rate_kiting(phases_cleared: int, restarts: int, seconds: float) -> S
 	if phases == Rules.KITING_MAX_ENEMIES and seconds < KITING_FAST_WIN_SECONDS:
 		band += KITING_FAST_WIN_BONUS
 	return _elo_at(band)
+
+
+## D-051 Reflexo: score = dodge rate x reaction factor, spread over the ladder
+## (score 1 = desafiante). The factor is 1 at REFLEXO_FAST_MS or faster and falls
+## linearly to REFLEXO_SLOW_FACTOR at REFLEXO_SLOW_MS or slower; no reaction
+## sample (< 0) counts as the slowest. No dodge = ferro.
+static func rate_reflexo(dodged: int, hit: int, avg_reaction_ms: float) -> String:
+	var total: int = maxi(dodged, 0) + maxi(hit, 0)
+	if dodged <= 0 or total <= 0:
+		return _elo_at(0)
+	var rate: float = float(dodged) / float(total)
+	var slow: float = 1.0
+	if avg_reaction_ms >= 0.0:
+		slow = clampf((avg_reaction_ms - REFLEXO_FAST_MS) / (REFLEXO_SLOW_MS - REFLEXO_FAST_MS), 0.0, 1.0)
+	var factor: float = lerpf(1.0, REFLEXO_SLOW_FACTOR, slow)
+	var top: int = Rules.ELOS.size() - 1
+	return _elo_at(floori(rate * factor * float(top) + REFLEXO_EPSILON))
 
 
 static func _elo_at(band: int) -> String:
