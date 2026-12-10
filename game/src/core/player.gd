@@ -21,6 +21,8 @@ signal ability_cast(slot: String)
 signal knockback_applied(target: Unit, wall: bool)
 ## A movement command was accepted: command_move, cast_flash or cast_q (D-051 reaction time).
 signal command_issued
+## D-060: a shield charge absorbed a hit (no hp lost, not counted as a hit).
+signal hit_blocked(kind: String)
 
 const BODY_RADIUS: float = 0.4
 ## Heroine model (D-041, art/blender/assets/heroina.py).
@@ -66,6 +68,25 @@ const SLOT_R: int = 2
 const SLOT_D: int = 3
 const SLOT_F: int = 4
 const SLOT_COUNT: int = 5
+## D-060 augment stats (tests/CONTRATO_aprimoramentos.md): value = (base + sum of
+## adds) * product of muls. Index constants follow AUGMENT_STATS.
+const AUGMENT_STATS: PackedStringArray = [
+	"move_speed", "flash_cooldown", "flash_distance", "q_cooldown", "q_dash_distance",
+	"heal_amount", "heal_cooldown", "heal_speed_bonus", "heal_speed_seconds",
+	"body_radius", "shield_hits", "warn_bonus_seconds",
+]
+const STAT_MOVE_SPEED: int = 0
+const STAT_FLASH_COOLDOWN: int = 1
+const STAT_FLASH_DISTANCE: int = 2
+const STAT_Q_COOLDOWN: int = 3
+const STAT_Q_DASH_DISTANCE: int = 4
+const STAT_HEAL_AMOUNT: int = 5
+const STAT_HEAL_COOLDOWN: int = 6
+const STAT_HEAL_SPEED_BONUS: int = 7
+const STAT_HEAL_SPEED_SECONDS: int = 8
+const STAT_BODY_RADIUS: int = 9
+const STAT_SHIELD_HITS: int = 10
+const STAT_WARN_BONUS: int = 11
 
 var max_hp: float = 1.0
 var hp: float = 1.0:
@@ -117,6 +138,19 @@ var _fx: HeroFx
 var _ghost_materials: Array[Material] = []
 var _prewarm: Node3D
 var _prewarm_frames: int = 0
+## D-060: augment modifiers per AUGMENT_STATS index (never written into the shared kit).
+var _stat_add: PackedFloat64Array = PackedFloat64Array()
+var _stat_mul: PackedFloat64Array = PackedFloat64Array()
+var _shield_charges: int = 0
+## D-060: the mode paused the match (augment choice): no movement, cooldowns or input.
+var _frozen: bool = false
+
+
+func _init() -> void:
+	_stat_add.resize(AUGMENT_STATS.size())
+	_stat_add.fill(0.0)
+	_stat_mul.resize(AUGMENT_STATS.size())
+	_stat_mul.fill(1.0)
 
 @onready var _marker: MeshInstance3D = $RangeMarker
 
@@ -233,15 +267,15 @@ func reset_kit() -> void:
 func cooldown_duration(slot: String) -> float:
 	match _slot_index(slot):
 		SLOT_Q:
-			return kit.q_cooldown
+			return _stat(STAT_Q_COOLDOWN)
 		SLOT_E:
 			return kit.e_cooldown
 		SLOT_R:
 			return kit.r_cooldown
 		SLOT_D:
-			return kit.flash_cooldown
+			return _stat(STAT_FLASH_COOLDOWN)
 		SLOT_F:
-			return kit.heal_cooldown
+			return _stat(STAT_HEAL_COOLDOWN)
 	return 0.0
 
 
@@ -271,11 +305,87 @@ func has_empowered_attack() -> bool:
 
 
 func current_move_speed() -> float:
-	return move_speed + (kit.heal_speed_bonus if _haste_left > 0.0 else 0.0)
+	return _stat(STAT_MOVE_SPEED) + (_stat(STAT_HEAL_SPEED_BONUS) if _haste_left > 0.0 else 0.0)
 
 
 func is_dashing() -> bool:
 	return _dash_left > 0.0
+
+
+# --- D-060 augments ---------------------------------------------------------
+
+## Current value of an augment stat (AUGMENT_STATS): base + augments. 0 if unknown.
+func get_stat(stat: String) -> float:
+	var i: int = AUGMENT_STATS.find(stat)
+	return _stat(i) if i >= 0 else 0.0
+
+
+## Applies the effects of one augment once (stacks when applied again). Effects on
+## stats outside AUGMENT_STATS are ignored; shield_hits adds charge(s) right away.
+func apply_augment(aug: Resource) -> void:
+	if aug == null:
+		return
+	var effects: Variant = aug.get("effects")
+	if not effects is Array:
+		return
+	for v: Variant in effects as Array:
+		if not v is Dictionary:
+			continue
+		var e: Dictionary = v as Dictionary
+		var i: int = AUGMENT_STATS.find(str(e.get("stat", "")))
+		if i < 0:
+			continue
+		var value: float = float(e.get("value", 0.0))
+		match str(e.get("op", "")):
+			Augment.OP_ADD:
+				_stat_add[i] += value
+				if i == STAT_SHIELD_HITS:
+					_shield_charges += roundi(value)
+			Augment.OP_MUL:
+				_stat_mul[i] *= value
+
+
+func get_shield_charges() -> int:
+	return _shield_charges
+
+
+## D-060: the mode freezes the player while an augment offer waits (movement,
+## dash, cooldowns, effects and input stop; pending orders resume afterwards).
+func set_frozen(frozen: bool) -> void:
+	_frozen = frozen
+
+
+func is_frozen() -> bool:
+	return _frozen
+
+
+func _stat(i: int) -> float:
+	return (_stat_base(i) + _stat_add[i]) * _stat_mul[i]
+
+
+func _stat_base(i: int) -> float:
+	match i:
+		STAT_MOVE_SPEED:
+			return move_speed
+		STAT_FLASH_COOLDOWN:
+			return kit.flash_cooldown
+		STAT_FLASH_DISTANCE:
+			return kit.flash_distance
+		STAT_Q_COOLDOWN:
+			return kit.q_cooldown
+		STAT_Q_DASH_DISTANCE:
+			return kit.q_dash_distance
+		STAT_HEAL_AMOUNT:
+			return kit.heal_amount
+		STAT_HEAL_COOLDOWN:
+			return kit.heal_cooldown
+		STAT_HEAL_SPEED_BONUS:
+			return kit.heal_speed_bonus
+		STAT_HEAL_SPEED_SECONDS:
+			return kit.heal_speed_seconds
+		STAT_BODY_RADIUS:
+			return BODY_RADIUS
+	return 0.0
 
 
 # --- abilities ---------------------------------------------------------------
@@ -285,14 +395,14 @@ func is_dashing() -> bool:
 func cast_q(point: Vector3) -> void:
 	if not _active or _cooldowns[SLOT_Q] > 0.0:
 		return
-	_cooldowns[SLOT_Q] = kit.q_cooldown
+	_cooldowns[SLOT_Q] = _stat(STAT_Q_COOLDOWN)
 	# D-056: like Vayne's Tumble, Q resets the basic-attack timer; the empowered
 	# attack fires as soon as the dash ends (the dash blocks attacking).
 	_cooldown_left = 0.0
 	_dash_dir = _ground_dir_to(point)
 	_facing = _dash_dir
-	_dash_left = kit.q_dash_distance
-	_dash_speed = kit.q_dash_distance / maxf(kit.q_dash_seconds, ARRIVE_EPSILON)
+	_dash_left = _stat(STAT_Q_DASH_DISTANCE)
+	_dash_speed = _dash_left / maxf(kit.q_dash_seconds, ARRIVE_EPSILON)
 	_empowered_left = kit.q_empower_seconds
 	if _r_left > 0.0:
 		_set_stealth(kit.r_stealth_seconds)
@@ -336,11 +446,12 @@ func cast_r() -> void:
 func cast_flash(point: Vector3) -> void:
 	if not _active or _cooldowns[SLOT_D] > 0.0:
 		return
-	_cooldowns[SLOT_D] = kit.flash_cooldown
+	_cooldowns[SLOT_D] = _stat(STAT_FLASH_COOLDOWN)
+	var reach: float = _stat(STAT_FLASH_DISTANCE)
 	var to: Vector3 = point - global_position
 	to.y = 0.0
-	if to.length() > kit.flash_distance:
-		to = to.normalized() * kit.flash_distance
+	if to.length() > reach:
+		to = to.normalized() * reach
 	if to.length() > ARRIVE_EPSILON:
 		_facing = to.normalized()
 	_dash_left = 0.0
@@ -357,9 +468,9 @@ func cast_flash(point: Vector3) -> void:
 func cast_heal() -> void:
 	if not _active or _cooldowns[SLOT_F] > 0.0:
 		return
-	_cooldowns[SLOT_F] = kit.heal_cooldown
-	hp = minf(hp + kit.heal_amount, max_hp)
-	_haste_left = kit.heal_speed_seconds
+	_cooldowns[SLOT_F] = _stat(STAT_HEAL_COOLDOWN)
+	hp = minf(hp + _stat(STAT_HEAL_AMOUNT), max_hp)
+	_haste_left = _stat(STAT_HEAL_SPEED_SECONDS)
 	_fx.heal()
 	Log.event("combat", "ability", {"slot": "f", "hp": hp})
 	Sfx.play("heal", global_position)
@@ -422,6 +533,11 @@ func command_attack(target: Unit) -> void:
 func take_hit(amount: float, source: String, kind: String = HIT_KIND_AUTO) -> void:
 	if not _active or is_invulnerable():
 		return
+	if _shield_charges > 0:
+		_shield_charges -= 1
+		Log.event("combat", "hit_blocked", {"by": source, "kind": kind, "shields": _shield_charges})
+		hit_blocked.emit(kind)
+		return
 	_hits_taken += 1
 	hp = maxf(hp - amount, 0.0)
 	_model.play_hit()
@@ -433,7 +549,7 @@ func take_hit(amount: float, source: String, kind: String = HIT_KIND_AUTO) -> vo
 ## Uses _input (not _unhandled_input) so overlay UI never swallows move orders;
 ## the HUD has no clickable controls.
 func _input(event: InputEvent) -> void:
-	if not _active:
+	if not _active or _frozen:
 		return
 	if event.is_action_pressed(ACTION_STOP):
 		PerfProbe.mark_input(ACTION_STOP)
@@ -491,7 +607,7 @@ func _handle_select(event: InputEvent) -> void:
 ## Q/E/R/D/F keys (D-004, D-032), aimed at the cursor. Returns true if handled.
 func _handle_ability_input(event: InputEvent) -> bool:
 	if event.is_action_pressed(ACTION_Q):
-		cast_q(_aim_point(kit.q_dash_distance))
+		cast_q(_aim_point(_stat(STAT_Q_DASH_DISTANCE)))
 	elif event.is_action_pressed(ACTION_E):
 		var cursor: Variant = _ground_point(get_viewport().get_mouse_position())
 		var target: Unit = _attack_target
@@ -503,7 +619,7 @@ func _handle_ability_input(event: InputEvent) -> bool:
 	elif event.is_action_pressed(ACTION_R):
 		cast_r()
 	elif event.is_action_pressed(ACTION_D):
-		cast_flash(_aim_point(kit.flash_distance))
+		cast_flash(_aim_point(_stat(STAT_FLASH_DISTANCE)))
 	elif event.is_action_pressed(ACTION_F):
 		cast_heal()
 	else:
@@ -638,6 +754,8 @@ func _pick_target_within(point: Vector3, radius: float) -> Unit:
 
 
 func _physics_process(delta: float) -> void:
+	if _frozen:
+		return
 	_player_physics(delta)
 	if _active:
 		_fx.tick(delta)

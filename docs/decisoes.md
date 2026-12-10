@@ -460,3 +460,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário.
 - Impacto: `art/vendor/kenney3d/`, `data/terreno/`, `src/core/terrain_builder.gd`, testes de arenas.
 
+### D-063 · Iluminação com sol e céu, desfoque e motion blur
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Todos os modos ganham luz ambiente com sol (luz direcional com sombras) e céu (céu procedural no WorldEnvironment, iluminando a cena), mais desfoque de profundidade (DoF leve nas bordas da cena, sem borrar a área de jogo) e motion blur (efeito de pós-processamento próprio, já que o Godot 4 não tem nativo). Cada efeito é uma opção gráfica que o jogador liga/desliga numa tela de Opções; padrão ligado, como pedido. Tudo dentro do orçamento de performance (D-002); se o motion blur atrapalhar a leitura do treino, o usuário pode desligar.
+- Porquê: pedido do usuário.
+
