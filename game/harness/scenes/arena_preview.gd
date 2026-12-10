@@ -3,10 +3,12 @@ extends Node
 ## -ExtraArgs '--arena=<id>' shows a Reflexo arena with enemy warnings (circle and line)
 ## in flight, so their red reads against the floor. --front puts the player toward the
 ## +X/+Z edge (low rails); the default is toward the -X/-Z edge (walls, pillars).
-## --leque fires only a D-064 fan of bolts at the player (pick -Frames for warning/flight).
+## --leque fires only a D-064 fan of bolts at the player (pick -Frames for warning/flight);
+## --orbe fires only a D-064 heavy orb along the same path.
 
 const ARG_FRONT: String = "--front"
 const ARG_LEQUE: String = "--leque"
+const ARG_ORBE: String = "--orbe"
 ## The fan comes from this far (SPAWN_DISTANCE) and keeps going past the player.
 const LEQUE_FROM: Vector3 = Vector3(-10.0, 0.0, 0.0)
 const LEQUE_TO: Vector3 = Vector3(6.0, 0.0, 0.0)
@@ -27,6 +29,9 @@ func _ready() -> void:
 	add_child(mode)
 	if OS.get_cmdline_user_args().has(ARG_LEQUE):
 		mode.call(&"fire_skill", "leque", at + LEQUE_FROM, at + LEQUE_TO)
+		return
+	if OS.get_cmdline_user_args().has(ARG_ORBE):
+		mode.call(&"fire_skill", "orbe", at + LEQUE_FROM, at + LEQUE_TO)
 		return
 	var from: Vector3 = at + LINE_OFFSET
 	mode.call(&"fire_skill", "skillshot", from, from + LINE_SPAN)

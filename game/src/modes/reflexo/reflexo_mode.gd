@@ -1,6 +1,6 @@
 extends Node3D
 ## Reflexo mode (D-051): enemy skills (skillshot line, area circle, dash; D-064 slow
-## bubble "bolha", fan of bolts "leque") are
+## bubble "bolha", fan of bolts "leque", heavy orb "orbe") are
 ## launched at the player, who dodges by walking (right click), Q or Flash (D-032).
 ## Measures dodges, hits (D-025) and the reaction time from the warning to the
 ## first movement command. Numbers per elo in res://data/reflexo.tres (D-010).
@@ -41,11 +41,16 @@ const HIT_KINDS: Dictionary = {
 	ReflexoSkill.TYPE_DASH: KitingRun.HIT_ABILITY,
 	ReflexoSkill.TYPE_BOLHA: KitingRun.HIT_ABILITY,
 	ReflexoSkill.TYPE_LEQUE: KitingRun.HIT_PROJECTILE,
+	ReflexoSkill.TYPE_ORBE: KitingRun.HIT_PROJECTILE,
 }
 ## D-064: sound when a bubble pops on the player (the warning reuses skill_warn).
 const SFX_BUBBLE_POP: String = "bubble_pop"
 ## D-064: the fan warning layers the enemy shot sound on top of skill_warn.
 const SFX_FAN_WARN: String = "enemy_shot"
+## D-064: the orb hit reuses the Tide Lance push sound (it knocks the player back).
+const SFX_ORB_HIT: String = "ability_e"
+## D-064: seconds the orb knockback lasts (short push, not a player command).
+const ORB_KNOCKBACK_SECONDS: float = 0.12
 const HUD_SECONDS_STEP: float = 1.0
 const SECONDS_PER_MINUTE: int = 60
 ## D-061/D-062: node holding the terrain of the match arena.
@@ -327,6 +332,9 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 		ReflexoSkill.TYPE_LEQUE:
 			skill_speed = _params.leque_speed
 			skill_size = _params.leque_width
+		ReflexoSkill.TYPE_ORBE:
+			skill_speed = _params.orbe_speed
+			skill_size = _params.orbe_radius
 	var s: ReflexoSkill
 	if _pool.is_empty():
 		s = ReflexoSkill.new()
@@ -361,6 +369,8 @@ func _warn_of(type: String) -> float:
 			return _params.bolha_warn
 		ReflexoSkill.TYPE_LEQUE:
 			return _params.leque_warn
+		ReflexoSkill.TYPE_ORBE:
+			return _params.orbe_warn
 	return _params.circle_warn
 
 
@@ -428,6 +438,8 @@ func _fire_auto() -> void:
 			width = _params.bolha_radius * 2.0
 		ReflexoSkill.TYPE_LEQUE:
 			width = _params.leque_width
+		ReflexoSkill.TYPE_ORBE:
+			width = _params.orbe_radius * 2.0
 	var side: Vector3 = Vector3(-dir.z, 0.0, dir.x) * _rng.randf_range(-1.0, 1.0) * width * LINE_OFFSET_FRACTION
 	fire_skill(type, from + side, me + side - dir * LINE_OVERSHOOT)
 
@@ -479,9 +491,29 @@ func _resolve_hit(index: int) -> void:
 	if s.type == ReflexoSkill.TYPE_BOLHA:
 		_player.apply_slow(_params.bolha_slow_factor, _params.bolha_slow_seconds)
 		Sfx.play(SFX_BUBBLE_POP, _player.global_position)
+	elif s.type == ReflexoSkill.TYPE_ORBE:
+		_knock_back_player(s.travel_dir(), _params.orbe_knockback)
+		Sfx.play(SFX_ORB_HIT, _player.global_position)
 	_update_hud()
 	if _hit >= _params.max_hits:
 		_end(STATE_MAX_HITS)
+
+
+## D-064: the orb pushes the player `distance` m along `dir` (kept inside the arena).
+func _knock_back_player(dir: Vector3, distance: float) -> void:
+	if distance <= 0.0:
+		return
+	var body: float = _player.get_stat("body_radius")
+	var half_x: float = ARENA_SIZE.x * 0.5 - body
+	var half_z: float = ARENA_SIZE.y * 0.5 - body
+	var start: Vector3 = _player.global_position
+	var dest: Vector3 = start + Vector3(dir.x, 0.0, dir.z) * distance
+	dest.x = clampf(dest.x, -half_x, half_x)
+	dest.z = clampf(dest.z, -half_z, half_z)
+	var offset: Vector3 = Vector3(dest.x - start.x, 0.0, dest.z - start.z)
+	if offset.dot(dir) <= 0.0:
+		return
+	_player.push(offset, ORB_KNOCKBACK_SECONDS)
 
 
 ## D-060: a shield charge absorbs the hit (not a hit, not a dodge, no max_hits).
