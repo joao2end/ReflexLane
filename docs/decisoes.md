@@ -430,3 +430,11 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Substitui D-046. Os sons gerados por script dão lugar a efeitos reais de bibliotecas gratuitas, começando pelos pacotes de áudio da Kenney (CC0; impacto, RPG, sci-fi, interface). Sonniss GDC (royalty-free) e Freesound CC0 ficam como reserva. Cobertura: disparo de projétil, rolamento, ataques, acertos, habilidades, inimigos atirando e cliques de interface. Créditos e licenças em `game/assets/sons/CREDITOS.md`; arquivos originais em `art/vendor/kenney/`.
 - Porquê: aprovado pelo usuário.
 
+### D-059 · Colisão entre unidades: ninguém fica em cima de ninguém
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modo-kiting
+- Decisão: Inimigos, minions, o laner e a heroína nunca se sobrepõem: a distância no chão entre duas unidades vivas fica sempre ≥ 90% da soma dos raios. Vale no Kiting, no Farm e no Controle de Wave; como no LoL, a heroína também esbarra nos minions. Inimigos corpo a corpo continuam alcançando e acertando a heroína.
+- Porquê: pedido do usuário (sobreposição prejudicava a visualização e o foco).
+- Impacto: `tests/kiting/test_separacao_inimigos.gd`, modos e unidades.
+
