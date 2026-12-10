@@ -1,0 +1,72 @@
+class_name KitingEnemy
+extends Unit
+## Kiting chaser (placeholder). Walks to the player and, in melee range, winds
+## up an attack; the hit lands only if the player is still close at the end of
+## the windup (so good kiting dodges it). Stats from EloParams.
+
+const BODY_RADIUS: float = 0.45
+const BODY_HEIGHT: float = 1.3
+const ATTACK_RANGE: float = 1.6
+const ATTACK_WINDUP: float = 0.25
+## The windup still lands if the player is within ATTACK_RANGE * this.
+const WINDUP_LEASH: float = 1.25
+## Float tolerance when deciding "in range" after walking up to ATTACK_RANGE.
+const RANGE_EPSILON: float = 0.01
+
+static var _mesh: CapsuleMesh
+static var _material: StandardMaterial3D
+
+var move_speed: float = 0.0
+var attack_damage: float = 0.0
+var attack_cooldown: float = 1.0
+var active: bool = true
+
+var _player: Player
+var _cooldown_left: float = 0.0
+var _windup_left: float = -1.0
+
+
+func configure(p: EloParams, player: Player) -> void:
+	max_hp = p.enemy_max_hp
+	move_speed = p.enemy_move_speed
+	attack_damage = p.enemy_attack_damage
+	attack_cooldown = p.enemy_attack_cooldown
+	_player = player
+
+
+func _body_height() -> float:
+	return BODY_HEIGHT
+
+
+func _build_visuals() -> void:
+	if _mesh == null:
+		_mesh = Arena.capsule(BODY_RADIUS, BODY_HEIGHT)
+		_material = Arena.material(Palette.TIME_INIMIGO)
+	var body: MeshInstance3D = MeshInstance3D.new()
+	body.name = "Body"
+	body.mesh = _mesh
+	body.material_override = _material
+	body.position = Vector3(0.0, BODY_HEIGHT * 0.5, 0.0)
+	add_child(body)
+
+
+func _physics_process(delta: float) -> void:
+	if not active or _dead or _player == null:
+		return
+	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
+	var to: Vector3 = _player.global_position - global_position
+	to.y = 0.0
+	var dist: float = to.length()
+	if _windup_left >= 0.0:
+		_windup_left -= delta
+		if _windup_left <= 0.0:
+			_windup_left = -1.0
+			_cooldown_left = attack_cooldown
+			if dist <= ATTACK_RANGE * WINDUP_LEASH:
+				_player.take_hit(attack_damage, str(name))
+		return
+	if dist > ATTACK_RANGE + RANGE_EPSILON:
+		var step: float = minf(move_speed * delta, dist - ATTACK_RANGE)
+		global_position += to * (step / dist)
+	elif _cooldown_left <= 0.0:
+		_windup_left = ATTACK_WINDUP
