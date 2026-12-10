@@ -66,23 +66,26 @@ func spawn_mode(path: String, cfg: Dictionary) -> Node:
 	add_child_autofree(root)
 	return root
 
-## Isolamento do save (D-054) e dos controles (M6): nenhum teste que herda daqui grava os
+## Isolamento do save (D-054), dos controles (M6) e das opcoes graficas (D-063): nenhum teste que herda daqui grava os
 ## arquivos reais do jogador. Subclasses que definem before_each/after_each cuidam disso sozinhas.
 const _ISO_PROGRESS: String = "res://src/core/progress_store.gd"
 const _ISO_KEYS: String = "res://src/core/key_bindings.gd"
 const _ISO_PROGRESS_FILE: String = "user://test_progresso_iso.json"
 const _ISO_KEYS_FILE: String = "user://test_controles_iso.cfg"
+const _ISO_GRAPHICS: String = "res://src/core/graphics_settings.gd"
+const _ISO_GRAPHICS_FILE: String = "user://test_graficos_iso.cfg"
 
 
 func before_each() -> void:
 	_iso_set(_ISO_PROGRESS, _ISO_PROGRESS_FILE)
 	_iso_set(_ISO_KEYS, _ISO_KEYS_FILE)
+	_iso_set(_ISO_GRAPHICS, _ISO_GRAPHICS_FILE)
 
 
 ## O caminho isolado continua valendo depois do teste: um modo pode terminar a partida num
 ## frame depois do teste (antes do autofree) e nao pode gravar no save real.
 func after_each() -> void:
-	for f: String in [_ISO_PROGRESS_FILE, _ISO_KEYS_FILE]:
+	for f: String in [_ISO_PROGRESS_FILE, _ISO_KEYS_FILE, _ISO_GRAPHICS_FILE]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 
