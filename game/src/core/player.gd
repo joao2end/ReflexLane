@@ -22,9 +22,13 @@ const MODEL: PackedScene = preload("res://assets/models/heroina.glb")
 const ANIM_CAST_Q: StringName = &"cast_q"
 ## How close (m, on the ground) a right click must be to a unit to target it.
 const PICK_RADIUS: float = 1.2
-## Attack-move (D-039): how close (m, on the ground) to an enemy the left click
-## after A must land to attack that enemy instead of walking to the point.
-const ATTACK_MOVE_PICK_RADIUS: float = 1.5
+## Health bar height above the player's feet (m); the heroine is ~1.8 m tall.
+const BAR_HEIGHT: float = 2.15
+## D-039 indicator: ring at the attack range shown while A is armed (always, any elo:
+## it is control feedback, not a range marker of D-026).
+const ATTACK_MOVE_RING_WIDTH: float = 0.12
+const ATTACK_MOVE_RING_HEIGHT: float = 0.03
+const ATTACK_MOVE_INDICATOR: String = "AttackMoveIndicator"
 const ARRIVE_EPSILON: float = 0.05
 const MARKER_WIDTH: float = 0.08
 const MARKER_HEIGHT: float = 0.02
@@ -54,7 +58,8 @@ const SLOT_F: int = 4
 const SLOT_COUNT: int = 5
 
 var max_hp: float = 1.0
-var hp: float = 1.0
+var hp: float = 1.0:
+	set = _set_hp
 var move_speed: float = 0.0
 ## Attack damage without buffs; attack_damage() adds the active bonuses.
 var base_attack_damage: float = 0.0
@@ -67,8 +72,9 @@ var targets: Array[Unit] = []
 var _move_target: Vector3 = Vector3.ZERO
 var _moving: bool = false
 var _attack_target: Unit = null
-## D-039: A pressed, waiting for the next click.
-var _attack_move_armed: bool = false
+## D-039: A pressed, waiting for the next click (setter shows/hides the indicator).
+var _attack_move_armed: bool = false:
+	set = _set_attack_move_armed
 ## D-039: walking to _move_target, attacking the first enemy that enters range.
 var _attack_moving: bool = false
 var _cooldown_left: float = 0.0
@@ -93,6 +99,8 @@ var _haste_left: float = 0.0
 var _e_pending: Unit = null
 var _wall_query: PhysicsRayQueryParameters3D
 var _model: UnitModel
+var _bar: HealthBar
+var _attack_move_ring: MeshInstance3D
 
 @onready var _marker: MeshInstance3D = $RangeMarker
 
@@ -109,6 +117,15 @@ func _ready() -> void:
 	_marker.material_override = Arena.material(Palette.ALCANCE, true)
 	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marker.position = Vector3(0.0, MARKER_HEIGHT, 0.0)
+	_bar = HealthBar.attach(self, BAR_HEIGHT, Palette.TIME_ALIADO)
+	_attack_move_ring = MeshInstance3D.new()
+	_attack_move_ring.name = ATTACK_MOVE_INDICATOR
+	_attack_move_ring.material_override = Arena.material(Palette.DANO, true)
+	_attack_move_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_attack_move_ring.position = Vector3(0.0, ATTACK_MOVE_RING_HEIGHT, 0.0)
+	_attack_move_ring.visible = false
+	add_child(_attack_move_ring)
+	_set_hp(hp)
 
 
 func configure(p: EloParams) -> void:
@@ -123,6 +140,10 @@ func configure(p: EloParams) -> void:
 	ring.outer_radius = attack_range
 	_marker.mesh = ring
 	_marker.visible = p.show_range_markers
+	var am_ring: TorusMesh = TorusMesh.new()
+	am_ring.inner_radius = attack_range - ATTACK_MOVE_RING_WIDTH
+	am_ring.outer_radius = attack_range
+	_attack_move_ring.mesh = am_ring
 
 
 func set_active(active: bool) -> void:
@@ -171,6 +192,22 @@ func reset_kit() -> void:
 
 
 # --- kit queries -----------------------------------------------------------
+
+## Full cooldown (s) of `slot` ("q", "e", "r", "d", "f"); 0 for anything else (W is passive).
+func cooldown_duration(slot: String) -> float:
+	match _slot_index(slot):
+		SLOT_Q:
+			return kit.q_cooldown
+		SLOT_E:
+			return kit.e_cooldown
+		SLOT_R:
+			return kit.r_cooldown
+		SLOT_D:
+			return kit.flash_cooldown
+		SLOT_F:
+			return kit.heal_cooldown
+	return 0.0
+
 
 ## Seconds until `slot` ("q", "e", "r", "d", "f") can be used again; 0 = ready.
 func cooldown_remaining(slot: String) -> float:
@@ -295,13 +332,13 @@ func command_move(point: Vector3) -> void:
 	_pending_response = true
 
 
-## D-039 attack-move to `point`: attacks the enemy nearest to the point when one
-## is within ATTACK_MOVE_PICK_RADIUS; otherwise walks there and attacks the first
-## enemy that comes within attack range on the way.
+## D-039/D-053 attack-move to `point`: attacks the living enemy nearest to the
+## point, at any distance; only with no living enemy walks there (and attacks the
+## first enemy that comes within attack range on the way).
 func command_attack_move(point: Vector3) -> void:
 	if not _active:
 		return
-	var target: Unit = _pick_target_within(point, ATTACK_MOVE_PICK_RADIUS)
+	var target: Unit = _pick_target_within(point, INF)
 	if target != null:
 		command_attack(target)
 		return
@@ -463,6 +500,18 @@ func _slot_index(slot: String) -> int:
 		"f":
 			return SLOT_F
 	return -1
+
+
+func _set_hp(value: float) -> void:
+	hp = value
+	if _bar != null:
+		_bar.set_ratio(hp / max_hp if max_hp > 0.0 else 0.0)
+
+
+func _set_attack_move_armed(armed: bool) -> void:
+	_attack_move_armed = armed
+	if _attack_move_ring != null:
+		_attack_move_ring.visible = armed
 
 
 func _set_stealth(seconds: float) -> void:
