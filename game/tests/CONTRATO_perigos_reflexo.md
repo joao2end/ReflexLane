@@ -34,6 +34,7 @@ velocidade_do_jogador(elo) * (tempo_disponivel - reacao(elo)) * 0.85 >= distanci
 | `dash` | `dash_warn` | `dash_width / 2` | `dash_speed` |
 | `circle` | `circle_warn` | `circle_radius` | — (detona no lugar) |
 | `bolha` | `bolha_warn` | `bolha_radius` | `bolha_speed` |
+| `leque` | `leque_warn` | `leque_width / 2` (de **um** disparo; ver regra da brecha) | `leque_speed` |
 
 Robô de ponta a ponta (sem a folga de 15%): dispara o perigo no pior caso, espera `ceil(reacao * 60)` frames de física e anda reto para longe (perpendicular). Precisa **desviar** em ferro, ouro e desafiante, para círculo, skillshot, avanço e bolha.
 
@@ -61,14 +62,47 @@ Comportamento:
 - **Determinístico**: com a chave `seed` do `scenario_setup`, a sequência de lançamentos automáticos (tipo, `from`, `to`) é a mesma em duas partidas com a mesma seed e o jogador parado.
 - **Pool** (D-002): bolhas resolvidas voltam ao pool; o número de nós do modo não cresce com bolhas já resolvidas.
 
+## Perigo 2: Leque de Disparos (`"leque"`)
+
+Campos por elo (`reflexo.tres`):
+
+| Campo | Significado | Regras testadas |
+| --- | --- | --- |
+| `leque_warn` | segundos de aviso (N linhas no chão) | > 0; não sobe com o elo |
+| `leque_speed` | m/s de cada disparo | > 0; não desce com o elo; `>= skillshot_speed` (rápido) |
+| `leque_width` | largura de cada disparo (m) | > 0; `< skillshot_width` (fino); regra de escape e da brecha |
+| `leque_count` | número de disparos N | inteiro de 3 a 5 |
+| `leque_spread_deg` | abertura total do leque (graus) | > 0 e < 180; regra da brecha |
+
+Geometria: da mesma origem `from` saem N disparos; o disparo `i` (0..N-1) sai no ângulo `-spread/2 + spread * i / (N-1)` em relação à direção central `from -> to` (igualmente espaçados, simétricos; com N ímpar há um disparo central mirando em `to`). Cada disparo percorre `|to - from|` na sua direção. Apoio: `Perigos.leque_angles(elo)`.
+
+**Regra da brecha** (o corpo cabe entre dois disparos), para todo elo, na distância do jogador na mira automática (`R = SPAWN_DISTANCE`):
+
+```
+2 * R * sin(passo / 2) - leque_width >= 2 * BODY_RADIUS * 1,2      (passo = spread / (N - 1))
+```
+
+(`Perigos.leque_gap(elo, R)`, `Perigos.LEQUE_GAP_FACTOR = 1,2`.) O lado esquerdo é a largura livre entre as bordas de dois disparos vizinhos, medida na bissetriz a `R` da origem: quem está no meio da brecha fica a `>= leque_width/2 + 1,2 * corpo` de cada eixo.
+
+**Regra de escape** (entrada `leque` em `RULES`): pior caso = jogador **em cima de um disparo** (o central, na mira automática) a `SPAWN_DISTANCE` da origem. Ele escapa andando de lado até sair do corredor desse disparo — `leque_width/2 + corpo` — entrando na brecha vizinha (que, pela regra da brecha, o comporta sem encostar no outro disparo), ou para fora do leque se estiver no disparo da ponta. Mesma fórmula das linhas: `tempo_disponivel = leque_warn + max(SPAWN_DISTANCE - distancia_de_escape, 0) / leque_speed`. O teste genérico `test_todo_tipo_registrado_escapavel_andando` cobre o leque por essa entrada assim que ele estiver em `ReflexoSkill.TYPES`; `test_leque_escapavel_andando_com_reacao_do_elo` (em `test_perigos_escapaveis.gd`) exige o registro e a regra já.
+
+Comportamento:
+- `fire_skill("leque", from, to)`: **um** perigo (um id, `fired` +1, uma entrada em `get_active_skills`). Aviso no mesmo frame: log `reflexo/warn` com `type = "leque"`, `from`, `to` (direção central), `warn_s = leque_warn` e **`count = leque_count`**. Visual: N linhas de telegrafo no chão, uma ao longo de cada disparo — `MeshInstance3D` com `BoxMesh` e material translúcido, eixo comprido paralelo ao disparo e centro sobre o corredor dele (`<= leque_width/2` do eixo); nenhuma linha fora dos disparos.
+- Depois do aviso cada disparo viaja como um skillshot (frente varrendo o trecho do frame). **Acerto**: algum disparo encosta (distância do trecho varrido ao jogador `<= leque_width/2 + corpo`) → o leque inteiro resolve **uma vez**: `hit` +1, um log `reflexo/hit` com `type = "leque"`, `kind = "projectile"` (D-025), um `take_hit(..., "projectile")`, e sai de `get_active_skills`. Disparos sobrepostos em cima do jogador (perto da origem) continuam valendo **um** acerto.
+- **Desvio**: todos os disparos chegam ao fim sem encostar → `dodged` +1, log `reflexo/dodge` com `type = "leque"` e a reação. Não resolve antes do fim do trajeto. Parado no meio da brecha = desvio; passo de lado para a brecha = desvio; do disparo da ponta, andar para fora do leque = desvio.
+- Escudo (D-060): igual aos outros (absorve o acerto) — não há teste específico.
+- **Lançamento automático**: o saco embaralhado tem todos os tipos de `ReflexoSkill.TYPES` (agora 5): cada bloco de N lançamentos tem cada tipo uma vez. Leque automático: `from` a pelo menos `SPAWN_DISTANCE` do jogador e a direção central passando por ele (distância jogador–segmento `from-to` `<= leque_width/2`).
+- **Determinístico** com `seed` (inclui o leque na sequência). **Pool** (D-002): leques resolvidos voltam ao pool; o número de nós não cresce.
+
 ## Testes
 
 | Arquivo | O que prova |
 | --- | --- |
 | `tests/reflexo/test_perigos_escapaveis.gd` | Tipo registrado sem regra falha; regra de escape para círculo, skillshot, avanço e todo tipo registrado em todos os elos; robô com a reação do elo escapa do pior caso (círculo, skillshot, avanço) em ferro, ouro e desafiante. |
 | `tests/reflexo/test_perigo_bolha.gd` | Dados da bolha; registro e regra de escape; warn + visual translúcido + trajeto; parado = acerto `ability` + lentidão medida andando; lentidão passa; não acumula; escudo bloqueia sem lentidão; sair do caminho = desvio sem lentidão; bolha longe só resolve em `to`; robô escapa (ferro, desafiante); pool; sorteio automático com bolha sempre e mirando no jogador; determinismo com seed. |
+| `tests/reflexo/test_perigo_leque.gd` | Dados do leque (N de 3 a 5, fino, rápido, monotônico); regra da brecha; registro e regra de escape; warn com `count` + N linhas de telegrafo; parado no disparo central = 1 acerto `projectile`; disparos sobrepostos = 1 acerto; passo para a brecha, parado na brecha e sair pela ponta = desvio; só resolve no fim; robô escapa (ferro, desafiante); pool; saco automático com o leque e mirando no jogador; determinismo com seed. |
 | `tests/_support/perigos_reflexo.gd` | Tabela de reação (D-055), `RULES` por tipo e cálculo da regra (apoio, não é teste). |
 
-`tests/reflexo/test_modo_reflexo.gd` (`test_auto_mira_no_jogador_e_varia_os_tipos`) aceita o tipo `bolha` no lançamento automático.
+`tests/reflexo/test_modo_reflexo.gd` (`test_auto_mira_no_jogador_e_varia_os_tipos`) aceita os tipos `bolha` e `leque` no lançamento automático. `test_perigo_bolha.gd` (`test_auto_inclui_a_bolha_sempre_e_mira_no_jogador`) usa blocos do tamanho de `ReflexoSkill.TYPES` (o saco cresce a cada tipo novo).
 
-Rodar: `.\scripts\test.ps1 -Filter test_perigo` (pega os dois arquivos).
+Rodar: `.\scripts\test.ps1 -Filter test_perigo` (pega os três arquivos).
