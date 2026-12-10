@@ -19,6 +19,8 @@ signal attack_landed(target: Unit)
 signal ability_cast(slot: String)
 ## The E push was applied to `target`; `wall` = it is heading into a wall (stun on arrival).
 signal knockback_applied(target: Unit, wall: bool)
+## A movement command was accepted: command_move, cast_flash or cast_q (D-051 reaction time).
+signal command_issued
 
 const BODY_RADIUS: float = 0.4
 ## Heroine model (D-041, art/blender/assets/heroina.py).
@@ -262,6 +264,7 @@ func cast_q(point: Vector3) -> void:
 	Log.event("combat", "ability", {"slot": "q", "dir": [_dash_dir.x, _dash_dir.z]})
 	Sfx.play("ability_q", global_position)
 	ability_cast.emit("q")
+	command_issued.emit()
 
 
 ## E Tide Lance: pushes `target` e_knockback_distance away from the player.
@@ -307,6 +310,7 @@ func cast_flash(point: Vector3) -> void:
 	Log.event("combat", "ability", {"slot": "d", "to": [global_position.x, global_position.z]})
 	Sfx.play("flash", global_position)
 	ability_cast.emit("d")
+	command_issued.emit()
 
 
 ## F Heal: + heal_amount hp (capped) and + heal_speed_bonus move speed for heal_speed_seconds.
@@ -342,6 +346,7 @@ func command_move(point: Vector3) -> void:
 	_move_target = Vector3(point.x, 0.0, point.z)
 	_moving = true
 	_pending_response = true
+	command_issued.emit()
 
 
 ## D-039/D-053 attack-move to `point`: attacks the living enemy nearest to the
