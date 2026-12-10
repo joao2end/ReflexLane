@@ -393,3 +393,11 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: correção do usuário.
 - Impacto: `player.gd` (attack-move), `tests/controles/test_attack_move.gd`.
 
+### D-054 · Progressão de elo: vencer tudo promove para o próximo elo
+- Status: Aceita
+- Data: 2026-12-10
+- Área: dificuldade
+- Decisão: Completar com sucesso todas as fases de um elo (no Kiting, vencer a fase 5) promove o jogador ao elo seguinte (Ferro → Bronze → Prata → Ouro → … → Desafiante), que passa a ter a dificuldade daquele elo (D-010). A tela de resultado oferece "Próximo elo" e o menu lembra o maior elo desbloqueado, que fica salvo entre sessões (junto com o histórico de elo). O menu continua permitindo escolher qualquer elo já desbloqueado. A nota de desempenho (D-036) continua sendo mostrada como avaliação da partida.
+- Porquê: pedido do usuário.
+- Impacto: tela de resultado, menu, save local (`user://progresso.json`), testes de progressão.
+

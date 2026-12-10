@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-051 modo Reflexo",
-    "locked_at":  "2026-12-10T17:55:28",
+    "item":  "D-050 modo Controle de Wave",
+    "locked_at":  "2026-12-10T17:56:51",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "F81A7F043A6BEBBF0F5378A9687927CD8B8C7593B9C3F46394FB107BAEFF4191",
                   "game/tests/arte/test_modelos_quaternius.gd":  "18FBFF906558069B31609C513DF882E492FFDB7DEE157779E6F971B3F02D3567",
@@ -14,6 +14,7 @@
                   "game/tests/CONTRATO_menu_resultado.md":  "465977372AA7949147C19C1A5D897E9AEB463684FB827A9F1D7FDA88BE1108E4",
                   "game/tests/CONTRATO_modo_combos.md":  "A6EF8F1AB14144EA7D1B6E6AF6346E6C2FFC89F27325B9ECA69F25E238F96C17",
                   "game/tests/CONTRATO_modo_reflexo.md":  "14B2522AFAF4C18485A7AFDAB3B2363B3AF9B7EA78FB29C02733EE41529C66A2",
+                  "game/tests/CONTRATO_modo_wave.md":  "A30237CCD979CABD8F9366DE53BFFCAC8DE673B012C40759AF2BB7447EA7480E",
                   "game/tests/CONTRATO_som.md":  "C42B816994548231507A46F0D1D9B71DA98A79E08A04D8BD849DA4BFAD2B03A3",
                   "game/tests/controles/test_attack_move.gd":  "F833E11F80299303CA145C1583AFDA1433792FA2968D3FEC320FBEF4A0B78BA2",
                   "game/tests/core/test_cs_counter.gd":  "178593B1722591F535E10BA6CE9496AAE453EDF919E6C35968C0DD8F722ED6F8",
@@ -49,6 +50,8 @@
                   "game/tests/som/test_sfx.gd":  "798349FD81CA001066959E602E22392814A4672CE9991BFCA376D9C53E7A190C",
                   "game/tests/ui/test_menu.gd":  "DABF9E56BC6A75158ADACA32763569B3D70BA33907B18358A375DE7DF7A0D358",
                   "game/tests/ui/test_resultado.gd":  "718B43F6B5237FBB18E58F2BA2EDD915C2023DF31D78D5611A3408DCE7C4D1B4",
+                  "game/tests/wave/test_modo_wave.gd":  "A794122663DCC77BE76EE3FFEFF523F7221D1717DA68A49C7C836CAB0153AB49",
+                  "game/tests/wave/test_modo_wave_objetivos.gd":  "C9E8DBC6B351055CD048FA1C657C9F92312239614DBFB85EF2F3D92A0CB2D695",
                   "golden/calibracao_idle.png":  "9C43FE2823C9B13E884791B795C10F8C36402EBA32D6DB8BF9A540AA50FDD834",
                   "golden/smoke.png":  "E62F56C6F2024EE5EEC4DD7FA0F449F86B75DDB4AAE8526175125A6E65081AC8"
               }
