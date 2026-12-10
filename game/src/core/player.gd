@@ -98,6 +98,9 @@ var attack_range: float = 0.0
 var attack_cooldown: float = 1.0
 ## Units that can be targeted by a right click (shared array owned by the mode).
 var targets: Array[Unit] = []
+## Extra units a right click (and E) can pick, never auto-picked by attack-move
+## (e.g. the Farm opponent: A + click keeps going for minions).
+var click_targets: Array[Unit] = []
 @export var kit: KitParams
 
 var _move_target: Vector3 = Vector3.ZERO
@@ -754,7 +757,16 @@ static func _ground_distance_between(a: Vector3, b: Vector3) -> float:
 
 
 func _pick_target(point: Vector3) -> Unit:
-	return _pick_target_within(point, PICK_RADIUS)
+	var best: Unit = _pick_target_within(point, PICK_RADIUS)
+	var best_d: float = PICK_RADIUS if best == null else _ground_distance_between(best.global_position, point)
+	for u: Unit in click_targets:
+		if u == null or u.is_dead():
+			continue
+		var d: float = _ground_distance_between(u.global_position, point)
+		if d <= best_d:
+			best_d = d
+			best = u
+	return best
 
 
 ## Living target nearest to `point` within `radius` (ground distance), or null.

@@ -21,6 +21,11 @@ const WAVE_MET_TITLE: String = "Objetivo cumprido!"
 const WAVE_NOT_MET_TITLE: String = "Tempo esgotado"
 const WAVE_MET_TEXT: String = "Cumprido"
 const WAVE_NOT_MET_TEXT: String = "Não cumprido"
+## D-065: Farm objectives, one line each with a mark (these marks appear nowhere else here).
+const OBJECTIVES_CAPTION: String = "Objetivos"
+const MARK_DONE: String = "✓"
+const MARK_NOT_DONE: String = "✗"
+const OBJECTIVE_GAP: int = 4
 ## D-060: chosen Reflexo augments, as chips under the tiles.
 const AUGMENTS_CAPTION: String = "Aprimoramentos escolhidos"
 const CHIP_GAP: int = 12
@@ -149,6 +154,8 @@ func _build() -> void:
 	_tile(tiles, _clock_text(seconds), "Tempo")
 	if mode == MatchResult.MODE_REFLEXO:
 		_augment_chips(col, muted)
+	if mode == MatchResult.MODE_FARM:
+		_objective_list(col, muted)
 
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -217,6 +224,25 @@ func _augment_chips(parent: Container, muted: Color) -> void:
 		chip.add_theme_stylebox_override(&"panel", style)
 		chip.add_child(UiStyle.label(text, UiStyle.SIZE_SMALL, Palette.AGUA_ACENTO))
 		flow.add_child(chip)
+	parent.add_child(box)
+
+
+## D-065: "✓ name" / "✗ name" for each Farm objective (nothing without objectives).
+func _objective_list(parent: Container, muted: Color) -> void:
+	var objs: Variant = _result.get("objectives", [])
+	if not objs is Array or (objs as Array).is_empty():
+		return
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_theme_constant_override(&"separation", OBJECTIVE_GAP)
+	box.add_child(UiStyle.label(OBJECTIVES_CAPTION, UiStyle.SIZE_SMALL, muted))
+	for v: Variant in objs as Array:
+		if not v is Dictionary:
+			continue
+		var d: Dictionary = v as Dictionary
+		var ok: bool = bool(d.get("done", false))
+		var line: Label = UiStyle.label("%s  %s" % [MARK_DONE if ok else MARK_NOT_DONE, str(d.get("name", ""))],
+			UiStyle.SIZE_BODY, Palette.VIDA if ok else Palette.DANO)
+		box.add_child(line)
 	parent.add_child(box)
 
 
