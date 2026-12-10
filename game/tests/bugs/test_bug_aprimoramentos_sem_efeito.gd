@@ -546,15 +546,25 @@ func test_guarda_sonar_preditivo_aviso_mais_longo_nas_habilidades_reais() -> voi
 	if ev.is_empty():
 		return
 	var d: Dictionary = ev[0].get("data", {}) as Dictionary
-	var base: float = params.circle_warn
-	match str(d.get("type")):
-		"skillshot":
-			base = params.skillshot_warn
-		"dash":
-			base = params.dash_warn
+	var type: String = str(d.get("type"))
+	assert_true(ReflexoSkill.TYPES.has(type), "tipo conhecido: %s" % type)
+	var base: float = _base_warn_of(params, type)
+	assert_gt(base, 0.0, "aviso base do elo para %s" % type)
 	var bonus: float = _expected(0.0, "warn_bonus_seconds", ["sonar_preditivo"])
 	assert_gt(bonus, 0.0, "sonar_preditivo alonga o aviso")
 	assert_almost_eq(float(d.get("warn_s", 0.0)), base + bonus, EPS, "aviso real +%.2f s" % bonus)
+
+
+## Aviso base do elo para qualquer tipo de ReflexoSkill.TYPES: campo "<tipo>_warn"
+## (skillshot_warn, circle_warn, dash_warn, bolha_warn, leque_warn, orbe_warn...),
+## para que um perigo novo nao quebre a guarda.
+func _base_warn_of(params: ReflexoParams, type: String) -> float:
+	var field: StringName = StringName("%s_warn" % type)
+	for prop: Dictionary in params.get_property_list():
+		if StringName(prop.get("name", "")) == field:
+			return float(params.get(field))
+	fail_test("ReflexoParams sem o campo %s para o tipo %s" % [field, type])
+	return -1.0
 
 
 # =============================================================================
