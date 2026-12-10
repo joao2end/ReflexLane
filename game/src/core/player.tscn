@@ -7,6 +7,4 @@
 script = ExtResource("1_player")
 kit = ExtResource("2_kit")
 
-[node name="Body" type="MeshInstance3D" parent="."]
-
 [node name="RangeMarker" type="MeshInstance3D" parent="."]

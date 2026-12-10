@@ -1,0 +1,38 @@
+{
+  "file": "imp.glb",
+  "kind": "inimigo",
+  "tris": 7604,
+  "bones": 55,
+  "materials": [
+    "Imp"
+  ],
+  "animations": [
+    "attack",
+    "death",
+    "hit",
+    "idle",
+    "walk"
+  ],
+  "events": {
+    "idle": {},
+    "walk": {},
+    "attack": {
+      "hit": 21
+    },
+    "hit": {},
+    "death": {}
+  },
+  "fps": 30,
+  "height": 1.678,
+  "budget": {
+    "tris": 8000,
+    "bones": 65,
+    "materials": 3
+  },
+  "palette_ok": true,
+  "palette_rule": "D-042: vendor textures kept (each material tagged rl_vendor with an image base color); team color comes from the blue/red ground ring drawn by the game with Palette.TIME_*",
+  "scale_ok": true,
+  "errors": [],
+  "blender": "5.2.3 LTS",
+  "source": "quaternius:bestiary (Imp, cor 1) + quaternius:universal_animation_library (UAL1_Standard)"
+}

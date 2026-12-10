@@ -26,6 +26,7 @@
     "materials": 3
   },
   "palette_ok": true,
+  "palette_rule": "every material comes from rl.mat() with a base color inside art/palette.json",
   "scale_ok": true,
   "errors": [],
   "blender": "5.2.3 LTS"

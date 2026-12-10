@@ -26,6 +26,9 @@ REQUIRED_ANIMS = {
     "calibracao": ["idle", "attack"],
     "efeito": [],
 }
+PALETTE_RULE_OWN = "every material comes from rl.mat() with a base color inside art/palette.json"
+PALETTE_RULE_VENDOR = ("D-042: vendor textures kept (each material tagged rl_vendor with an image base color); "
+                       "team color comes from the blue/red ground ring drawn by the game with Palette.TIME_*")
 DEFAULT_HEIGHT = {
     "personagem": [1.6, 2.4], "inimigo": [1.4, 2.6], "minion": [0.6, 1.1],
     "calibracao": [0.8, 2.0], "efeito": [0.05, 3.0],
@@ -76,6 +79,22 @@ def bounds():
     return lo, hi
 
 
+def _vendor_textured(m):
+    if m.node_tree is None:
+        return False
+    bsdf = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None or not bsdf.inputs["Base Color"].is_linked:
+        return False
+    stack = [l.from_node for l in bsdf.inputs["Base Color"].links]
+    while stack:
+        n = stack.pop()
+        if n.type == "TEX_IMAGE" and n.image is not None:
+            return True
+        for i in n.inputs:
+            stack.extend(l.from_node for l in i.links)
+    return False
+
+
 def check_palette(errors):
     tol = rl.PALETTE.get("tolerance", 0.06)
     used = set()
@@ -85,6 +104,13 @@ def check_palette(errors):
                 errors.append(f"{o.name}: slot de material vazio")
                 continue
             used.add(m.name)
+            if m.get("rl_vendor"):
+                # D-042: vendor models keep their own textures; the palette (D-019) applies
+                # to the team indicator (ground ring drawn by the game) and effects.
+                # A vendor material passes when its base color comes from a vendor texture.
+                if not _vendor_textured(m):
+                    errors.append(f"material '{m.name}': vendor sem textura base (paleta)")
+                continue
             key = m.get("rl_palette")
             if not key:
                 errors.append(f"material '{m.name}' nao veio de rl.mat() (sem rl_palette)")
@@ -162,7 +188,16 @@ def main():
     materials = check_palette(errors)
     if len(materials) > budget.get("materials", 3):
         errors.append(f"materiais {len(materials)} > orcamento {budget.get('materials', 3)}")
+    # Measure the rest pose: with every NLA track active the evaluated pose is a blend of
+    # all animations (e.g. death + idle), which shrinks the bounds.
+    arms_pose = [(a, a.data.pose_position) for a in arms]
+    for a, _ in arms_pose:
+        a.data.pose_position = "REST"
+    bpy.context.view_layer.update()
     lo, hi = bounds()
+    for a, pp in arms_pose:
+        a.data.pose_position = pp
+    bpy.context.view_layer.update()
     height = hi.z - lo.z
     hmin, hmax = meta.get("height", DEFAULT_HEIGHT[kind])
     scale_ok = hmin <= height <= hmax and abs(lo.z) < 0.05
@@ -197,10 +232,13 @@ def main():
         "height": round(height, 3),
         "budget": budget,
         "palette_ok": not any("paleta" in e or "rl.mat" in e for e in errors),
+        "palette_rule": PALETTE_RULE_VENDOR if meta.get("source") else PALETTE_RULE_OWN,
         "scale_ok": scale_ok,
         "errors": errors,
         "blender": bpy.app.version_string,
     }
+    if meta.get("source"):
+        manifest["source"] = meta["source"]
     with open(os.path.join(args.out, f"{meta['name']}.manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
 

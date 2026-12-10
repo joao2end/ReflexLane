@@ -41,6 +41,8 @@ var _ally_cd: PackedFloat32Array = PackedFloat32Array()
 var _over: bool = false
 var _hud: Label
 var _hud_second: int = -1
+## Dead minions playing their death animation (out of Minions and of the target list).
+var _dying_root: Node3D
 
 @onready var _player: Player = $Player
 @onready var _minions_root: Node3D = $Minions
@@ -61,6 +63,9 @@ func _ready() -> void:
 	var cam: Camera3D = Arena.build(self, LANE_CENTER, GROUND_SIZE, CAMERA_ORTHO_SIZE)
 	CameraCenter.attach(self, cam, _player, LANE_CENTER)
 	_hud = Arena.build_hud(self)
+	_dying_root = Node3D.new()
+	_dying_root.name = "Dying"
+	add_child(_dying_root)
 	_player.position = PLAYER_START
 	_player.configure(_params)
 	_player.targets = _minions
@@ -187,7 +192,8 @@ func _on_minion_died(by_player: bool, m: Unit) -> void:
 		Log.event("farm", "last_hit", {"minion": str(m.name), "cs": _cs.cs})
 	else:
 		Log.event("farm", "minion_lost", {"minion": str(m.name)})
-	m.queue_free()
+	# The body stays until its death animation ends (Unit frees itself).
+	m.reparent(_dying_root)
 	_assign_slots()
 	_update_hud()
 

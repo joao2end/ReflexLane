@@ -31,6 +31,8 @@ var _run: KitingRun
 var _enemies: Array[Unit] = []
 var _break_left: float = -1.0
 var _hud: Label
+## Dead enemies playing their death animation (out of Enemies and of the target list).
+var _dying_root: Node3D
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
@@ -56,6 +58,9 @@ func _ready() -> void:
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
 	CameraCenter.attach(self, cam, _player, Vector3.ZERO)
 	_hud = Arena.build_hud(self)
+	_dying_root = Node3D.new()
+	_dying_root.name = "Dying"
+	add_child(_dying_root)
 	_run = KitingRun.new(_elo, _start_phase)
 	_run.ended.connect(_on_run_ended)
 	_run.phase_restarted.connect(_on_phase_restarted)
@@ -131,7 +136,9 @@ func _clear_enemies() -> void:
 
 func _on_enemy_died(by_player: bool, e: Unit) -> void:
 	_enemies.erase(e)
-	e.queue_free()
+	# The body stays until its death animation ends (Unit frees itself), but it leaves
+	# the Enemies container now so counts only see living enemies.
+	e.reparent(_dying_root)
 	Log.event("kiting", "enemy_killed", {"by_player": by_player, "left": _enemies.size()})
 	if _enemies.is_empty() and _run.is_running():
 		_run.on_phase_cleared()

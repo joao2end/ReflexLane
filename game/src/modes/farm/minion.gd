@@ -4,10 +4,9 @@ extends Unit
 ## (stop_x) when `marching` is on. Set max_hp before add_child.
 
 const BODY_RADIUS: float = 0.35
-const BODY_HEIGHT: float = 0.9
-
-static var _mesh: CapsuleMesh
-static var _material: StandardMaterial3D
+## Height of the Puglin model (puglin.manifest.json), used to place the health bar.
+const BODY_HEIGHT: float = 0.95
+const MODEL: PackedScene = preload("res://assets/models/puglin.glb")
 
 var move_speed: float = 0.0
 var stop_x: float = 0.0
@@ -23,15 +22,7 @@ func _body_height() -> float:
 
 
 func _build_visuals() -> void:
-	if _mesh == null:
-		_mesh = Arena.capsule(BODY_RADIUS, BODY_HEIGHT)
-		_material = Arena.material(Palette.TIME_INIMIGO)
-	var body: MeshInstance3D = MeshInstance3D.new()
-	body.name = "Body"
-	body.mesh = _mesh
-	body.material_override = _material
-	body.position = Vector3(0.0, BODY_HEIGHT * 0.5, 0.0)
-	add_child(body)
+	_attach_model(MODEL, Palette.TIME_INIMIGO)
 
 
 func _unit_physics(delta: float) -> void:

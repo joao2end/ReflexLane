@@ -1,6 +1,6 @@
 class_name Player
 extends Node3D
-## Player champion (placeholder). Right click (action move_command, D-004) on
+## Player champion: the Quaternius heroine (D-041) with a blue team ring (D-042). Right click (action move_command, D-004) on
 ## the ground moves; on a target attacks it; S (action stop, D-033) stops.
 ## Stats come from EloParams; the ability kit (D-031, D-032) from KitParams
 ## (res://data/kit_jogavel.tres). Original names (D-013):
@@ -17,7 +17,9 @@ signal hit_taken(amount: float, kind: String)
 signal attack_landed(target: Unit)
 
 const BODY_RADIUS: float = 0.4
-const BODY_HEIGHT: float = 1.4
+## Heroine model (D-041, art/blender/assets/heroina.py).
+const MODEL: PackedScene = preload("res://assets/models/heroina.glb")
+const ANIM_CAST_Q: StringName = &"cast_q"
 ## How close (m, on the ground) a right click must be to a unit to target it.
 const PICK_RADIUS: float = 1.2
 ## Attack-move (D-039): how close (m, on the ground) to an enemy the left click
@@ -90,10 +92,8 @@ var _stealth_left: float = 0.0
 var _haste_left: float = 0.0
 var _e_pending: Unit = null
 var _wall_query: PhysicsRayQueryParameters3D
-var _mat_normal: StandardMaterial3D
-var _mat_stealth: StandardMaterial3D
+var _model: UnitModel
 
-@onready var _body: MeshInstance3D = $Body
 @onready var _marker: MeshInstance3D = $RangeMarker
 
 
@@ -104,14 +104,8 @@ func _ready() -> void:
 	_cooldowns.fill(0.0)
 	_wall_query = PhysicsRayQueryParameters3D.new()
 	_wall_query.collision_mask = WALL_LAYER
-	_body.mesh = Arena.capsule(BODY_RADIUS, BODY_HEIGHT)
-	_mat_normal = Arena.material(Palette.AGUA_BASE)
-	var ghost: Color = Palette.AGUA_BASE
-	ghost.a = STEALTH_ALPHA
-	_mat_stealth = Arena.material(ghost)
-	_mat_stealth.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_body.material_override = _mat_normal
-	_body.position = Vector3(0.0, BODY_HEIGHT * 0.5, 0.0)
+	_model = UnitModel.attach(self, MODEL, Palette.TIME_ALIADO, BODY_RADIUS)
+	_model.face(_facing)
 	_marker.material_override = Arena.material(Palette.ALCANCE, true)
 	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marker.position = Vector3(0.0, MARKER_HEIGHT, 0.0)
@@ -221,6 +215,7 @@ func cast_q(point: Vector3) -> void:
 	_empowered_left = kit.q_empower_seconds
 	if _r_left > 0.0:
 		_set_stealth(kit.r_stealth_seconds)
+	_model.play_special(ANIM_CAST_Q, kit.q_dash_seconds)
 	Log.event("combat", "ability", {"slot": "q", "dir": [_dash_dir.x, _dash_dir.z]})
 
 
@@ -329,6 +324,7 @@ func take_hit(amount: float, source: String, kind: String = HIT_KIND_AUTO) -> vo
 		return
 	_hits_taken += 1
 	hp = maxf(hp - amount, 0.0)
+	_model.play_hit()
 	Log.event("combat", "hit_taken", {"by": source, "dmg": amount, "hp": hp, "kind": kind})
 	hit_taken.emit(amount, kind)
 
@@ -465,8 +461,8 @@ func _slot_index(slot: String) -> int:
 
 func _set_stealth(seconds: float) -> void:
 	_stealth_left = seconds
-	if _body != null:
-		_body.material_override = _mat_stealth if seconds > 0.0 else _mat_normal
+	if _model != null:
+		_model.set_transparency(1.0 - STEALTH_ALPHA if seconds > 0.0 else 0.0)
 
 
 func _tick_kit(delta: float) -> void:
@@ -531,6 +527,12 @@ func _pick_target_within(point: Vector3, radius: float) -> Unit:
 
 
 func _physics_process(delta: float) -> void:
+	_player_physics(delta)
+	_model.face(_facing)
+	_model.tick(delta)
+
+
+func _player_physics(delta: float) -> void:
 	if not _active:
 		return
 	if _invulnerable_left > 0.0:
@@ -607,6 +609,8 @@ func _attack() -> void:
 	to.y = 0.0
 	if to.length() > ARRIVE_EPSILON:
 		_facing = to.normalized()
+	_model.face(_facing)
+	_model.play_attack(attack_cooldown)
 	Log.event("combat", "player_attack_landed", {"target": str(target.name), "dmg": dmg, "w_proc": proc})
 	attack_landed.emit(target)
 	target.take_damage(dmg, true)

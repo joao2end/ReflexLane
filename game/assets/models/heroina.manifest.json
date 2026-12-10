@@ -1,0 +1,43 @@
+{
+  "file": "heroina.glb",
+  "kind": "personagem",
+  "tris": 14259,
+  "bones": 65,
+  "materials": [
+    "MI_Eyes",
+    "MI_Hair_2",
+    "MI_Ranger",
+    "MI_Regular_Female"
+  ],
+  "animations": [
+    "attack",
+    "cast_q",
+    "death",
+    "hit",
+    "idle",
+    "walk"
+  ],
+  "events": {
+    "idle": {},
+    "walk": {},
+    "attack": {
+      "hit": 8
+    },
+    "hit": {},
+    "death": {},
+    "cast_q": {}
+  },
+  "fps": 30,
+  "height": 1.798,
+  "budget": {
+    "tris": 15000,
+    "bones": 65,
+    "materials": 4
+  },
+  "palette_ok": true,
+  "palette_rule": "D-042: vendor textures kept (each material tagged rl_vendor with an image base color); team color comes from the blue/red ground ring drawn by the game with Palette.TIME_*",
+  "scale_ok": true,
+  "errors": [],
+  "blender": "5.2.3 LTS",
+  "source": "quaternius:outfits_fantasy (Female_Ranger) + quaternius:base_characters (cabeca Superhero_Female, Hair_Long, Eyebrows_Female) + quaternius:universal_animation_library (UAL1_Standard)"
+}

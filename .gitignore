@@ -10,3 +10,7 @@ out/
 # Blender
 *.blend1
 __pycache__/
+
+# Agent worktrees
+.claude/worktrees/
+game/harness/tools/lint_parse.gd.uid

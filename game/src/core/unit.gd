@@ -27,6 +27,10 @@ var hp: float = 0.0:
 	set = _set_hp
 
 var _dead: bool = false
+## Seconds left of the death animation; the node frees itself when it ends.
+var _death_left: float = -1.0
+## Animated model (set by subclasses in _build_visuals via _attach_model), or null.
+var _model: UnitModel
 var _bar: MeshInstance3D
 var _stun_mark: MeshInstance3D
 var _stun_left: float = 0.0
@@ -51,8 +55,11 @@ func take_damage(amount: float, by_player: bool) -> bool:
 	damaged.emit(amount, by_player)
 	if hp <= 0.0:
 		_dead = true
+		_death_left = _model.play_death() if _model != null else 0.0
 		died.emit(by_player)
 		return true
+	if _model != null:
+		_model.play_hit()
 	return false
 
 
@@ -92,10 +99,19 @@ func stun(seconds: float) -> void:
 		_stun_mark.visible = true
 
 
+## A dead unit is already out of the target lists (the mode removes it on `died`);
+## its body stays until the death animation ends, then frees itself.
 func _physics_process(delta: float) -> void:
-	if _tick_crowd_control(delta):
+	if _dead:
+		_death_left -= delta
+		if _death_left <= 0.0:
+			queue_free()
 		return
-	_unit_physics(delta)
+	if not _tick_crowd_control(delta):
+		_unit_physics(delta)
+	# _unit_physics may have taken this unit out of the tree (e.g. its hit restarted the phase).
+	if _model != null and is_inside_tree():
+		_model.tick(delta)
 
 
 ## Per-frame behavior of the subclass (skipped while knocked back or stunned).
@@ -133,9 +149,14 @@ func _body_height() -> float:
 	return 1.0
 
 
-## Override to add the body mesh.
+## Override to add the body (usually _attach_model with a .glb from res://assets/models).
 func _build_visuals() -> void:
 	pass
+
+
+## Instances the animated model and the team ring (D-042).
+func _attach_model(scene: PackedScene, team: Color) -> void:
+	_model = UnitModel.attach(self, scene, team, body_radius())
 
 
 func _build_health_bar() -> void:

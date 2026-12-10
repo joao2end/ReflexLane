@@ -5,16 +5,18 @@ extends Unit
 ## the windup (so good kiting dodges it). Stats from EloParams.
 
 const BODY_RADIUS: float = 0.45
-const BODY_HEIGHT: float = 1.3
+## Height of the Imp model (imp.manifest.json), used to place the health bar.
+const BODY_HEIGHT: float = 1.7
 const ATTACK_RANGE: float = 1.6
 const ATTACK_WINDUP: float = 0.25
 ## The windup still lands if the player is within ATTACK_RANGE * this.
 const WINDUP_LEASH: float = 1.25
 ## Float tolerance when deciding "in range" after walking up to ATTACK_RANGE.
 const RANGE_EPSILON: float = 0.01
-
-static var _mesh: CapsuleMesh
-static var _material: StandardMaterial3D
+## Where the "hit" event sits in the attack clip (art/blender/assets/imp.py): the
+## clip is sped up so the swing lands when the windup ends.
+const ATTACK_HIT_FRACTION: float = 0.45
+const MODEL: PackedScene = preload("res://assets/models/imp.glb")
 
 var move_speed: float = 0.0
 var attack_damage: float = 0.0
@@ -45,15 +47,7 @@ func _body_height() -> float:
 
 
 func _build_visuals() -> void:
-	if _mesh == null:
-		_mesh = Arena.capsule(BODY_RADIUS, BODY_HEIGHT)
-		_material = Arena.material(Palette.TIME_INIMIGO)
-	var body: MeshInstance3D = MeshInstance3D.new()
-	body.name = "Body"
-	body.mesh = _mesh
-	body.material_override = _material
-	body.position = Vector3(0.0, BODY_HEIGHT * 0.5, 0.0)
-	add_child(body)
+	_attach_model(MODEL, Palette.TIME_INIMIGO)
 
 
 ## Interrupts a windup when crowd controlled (stunned units do not attack).
@@ -85,5 +79,8 @@ func _unit_physics(delta: float) -> void:
 	if dist > ATTACK_RANGE + RANGE_EPSILON:
 		var step: float = minf(move_speed * delta, dist - ATTACK_RANGE)
 		global_position += to * (step / dist)
-	elif _cooldown_left <= 0.0 and not _player.is_stealthed():
-		_windup_left = ATTACK_WINDUP
+	else:
+		_model.face(to)
+		if _cooldown_left <= 0.0 and not _player.is_stealthed():
+			_windup_left = ATTACK_WINDUP
+			_model.play_attack(ATTACK_WINDUP / ATTACK_HIT_FRACTION)
