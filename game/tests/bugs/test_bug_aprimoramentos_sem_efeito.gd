@@ -408,7 +408,9 @@ func test_guarda_corrente_veloz_anda_mais_rapido() -> void:
 	if m == null:
 		return
 	var p: Player = _player(m)
-	var v: float = _base_speed() * 1.08
+	## D-066: valores lidos dos dados (nada de numero fixo da carta).
+	var v: float = _expected(_base_speed(), "move_speed", ["corrente_veloz"])
+	assert_gt(v, _base_speed(), "corrente_veloz acelera")
 	var frames: int = _frames(2.0)
 	var d: float = await _walk(p, frames)
 	assert_almost_eq(d, v * frames / _tps(), v * 2.0 / _tps(),
@@ -423,7 +425,8 @@ func test_guarda_jato_hidraulico_q_real_mais_longo() -> void:
 	var start: Vector3 = p.global_position
 	await _key(KEY_Q)
 	await wait_physics_frames(_frames(0.6))
-	var want: float = _kit("q_dash_distance") + 0.75
+	var want: float = _expected(_kit("q_dash_distance"), "q_dash_distance", ["jato_hidraulico"])
+	assert_gt(want, _kit("q_dash_distance"), "jato_hidraulico alonga o Q")
 	assert_almost_eq(Vector2(p.global_position.x - start.x, p.global_position.z - start.z).length(), want, 0.05,
 		"Q de verdade anda %.2f m (base %.2f)" % [want, _kit("q_dash_distance")])
 
@@ -434,7 +437,8 @@ func test_guarda_turbina_de_mare_recarga_do_q() -> void:
 		return
 	var p: Player = _player(m)
 	await _key(KEY_Q)
-	var want: float = _kit("q_cooldown") * 0.8
+	var want: float = _expected(_kit("q_cooldown"), "q_cooldown", ["turbina_de_mare"])
+	assert_lt(want, _kit("q_cooldown"), "turbina_de_mare encurta a recarga do Q")
 	assert_almost_eq(p.cooldown_remaining("q"), want, 6.0 / _tps(), "Q real entra em %.2f s de recarga" % want)
 	await wait_physics_frames(_frames(want) + 2)
 	assert_almost_eq(p.cooldown_remaining("q"), 0.0, EPS, "Q pronto depois de %.2f s" % want)
@@ -447,7 +451,8 @@ func test_guarda_fenda_abissal_flash_real_mais_longo() -> void:
 	var p: Player = _player(m)
 	var start: Vector3 = p.global_position
 	await _key(KEY_D)
-	var want: float = _kit("flash_distance") + 1.0
+	var want: float = _expected(_kit("flash_distance"), "flash_distance", ["fenda_abissal"])
+	assert_gt(want, _kit("flash_distance"), "fenda_abissal alonga o Flash")
 	assert_almost_eq(Vector2(p.global_position.x - start.x, p.global_position.z - start.z).length(), want, 0.05,
 		"Flash (D) real alcanca %.2f m mirando longe" % want)
 
@@ -458,7 +463,8 @@ func test_guarda_salto_quantico_recarga_do_flash() -> void:
 		return
 	var p: Player = _player(m)
 	await _key(KEY_D)
-	var want: float = _kit("flash_cooldown") * 0.8
+	var want: float = _expected(_kit("flash_cooldown"), "flash_cooldown", ["salto_quantico"])
+	assert_lt(want, _kit("flash_cooldown"), "salto_quantico encurta a recarga do Flash")
 	assert_almost_eq(p.cooldown_remaining("d"), want, 6.0 / _tps(), "Flash real entra em %.1f s de recarga" % want)
 
 
@@ -469,8 +475,12 @@ func test_guarda_nascente_perene_cura_mais_e_recarrega_antes() -> void:
 	var p: Player = _player(m)
 	p.hp = 1.0
 	await _key(KEY_F)
-	assert_almost_eq(p.hp, minf(1.0 + _kit("heal_amount") + 40.0, p.max_hp), EPS, "F real cura +40")
-	assert_almost_eq(p.cooldown_remaining("f"), _kit("heal_cooldown") * 0.75, 6.0 / _tps(), "recarga do Curar -25%")
+	var heal: float = _expected(_kit("heal_amount"), "heal_amount", ["nascente_perene"])
+	var cd: float = _expected(_kit("heal_cooldown"), "heal_cooldown", ["nascente_perene"])
+	assert_gt(heal, _kit("heal_amount"), "nascente_perene cura mais")
+	assert_lt(cd, _kit("heal_cooldown"), "nascente_perene recarrega antes")
+	assert_almost_eq(p.hp, minf(1.0 + heal, p.max_hp), EPS, "F real cura %.0f" % heal)
+	assert_almost_eq(p.cooldown_remaining("f"), cd, 6.0 / _tps(), "recarga do Curar %.1f s" % cd)
 
 
 func test_guarda_mare_revigorante_curar_acelera_mais_e_por_mais_tempo() -> void:
@@ -479,9 +489,13 @@ func test_guarda_mare_revigorante_curar_acelera_mais_e_por_mais_tempo() -> void:
 		return
 	var p: Player = _player(m)
 	await _key(KEY_F)
-	var fast: float = _base_speed() + _kit("heal_speed_bonus") + 1.0
-	assert_almost_eq(p.current_move_speed(), fast, EPS, "F real: +%.1f de velocidade" % (_kit("heal_speed_bonus") + 1.0))
-	## Ainda acelerado depois da duracao base (bonus dura +0,5 s).
+	var bonus: float = _expected(_kit("heal_speed_bonus"), "heal_speed_bonus", ["mare_revigorante"])
+	var secs: float = _expected(_kit("heal_speed_seconds"), "heal_speed_seconds", ["mare_revigorante"])
+	assert_gt(bonus, _kit("heal_speed_bonus"), "mare_revigorante: bonus maior")
+	assert_gt(secs, _kit("heal_speed_seconds") + 0.35, "mare_revigorante: dura mais que +0,3 s (medido abaixo)")
+	var fast: float = _expected(_base_speed(), "move_speed", ["mare_revigorante"]) + bonus
+	assert_almost_eq(p.current_move_speed(), fast, EPS, "F real: +%.1f de velocidade" % bonus)
+	## Ainda acelerado depois da duracao base (bonus dura mais).
 	await wait_physics_frames(_frames(_kit("heal_speed_seconds") + 0.3))
 	assert_almost_eq(p.current_move_speed(), fast, EPS, "bonus continua alem de %.1f s" % _kit("heal_speed_seconds"))
 
@@ -491,14 +505,16 @@ func test_guarda_bolha_coralina_bloqueia_habilidade_real() -> void:
 	if m == null:
 		return
 	var p: Player = _player(m)
-	assert_eq(p.get_shield_charges(), 1, "uma carga de escudo")
+	var charges: int = int(round(_expected(0.0, "shield_hits", ["bolha_coralina"])))
+	assert_gte(charges, 1, "bolha_coralina da carga")
+	assert_eq(p.get_shield_charges(), charges, "cargas de escudo dos dados")
 	var hp0: float = p.hp
 	## Parada, a primeira habilidade automatica acerta e o escudo absorve.
 	await wait_until(func() -> bool: return int(_stats(m)["blocked"]) + int(_stats(m)["hit"]) >= 1, RESOLVE_TIMEOUT)
 	assert_eq(int(_stats(m)["blocked"]), 1, "habilidade inimiga real bloqueada")
 	assert_eq(int(_stats(m)["hit"]), 0, "bloqueio nao conta acerto")
 	assert_almost_eq(p.hp, hp0, EPS, "bloqueio nao tira vida")
-	assert_eq(p.get_shield_charges(), 0, "carga gasta")
+	assert_eq(p.get_shield_charges(), charges - 1, "uma carga gasta")
 
 
 func test_guarda_forma_fluida_corpo_menor_na_colisao_real() -> void:
@@ -506,10 +522,11 @@ func test_guarda_forma_fluida_corpo_menor_na_colisao_real() -> void:
 	if m == null:
 		return
 	var p: Player = _player(m)
-	var small: float = Player.BODY_RADIUS * 0.8
+	var small: float = _expected(Player.BODY_RADIUS, "body_radius", ["forma_fluida"])
+	assert_lt(small, Player.BODY_RADIUS, "forma_fluida encolhe o corpo")
 	assert_almost_eq(p.get_stat("body_radius"), small, EPS)
 	var r: float = (m.call(&"get_params") as ReflexoParams).circle_radius
-	## Na borda: acertaria o corpo normal (0,4), mas nao o comprimido (0,32).
+	## Na borda: acertaria o corpo normal, mas nao o comprimido.
 	var x: float = r + (small + Player.BODY_RADIUS) * 0.5
 	var pos: Vector3 = p.global_position
 	var id: int = int(m.call(&"fire_skill", "circle", pos + Vector3(x + 5, 0, 0), pos + Vector3(x, 0, 0)))
@@ -535,7 +552,9 @@ func test_guarda_sonar_preditivo_aviso_mais_longo_nas_habilidades_reais() -> voi
 			base = params.skillshot_warn
 		"dash":
 			base = params.dash_warn
-	assert_almost_eq(float(d.get("warn_s", 0.0)), base + 0.15, EPS, "aviso real +0,15 s")
+	var bonus: float = _expected(0.0, "warn_bonus_seconds", ["sonar_preditivo"])
+	assert_gt(bonus, 0.0, "sonar_preditivo alonga o aviso")
+	assert_almost_eq(float(d.get("warn_s", 0.0)), base + bonus, EPS, "aviso real +%.2f s" % bonus)
 
 
 # =============================================================================
