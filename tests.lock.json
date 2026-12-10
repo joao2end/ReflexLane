@@ -1,9 +1,10 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-037 reinicio volta o personagem",
-    "locked_at":  "2026-12-10T16:10:06",
+    "item":  "D-031/D-032 kit do jogavel",
+    "locked_at":  "2026-12-10T16:51:11",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "F81A7F043A6BEBBF0F5378A9687927CD8B8C7593B9C3F46394FB107BAEFF4191",
+                  "game/tests/CONTRATO_kit.md":  "0C664131B1E3B8930252355D35522595F4D92ECDB79E4A6710B50E9021D25B91",
                   "game/tests/CONTRATO_kiting_farm.md":  "137B7471340F30C87963FCDBAB70BF8F3EA07ABC7A819E68FE75FAB7F43A0FF3",
                   "game/tests/core/test_cs_counter.gd":  "178593B1722591F535E10BA6CE9496AAE453EDF919E6C35968C0DD8F722ED6F8",
                   "game/tests/core/test_difficulty.gd":  "5B3AD83249C21751F1A747F6339FBC4677F785823BFCE5D3AAC55D0A7D99EC51",
@@ -16,6 +17,7 @@
                   "game/tests/guardrails/test_controles_d033.gd":  "F64655945203FECF2EBCB51E67E99C6F4EF419C8591647F0CF9AB28BB2809664",
                   "game/tests/guardrails/test_decisoes.gd":  "EB261886A2879B5A4D79BB877A54D02C161CCB457B50587098C9FB72D04DFB89",
                   "game/tests/guardrails/test_palette.gd":  "66DF105EEFD5DE973F29CFD3F4096CDA447FAB2D122ECAC35AA150E5AE3363EA",
+                  "game/tests/kit/test_kit_jogavel.gd":  "29A819259E54CD724F319787D6948F1725CA78DAD3BE2A1013A4B20BD39594C9",
                   "game/tests/kiting/test_kiting_mode.gd":  "0C57D26B00D4A953F99A94F5EFFBE38E787D19DB60DFF57F2C63ADC585F7CFB8",
                   "game/tests/kiting/test_kiting_run.gd":  "4138C7219AD07243E3A51C9A420C35F45DDF976AEEEF4CFF6ECD58F4EC1F15DA",
                   "game/tests/scenarios/farm/mover_clique_direito.json":  "4664FCD69D98F45576E45DF9B653EF66333F1197910B976BE631FB5B16E13F84",
