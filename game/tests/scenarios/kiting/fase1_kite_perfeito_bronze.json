@@ -1,0 +1,20 @@
+{
+  "name": "Kiting fase 1 (Bronze): stutter-step contra 1 inimigo termina sem nenhum acerto",
+  "decisions": ["D-004", "D-006", "D-010"],
+  "status": "pending",
+  "_nota": "Exemplo escrito ANTES da implementacao (M2). O testador ativa (status active) quando o marco comecar; ate la fica pendente. Nomes de nos e metodos aqui viram o contrato que o implementador deve cumprir.",
+  "scene": "res://src/modes/kiting/kiting_mode.tscn",
+  "seed": 7,
+  "setup": {"elo": "bronze", "phase": 1, "player_pos": [0, 0, 0], "enemies": [[8, 0, 0]]},
+  "max_seconds": 12.0,
+  "steps": [
+    {"t": 0.0, "expect": {"node": "Enemies", "call": "get_child_count", "op": "==", "value": 1}},
+    {"t": 0.5, "do": "click", "button": "right", "world": [8, 0, 0]},
+    {"t": 1.2, "do": "click", "button": "right", "world": [-3, 0, 0]},
+    {"t": 1.8, "do": "click", "button": "right", "world": [8, 0, 0]},
+    {"t": 2.5, "do": "click", "button": "right", "world": [-6, 0, 0]},
+    {"t": 2.0, "expect": {"node": "Player", "call": "get_hits_taken", "op": "==", "value": 0}},
+    {"t": 6.0, "expect_log": {"cat": "combat", "ev": "player_attack_landed", "op": ">=", "count": 2}},
+    {"t": 11.0, "expect": {"node": "Player", "call": "get_hits_taken", "op": "==", "value": 0, "msg": "kite perfeito nao pode tomar acerto (D-006)"}}
+  ]
+}

@@ -1,0 +1,33 @@
+class_name Rules
+extends RefCounted
+## Fixed game rules that come straight from accepted decisions (docs/decisoes.md).
+## Guardrail: tests/guardrails/test_decisoes.gd pins these values. Changing one
+## requires a new decision entry first, then updating the test.
+
+## D-008: a match lasts at most 5 minutes.
+const MAX_MATCH_SECONDS: float = 300.0
+
+## D-006: kiting phases grow up to 5 enemies.
+const KITING_MAX_ENEMIES: int = 5
+const KITING_MIN_ENEMIES: int = 1
+
+## D-004: LoL default bindings. Action name -> physical key (or mouse button).
+const KEY_ACTIONS: Dictionary = {
+	"attack_move": KEY_A,
+	"ability_q": KEY_Q,
+	"ability_w": KEY_W,
+	"ability_e": KEY_E,
+	"ability_r": KEY_R,
+	"spell_d": KEY_D,
+	"spell_f": KEY_F,
+}
+const MOUSE_ACTIONS: Dictionary = {
+	"move_command": MOUSE_BUTTON_RIGHT,
+	"select": MOUSE_BUTTON_LEFT,
+}
+
+## D-009/D-010: elo ladder, lowest to highest.
+const ELOS: PackedStringArray = [
+	"ferro", "bronze", "prata", "ouro", "platina",
+	"esmeralda", "diamante", "mestre", "grao_mestre", "desafiante",
+]

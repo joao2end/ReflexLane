@@ -1,0 +1,12 @@
+# Godot
+game/.godot/
+*.translation
+export_presets.cfg.local
+
+# Local tools and outputs
+.tools/
+out/
+
+# Blender
+*.blend1
+__pycache__/

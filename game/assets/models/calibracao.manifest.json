@@ -1,0 +1,32 @@
+{
+  "file": "calibracao.glb",
+  "kind": "calibracao",
+  "tris": 340,
+  "bones": 3,
+  "materials": [
+    "crystal",
+    "goo",
+    "plant"
+  ],
+  "animations": [
+    "attack",
+    "idle"
+  ],
+  "events": {
+    "idle": {},
+    "attack": {
+      "hit": 8
+    }
+  },
+  "fps": 30,
+  "height": 1.427,
+  "budget": {
+    "tris": 1500,
+    "bones": 8,
+    "materials": 3
+  },
+  "palette_ok": true,
+  "scale_ok": true,
+  "errors": [],
+  "blender": "5.2.3 LTS"
+}

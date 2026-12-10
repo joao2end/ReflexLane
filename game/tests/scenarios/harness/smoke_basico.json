@@ -1,0 +1,15 @@
+{
+  "name": "Harness: cena smoke roda, agentes se movem e o log registra eventos",
+  "decisions": ["D-016"],
+  "status": "active",
+  "scene": "res://harness/scenes/smoke.tscn",
+  "seed": 1,
+  "max_seconds": 2.0,
+  "steps": [
+    {"t": 0.0, "do": "log", "ev": "inicio"},
+    {"t": 0.1, "expect": {"node": ".", "call": "get_child_count", "op": ">=", "value": 6}},
+    {"t": 1.0, "expect": {"node": ".", "prop": "_frame", "op": ">", "value": 30, "msg": "a cena deveria ter processado frames"}},
+    {"t": 1.0, "do": "tap", "action": "attack_move"},
+    {"t": 1.5, "expect_log": {"cat": "scenario", "ev": "inicio", "op": "==", "count": 1}}
+  ]
+}

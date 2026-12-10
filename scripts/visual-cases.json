@@ -1,0 +1,9 @@
+{
+  "_doc": "Visual regression cases for scripts/visual.ps1. Golden images live in golden/<name>.png and are approved only by the user (or with their explicit ok).",
+  "max_changed_pct": 0.5,
+  "pixel_threshold": 0.08,
+  "cases": [
+    { "name": "smoke", "scene": "res://harness/scenes/smoke.tscn", "frames": 60 },
+    { "name": "calibracao_idle", "scene": "res://harness/scenes/smoke.tscn", "asset": "calibracao", "anim": "idle", "frames": 40 }
+  ]
+}

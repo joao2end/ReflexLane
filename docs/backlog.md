@@ -1,0 +1,56 @@
+# Backlog por marcos
+
+Cada item tem critério de pronto verificável. Marque `[x]` só depois de passar no `scripts/check.ps1` e, se for visual, depois de ver o screenshot. Itens novos entram no marco certo; mudanças de escopo viram decisão em `decisoes.md`.
+
+## M0 · Harness (este marco)
+- [x] Estrutura do repositório, CLAUDE.md, docs, playbooks e skills
+- [x] Registro compartilhado de decisões (`docs/decisoes.md`)
+- [x] Pipeline Blender → glTF com asset de calibração
+- [x] Godot 4.7.2 e GUT 9.7.0 instalados (`scripts/setup.ps1`)
+- [x] `scripts/check.ps1` passa: guard, lint, testes, regressão visual e perf da cena smoke
+- [x] Asset de calibração visto dentro do Godot (`scripts/shot.ps1 -Asset calibracao`)
+- [x] Logs estruturados, cenários de teste, agentes testador/implementador/verificador com trava dos testes
+- [x] Execução sem janela na tela do usuário (D-022)
+- [ ] Usuário aprova a paleta (D-019) e responde as Questões abertas do `design.md`
+- [ ] (Opcional) Instalar um MCP do Godot para monitoramento ao vivo (D-021), com o ok do usuário
+
+## M1 · Fundação jogável
+- [ ] Respostas das Questões abertas 1–6 do `design.md` registradas
+- [ ] Arena isométrica: câmera fixa, chão, limites
+- [ ] Input Map com controles do LoL (D-004) e teste de bindings
+- [ ] Personagem: clique direito move (navegação), parar, rotação
+- [ ] Auto-ataque com alcance, wind-up, projétil; attack-move (A)
+- [ ] Marcador de alcance ligável por elo (D-011)
+- [ ] Instrumentação de latência (`PerfProbe.mark_input/mark_response`) no comando de movimento
+- Pronto quando: teste de integração move o personagem por comando simulado e perf passa com 25 agentes.
+
+## M2 · Modo Kiting
+- [ ] Inimigo perseguidor com ataque telegrafado
+- [ ] Detecção de acerto e regra de falha (D-006)
+- [ ] Fases 1–5 inimigos
+- [ ] Bot de replay: sequência de comandos que kita perfeitamente em Bronze (teste automatizado)
+- [ ] Tela de resultado com elo (D-009)
+
+## M3 · Modo Farm
+- [ ] Waves de minions na lane
+- [ ] Dano progressivo nos minions (D-007)
+- [ ] Last hit e contador de CS, CS/min
+- [ ] Timer de 5 minutos (D-008)
+
+## M4 · Dificuldade e pontuação
+- [ ] Recurso de dados por elo (D-010) e seleção de elo no menu
+- [ ] Fórmula de elo como função pura com testes de tabela
+
+## M5 · Arte
+- [ ] Personagem jogável (modelo + 5 animações mínimas)
+- [ ] 2 inimigos e 1 minion com animações
+- [ ] Efeitos de ataque discretos e legíveis
+- [ ] Revisão visual no Godot e perf ainda dentro do orçamento
+
+## M6 · Polimento v1
+- [ ] Menu, configurações (vsync, resolução), remapear teclas
+- [ ] Export Windows (`scripts/export.ps1`)
+
+## Depois da v1 (D-012)
+- Modo Combos: insec, skill + flash, passiva + skills
+- Modo Controle de Wave: freeze, lutar/proteger/negar farm/recall

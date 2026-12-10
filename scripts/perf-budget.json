@@ -1,0 +1,8 @@
+{
+  "_doc": "Failure limits for scripts/perf.ps1. Keep in sync with docs/performance.md.",
+  "fps_avg_min": 144,
+  "frame_ms_p99_max": 10.0,
+  "frame_ms_max_max": 33.0,
+  "draw_calls_max": 600,
+  "input_latency_frames_p95_max": 2
+}
