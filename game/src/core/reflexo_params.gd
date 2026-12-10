@@ -21,6 +21,14 @@ extends Resource
 @export var dash_warn: float = 0.8
 @export var dash_speed: float = 18.0
 @export var dash_width: float = 1.6
+@export_group("Bolha")
+## D-064 slow bubble: warning (still at `from`), drift speed (m/s), radius (m),
+## move speed multiplier while slowed and slow duration (s).
+@export var bolha_warn: float = 0.6
+@export var bolha_speed: float = 3.5
+@export var bolha_radius: float = 1.1
+@export var bolha_slow_factor: float = 0.55
+@export var bolha_slow_seconds: float = 1.8
 @export_group("Match")
 ## Hits that end the match.
 @export var max_hits: int = 8

@@ -1,5 +1,6 @@
 extends Node3D
-## Reflexo mode (D-051): enemy skills (skillshot line, area circle, dash) are
+## Reflexo mode (D-051): enemy skills (skillshot line, area circle, dash; D-064 slow
+## bubble "bolha") are
 ## launched at the player, who dodges by walking (right click), Q or Flash (D-032).
 ## Measures dodges, hits (D-025) and the reaction time from the warning to the
 ## first movement command. Numbers per elo in res://data/reflexo.tres (D-010).
@@ -9,7 +10,8 @@ extends Node3D
 ## spawn_interval, max_hits (overrides), skills [{type, from, to, at}];
 ## D-060 augments ("auto" | "manual" | "off"), seed (offer draw and arena,
 ## ReflexoArenas.pick), augment_interval (tests/CONTRATO_aprimoramentos.md, offers in
-## ReflexoAugments); D-061 arena (id; wins over the seed).
+## ReflexoAugments); D-061 arena (id; wins over the seed). The seed also fixes the
+## automatic launch sequence (D-064).
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
@@ -37,7 +39,10 @@ const HIT_KINDS: Dictionary = {
 	ReflexoSkill.TYPE_SKILLSHOT: KitingRun.HIT_PROJECTILE,
 	ReflexoSkill.TYPE_CIRCLE: KitingRun.HIT_ABILITY,
 	ReflexoSkill.TYPE_DASH: KitingRun.HIT_ABILITY,
+	ReflexoSkill.TYPE_BOLHA: KitingRun.HIT_ABILITY,
 }
+## D-064: sound when a bubble pops on the player (the warning reuses skill_warn).
+const SFX_BUBBLE_POP: String = "bubble_pop"
 const HUD_SECONDS_STEP: float = 1.0
 const SECONDS_PER_MINUTE: int = 60
 ## D-061/D-062: node holding the terrain of the match arena.
@@ -66,7 +71,7 @@ var _reaction_sum_ms: float = 0.0
 var _reaction_count: int = 0
 var _hit_damage: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-## Shuffled bag of types for automatic launch (all three appear).
+## Shuffled bag of types for automatic launch (every ReflexoSkill.TYPES once per bag).
 var _type_bag: Array[String] = []
 ## Skills in progress (children of Skills) and the free ones kept for reuse.
 var _active: Array[ReflexoSkill] = []
@@ -114,7 +119,10 @@ func scenario_setup(cfg: Dictionary) -> void:
 
 func _ready() -> void:
 	_load_params()
-	_rng.randomize()
+	if _augment_seed >= 0:
+		_rng.seed = _augment_seed
+	else:
+		_rng.randomize()
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
 	_build_arena()
 	CameraCenter.attach(self, cam, _player, Vector3.ZERO)
@@ -305,6 +313,9 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 		ReflexoSkill.TYPE_DASH:
 			skill_speed = _params.dash_speed
 			skill_size = _params.dash_width
+		ReflexoSkill.TYPE_BOLHA:
+			skill_speed = _params.bolha_speed
+			skill_size = _params.bolha_radius
 	var s: ReflexoSkill
 	if _pool.is_empty():
 		s = ReflexoSkill.new()
@@ -329,6 +340,8 @@ func _warn_of(type: String) -> float:
 			return _params.skillshot_warn
 		ReflexoSkill.TYPE_DASH:
 			return _params.dash_warn
+		ReflexoSkill.TYPE_BOLHA:
+			return _params.bolha_warn
 	return _params.circle_warn
 
 
@@ -386,7 +399,12 @@ func _fire_auto() -> void:
 		var off: float = _rng.randf() * _params.circle_radius * CIRCLE_OFFSET_FRACTION
 		fire_skill(type, from, me + Vector3(cos(b), 0.0, sin(b)) * off)
 		return
-	var width: float = _params.skillshot_width if type == ReflexoSkill.TYPE_SKILLSHOT else _params.dash_width
+	var width: float = _params.dash_width
+	match type:
+		ReflexoSkill.TYPE_SKILLSHOT:
+			width = _params.skillshot_width
+		ReflexoSkill.TYPE_BOLHA:
+			width = _params.bolha_radius * 2.0
 	var side: Vector3 = Vector3(-dir.z, 0.0, dir.x) * _rng.randf_range(-1.0, 1.0) * width * LINE_OFFSET_FRACTION
 	fire_skill(type, from + side, me + side - dir * LINE_OVERSHOOT)
 
@@ -400,7 +418,7 @@ func _tick_skills(delta: float) -> void:
 		var s: ReflexoSkill = _active[i]
 		s.advance(delta, _swept)
 		if s.is_line():
-			if _swept.size() == 2 and _ground_dist_to_segment(me, _swept[0], _swept[1]) <= s.size * 0.5 + body:
+			if _swept.size() == 2 and _ground_dist_to_segment(me, _swept[0], _swept[1]) <= s.contact_radius() + body:
 				_resolve_hit(i)
 			elif s.finished_travel():
 				_resolve_dodge(i)
@@ -424,6 +442,9 @@ func _resolve_hit(index: int) -> void:
 	Log.event("reflexo", "hit", {"id": s.id, "type": s.type, "kind": kind})
 	_recycle(index)
 	_player.take_hit(_hit_damage, "reflexo_" + s.type, kind)
+	if s.type == ReflexoSkill.TYPE_BOLHA:
+		_player.apply_slow(_params.bolha_slow_factor, _params.bolha_slow_seconds)
+		Sfx.play(SFX_BUBBLE_POP, _player.global_position)
 	_update_hud()
 	if _hit >= _params.max_hits:
 		_end(STATE_MAX_HITS)

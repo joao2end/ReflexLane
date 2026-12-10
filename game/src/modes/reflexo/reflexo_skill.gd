@@ -2,14 +2,16 @@ class_name ReflexoSkill
 extends Node3D
 ## One enemy skill of the Reflexo mode (D-051): a telegraphed warning in enemy red
 ## (line for skillshot/dash, circle for area) whose fill grows until the impact,
-## then the projectile / charge travels (circle: detonates). Pure state + visuals:
+## then the projectile / charge travels (circle: detonates). D-064 "bolha": a
+## translucent slow bubble waits at `from` during its warning, then drifts to `to`. Pure state + visuals:
 ## the mode advances it, checks hits against the player and pools the nodes
 ## (no allocation per skill after the first ones, D-002).
 
 const TYPE_SKILLSHOT: String = "skillshot"
 const TYPE_CIRCLE: String = "circle"
 const TYPE_DASH: String = "dash"
-const TYPES: PackedStringArray = [TYPE_SKILLSHOT, TYPE_CIRCLE, TYPE_DASH]
+const TYPE_BOLHA: String = "bolha"
+const TYPES: PackedStringArray = [TYPE_SKILLSHOT, TYPE_CIRCLE, TYPE_DASH, TYPE_BOLHA]
 
 ## Heights above the ground of the telegraph layers (avoid z-fighting).
 const AREA_HEIGHT: float = 0.02
@@ -31,6 +33,15 @@ const GLOW_ENERGY: float = 2.0
 const CHARGE_HEIGHT: float = 0.9
 const CHARGE_LENGTH: float = 1.4
 const CHARGE_WIDTH_FACTOR: float = 0.7
+## Bolha: light translucent sphere (reads over every arena floor), center this many radii up.
+const BUBBLE_HEIGHT_FACTOR: float = 1.0
+const BUBBLE_ALPHA: float = 0.55
+const BUBBLE_GLOW_ENERGY: float = 0.5
+## The bubble path telegraph is tinted like the bubble (not enemy red) and fainter.
+const BUBBLE_PATH_AREA_ALPHA: float = 0.07
+const BUBBLE_PATH_FILL_ALPHA: float = 0.14
+const BUBBLE_SEGMENTS: int = 24
+const BUBBLE_RINGS: int = 12
 ## Seconds the end of the warning counts as reached (float accumulation).
 const TIME_EPSILON: float = 0.0001
 
@@ -42,6 +53,11 @@ static var _area_material: StandardMaterial3D
 static var _fill_material: StandardMaterial3D
 static var _edge_material: StandardMaterial3D
 static var _body_material: StandardMaterial3D
+static var _bubble_mesh: SphereMesh
+static var _bubble_material: StandardMaterial3D
+static var _bubble_area_material: StandardMaterial3D
+static var _bubble_fill_material: StandardMaterial3D
+static var _bubble_edge_material: StandardMaterial3D
 
 var id: int = -1
 var type: String = TYPE_SKILLSHOT
@@ -70,6 +86,7 @@ var _fill_disc: MeshInstance3D
 var _ring: MeshInstance3D
 var _projectile: MeshInstance3D
 var _charge: MeshInstance3D
+var _bubble: MeshInstance3D
 
 
 func _init() -> void:
@@ -85,13 +102,15 @@ func _init() -> void:
 	_ring = _part("Ring", _ring_mesh, _edge_material)
 	_projectile = _part("Projectile", _sphere_mesh, _body_material)
 	_charge = _part("Charge", _box_mesh, _body_material)
+	_bubble = _part("Bubble", _bubble_mesh, _bubble_material)
 
 
 ## Shared area/fill/edge/body materials (same objects every skill uses; mode prewarm lists).
 static func shared_materials() -> Array[Material]:
 	if _box_mesh == null:
 		_build_shared()
-	return [_area_material, _fill_material, _edge_material, _body_material]
+	return [_area_material, _fill_material, _edge_material, _body_material, _bubble_material,
+		_bubble_area_material, _bubble_fill_material, _bubble_edge_material]
 
 
 static func _build_shared() -> void:
@@ -112,17 +131,32 @@ static func _build_shared() -> void:
 	_sphere_mesh.height = 2.0
 	_sphere_mesh.radial_segments = 12
 	_sphere_mesh.rings = 6
-	_area_material = _translucent(AREA_ALPHA)
-	_fill_material = _translucent(FILL_ALPHA)
-	_edge_material = _translucent(EDGE_ALPHA)
+	_area_material = _translucent(Palette.TIME_INIMIGO, AREA_ALPHA)
+	_fill_material = _translucent(Palette.TIME_INIMIGO, FILL_ALPHA)
+	_edge_material = _translucent(Palette.TIME_INIMIGO, EDGE_ALPHA)
+	_bubble_area_material = _translucent(Palette.AGUA_BASE, BUBBLE_PATH_AREA_ALPHA)
+	_bubble_fill_material = _translucent(Palette.AGUA_BASE, BUBBLE_PATH_FILL_ALPHA)
+	_bubble_edge_material = _translucent(Palette.AGUA_BASE, EDGE_ALPHA)
 	_body_material = Arena.material(Palette.TIME_INIMIGO, true)
 	_body_material.emission_enabled = true
 	_body_material.emission = Palette.TIME_INIMIGO
 	_body_material.emission_energy_multiplier = GLOW_ENERGY
+	_bubble_mesh = SphereMesh.new()
+	_bubble_mesh.radius = 1.0
+	_bubble_mesh.height = 2.0
+	_bubble_mesh.radial_segments = BUBBLE_SEGMENTS
+	_bubble_mesh.rings = BUBBLE_RINGS
+	var bc: Color = Palette.AGUA_ACENTO
+	bc.a = BUBBLE_ALPHA
+	_bubble_material = Arena.material(bc, true)
+	_bubble_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_bubble_material.emission_enabled = true
+	_bubble_material.emission = Palette.AGUA_BASE
+	_bubble_material.emission_energy_multiplier = BUBBLE_GLOW_ENERGY
 
 
-static func _translucent(alpha: float) -> StandardMaterial3D:
-	var c: Color = Palette.TIME_INIMIGO
+static func _translucent(color: Color, alpha: float) -> StandardMaterial3D:
+	var c: Color = color
 	c.a = alpha
 	var m: StandardMaterial3D = Arena.material(c, true)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -164,14 +198,21 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 	_ring.visible = not line
 	_projectile.visible = false
 	_charge.visible = false
+	var bubble: bool = type == TYPE_BOLHA
+	_bubble.visible = bubble
+	_area_line.material_override = _bubble_area_material if bubble else _area_material
+	_fill_line.material_override = _bubble_fill_material if bubble else _fill_material
+	_edge_left.material_override = _bubble_edge_material if bubble else _edge_material
+	_edge_right.material_override = _bubble_edge_material if bubble else _edge_material
 	if line:
 		var d: Vector3 = target - origin
 		_length = d.length()
 		_dir = d / _length if _length > 0.0 else Vector3.FORWARD
 		position = origin
 		rotation = Vector3(0.0, atan2(_dir.x, _dir.z), 0.0)
-		_place_strip(_area_line, 0.0, _length, size, AREA_HEIGHT)
-		var half: float = (size - EDGE_WIDTH) * 0.5
+		var width: float = line_width()
+		_place_strip(_area_line, 0.0, _length, width, AREA_HEIGHT)
+		var half: float = (width - EDGE_WIDTH) * 0.5
 		_place_strip(_edge_left, 0.0, _length, EDGE_WIDTH, EDGE_HEIGHT, -half)
 		_place_strip(_edge_right, 0.0, _length, EDGE_WIDTH, EDGE_HEIGHT, half)
 	else:
@@ -182,11 +223,24 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 		_area_disc.scale = Vector3(size, 1.0, size)
 		_ring.position = Vector3(0.0, EDGE_HEIGHT, 0.0)
 		_ring.scale = Vector3(size, LAYER_THICKNESS, size)
+	if type == TYPE_BOLHA:
+		_place_bubble()
 	_update_fill()
 
 
+## Travelers (skillshot, dash, bolha) move along from -> to; the circle detonates in place.
 func is_line() -> bool:
 	return type != TYPE_CIRCLE
+
+
+## Distance from the hazard center (line axis / circle or bubble center) that touches.
+func contact_radius() -> float:
+	return size if type == TYPE_CIRCLE or type == TYPE_BOLHA else size * 0.5
+
+
+## Width of the telegraphed path on the ground.
+func line_width() -> float:
+	return contact_radius() * 2.0
 
 
 func is_warning() -> bool:
@@ -205,6 +259,9 @@ func advance(delta: float, swept: PackedVector3Array) -> void:
 	_traveled = minf((elapsed - warn_seconds) * speed, _length)
 	swept.append(origin + _dir * before)
 	swept.append(origin + _dir * _traveled)
+	if type == TYPE_BOLHA:
+		_place_bubble()
+		return
 	var body: MeshInstance3D = _projectile if type == TYPE_SKILLSHOT else _charge
 	body.visible = true
 	if type == TYPE_SKILLSHOT:
@@ -216,6 +273,12 @@ func advance(delta: float, swept: PackedVector3Array) -> void:
 		body.position = Vector3(0.0, CHARGE_HEIGHT * 0.5, maxf(_traveled - CHARGE_LENGTH * 0.5, 0.0))
 
 
+## The bubble sits on the path at the traveled distance (0 during the warning).
+func _place_bubble() -> void:
+	_bubble.scale = Vector3(size, size, size)
+	_bubble.position = Vector3(0.0, size * BUBBLE_HEIGHT_FACTOR, _traveled)
+
+
 ## True once the line front reached the end (line skills only).
 func finished_travel() -> bool:
 	return is_line() and not is_warning() and _traveled >= _length
@@ -225,7 +288,7 @@ func finished_travel() -> bool:
 func _update_fill() -> void:
 	var t: float = clampf(elapsed / warn_seconds, 0.0, 1.0) if warn_seconds > 0.0 else 1.0
 	if is_line():
-		_place_strip(_fill_line, 0.0, maxf(_length * t, MIN_SCALE), size, FILL_HEIGHT)
+		_place_strip(_fill_line, 0.0, maxf(_length * t, MIN_SCALE), line_width(), FILL_HEIGHT)
 	else:
 		var r: float = maxf(size * t, MIN_SCALE)
 		_fill_disc.position = Vector3(0.0, FILL_HEIGHT, 0.0)

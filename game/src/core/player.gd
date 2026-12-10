@@ -142,6 +142,9 @@ var _prewarm_frames: int = 0
 var _stat_add: PackedFloat64Array = PackedFloat64Array()
 var _stat_mul: PackedFloat64Array = PackedFloat64Array()
 var _shield_charges: int = 0
+## D-064: temporary slow (Reflexo bubble). Renews, never stacks: one factor, one timer.
+var _slow_factor: float = 1.0
+var _slow_left: float = 0.0
 ## D-060: the mode paused the match (augment choice): no movement, cooldowns or input.
 var _frozen: bool = false
 
@@ -256,6 +259,8 @@ func reset_kit() -> void:
 	_w_stacks = 0
 	_r_left = 0.0
 	_haste_left = 0.0
+	_slow_left = 0.0
+	_slow_factor = 1.0
 	_set_stealth(0.0)
 	if _fx != null:
 		_fx.clear()
@@ -305,7 +310,19 @@ func has_empowered_attack() -> bool:
 
 
 func current_move_speed() -> float:
-	return _stat(STAT_MOVE_SPEED) + (_stat(STAT_HEAL_SPEED_BONUS) if _haste_left > 0.0 else 0.0)
+	var speed: float = _stat(STAT_MOVE_SPEED) + (_stat(STAT_HEAL_SPEED_BONUS) if _haste_left > 0.0 else 0.0)
+	return speed * _slow_factor if _slow_left > 0.0 else speed
+
+
+## D-064: slows the player to `factor` x speed for `seconds`. A new slow during an
+## active one renews it (latest factor and duration), it never multiplies.
+func apply_slow(factor: float, seconds: float) -> void:
+	_slow_factor = clampf(factor, 0.0, 1.0)
+	_slow_left = maxf(seconds, 0.0)
+
+
+func is_slowed() -> bool:
+	return _slow_left > 0.0
 
 
 func is_dashing() -> bool:
@@ -703,6 +720,7 @@ func _tick_kit(delta: float) -> void:
 		if _r_left <= 0.0:
 			_fx.show_r(false)
 	_haste_left = maxf(_haste_left - delta, 0.0)
+	_slow_left = maxf(_slow_left - delta, 0.0)
 	_empowered_left = maxf(_empowered_left - delta, 0.0)
 	if _stealth_left > 0.0:
 		_stealth_left = maxf(_stealth_left - delta, 0.0)
