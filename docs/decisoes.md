@@ -337,3 +337,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário ("um agente gerencia todo o fluxo; os outros implementam as tarefas pendentes").
 - Impacto: `CLAUDE.md`, `.claude/agents/`.
 
+### D-046 · Origem dos sons da v1
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Os sons da v1 são gerados por um script versionado no repositório (síntese simples, sem download), salvos em `game/assets/sons/` com créditos em `CREDITOS.md`. Pool fixo de até 32 vozes. Detalhes no contrato `game/tests/CONTRATO_som.md`. O usuário pode trocar por sons CC0 baixados depois, com o "sim" dele.
+- Porquê: D-034 pede som na v1; gerar evita baixar arquivos sem autorização (regra do CLAUDE.md). Escolha do gerente; reversível.
+

@@ -1,12 +1,13 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-044 HUD de habilidades",
-    "locked_at":  "2026-12-10T17:40:29",
+    "item":  "D-034 som (testes do testador)",
+    "locked_at":  "2026-12-10T17:44:43",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "F81A7F043A6BEBBF0F5378A9687927CD8B8C7593B9C3F46394FB107BAEFF4191",
                   "game/tests/arte/test_modelos_quaternius.gd":  "18FBFF906558069B31609C513DF882E492FFDB7DEE157779E6F971B3F02D3567",
                   "game/tests/CONTRATO_kit.md":  "0C664131B1E3B8930252355D35522595F4D92ECDB79E4A6710B50E9021D25B91",
                   "game/tests/CONTRATO_kiting_farm.md":  "137B7471340F30C87963FCDBAB70BF8F3EA07ABC7A819E68FE75FAB7F43A0FF3",
+                  "game/tests/CONTRATO_som.md":  "C42B816994548231507A46F0D1D9B71DA98A79E08A04D8BD849DA4BFAD2B03A3",
                   "game/tests/controles/test_attack_move.gd":  "2C4989A207D2FAFEC76CDED85B5DEE5C8A9CC363CEE17C55B411A7182769D9CB",
                   "game/tests/core/test_cs_counter.gd":  "178593B1722591F535E10BA6CE9496AAE453EDF919E6C35968C0DD8F722ED6F8",
                   "game/tests/core/test_difficulty.gd":  "5B3AD83249C21751F1A747F6339FBC4677F785823BFCE5D3AAC55D0A7D99EC51",
@@ -31,6 +32,7 @@
                   "game/tests/scenarios/kiting/parado_toma_acerto.json":  "3FA04FD02D983A220F23B7C95EB529C63B4A42381CEFDE6CF880B4D83D0CAD4A",
                   "game/tests/scenarios/README.md":  "0A0EB6ACCE483555A9C88C3D50AB353F1ABCD2F5E1BA30C43D2CA3A696694888",
                   "game/tests/scenarios/test_scenarios.gd":  "61BC75F046E206F2C91BDDA7F007C70F4C926E672F84026F432A22A4907E0870",
+                  "game/tests/som/test_sfx.gd":  "798349FD81CA001066959E602E22392814A4672CE9991BFCA376D9C53E7A190C",
                   "golden/calibracao_idle.png":  "9C43FE2823C9B13E884791B795C10F8C36402EBA32D6DB8BF9A540AA50FDD834",
                   "golden/smoke.png":  "E62F56C6F2024EE5EEC4DD7FA0F449F86B75DDB4AAE8526175125A6E65081AC8"
               }
