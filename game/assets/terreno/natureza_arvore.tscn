@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/core/terrain_piece.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/terreno/kenney/nature-kit/tree_default.glb" id="2"]
+
+[node name="natureza_arvore" type="Node3D"]
+script = ExtResource("1")
+recolor = {}
+
+[node name="Modelo" parent="." instance=ExtResource("2")]
+transform = Transform3D(2.5, 0, 0, 0, 2.5, 0, 0, 0, 2.5, -0, 0.125, -0)

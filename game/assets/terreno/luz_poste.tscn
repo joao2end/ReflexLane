@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/core/terrain_piece.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/terreno/kenney/space-kit/monorail_trackSupport.glb" id="2"]
+
+[node name="luz_poste" type="Node3D"]
+script = ExtResource("1")
+recolor = {"metal": &"estrutura", "metalDark": &"linha", "dark": &"neon_violeta"}
+
+[node name="Modelo" parent="." instance=ExtResource("2")]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, -6, 0, -4.5)
