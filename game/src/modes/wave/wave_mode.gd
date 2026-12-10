@@ -342,6 +342,7 @@ func _fire(t: WaveTower, target: Node3D) -> void:
 	_projectiles_root.add_child(pr)
 	_projectiles.append(pr)
 	Log.event("tower", "shot", {"team": t.team, "target": "player" if hit_player else "minion"})
+	Sfx.play("tower_shot", t.muzzle())
 
 
 func _tick_projectiles(delta: float) -> void:

@@ -249,6 +249,7 @@ func _on_shooter_fired(from: Vector3, aim: Vector3, shooter: KitingShooter) -> v
 	_projectiles_root.add_child(pr)
 	_projectiles.append(pr)
 	Log.event("combat", "projectile_fired", {"by": pr.source})
+	Sfx.play("enemy_shot", from)
 
 
 ## Moves the projectiles; a hit restarts the phase (D-023), which clears them all.
