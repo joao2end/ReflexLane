@@ -117,6 +117,7 @@ func _ready() -> void:
 	add_child(_target)
 	_targets.append(_target)
 	_player.configure(_params)
+	_build_prewarm(_player_start)
 	_player.targets = _targets
 	_player.ability_cast.connect(_on_ability_cast)
 	_player.attack_landed.connect(_on_attack_landed)
@@ -153,6 +154,22 @@ func _build_wall(pos: Vector3, size: Vector3) -> StaticBody3D:
 
 func get_player() -> Player:
 	return _player
+
+
+## Prewarm (tests/CONTRATO_preaquecimento.md): PackedScenes and shared Materials shown
+## later in the match, held for the whole match; built in _ready.
+var _prewarm_list: Array = []
+
+
+func get_prewarm_list() -> Array:
+	return _prewarm_list
+
+
+func _build_prewarm(at: Vector3) -> void:
+	var list: Array = Prewarm.base_list()
+	Prewarm.add_unit(list, ComboTarget.MODEL, Palette.TIME_INIMIGO, ComboTarget.BODY_RADIUS, Palette.TIME_INIMIGO)
+	_prewarm_list = list
+	Prewarm.attach(self, list, at)
 
 
 func get_target() -> Node3D:

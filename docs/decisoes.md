@@ -338,7 +338,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Impacto: `CLAUDE.md`, `.claude/agents/`.
 
 ### D-046 · Origem dos sons da v1
-- Status: Aceita
+- Status: Substituída por D-058
 - Data: 2026-12-10
 - Área: arte
 - Decisão: Os sons da v1 são gerados por um script versionado no repositório (síntese simples, sem download), salvos em `game/assets/sons/` com créditos em `CREDITOS.md`. Pool fixo de até 32 vozes. Detalhes no contrato `game/tests/CONTRATO_som.md`. O usuário pode trocar por sons CC0 baixados depois, com o "sim" dele.
@@ -414,4 +414,77 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: controles
 - Decisão: Refina D-031/D-038. Usar o Q zera a recarga do ataque básico (como o Rolamento da Vayne): o ataque fortalecido sai assim que o deslize termina, se o alvo estiver no alcance. A recarga do próprio Q e das outras habilidades não muda.
 - Porquê: pedido do usuário ("ao usar o Q, o tempo de recarga do auto-ataque é zerado").
+
+### D-057 · Kanban faz parte do fluxo de funcionalidades e bugs
+- Status: Aceita
+- Data: 2026-12-10
+- Área: processo
+- Decisão: Refina D-045. Mover o cartão no quadro Kanban do GitHub (https://github.com/users/joao2end/projects/2, campos Etapa e Status) é passo obrigatório do fluxo: tarefa nova → A fazer; testes → Testes; implementação → Implementando; esperando o usuário → Aguardando decisão; junto no main e verificado → Feito. Ferramenta: `scripts/kanban.ps1`.
+- Porquê: pedido do usuário.
+- Impacto: `CLAUDE.md`, `scripts/kanban.ps1`, skill `rl-build`.
+
+### D-058 · Sons reais de bibliotecas gratuitas (Kenney CC0)
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Substitui D-046. Os sons gerados por script dão lugar a efeitos reais de bibliotecas gratuitas, começando pelos pacotes de áudio da Kenney (CC0; impacto, RPG, sci-fi, interface). Sonniss GDC (royalty-free) e Freesound CC0 ficam como reserva. Cobertura: disparo de projétil, rolamento, ataques, acertos, habilidades, inimigos atirando e cliques de interface. Créditos e licenças em `game/assets/sons/CREDITOS.md`; arquivos originais em `art/vendor/kenney/`.
+- Porquê: aprovado pelo usuário.
+
+### D-059 · Colisão entre unidades: ninguém fica em cima de ninguém
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modo-kiting
+- Decisão: Inimigos, minions, o laner e a heroína nunca se sobrepõem: a distância no chão entre duas unidades vivas fica sempre ≥ 90% da soma dos raios. Vale no Kiting, no Farm e no Controle de Wave; como no LoL, a heroína também esbarra nos minions. Inimigos corpo a corpo continuam alcançando e acertando a heroína.
+- Porquê: pedido do usuário (sobreposição prejudicava a visualização e o foco).
+- Impacto: `tests/kiting/test_separacao_inimigos.gd`, modos e unidades.
+
+### D-060 · Aprimoramentos no modo Reflexo
+- Status: Aceita (proposta do gerente para os detalhes; ajustável)
+- Data: 2026-12-10
+- Área: modos-futuros
+- Decisão: Inspirado nos aprimoramentos do ARAM (desordem), com nomes e efeitos originais. No início da partida e a cada 60 s, o jogo pausa e oferece 3 aprimoramentos sorteados de um conjunto de ~12; o jogador escolhe um (clique ou teclas 1/2/3). Os efeitos acumulam e melhoram atributos e habilidades da heroína focados em desviar (ex.: velocidade de movimento, recarga do Flash, distância do Q, escudo que absorve um acerto, aviso das habilidades um pouco mais longo, Q com recarga menor, Curar que também acelera, tamanho do corpo menor). O tempo pausado não conta para a partida nem para a reação. A nota (D-051) continua a mesma; o resultado mostra os aprimoramentos escolhidos.
+- Porquê: pedido do usuário.
+
+### D-061 · Cenário futurista no modo Reflexo
+- Status: Aceita; forma de construir substituída por D-062
+- Data: 2026-12-10
+- Área: arte
+- Decisão: O modo Reflexo ganha uma arena futurista (piso em placas com linhas de neon, bordas holográficas, pilares e luzes de destaque) gerada por script do Blender (como D-015), dentro do orçamento de performance (D-002) e com a paleta (D-019); um arquivo de cenário por arena, com pelo menos 2 variações sorteadas por partida.
+- Porquê: pedido do usuário.
+
+### D-062 · Terreno modular com assets CC0 da internet
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Cenários são montados de forma dinâmica a partir de módulos de terreno (piso, bordas, paredes, decoração, luzes) vindos de kits 3D CC0 da Kenney (Space Kit, Tower Defense Kit, Nature Kit, Platformer Kit), no visual isométrico cartoon/low-poly do jogo. Uma biblioteca de módulos (dados), um formato de layout (grade de módulos com rotação) e um construtor que monta o layout com instâncias em lote (MultiMesh) para manter a performance (D-002). As arenas futuristas do Reflexo (D-061) são layouts desse sistema; o mesmo sistema serve para novos cenários.
+- Porquê: pedido do usuário.
+- Impacto: `art/vendor/kenney3d/`, `data/terreno/`, `src/core/terrain_builder.gd`, testes de arenas.
+
+### D-063 · Iluminação com sol e céu, desfoque e motion blur
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Todos os modos ganham luz ambiente com sol (luz direcional com sombras) e céu (céu procedural no WorldEnvironment, iluminando a cena), mais desfoque de profundidade (DoF leve nas bordas da cena, sem borrar a área de jogo) e motion blur (efeito de pós-processamento próprio, já que o Godot 4 não tem nativo). Cada efeito é uma opção gráfica que o jogador liga/desliga numa tela de Opções; padrão ligado, como pedido. Tudo dentro do orçamento de performance (D-002); se o motion blur atrapalhar a leitura do treino, o usuário pode desligar.
+- Porquê: pedido do usuário.
+
+### D-064 · Reflexo: perigos sempre escapáveis e lista de novos tipos
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modos-futuros
+- Decisão: Refina D-051. (1) Todo perigo precisa ser escapável só andando, com o tempo de reação típico do elo (D-055): raio e largura limitados pelo tempo de aviso e pela velocidade do herói; o círculo atual fica menor/com mais aviso. (2) Novos tipos de perigo, inspirados em habilidades desviáveis do LoL mas com nomes e visual originais, implementados um por vez (teste primeiro), cada um com cartão no quadro: Bolha de Lentidão; Leque de Disparos; Orbe Pesado; Anel em Expansão; Varredura em Cone; Bumerangue; Disparo Ricochete; Míssil Teleguiado Lento; Raio de Longo Alcance; Linha de Arremesso; Poça Persistente; Feixe Giratório; Investida de Ida e Volta; Chuva de Fragmentos; Muralha Temporária; Gancho.
+- Porquê: pedido do usuário (círculo grande demais e pouca variedade).
+
+### D-065 · Farm vira uma lane de verdade
+- Status: Aceita (objetivos propostos pelo gerente; ajustáveis)
+- Data: 2026-12-10
+- Área: modo-farm
+- Decisão: Refina D-007/D-027. O Farm passa a ter torre aliada e torre inimiga, waves aliadas e inimigas que lutam entre si (reaproveitando a lane do Controle de Wave), e um adversário (laner inimigo com IA que farma e provoca a heroína com ataques). Objetivos claros na tela, com progresso: meta de CS por minuto do elo escolhido (faixas da D-036), last hit de minions sob a torre aliada, não perder o minion de cerco (canhão, a cada 3 waves), e não ficar abaixo de 30% de vida por causa do adversário. O resultado mostra cada objetivo cumprido ou não.
+- Porquê: pedido do usuário (Farm estava simplificado demais).
+
+### D-066 · Aprimoramentos mais fortes e mais frequentes
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modos-futuros
+- Decisão: Refina D-060. No Reflexo, a oferta de aprimoramentos vem no início, a cada 30 s e também a cada 10 desvios; os efeitos ficam maiores (ex.: +15% de velocidade, -30% de recarga, +1,5 m no Flash), para serem perceptíveis mesmo em partidas curtas de elo alto.
+- Porquê: escolha do usuário ("mais fortes e mais frequentes").
 

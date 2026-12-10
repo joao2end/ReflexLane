@@ -103,15 +103,37 @@ func _ready() -> void:
 	_run.phase_restarted.connect(_on_phase_restarted)
 	_player.position = _player_start
 	_player.configure(_params)
+	_build_prewarm(_player.position)
 	_player.targets = _enemies
 	_player.hit_taken.connect(_on_player_hit)
 	_player.attach_fx(self)
+	# D-059: nobody stands on top of anybody (runs after every unit moved).
+	var sep: UnitSeparation = UnitSeparation.attach(self, _player, [_enemies])
+	sep.set_bounds(Vector3.ZERO, ARENA_SIZE)
 	Log.event("kiting", "started", {"elo": _elo, "phase": _run.phase})
 	_spawn_phase()
 
 
 func get_player() -> Player:
 	return _player
+
+
+## Prewarm (tests/CONTRATO_preaquecimento.md): PackedScenes and shared Materials shown
+## later in the match, held for the whole match; built in _ready.
+var _prewarm_list: Array = []
+
+
+func get_prewarm_list() -> Array:
+	return _prewarm_list
+
+
+func _build_prewarm(at: Vector3) -> void:
+	var list: Array = Prewarm.base_list()
+	Prewarm.add_unit(list, KitingEnemy.MODEL, Palette.TIME_INIMIGO, KitingEnemy.BODY_RADIUS, Palette.TIME_INIMIGO)
+	Prewarm.add_all(list, KitingShooter.shared_materials())
+	Prewarm.add_all(list, KitingProjectile.shared_materials())
+	_prewarm_list = list
+	Prewarm.attach(self, list, at)
 
 
 func get_hud() -> AbilityHud:
@@ -275,6 +297,7 @@ func _on_shooter_fired(from: Vector3, aim: Vector3, shooter: KitingShooter) -> v
 	_projectiles_root.add_child(pr)
 	_projectiles.append(pr)
 	Log.event("combat", "projectile_fired", {"by": pr.source})
+	Sfx.play("enemy_shot", from)
 
 
 ## Moves the projectiles; a hit restarts the phase (D-023), which clears them all.

@@ -13,6 +13,8 @@ Nada de código de jogo é escrito antes de existir um teste que falha. Testes, 
 2. A especificação está clara? Se o item depende de uma Questão aberta do `docs/design.md`, pergunte ao usuário antes e registre a resposta com `rl-decisao`.
 3. `git status` limpo (ou commit do que estiver pendente) para o diff de cada fase ficar legível.
 
+4. Kanban (D-057): crie/mova o cartão com `.\scripts\kanban.ps1 -Title "<tarefa>" -Stage AFazer` (depois `Testes`, `Implementando`, `AguardandoDecisao`, `Feito` em cada fase).
+
 ## 1. Testes — agente `rl-testador`
 
 Lance o subagente `rl-testador` com: o item do backlog, as decisões envolvidas (IDs) e, se for bug, a descrição/reprodução. Não passe código nem ideias de implementação.

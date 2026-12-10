@@ -123,7 +123,8 @@ func _mode(cfg: Dictionary) -> Node:
 		root.free()
 		return null
 	root.set("auto_navigate", false)
-	var full: Dictionary = {"spawn": "manual", "player_pos": [0, 0, 0]}
+	## D-060: sem oferta de aprimoramentos (ela pausa o modo); coberta em test_aprimoramentos.gd.
+	var full: Dictionary = {"spawn": "manual", "player_pos": [0, 0, 0], "augments": "off"}
 	full.merge(cfg, true)
 	root.call(&"scenario_setup", full)
 	add_child_autofree(root)

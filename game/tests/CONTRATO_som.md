@@ -37,3 +37,32 @@ Sons de jogo devem passar a posição do evento (jogador/alvo) quando fizer sent
 
 ## Setup usado pelos testes (já existente)
 Kiting: `elo`, `player_pos`, `enemies`, `enemies_passive`, `phase`. Farm: `elo`, `first_wave_delay`, `wave_damage_enabled`; `get_clock().tick(s)` para encerrar a partida.
+
+---
+
+# D-058: sons reais (Kenney CC0) e cobertura maior
+
+Substitui D-046 (sons gerados). Testes novos em `tests/som/test_sfx_cobertura.gd` (os de `test_sfx.gd` continuam valendo sem mudança).
+
+## Eventos novos (todos em `events()`, um `sfx/<evento>` por ocorrência)
+| Evento | Quando toca |
+| --- | --- |
+| `hero_shot` | o projétil do ataque básico do herói **sai** (`HeroFx.fire_attack`). Diferente de `player_attack`, que toca na chegada. Um por projétil: depois que todos chegam, `hero_shot` == número de `combat/player_attack_landed`. O projétil do E não toca `hero_shot`. |
+| `q_dash` | início do avanço do Q (`cast_q` com efeito). `ability_q` continua sendo logado no mesmo momento (podem apontar para o mesmo arquivo). Em recarga, nenhum dos dois toca. |
+| `enemy_shot` | atirador do Kiting dispara (mesmo momento de `combat/projectile_fired`). |
+| `tower_shot` | torre do modo Wave dispara (mesmo momento de `tower/shot`). |
+| `skill_warn` | aviso de habilidade do Reflexo aparece (mesmo momento de `reflexo/warn`). |
+| `ui_click` | qualquer `Button` das telas de menu, resultado, histórico e controles é apertado (sinal `pressed`); um por clique. Sugestão: ligar em `UiStyle.button`. |
+| `ui_hover` | opcional (não testado). |
+
+## Arquivos reais
+- Todo caminho do mapa (`res://data/sons.tres`) fica em `res://assets/sons/`.
+- `CREDITOS.md`: a linha que cita cada arquivo mapeado contém `Kenney` + o nome do pacote e `CC0`, e não contém `gerado`.
+- Nenhum arquivo mapeado é um dos `.wav` gerados por `art/sons/gerar_sons.py` (o teste compara o MD5 com os 11 arquivos gerados que existiam antes de D-058), mesmo que tenha sido renomeado.
+- Cada stream tem duração (`AudioStream.get_length()`) entre 0,05 s e 2,0 s.
+- A pasta `game/assets/sons/` inteira (sem contar `.import`) soma menos de 15 MB.
+- Os originais baixados ficam em `art/vendor/kenney/` (não testado aqui).
+
+## Volume
+- `SfxBank.volume_db` fica entre -20 e 0 dB.
+- Opcional: `SfxBank.volumes: Dictionary[String, float]`, ajuste em dB por evento (somado a `volume_db`). Se existir, só tem eventos conhecidos e cada `volume_db + volumes[evento]` fica entre -20 e 0 dB. Sem o dicionário, vale só `volume_db`.

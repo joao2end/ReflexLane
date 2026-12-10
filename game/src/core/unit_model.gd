@@ -69,7 +69,13 @@ static func _set_loops(ap: AnimationPlayer) -> void:
 			ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 
 
-static func _ring(team: Color, radius: float) -> MeshInstance3D:
+## Shared team ring material of `team` color and `radius` (same object every unit of
+## that kind uses; mode prewarm lists).
+static func ring_material(team: Color, radius: float) -> StandardMaterial3D:
+	return _ring_materials[_ring_key(team, radius)] as StandardMaterial3D
+
+
+static func _ring_key(team: Color, radius: float) -> String:
 	var key: String = "%s_%.3f" % [team.to_html(), radius]
 	if not _ring_meshes.has(key):
 		var t: TorusMesh = TorusMesh.new()
@@ -77,6 +83,11 @@ static func _ring(team: Color, radius: float) -> MeshInstance3D:
 		t.outer_radius = radius
 		_ring_meshes[key] = t
 		_ring_materials[key] = Arena.material(team, true)
+	return key
+
+
+static func _ring(team: Color, radius: float) -> MeshInstance3D:
+	var key: String = _ring_key(team, radius)
 	var r: MeshInstance3D = MeshInstance3D.new()
 	r.name = RING_NODE
 	r.mesh = _ring_meshes[key] as TorusMesh

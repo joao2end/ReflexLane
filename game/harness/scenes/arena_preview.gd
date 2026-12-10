@@ -1,0 +1,25 @@
+﻿extends Node
+## Screenshot helper (D-061/D-062): shot.ps1 -Scene res://harness/scenes/arena_preview.tscn
+## -ExtraArgs '--arena=<id>' shows a Reflexo arena with enemy warnings (circle and line)
+## in flight, so their red reads against the floor. --front puts the player toward the
+## +X/+Z edge (low rails); the default is toward the -X/-Z edge (walls, pillars).
+
+const ARG_FRONT: String = "--front"
+const BACK_POS: Vector3 = Vector3(-4.0, 0.0, -4.0)
+const FRONT_POS: Vector3 = Vector3(6.0, 0.0, 6.0)
+const LINE_OFFSET: Vector3 = Vector3(-9.0, 0.0, 3.0)
+const LINE_SPAN: Vector3 = Vector3(18.0, 0.0, 0.0)
+const CIRCLE_OFFSET: Vector3 = Vector3(3.0, 0.0, -3.0)
+
+
+func _ready() -> void:
+	var front: bool = OS.get_cmdline_user_args().has(ARG_FRONT)
+	var at: Vector3 = FRONT_POS if front else BACK_POS
+	var mode: Node = Flow.build_mode("reflexo", "bronze", {
+		"augments": "off", "spawn": "manual", "player_pos": [at.x, at.y, at.z],
+	})
+	mode.set(&"auto_navigate", false)
+	add_child(mode)
+	var from: Vector3 = at + LINE_OFFSET
+	mode.call(&"fire_skill", "skillshot", from, from + LINE_SPAN)
+	mode.call(&"fire_skill", "circle", at + CIRCLE_OFFSET, at + CIRCLE_OFFSET)

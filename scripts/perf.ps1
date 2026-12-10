@@ -1,11 +1,13 @@
 # Measures performance in a real window and checks scripts/perf-budget.json.
 # Report: out/perf/<Name>.json. Exit 1 if any budget is exceeded.
+#   .\scripts\perf.ps1 -Name reflexo_<id> -Scene res://src/modes/reflexo/reflexo_mode.tscn -Arena <id>
 param(
     [string]$Name = 'smoke',
     [string]$Scene = 'res://harness/scenes/smoke.tscn',
     [int]$Stress = 25,
     [int]$Seconds = 15,
     [string]$Resolution = '1920x1080',
+    [string]$Arena = '',
     [switch]$Visible
 )
 . "$PSScriptRoot\_env.ps1"
@@ -16,6 +18,8 @@ if (Test-Path $report) { Remove-Item $report }
 
 $a = @('--path', $GameDir, '--resolution', $Resolution, '--disable-vsync', $Scene, '--',
        "--perf-out=$report", "--perf-seconds=$Seconds", "--stress=$Stress")
+# Reflexo arena (D-061): -Arena <id> passes --arena=<id> to the game.
+if ($Arena) { $a += "--arena=$Arena" }
 if ($Visible) { Invoke-Tool $godot $a | Out-Null } else { Invoke-Hidden $godot $a | Out-Null }
 if (-not (Test-Path $report)) { Write-Host 'No perf report written' -ForegroundColor Red; exit 1 }
 

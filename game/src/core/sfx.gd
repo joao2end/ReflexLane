@@ -11,6 +11,7 @@ const POOL_SIZE: int = 24  ## total voices (D-046: at most 32)
 const POOL_FLAT: int = 8  ## of those, non-positional AudioStreamPlayer; the rest are 3D
 
 var _streams: Dictionary[String, AudioStream] = {}
+var _db: Dictionary[String, float] = {}  ## effective dB per event (volume_db + optional offset)
 var _flat: Array[AudioStreamPlayer] = []
 var _spatial: Array[AudioStreamPlayer3D] = []
 var _next_flat: int = 0
@@ -25,6 +26,7 @@ func _ready() -> void:
 			Log.error("sfx", "missing_stream", {"event": ev, "path": BANK.sounds[ev]})
 			continue
 		_streams[ev] = s
+		_db[ev] = BANK.volume_db + float(BANK.volumes.get(ev, 0.0))
 	for i: int in POOL_FLAT:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		p.name = "Voice%d" % i
@@ -50,11 +52,13 @@ func play(event: String, position: Vector3 = Vector3.INF) -> void:
 		var p: AudioStreamPlayer = _flat[_next_flat]
 		_next_flat = (_next_flat + 1) % _flat.size()
 		p.stream = s
+		p.volume_db = _db[event]
 		p.play()
 	else:
 		var p3: AudioStreamPlayer3D = _spatial[_next_spatial]
 		_next_spatial = (_next_spatial + 1) % _spatial.size()
 		p3.stream = s
+		p3.volume_db = _db[event]
 		p3.global_position = position
 		p3.play()
 	Log.event("sfx", event, {"positional": position != Vector3.INF})

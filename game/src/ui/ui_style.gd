@@ -64,7 +64,18 @@ static func button(text: String, size: int, accent: Color, toggle: bool = false)
 	var focus: StyleBoxFlat = box(Palette.ARENA_CHAO, Palette.AGUA_ACENTO, FOCUS_BORDER)
 	focus.draw_center = false
 	b.add_theme_stylebox_override(&"focus", focus)
+	b.pressed.connect(func() -> void: Sfx.play("ui_click"))  # D-058: one click per press
 	return b
+
+
+## D-060: accent color of an augment rarity (Augment.RARITY_*).
+static func rarity_color(rarity: String) -> Color:
+	match rarity:
+		Augment.RARITY_RARE:
+			return Palette.CRISTAL_ACENTO
+		Augment.RARITY_EPIC:
+			return Palette.CRISTAL_BASE
+	return Palette.AGUA_BASE
 
 
 static func full_rect(c: Control) -> void:

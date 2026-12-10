@@ -22,6 +22,8 @@ Toda funcionalidade nova ou correção de bug passa pela skill **`rl-build`**: o
 
 O Claude da conversa é o **gerente de integração**: mantém a fila no `docs/backlog.md`, registra decisões, distribui tarefas, trava os testes (`tests-lock.ps1`) e junta no `main` uma tarefa por vez, só depois de testes, guard, lint, perf e screenshot passarem. Testadores e implementadores são agentes separados, cada um no seu branch/worktree; eles não fazem commit no `main` nem push. Tarefas que tocam os mesmos arquivos não rodam em paralelo.
 
+**Kanban obrigatório (D-057):** toda tarefa (funcionalidade ou bug) tem um cartão no quadro https://github.com/users/joao2end/projects/2 e o gerente move o cartão em cada etapa, rodando `.\scripts\kanban.ps1 -Title "<tarefa>" -Stage <AFazer|Testes|Implementando|AguardandoDecisao|Feito>` (cria o cartão se não existir). Momentos: tarefa nova → AFazer; testador começou → Testes; testes travados e implementador começou → Implementando; parada esperando o usuário → AguardandoDecisao; junto no `main` e verificado → Feito. Rode a partir do PowerShell (o bash quebra os acentos dos títulos).
+
 ## Mapa
 
 | Caminho | O que é |

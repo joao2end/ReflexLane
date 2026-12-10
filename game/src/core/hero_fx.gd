@@ -128,6 +128,7 @@ func fire_attack(target: Unit, damage: float, proc: bool, empowered: bool, speed
 	s.node.scale = Vector3.ONE * (EMPOWERED_SCALE if empowered else 1.0)
 	s.core.material_override = _empowered_mat if empowered else _shot_mat
 	_launch(s, target, speed)
+	Sfx.play("hero_shot", _player.global_position)  # D-058: one per launched basic-attack projectile
 
 
 func fire_e(target: Unit, speed: float) -> void:
