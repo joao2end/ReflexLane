@@ -9,11 +9,11 @@ extends RefCounted
 ## Contract: tests/CONTRATO_arenas_reflexo.md.
 
 const ROOT_NAME: String = "Terreno"
-const KEY_CELLS: String = "cells"
-const KEY_MODULE: String = "m"
-const KEY_X: String = "x"
-const KEY_Z: String = "z"
-const KEY_ROT: String = "rot"
+const FIELD_CELLS: String = "cells"
+const FIELD_MODULE: String = "m"
+const FIELD_X: String = "x"
+const FIELD_Z: String = "z"
+const FIELD_ROT: String = "rot"
 const FLOATS_PER_XFORM: int = 12
 
 ## Baked modules by wrapper scene path: {mesh: ArrayMesh, lights: Array[PackedScene]}.
@@ -43,21 +43,21 @@ static func build(parent: Node3D, layout: Dictionary, library: TerrainLibrary) -
 	var cs: float = library.cell_size
 	var order: Array[String] = []
 	var placed: Dictionary = {}
-	var cells: Variant = layout.get(KEY_CELLS, [])
+	var cells: Variant = layout.get(FIELD_CELLS, [])
 	if not (cells is Array):
 		return root
 	for v: Variant in cells:
 		if not (v is Dictionary):
 			continue
 		var c: Dictionary = v
-		var id: String = str(c.get(KEY_MODULE, ""))
+		var id: String = str(c.get(FIELD_MODULE, ""))
 		var m: TerrainModule = library.get_module(id)
 		if m == null or m.scene == null:
 			push_warning("terreno: modulo desconhecido '%s'" % id)
 			continue
-		var center: Vector3 = Vector3((float(c.get(KEY_X, 0)) + m.footprint.x * 0.5) * cs, 0.0,
-			(float(c.get(KEY_Z, 0)) + m.footprint.y * 0.5) * cs)
-		var basis: Basis = Basis(Vector3.UP, deg_to_rad(float(c.get(KEY_ROT, 0))))
+		var center: Vector3 = Vector3((float(c.get(FIELD_X, 0)) + m.footprint.x * 0.5) * cs, 0.0,
+			(float(c.get(FIELD_Z, 0)) + m.footprint.y * 0.5) * cs)
+		var basis: Basis = Basis(Vector3.UP, deg_to_rad(float(c.get(FIELD_ROT, 0))))
 		if not placed.has(id):
 			placed[id] = []
 			order.append(id)
