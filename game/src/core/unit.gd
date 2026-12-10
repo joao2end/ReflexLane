@@ -9,16 +9,12 @@ extends Node3D
 signal damaged(amount: float, by_player: bool)
 signal died(by_player: bool)
 
-const BAR_WIDTH: float = 1.0
-const BAR_HEIGHT: float = 0.08
-const BAR_DEPTH: float = 0.14
-const BAR_MIN_SCALE: float = 0.01
+## Health bar height above the top of the body (m).
+const BAR_OFFSET: float = 0.35
 const DEFAULT_BODY_RADIUS: float = 0.4
 const STUN_MARK_SIZE: Vector3 = Vector3(0.35, 0.35, 0.35)
 const STUN_MARK_OFFSET: float = 0.45
 
-static var _bar_mesh: BoxMesh
-static var _bar_material: StandardMaterial3D
 static var _stun_mesh: BoxMesh
 static var _stun_material: StandardMaterial3D
 
@@ -31,7 +27,7 @@ var _dead: bool = false
 var _death_left: float = -1.0
 ## Animated model (set by subclasses in _build_visuals via _attach_model), or null.
 var _model: UnitModel
-var _bar: MeshInstance3D
+var _bar: HealthBar
 var _stun_mark: MeshInstance3D
 var _stun_left: float = 0.0
 var _knock_from: Vector3 = Vector3.ZERO
@@ -160,17 +156,7 @@ func _attach_model(scene: PackedScene, team: Color) -> void:
 
 
 func _build_health_bar() -> void:
-	if _bar_mesh == null:
-		_bar_mesh = BoxMesh.new()
-		_bar_mesh.size = Vector3(BAR_WIDTH, BAR_HEIGHT, BAR_DEPTH)
-		_bar_material = Arena.material(Palette.VIDA, true)
-	_bar = MeshInstance3D.new()
-	_bar.name = "HealthBar"
-	_bar.mesh = _bar_mesh
-	_bar.material_override = _bar_material
-	_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_bar.position = Vector3(0.0, _body_height() + BAR_HEIGHT * 4.0, 0.0)
-	add_child(_bar)
+	_bar = HealthBar.attach(self, _body_height() + BAR_OFFSET, Palette.TIME_INIMIGO)
 	# Placeholder stun indicator: a small diamond above the health bar.
 	if _stun_mesh == null:
 		_stun_mesh = BoxMesh.new()
@@ -181,7 +167,7 @@ func _build_health_bar() -> void:
 	_stun_mark.mesh = _stun_mesh
 	_stun_mark.material_override = _stun_material
 	_stun_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_stun_mark.position = Vector3(0.0, _body_height() + STUN_MARK_OFFSET, 0.0)
+	_stun_mark.position = Vector3(0.0, _body_height() + BAR_OFFSET + STUN_MARK_OFFSET, 0.0)
 	_stun_mark.rotation_degrees = Vector3(45.0, 0.0, 45.0)
 	_stun_mark.visible = false
 	add_child(_stun_mark)
@@ -191,6 +177,4 @@ func _set_hp(value: float) -> void:
 	hp = value
 	if _bar == null:
 		return
-	var ratio: float = hp / max_hp if max_hp > 0.0 else 0.0
-	_bar.visible = ratio > 0.0
-	_bar.scale = Vector3(maxf(ratio, BAR_MIN_SCALE), 1.0, 1.0)
+	_bar.set_ratio(hp / max_hp if max_hp > 0.0 else 0.0)

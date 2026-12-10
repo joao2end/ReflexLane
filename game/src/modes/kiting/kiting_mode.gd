@@ -39,6 +39,8 @@ var _hud: Label
 ## Projectiles in flight (children of Projectiles) and the free ones kept for reuse.
 var _projectiles: Array[KitingProjectile] = []
 var _projectile_pool: Array[KitingProjectile] = []
+## D-044: ability bar + controls hint.
+var _ability_hud: AbilityHud
 ## Dead enemies playing their death animation (out of Enemies and of the target list).
 var _dying_root: Node3D
 
@@ -74,6 +76,7 @@ func _ready() -> void:
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
 	CameraCenter.attach(self, cam, _player, Vector3.ZERO)
 	_hud = Arena.build_hud(self)
+	_ability_hud = AbilityHud.build(self, _player)
 	_dying_root = Node3D.new()
 	_dying_root.name = "Dying"
 	add_child(_dying_root)
@@ -90,6 +93,10 @@ func _ready() -> void:
 
 func get_player() -> Player:
 	return _player
+
+
+func get_hud() -> AbilityHud:
+	return _ability_hud
 
 
 func get_enemies() -> Array[Unit]:

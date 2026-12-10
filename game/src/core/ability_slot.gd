@@ -1,0 +1,126 @@
+class_name AbilitySlot
+extends Panel
+## One slot of the ability bar (D-044): the key (read from the Input Map), a dark
+## overlay proportional to the cooldown left and the seconds left, rounded up.
+## The label text only changes when the integer second changes (no per-frame strings).
+
+const SIZE: Vector2 = Vector2(104.0, 76.0)
+const KEY_FONT_SIZE: int = 26
+const SECONDS_FONT_SIZE: int = 30
+const NAME_FONT_SIZE: int = 13
+const BORDER_WIDTH: int = 2
+const CORNER_RADIUS: int = 6
+const KEY_MARGIN: Vector2 = Vector2(6.0, 2.0)
+const NAME_MARGIN: float = 4.0
+const OVERLAY_ALPHA: float = 0.72
+
+var slot_id: String = ""
+var _player: Player
+var _key_text: String = ""
+var _shown_second: int = 0
+var _key_label: Label
+var _name_label: Label
+var _seconds_label: Label
+var _overlay: ColorRect
+
+
+## Builds the slot for `slot` of `player`; `action` names its Input Map action, `title` the ability.
+static func create(player: Player, slot: String, action: StringName, title: String) -> AbilitySlot:
+	var s: AbilitySlot = AbilitySlot.new()
+	s.name = "Slot_" + slot
+	s.slot_id = slot
+	s._player = player
+	s._key_text = key_text(action, slot.to_upper())
+	s.custom_minimum_size = SIZE
+	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Palette.ARENA_CHAO
+	box.border_color = Palette.TIME_ALIADO
+	box.set_border_width_all(BORDER_WIDTH)
+	box.set_corner_radius_all(CORNER_RADIUS)
+	s.add_theme_stylebox_override(&"panel", box)
+	s._name_label = _label(title, NAME_FONT_SIZE, Palette.NEUTRO_CLARO)
+	s._name_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	s._name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	s._name_label.offset_top = -NAME_FONT_SIZE - NAME_MARGIN * 2.0
+	s._name_label.offset_bottom = -NAME_MARGIN
+	s.add_child(s._name_label)
+	s._overlay = ColorRect.new()
+	s._overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dark: Color = Palette.NEUTRO_ESCURO
+	dark.a = OVERLAY_ALPHA
+	s._overlay.color = dark
+	s._overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	s._overlay.anchor_bottom = 0.0
+	s.add_child(s._overlay)
+	s._key_label = _label(s._key_text, KEY_FONT_SIZE, Palette.AGUA_ACENTO)
+	s._key_label.position = KEY_MARGIN
+	s.add_child(s._key_label)
+	s._seconds_label = _label("", SECONDS_FONT_SIZE, Palette.CRISTAL_BASE)
+	s._seconds_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	s._seconds_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	s._seconds_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	s.add_child(s._seconds_label)
+	return s
+
+
+static func _label(text: String, size: int, color: Color) -> Label:
+	var l: Label = Label.new()
+	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override(&"font_size", size)
+	l.add_theme_color_override(&"font_color", color)
+	l.add_theme_color_override(&"font_outline_color", Palette.NEUTRO_ESCURO)
+	l.add_theme_constant_override(&"outline_size", 4)
+	return l
+
+
+## Label of the first key bound to `action` in the Input Map (follows remapping, M6).
+static func key_text(action: StringName, fallback: String) -> String:
+	if not InputMap.has_action(action):
+		return fallback
+	for ev: InputEvent in InputMap.action_get_events(action):
+		var k: InputEventKey = ev as InputEventKey
+		if k == null:
+			continue
+		var code: Key = k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
+		if code != KEY_NONE:
+			return OS.get_keycode_string(code)
+	return fallback
+
+
+func get_key_label() -> String:
+	return _key_text
+
+
+func is_ready() -> bool:
+	return _remaining() <= 0.0
+
+
+## "" when ready; otherwise the seconds left rounded up.
+func get_cooldown_text() -> String:
+	var r: float = _remaining()
+	return "" if r <= 0.0 else str(int(ceil(r)))
+
+
+## 0 ready .. 1 just used.
+func get_cooldown_ratio() -> float:
+	if _player == null:
+		return 0.0
+	var total: float = _player.cooldown_duration(slot_id)
+	if total <= 0.0:
+		return 0.0
+	return clampf(_remaining() / total, 0.0, 1.0)
+
+
+func _remaining() -> float:
+	return _player.cooldown_remaining(slot_id) if _player != null else 0.0
+
+
+func _process(_delta: float) -> void:
+	_overlay.anchor_bottom = get_cooldown_ratio()
+	var r: float = _remaining()
+	var sec: int = int(ceil(r)) if r > 0.0 else 0
+	if sec != _shown_second:
+		_shown_second = sec
+		_seconds_label.text = "" if sec <= 0 else str(sec)
