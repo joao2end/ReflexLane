@@ -4,7 +4,11 @@ extends Node
 ## time, so the result overlay (D-047) shows over the arena.
 
 
+const PREVIEW_PATH: String = "user://preview_progresso.json"
+
+
 func _ready() -> void:
+	ProgressStore.set_default_path(PREVIEW_PATH)  # never touch the real save
 	var mode: Node = Flow.build_mode("kiting", "ouro")
 	mode.set(&"auto_navigate", false)
 	add_child(mode)
