@@ -82,6 +82,12 @@ func test_avanco_escapavel_andando_com_reacao_do_elo() -> void:
 	_check_type("dash")
 
 
+func test_leque_escapavel_andando_com_reacao_do_elo() -> void:
+	## D-064, perigo 2: pior caso = em cima de um disparo; sai do corredor dele para a brecha.
+	assert_true(Perigos.registered_types().has("leque"), "ReflexoSkill.TYPES inclui \"leque\"")
+	_check_type("leque")
+
+
 func test_todo_tipo_registrado_escapavel_andando() -> void:
 	for t: String in Perigos.registered_types():
 		if Perigos.RULES.has(t):

@@ -476,17 +476,22 @@ func _auto_warns(seed_value: int, frames: int) -> Array[Dictionary]:
 
 
 func test_auto_inclui_a_bolha_sempre_e_mira_no_jogador() -> void:
-	var warns: Array[Dictionary] = await _auto_warns(-1, int(3.0 * _tps()))
-	assert_true(warns.size() >= 12, "muitos lancamentos (%d)" % warns.size())
-	if warns.size() < 12:
+	## O saco tem todos os tipos registrados (D-064: cresce a cada perigo novo).
+	var types: PackedStringArray = Perigos.registered_types()
+	for t: String in ALL_TYPES:
+		assert_true(types.has(t), "ReflexoSkill.TYPES inclui %s" % t)
+	var n: int = maxi(types.size(), 1)
+	var warns: Array[Dictionary] = await _auto_warns(-1, int(4.0 * _tps()))
+	assert_true(warns.size() >= 3 * n, "muitos lancamentos (%d)" % warns.size())
+	if warns.size() < 3 * n:
 		return
-	## Saco embaralhado: cada bloco de 4 lancamentos tem cada tipo uma vez.
+	## Saco embaralhado: cada bloco de N lancamentos (N = tipos registrados) tem cada tipo uma vez.
 	for block: int in 3:
 		var seen: Dictionary = {}
-		for i: int in range(block * 4, block * 4 + 4):
+		for i: int in range(block * n, block * n + n):
 			seen[str(warns[i].get("type"))] = true
-		for t: String in ALL_TYPES:
-			assert_true(seen.has(t), "bloco %d de 4 lancamentos tem %s" % [block, t])
+		for t: String in types:
+			assert_true(seen.has(t), "bloco %d de %d lancamentos tem %s" % [block, n, t])
 	var d: float = Perigos.spawn_distance()
 	var bolhas: int = 0
 	for w: Dictionary in warns:

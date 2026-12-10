@@ -30,7 +30,16 @@ const RULES: Dictionary = {
 	"dash": {"warn": "dash_warn", "size": "dash_width", "size_factor": 0.5, "speed": "dash_speed"},
 	"circle": {"warn": "circle_warn", "size": "circle_radius", "size_factor": 1.0, "speed": ""},
 	"bolha": {"warn": "bolha_warn", "size": "bolha_radius", "size_factor": 1.0, "speed": "bolha_speed"},
+	## Leque: pior caso = jogador em cima de um disparo (o central, mira automatica) a
+	## SPAWN_DISTANCE da origem. Basta sair do corredor DESSE disparo (largura/2 + corpo) de
+	## lado, para a brecha vizinha (ou para fora do leque, se for o da ponta): a regra da
+	## brecha (LEQUE_GAP_FACTOR, abaixo) garante que o corpo cabe ali sem encostar no outro.
+	"leque": {"warn": "leque_warn", "size": "leque_width", "size_factor": 0.5, "speed": "leque_speed"},
 }
+## Leque: na distancia do jogador (SPAWN_DISTANCE da origem), a brecha livre entre dois
+## disparos vizinhos (2 * R * sin(passo/2) - largura, passo = spread / (N - 1)) tem que ser
+## >= 2 * corpo * LEQUE_GAP_FACTOR.
+const LEQUE_GAP_FACTOR: float = 1.2
 
 
 static func script_const(path: String, name: String) -> Variant:
@@ -112,3 +121,25 @@ static func describe(type: String, elo: String, body: float) -> String:
 	return "%s/%s: precisa andar %.2f m, da para andar %.2f m (vel %.2f, disponivel %.3f s, reacao %.3f s, folga %.2f)" % [
 		type, elo, need(type, elo, body), escape_budget(type, elo, body), player_speed(elo),
 		available(type, elo, body), float(REACTION_S[elo]), SAFETY]
+
+
+## Leque: angulos (radianos) de cada disparo em relacao a direcao central from -> to,
+## igualmente espacados de -spread/2 a +spread/2 (leque_count disparos).
+static func leque_angles(elo: String) -> PackedFloat32Array:
+	var out: PackedFloat32Array = PackedFloat32Array()
+	var n: int = int(field(elo, "leque_count"))
+	var spread: float = deg_to_rad(field(elo, "leque_spread_deg"))
+	if n < 2 or is_nan(spread):
+		return out
+	for i: int in n:
+		out.append(-spread * 0.5 + spread * float(i) / float(n - 1))
+	return out
+
+
+## Leque: brecha livre (m) entre disparos vizinhos a `radius` m da origem.
+static func leque_gap(elo: String, radius: float) -> float:
+	var n: int = int(field(elo, "leque_count"))
+	if n < 2:
+		return NAN
+	var step: float = deg_to_rad(field(elo, "leque_spread_deg")) / float(n - 1)
+	return 2.0 * radius * sin(step * 0.5) - field(elo, "leque_width")
