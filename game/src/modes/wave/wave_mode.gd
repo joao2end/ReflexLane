@@ -31,8 +31,6 @@ const PLAYER_START_AHEAD: float = 2.5
 ## Laner (deny) starts this far in front of the enemy tower.
 const LANER_START_AHEAD: float = 7.0
 const ACTION_MENU_BACK: StringName = &"menu_back"
-## Minions (with AI) push each other apart so a wave reads as a group (m).
-const MINION_SPACING: float = 0.75
 ## Objective HUD.
 const OBJ_PANEL_TOP: float = 16.0
 const OBJ_PANEL_WIDTH: float = 720.0
@@ -60,6 +58,8 @@ var _allies: Array[Unit] = []
 var _enemies: Array[Unit] = []
 var _towers: Array[WaveTower] = []
 var _laner: WaveLaner
+## D-059 separation step (UnitSeparation), after every unit moved.
+var _separation: UnitSeparation
 var _projectiles: Array[WaveProjectile] = []
 var _projectile_pool: Array[WaveProjectile] = []
 var _dir: Vector3 = Vector3.RIGHT
@@ -118,6 +118,12 @@ func _ready() -> void:
 	_build_towers()
 	if _objective == "deny":
 		_build_laner()
+	# D-059: nobody stands on top of anybody (minions of both teams, laner, player).
+	# Runs only with the minion AI on, like the old push-apart (drills place minions by hand).
+	_separation = UnitSeparation.attach(self, _player, [_allies, _enemies])
+	_separation.enabled = _minions_ai
+	if _laner != null:
+		_separation.add_extra(_laner, WaveLaner.BODY_RADIUS)
 	_tracker = ObjectiveTracker.new(objective_hold_seconds())
 	_tracker.met.connect(_on_objective_met)
 	_clock.finished.connect(_on_match_finished)
@@ -250,10 +256,6 @@ func _physics_process(delta: float) -> void:
 		if target != null:
 			_fire(t, target)
 	_tick_projectiles(delta)
-	if _minions_ai:
-		_separate(_allies, _allies)
-		_separate(_enemies, _enemies)
-		_separate(_allies, _enemies)
 	if _player.hp <= 0.0:
 		_player.reset_to(ALLY_TOWER_POS + _dir * PLAYER_START_AHEAD)
 		Log.event("wave", "player_down", {})
@@ -282,23 +284,6 @@ func _fill_snapshot() -> Dictionary:
 	_snap["enemy"] = _snap_enemy
 	_snap["laner"] = _laner.global_position if _laner != null else null
 	return _snap
-
-
-## Pushes overlapping minions apart on the ground (both move half the overlap).
-func _separate(a: Array[Unit], b: Array[Unit]) -> void:
-	var same: bool = is_same(a, b)
-	for i: int in a.size():
-		var u: Unit = a[i]
-		for j: int in range(i + 1 if same else 0, b.size()):
-			var v: Unit = b[j]
-			var d: Vector3 = v.global_position - u.global_position
-			d.y = 0.0
-			var len: float = d.length()
-			if len >= MINION_SPACING:
-				continue
-			var push: Vector3 = (d / len if len > 0.0001 else _side) * ((MINION_SPACING - len) * 0.5)
-			u.global_position -= push
-			v.global_position += push
 
 
 func _spawn_wave() -> void:
