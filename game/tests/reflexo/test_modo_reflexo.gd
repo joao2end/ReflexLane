@@ -41,6 +41,7 @@ const RESOLVE_MARGIN: float = 2.0
 
 
 func before_each() -> void:
+	super()
 	Log.clear_buffer()
 
 

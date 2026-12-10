@@ -55,6 +55,10 @@ const WALL_LAYER: int = 2
 const WALL_RAY_HEIGHT: float = 0.5
 const DEFAULT_FACING: Vector3 = Vector3(0.0, 0.0, -1.0)
 const STEALTH_ALPHA: float = 0.35
+## Rendered frames the shader prewarm copies (stealth model, projectiles, effects) stay
+## on screen at load, so their pipelines compile before play (bug 2).
+const PREWARM_FRAMES: int = 3
+const PREWARM_NODE: String = "Prewarm"
 ## Cooldown slots (cooldown_remaining accepts "q", "e", "r", "d", "f").
 const SLOT_Q: int = 0
 const SLOT_E: int = 1
@@ -102,13 +106,17 @@ var _w_stacks: int = 0
 var _r_left: float = 0.0
 var _stealth_left: float = 0.0
 var _haste_left: float = 0.0
-var _e_pending: Unit = null
 ## Push direction of the pending E, fixed when it is cast (a Flash after the cast does not redirect it).
 var _e_dir: Vector3 = Vector3.ZERO
 var _wall_query: PhysicsRayQueryParameters3D
 var _model: UnitModel
 var _bar: HealthBar
 var _attack_move_ring: MeshInstance3D
+## Projectiles and ability effects (PlayerProjectiles/Effects under the mode).
+var _fx: HeroFx
+var _ghost_materials: Array[Material] = []
+var _prewarm: Node3D
+var _prewarm_frames: int = 0
 
 @onready var _marker: MeshInstance3D = $RangeMarker
 
@@ -122,6 +130,10 @@ func _ready() -> void:
 	_wall_query.collision_mask = WALL_LAYER
 	_model = UnitModel.attach(self, MODEL, Palette.TIME_ALIADO, BODY_RADIUS)
 	_model.face(_facing)
+	_ghost_materials = _model.build_ghost_materials(STEALTH_ALPHA)
+	_fx = HeroFx.new(self)
+	_attach_fx_fallback.call_deferred()
+	_build_prewarm()
 	_marker.material_override = Arena.material(Palette.ALCANCE, true)
 	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marker.position = Vector3(0.0, MARKER_HEIGHT, 0.0)
@@ -134,6 +146,21 @@ func _ready() -> void:
 	_attack_move_ring.visible = false
 	add_child(_attack_move_ring)
 	_set_hp(hp)
+
+
+## Puts PlayerProjectiles and Effects under `mode` (call from the mode's _ready;
+## otherwise they go under the Player's parent at the end of the first frame).
+func attach_fx(mode: Node) -> void:
+	_fx.attach(mode)
+
+
+## Stealth (Q during R) material variants, built in _ready before any cast (bug 2).
+func get_prewarmed_materials() -> Array:
+	return _ghost_materials
+
+
+func get_fx() -> HeroFx:
+	return _fx
 
 
 func configure(p: EloParams) -> void:
@@ -195,8 +222,9 @@ func reset_kit() -> void:
 	_w_stacks = 0
 	_r_left = 0.0
 	_haste_left = 0.0
-	_e_pending = null
 	_set_stealth(0.0)
+	if _fx != null:
+		_fx.clear()
 
 
 # --- kit queries -----------------------------------------------------------
@@ -267,8 +295,8 @@ func cast_q(point: Vector3) -> void:
 	command_issued.emit()
 
 
-## E Tide Lance: pushes `target` e_knockback_distance away from the player.
-## Applied on the next physics frame (wall ray cast needs the physics space).
+## E Tide Lance: fires a bolt at `target`; on arrival it is pushed
+## e_knockback_distance away from the player (stunned if it hits a wall).
 func cast_e(target: Node3D) -> void:
 	var u: Unit = target as Unit
 	if not _active or _cooldowns[SLOT_E] > 0.0 or u == null or u.is_dead():
@@ -276,8 +304,8 @@ func cast_e(target: Node3D) -> void:
 	if _ground_distance(u.global_position) > kit.e_range:
 		return
 	_cooldowns[SLOT_E] = kit.e_cooldown
-	_e_pending = u
 	_e_dir = _ground_dir_to(u.global_position)
+	_fx.fire_e(u, kit.e_projectile_speed)
 	Log.event("combat", "ability", {"slot": "e", "target": str(u.name)})
 	Sfx.play("ability_e", u.global_position)
 	ability_cast.emit("e")
@@ -289,6 +317,7 @@ func cast_r() -> void:
 		return
 	_cooldowns[SLOT_R] = kit.r_cooldown
 	_r_left = kit.r_duration
+	_fx.show_r(true)
 	Log.event("combat", "ability", {"slot": "r"})
 	Sfx.play("ability_r", global_position)
 	ability_cast.emit("r")
@@ -306,7 +335,9 @@ func cast_flash(point: Vector3) -> void:
 	if to.length() > ARRIVE_EPSILON:
 		_facing = to.normalized()
 	_dash_left = 0.0
+	var from: Vector3 = global_position
 	global_position += to
+	_fx.flash(from, global_position)
 	Log.event("combat", "ability", {"slot": "d", "to": [global_position.x, global_position.z]})
 	Sfx.play("flash", global_position)
 	ability_cast.emit("d")
@@ -320,6 +351,7 @@ func cast_heal() -> void:
 	_cooldowns[SLOT_F] = kit.heal_cooldown
 	hp = minf(hp + kit.heal_amount, max_hp)
 	_haste_left = kit.heal_speed_seconds
+	_fx.heal()
 	Log.event("combat", "ability", {"slot": "f", "hp": hp})
 	Sfx.play("heal", global_position)
 	ability_cast.emit("f")
@@ -534,25 +566,23 @@ func _set_attack_move_armed(armed: bool) -> void:
 func _set_stealth(seconds: float) -> void:
 	_stealth_left = seconds
 	if _model != null:
-		_model.set_transparency(1.0 - STEALTH_ALPHA if seconds > 0.0 else 0.0)
+		_model.set_ghost(seconds > 0.0)
 
 
 func _tick_kit(delta: float) -> void:
 	for i: int in SLOT_COUNT:
 		if _cooldowns[i] > 0.0:
 			_cooldowns[i] = maxf(_cooldowns[i] - delta, 0.0)
-	_r_left = maxf(_r_left - delta, 0.0)
+	if _r_left > 0.0:
+		_r_left = maxf(_r_left - delta, 0.0)
+		if _r_left <= 0.0:
+			_fx.show_r(false)
 	_haste_left = maxf(_haste_left - delta, 0.0)
 	_empowered_left = maxf(_empowered_left - delta, 0.0)
 	if _stealth_left > 0.0:
 		_stealth_left = maxf(_stealth_left - delta, 0.0)
 		if _stealth_left <= 0.0:
 			_set_stealth(0.0)
-	if _e_pending != null:
-		var u: Unit = _e_pending
-		_e_pending = null
-		if is_instance_valid(u) and not u.is_dead():
-			_apply_knockback(u)
 
 
 ## E: pushes `u` away from where the player stood when casting it; a wall (layer
@@ -600,6 +630,8 @@ func _pick_target_within(point: Vector3, radius: float) -> Unit:
 
 func _physics_process(delta: float) -> void:
 	_player_physics(delta)
+	if _active:
+		_fx.tick(delta)
 	_model.face(_facing)
 	_model.tick(delta)
 
@@ -661,12 +693,14 @@ func _step_towards(point: Vector3, delta: float) -> bool:
 	return false
 
 
-## One basic attack = one take_damage call with the total (Q bonus and W true damage included).
+## One basic attack = one homing shot (HeroFx); on arrival one take_damage call with
+## the total (Q bonus and W true damage included), see _shot_arrived.
 func _attack() -> void:
 	var target: Unit = _attack_target
 	_cooldown_left = attack_cooldown
 	var dmg: float = attack_damage()
-	if _empowered_left > 0.0:
+	var empowered: bool = _empowered_left > 0.0
+	if empowered:
 		_empowered_left = 0.0
 		dmg += kit.q_bonus_damage
 	if target != _w_target:
@@ -683,7 +717,54 @@ func _attack() -> void:
 		_facing = to.normalized()
 	_model.face(_facing)
 	_model.play_attack(attack_cooldown)
+	_fx.fire_attack(target, dmg, proc, empowered, kit.attack_projectile_speed)
+
+
+## HeroFx: a shot reached its living target.
+func _shot_arrived(kind: int, target: Unit, dmg: float, proc: bool) -> void:
+	if kind == HeroFx.KIND_E:
+		_apply_knockback(target)
+		return
 	Log.event("combat", "player_attack_landed", {"target": str(target.name), "dmg": dmg, "w_proc": proc})
 	Sfx.play("player_attack", target.global_position)
 	attack_landed.emit(target)
 	target.take_damage(dmg, true)
+
+
+func _attach_fx_fallback() -> void:
+	if _fx != null and is_inside_tree() and get_parent() != null:
+		_fx.attach(get_parent())
+
+
+## Tiny copies of the stealth model and of every fx mesh, drawn for PREWARM_FRAMES
+## frames at load (compiles the transparent/skinned pipelines before play).
+func _build_prewarm() -> void:
+	_prewarm = Node3D.new()
+	_prewarm.name = PREWARM_NODE
+	var ghost: Node3D = MODEL.instantiate() as Node3D
+	ghost.scale = Vector3.ONE * HeroFx.PREWARM_SCALE
+	ghost.position = Vector3(0.0, HeroFx.FLIGHT_HEIGHT, 0.0)
+	_prewarm.add_child(ghost)
+	for n: Node in ghost.find_children("*", "GeometryInstance3D", true, false):
+		var g: GeometryInstance3D = n as GeometryInstance3D
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_model.apply_ghost_to(ghost)
+	_prewarm.add_child(_fx.build_prewarm())
+	add_child(_prewarm)
+	_prewarm_frames = PREWARM_FRAMES
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	if _prewarm_frames > 0:
+		_prewarm_frames -= 1
+		if _prewarm_frames <= 0 and _prewarm != null:
+			_prewarm.queue_free()
+			_prewarm = null
+	if _prewarm == null:
+		set_process(false)
+
+
+func _exit_tree() -> void:
+	if _fx != null:
+		_fx.free_unattached()
