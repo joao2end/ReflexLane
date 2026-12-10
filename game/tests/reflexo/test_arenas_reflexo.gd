@@ -150,7 +150,7 @@ func _mode(cfg: Dictionary) -> Node:
 		root.free()
 		return null
 	root.set("auto_navigate", false)
-	var full: Dictionary = {"spawn": "manual", "player_pos": [0, 0, 0]}
+	var full: Dictionary = {"spawn": "manual", "player_pos": [0, 0, 0], "augments": "off"}
 	full.merge(cfg, true)
 	root.call(&"scenario_setup", full)
 	add_child_autofree(root)
@@ -226,7 +226,10 @@ func _triangles(root: Node3D) -> Array[Dictionary]:
 		var mm: MultiMesh = mmi.multimesh
 		var count: int = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
 		for i: int in count:
-			_append_mesh(out, mm.mesh, mmi.global_transform * mm.get_instance_transform(i), mmi.material_override, null)
+			var bf: PackedFloat32Array = mm.buffer
+			var k: int = i * 12
+			var ixf: Transform3D = Transform3D(Basis(Vector3(bf[k], bf[k + 4], bf[k + 8]), Vector3(bf[k + 1], bf[k + 5], bf[k + 9]), Vector3(bf[k + 2], bf[k + 6], bf[k + 10])), Vector3(bf[k + 3], bf[k + 7], bf[k + 11]))
+			_append_mesh(out, mm.mesh, mmi.global_transform * ixf, mmi.material_override, null)
 	return out
 
 

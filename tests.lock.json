@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-063 iluminacao e efeitos",
-    "locked_at":  "2026-12-10T19:25:20",
+    "item":  "arenas: le MultiMesh pelo buffer; augments off",
+    "locked_at":  "2026-12-10T19:27:12",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "DD1F4CE4896A85EEDF4DF85DD3DA5BE09E8B42E207E251593315F1183EC1AB52",
                   "game/tests/_support/progress_test.gd":  "ECC0598F1D9412928D0C7DC11CAA3252430DA1BD13CC3E218A531D78F7FC06ED",
@@ -63,7 +63,7 @@
                   "game/tests/progressao/test_historico.gd":  "D9E3FC939F877A9C18A12878EDC1617446A9A1E01F2B243C0FCC099BA1D7BC8D",
                   "game/tests/progressao/test_progressao.gd":  "7102BAD01DB847D7EEA5AA9EBBF17DDAE486B859178B803C21A3BD6C9BA5E553",
                   "game/tests/reflexo/test_aprimoramentos.gd":  "9772DAAE77094878C4396F0F81463A10025BE8A7EF09871A8C9EAE97A2DE520C",
-                  "game/tests/reflexo/test_arenas_reflexo.gd":  "8EBA8DA15658599B2B2491BF1478B451602805673D64BC59087FC74E2BAD12F6",
+                  "game/tests/reflexo/test_arenas_reflexo.gd":  "935FBE5CFB188856E6194FFD48AABEB4BCDA79547B84321A99C9422B6134CA02",
                   "game/tests/reflexo/test_modo_reflexo.gd":  "2CE70AED76266090C21ED91560C78C5CADE6B9283EF5AAD50B498E432544BDA5",
                   "game/tests/reflexo/test_modo_reflexo_score.gd":  "4E2D7C2E433D2D1F8A0B91A0B1CC5A298141CC7840464A2E05883D5EE9307042",
                   "game/tests/scenarios/farm/mover_clique_direito.json":  "4BD88BD602A686BE418050A7D0E5C1F92FD31B4A9FDD7EE14EA78C9C200F8DA5",
