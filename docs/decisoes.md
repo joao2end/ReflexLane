@@ -275,7 +275,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Impacto: `kiting_mode.gd`, `player.gd`, `tests/kiting/test_kiting_mode.gd`.
 
 ### D-038 · Nomes e valores iniciais do kit do jogável
-- Status: Proposta
+- Status: Aceita (aprovada pelo usuário em 2026-12-10)
 - Data: 2026-12-10
 - Área: controles
 - Decisão: Nomes originais (personagem de água/gosma): Q Deslize, W Ressaca (passiva), E Lança da Maré, R Hora da Cheia; D Flash, F Curar. Valores iniciais em `game/data/kit_jogavel.tres` (a balancear por D-029): Q rola 2,5 m em 0,25 s, +25 de dano, recarga 3 s; W +40 de dano verdadeiro no 3º acerto; E alcance 5,5 m, empurra 3,5 m, atordoa 1,5 s, recarga 8 s; R 6 s, +30 de dano, invisível 1 s, recarga 40 s; Flash 4 m, recarga 30 s; Curar +100 de vida e +1,5 de velocidade por 1,5 s, recarga 40 s. Invisível: inimigos não começam novos ataques.
@@ -350,4 +350,38 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: controles
 - Decisão: O jogo abre num menu (cena principal) onde se escolhe o modo (padrão Kiting) e o elo (padrão Bronze) e se aperta "Jogar". No fim da partida aparece a tela de resultado por cima do modo, com o elo obtido (D-036) e os números usados, e os botões "Jogar de novo" e "Menu". Esc dentro de um modo volta ao menu. Detalhes em `game/tests/CONTRATO_menu_resultado.md`.
 - Porquê: itens do backlog (seleção de elo, tela de resultado); defaults escolhidos pelo gerente, reversíveis.
+
+### D-048 · Torres entram no modo Controle de Wave
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modos-futuros
+- Decisão: As torres (D-043) aparecem no modo Controle de Wave (torre aliada e torre inimiga na lane), não no Kiting nem no Farm.
+- Porquê: resposta do usuário.
+
+### D-049 · Modo Combos
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modos-futuros
+- Decisão: Cada exercício pede um combo (ex.: E + Flash para jogar o alvo na parede; Q + 3 acertos seguidos; R + Q invisível + ataque) que precisa ser executado dentro de uma janela de tempo. A nota vem da taxa de acerto e do tempo de execução.
+- Porquê: proposta do Claude aprovada pelo usuário.
+
+### D-050 · Modo Controle de Wave: sucesso por tempo sustentado
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modos-futuros
+- Decisão: Cada objetivo (congelar a wave, wave para lutar, wave para se proteger, negar farm, wave para voltar à base) é cumprido quando o jogador mantém a condição do objetivo durante um tempo determinado.
+- Porquê: resposta do usuário ("conseguir fazer durante determinado tempo").
+
+### D-051 · Modo Reflexo: desviar de habilidades
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modos-futuros
+- Decisão: O modo Reflexo é dinâmico: habilidades inimigas (projéteis lineares, áreas com aviso, etc.) são lançadas no jogador, que precisa desviar movendo-se/usando Flash. Mede desvios, acertos tomados e o tempo de reação desde o aviso. Não é "clicar quando aparece um sinal".
+- Porquê: resposta do usuário.
+
+### D-052 · Templates de exportação do Godot
+- Status: Aceita
+- Data: 2026-12-10
+- Área: processo
+- Decisão: O usuário autorizou baixar os templates de exportação do Godot 4.7.2 (~1 GB) para gerar o .exe do Windows.
 
