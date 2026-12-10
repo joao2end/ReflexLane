@@ -1,9 +1,10 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-039 attack-move com A",
-    "locked_at":  "2026-12-10T17:28:58",
+    "item":  "D-040/D-041/D-042 modelos Quaternius",
+    "locked_at":  "2026-12-10T17:37:33",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "F81A7F043A6BEBBF0F5378A9687927CD8B8C7593B9C3F46394FB107BAEFF4191",
+                  "game/tests/arte/test_modelos_quaternius.gd":  "18FBFF906558069B31609C513DF882E492FFDB7DEE157779E6F971B3F02D3567",
                   "game/tests/CONTRATO_kit.md":  "0C664131B1E3B8930252355D35522595F4D92ECDB79E4A6710B50E9021D25B91",
                   "game/tests/CONTRATO_kiting_farm.md":  "137B7471340F30C87963FCDBAB70BF8F3EA07ABC7A819E68FE75FAB7F43A0FF3",
                   "game/tests/controles/test_attack_move.gd":  "2C4989A207D2FAFEC76CDED85B5DEE5C8A9CC363CEE17C55B411A7182769D9CB",
