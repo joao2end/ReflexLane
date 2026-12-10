@@ -133,7 +133,7 @@ func test_flow_monta_o_modo_com_o_elo() -> void:
 		assert_eq(f.scene_file_path, FARM)
 		if need_method(f, "get_elo"):
 			assert_eq(str(f.call(&"get_elo")), "mestre")
-	assert_null(flow.call(&"build_mode", "combos", "ouro"), "modo desconhecido devolve null")
+	assert_null(flow.call(&"build_mode", "modo_inexistente", "ouro"), "modo desconhecido devolve null (combos virou modo: D-049)")
 	var menu: Node = flow.call(&"build_menu") as Node
 	assert_not_null(menu, "build_menu() devolveu null")
 	if menu != null:
@@ -159,7 +159,7 @@ func test_select_mode_pelos_metodos() -> void:
 	assert_eq(str(m.call(&"get_mode")), "farm")
 	m.call(&"select_mode", "kiting")
 	assert_eq(str(m.call(&"get_mode")), "kiting")
-	m.call(&"select_mode", "combos")
+	m.call(&"select_mode", "modo_inexistente")
 	assert_eq(str(m.call(&"get_mode")), "kiting", "modo desconhecido e ignorado (D-005)")
 
 
