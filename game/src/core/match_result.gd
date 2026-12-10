@@ -11,7 +11,8 @@ const MODE_REFLEXO: String = "reflexo"
 const SECONDS_PER_MINUTE: float = 60.0
 
 
-static func farm(elo_played: String, cs: int, seconds: float, hp_ratio: float) -> Dictionary:
+## D-065: `objectives` = the Farm objectives at the end (id, name, done, failed, ...).
+static func farm(elo_played: String, cs: int, seconds: float, hp_ratio: float, objectives: Array = []) -> Dictionary:
 	var cpm: float = 0.0
 	if seconds > 0.0:
 		cpm = float(cs) / (seconds / SECONDS_PER_MINUTE)
@@ -23,6 +24,7 @@ static func farm(elo_played: String, cs: int, seconds: float, hp_ratio: float) -
 		"cs_per_min": cpm,
 		"hp_ratio": hp_ratio,
 		"rating": EloScore.rate(cpm, hp_ratio, seconds),
+		"objectives": objectives.duplicate(true),
 	}
 
 

@@ -60,8 +60,7 @@ var _towers: Array[WaveTower] = []
 var _laner: WaveLaner
 ## D-059 separation step (UnitSeparation), after every unit moved.
 var _separation: UnitSeparation
-var _projectiles: Array[WaveProjectile] = []
-var _projectile_pool: Array[WaveProjectile] = []
+var _shots: TowerShots
 var _dir: Vector3 = Vector3.RIGHT
 var _side: Vector3 = Vector3.BACK
 var _wave_timer: float = 0.0
@@ -116,6 +115,7 @@ func _ready() -> void:
 	_build_prewarm(_player.position)
 	_player.targets = _enemies
 	_player.attach_fx(self)
+	_shots = TowerShots.new(_projectiles_root, _player)
 	_build_towers()
 	if _objective == "deny":
 		_build_laner()
@@ -139,9 +139,8 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		# Pooled projectiles are out of the tree: free them with the mode.
-		for pr: WaveProjectile in _projectile_pool:
-			pr.free()
-		_projectile_pool.clear()
+		if _shots != null:
+			_shots.free_pool()
 
 
 # --- contract -----------------------------------------------------------------
@@ -234,7 +233,7 @@ func is_match_over() -> bool:
 
 
 func get_projectiles() -> Array[WaveProjectile]:
-	return _projectiles
+	return _shots.projectiles
 
 
 ## Puts a minion of `team` at `pos` (also used by the waves).
@@ -275,7 +274,7 @@ func _physics_process(delta: float) -> void:
 		var target: Node3D = t.pick_shot(delta)
 		if target != null:
 			_fire(t, target)
-	_tick_projectiles(delta)
+	_shots.tick(delta)
 	if _player.hp <= 0.0:
 		_player.reset_to(ALLY_TOWER_POS + _dir * PLAYER_START_AHEAD)
 		Log.event("wave", "player_down", {})
@@ -333,53 +332,11 @@ func _on_minion_died(by_player: bool, m: WaveMinion) -> void:
 	_update_hud()
 
 
-# --- towers and projectiles (pooled) --------------------------------------------
+# --- towers -----------------------------------------------------------------------
 
 func _fire(t: WaveTower, target: Node3D) -> void:
-	var hit_player: bool = target == _player
-	var pr: WaveProjectile
-	if _projectile_pool.is_empty():
-		pr = WaveProjectile.new()
-	else:
-		pr = _projectile_pool.pop_back() as WaveProjectile
-	var dmg: float = _params.tower_damage_player if hit_player else _params.tower_damage_minion
-	pr.launch(t.muzzle(), target, hit_player, dmg, _params.tower_projectile_speed, t.team)
-	_projectiles_root.add_child(pr)
-	_projectiles.append(pr)
-	Log.event("tower", "shot", {"team": t.team, "target": "player" if hit_player else "minion"})
-	Sfx.play("tower_shot", t.muzzle())
-
-
-func _tick_projectiles(delta: float) -> void:
-	var i: int = _projectiles.size() - 1
-	while i >= 0:
-		var pr: WaveProjectile = _projectiles[i]
-		if not is_instance_valid(pr.target) or (pr.target is Unit and (pr.target as Unit).is_dead()):
-			_recycle_projectile(i)
-		elif pr.advance(delta):
-			var target: Node3D = pr.target
-			var dmg: float = pr.damage
-			var hit_player: bool = pr.to_player
-			var side: String = pr.team
-			_recycle_projectile(i)
-			if hit_player:
-				_player.take_hit(dmg, "tower_%s" % side)
-			else:
-				(target as Unit).take_damage(dmg, false)
-		i = mini(i - 1, _projectiles.size() - 1)
-
-
-func _recycle_projectile(index: int) -> void:
-	var pr: WaveProjectile = _projectiles[index]
-	_projectiles.remove_at(index)
-	pr.target = null
-	_projectiles_root.remove_child(pr)
-	_projectile_pool.append(pr)
-
-
-func _clear_projectiles() -> void:
-	while not _projectiles.is_empty():
-		_recycle_projectile(_projectiles.size() - 1)
+	var dmg: float = _params.tower_damage_player if target == _player else _params.tower_damage_minion
+	_shots.fire_tower(t, target, dmg, _params.tower_projectile_speed)
 
 
 # --- end of match ---------------------------------------------------------------
@@ -404,7 +361,7 @@ func _end(met: bool) -> void:
 		(u as WaveMinion).ai = false
 	if _laner != null:
 		_laner.ai = false
-	_clear_projectiles()
+	_shots.clear()
 	var elapsed: float = _clock.elapsed
 	var result: Dictionary = MatchResult.wave(_elo, _objective, met, elapsed)
 	Sfx.play("match_end")

@@ -13,8 +13,14 @@ const BODY_RADIUS: float = 0.35
 ## Height of the Puglin model (puglin.manifest.json), used to place the health bar.
 const BODY_HEIGHT: float = 0.95
 const MODEL: PackedScene = preload("res://assets/models/puglin.glb")
+## D-065: kinds. The siege minion ("cerco", the cannon) is a bigger, tougher Puglin.
+const KIND_NORMAL: String = "normal"
+const KIND_SIEGE: String = "cerco"
+const SIEGE_SCALE: float = 1.4
 
 var team: String = TEAM_ENEMY
+## KIND_NORMAL or KIND_SIEGE (set before add_child; see make_siege).
+var kind: String = KIND_NORMAL
 var ai: bool = true
 ## Other team's living minions (shared array owned by the mode).
 var foes: Array[Unit] = []
@@ -45,12 +51,25 @@ func configure(p: WaveParams, side: String, dir: Vector3, tower: Vector3, enemie
 	tower_stop = p.minion_tower_stop
 
 
+## Turns this minion into a siege minion (call after configure, before add_child).
+func make_siege(hp: float, dmg: float, range_m: float, interval: float) -> void:
+	kind = KIND_SIEGE
+	max_hp = hp
+	damage = dmg
+	attack_range = range_m
+	attack_interval = interval
+
+
+func is_siege() -> bool:
+	return kind == KIND_SIEGE
+
+
 func body_radius() -> float:
-	return BODY_RADIUS
+	return BODY_RADIUS * SIEGE_SCALE if is_siege() else BODY_RADIUS
 
 
 func _body_height() -> float:
-	return BODY_HEIGHT
+	return BODY_HEIGHT * SIEGE_SCALE if is_siege() else BODY_HEIGHT
 
 
 func _team_color() -> Color:
@@ -59,6 +78,8 @@ func _team_color() -> Color:
 
 func _build_visuals() -> void:
 	_attach_model(MODEL, _team_color())
+	if is_siege():
+		_model.model.scale = Vector3.ONE * SIEGE_SCALE
 	_model.face(lane_dir)
 
 
