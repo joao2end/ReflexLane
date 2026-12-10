@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-049 modo Combos",
-    "locked_at":  "2026-12-10T17:54:28",
+    "item":  "D-051 modo Reflexo",
+    "locked_at":  "2026-12-10T17:55:28",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "F81A7F043A6BEBBF0F5378A9687927CD8B8C7593B9C3F46394FB107BAEFF4191",
                   "game/tests/arte/test_modelos_quaternius.gd":  "18FBFF906558069B31609C513DF882E492FFDB7DEE157779E6F971B3F02D3567",
@@ -13,6 +13,7 @@
                   "game/tests/CONTRATO_kiting_farm.md":  "137B7471340F30C87963FCDBAB70BF8F3EA07ABC7A819E68FE75FAB7F43A0FF3",
                   "game/tests/CONTRATO_menu_resultado.md":  "465977372AA7949147C19C1A5D897E9AEB463684FB827A9F1D7FDA88BE1108E4",
                   "game/tests/CONTRATO_modo_combos.md":  "A6EF8F1AB14144EA7D1B6E6AF6346E6C2FFC89F27325B9ECA69F25E238F96C17",
+                  "game/tests/CONTRATO_modo_reflexo.md":  "14B2522AFAF4C18485A7AFDAB3B2363B3AF9B7EA78FB29C02733EE41529C66A2",
                   "game/tests/CONTRATO_som.md":  "C42B816994548231507A46F0D1D9B71DA98A79E08A04D8BD849DA4BFAD2B03A3",
                   "game/tests/controles/test_attack_move.gd":  "F833E11F80299303CA145C1583AFDA1433792FA2968D3FEC320FBEF4A0B78BA2",
                   "game/tests/core/test_cs_counter.gd":  "178593B1722591F535E10BA6CE9496AAE453EDF919E6C35968C0DD8F722ED6F8",
@@ -33,6 +34,8 @@
                   "game/tests/kiting/test_inimigo_atirador.gd":  "00F69E9E90CC68DCD28EFEECCE4FBC87F4419CB3257D304A1D839CE393FBB120",
                   "game/tests/kiting/test_kiting_mode.gd":  "0C57D26B00D4A953F99A94F5EFFBE38E787D19DB60DFF57F2C63ADC585F7CFB8",
                   "game/tests/kiting/test_kiting_run.gd":  "4138C7219AD07243E3A51C9A420C35F45DDF976AEEEF4CFF6ECD58F4EC1F15DA",
+                  "game/tests/reflexo/test_modo_reflexo.gd":  "A788C6387D506F52FCC904BB0DA9E4613BDD7573E8CF800CDA6E5F0FE2878F93",
+                  "game/tests/reflexo/test_modo_reflexo_score.gd":  "4E2D7C2E433D2D1F8A0B91A0B1CC5A298141CC7840464A2E05883D5EE9307042",
                   "game/tests/scenarios/farm/mover_clique_direito.json":  "4664FCD69D98F45576E45DF9B653EF66333F1197910B976BE631FB5B16E13F84",
                   "game/tests/scenarios/farm/wave_dano_progressivo.json":  "11ACAD9AC23AB5CF0A30FF3BB046AD28B12F8E01BB4061C783D4CA7F41971A86",
                   "game/tests/scenarios/harness/smoke_basico.json":  "96A6791CC83AA71DF8663888DCF68585F0974A77870BB92183989BFCF054EA6F",
