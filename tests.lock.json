@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-058 cobertura de som",
-    "locked_at":  "2026-12-10T18:42:19",
+    "item":  "D-059 separacao",
+    "locked_at":  "2026-12-10T18:42:42",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "44935E22269DD362586435DB9172E2DA4E6DD26F1F738574A3F2F9D21D3F12E2",
                   "game/tests/_support/progress_test.gd":  "ECC0598F1D9412928D0C7DC11CAA3252430DA1BD13CC3E218A531D78F7FC06ED",
@@ -23,6 +23,7 @@
                   "game/tests/CONTRATO_modo_wave.md":  "A30237CCD979CABD8F9366DE53BFFCAC8DE673B012C40759AF2BB7447EA7480E",
                   "game/tests/CONTRATO_progressao_historico.md":  "B29FF8063B80E476293A8E6DCD021CC580E1769564CCBE09E04ADA6E8753A22D",
                   "game/tests/CONTRATO_q_reseta_ataque.md":  "0E62444CF57742EA218B3ABEDBF3B626FF8C5050924E8C129B423B20204AEADF",
+                  "game/tests/CONTRATO_separacao_unidades.md":  "232CE8D50B4DE2BCC522169E4A9BE4D661F011370981B12E9332E181387C2E73",
                   "game/tests/CONTRATO_som.md":  "FB928D51F6E3CA31C2762ACF77FD9C33F170BBCDDDFA8D2C05660BB7039FC934",
                   "game/tests/CONTRATO_ui_escala.md":  "182EA0F8F9248619575F0674BD96FCF0B8F5A1BEE1AFA29B331C9147FA7C63C2",
                   "game/tests/controles/test_attack_move.gd":  "F833E11F80299303CA145C1583AFDA1433792FA2968D3FEC320FBEF4A0B78BA2",
@@ -46,6 +47,7 @@
                   "game/tests/kiting/test_inimigo_atirador.gd":  "00F69E9E90CC68DCD28EFEECCE4FBC87F4419CB3257D304A1D839CE393FBB120",
                   "game/tests/kiting/test_kiting_mode.gd":  "0C57D26B00D4A953F99A94F5EFFBE38E787D19DB60DFF57F2C63ADC585F7CFB8",
                   "game/tests/kiting/test_kiting_run.gd":  "4138C7219AD07243E3A51C9A420C35F45DDF976AEEEF4CFF6ECD58F4EC1F15DA",
+                  "game/tests/kiting/test_separacao_inimigos.gd":  "F800285FA571DC86EA8A980B119472D92D600E567CE3B49B2B85617C8BEBB571",
                   "game/tests/perf/perf_kiting_r.gd":  "C70D1C003BC9672C71DBE1E93A1770BD3B9097AE091E68F26DBE159F443CF8DE",
                   "game/tests/perf/perf_kiting_r.tscn":  "4664E33D29E9999B67977BF932BF6871B3BD1F1EC37E953BE6189A2786AC1226",
                   "game/tests/progressao/test_historico.gd":  "D9E3FC939F877A9C18A12878EDC1617446A9A1E01F2B243C0FCC099BA1D7BC8D",
