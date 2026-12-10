@@ -6,7 +6,7 @@ extends Control
 const PAD_LEFT: float = 150.0
 const PAD_RIGHT: float = 24.0
 const PAD_Y: float = 18.0
-const LABEL_SIZE: int = 16
+const LABEL_SIZE: int = 18
 const LABEL_GAP: float = 12.0
 const LABEL_BASELINE: float = 0.35
 const LINE_WIDTH: float = 3.0

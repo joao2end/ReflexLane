@@ -7,8 +7,8 @@ const NODE_NAME: String = "AbilityHud"
 const SLOT_SPACING: int = 8
 const BOTTOM_MARGIN: float = 16.0
 const HINT_GAP: float = 8.0
-const HINT_FONT_SIZE: int = 16
-const BAR_HEIGHT: float = 76.0
+const HINT_FONT_SIZE: int = 20
+const BAR_HEIGHT: float = AbilitySlot.SIZE.y
 ## Slot id -> [Input Map action, ability name shown under the key].
 const SLOTS: Array[Array] = [
 	["q", &"ability_q", "Deslize"],

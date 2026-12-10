@@ -23,6 +23,13 @@ const KITING_RESTARTS_PER_BAND: int = 2
 const KITING_FAST_WIN_SECONDS: float = 180.0
 const KITING_FAST_WIN_BONUS: int = 1
 
+## Wave Control (D-012, D-050): meeting no objective = ferro. Otherwise
+## band = WAVE_MET_BASE + floor(fraction_met * speed), where speed counts the
+## thresholds (s) the match time is within: all met at once = desafiante,
+## met in the last second = bronze. Monotonic in objectives met and in time.
+const WAVE_MET_BASE: int = 1
+const WAVE_TIME_THRESHOLDS: PackedFloat64Array = [30.0, 45.0, 60.0, 75.0, 90.0, 120.0, 150.0, 210.0]
+
 ## D-049 Combos (proposal, pending the user's ok like D-036): band = floor(hit_rate *
 ## COMBO_HIT_BANDS), minus 1 band per COMBO_SECONDS_PER_BAND of average execution
 ## time above COMBO_FAST_SECONDS (at most COMBO_MAX_TIME_PENALTY bands); no hit = ferro.
@@ -60,6 +67,18 @@ static func rate_kiting(phases_cleared: int, restarts: int, seconds: float) -> S
 	if phases == Rules.KITING_MAX_ENEMIES and seconds < KITING_FAST_WIN_SECONDS:
 		band += KITING_FAST_WIN_BONUS
 	return _elo_at(band)
+
+
+static func rate_wave(objectives_met: int, objectives_total: int, seconds: float) -> String:
+	if objectives_total <= 0 or objectives_met <= 0:
+		return Rules.ELOS[0]
+	var fraction: float = float(mini(objectives_met, objectives_total)) / float(objectives_total)
+	var t: float = maxf(seconds, 0.0)
+	var speed: int = 0
+	for limit: float in WAVE_TIME_THRESHOLDS:
+		if t <= limit:
+			speed += 1
+	return _elo_at(WAVE_MET_BASE + floori(fraction * float(speed)))
 
 
 static func rate_combos(hit_rate: float, avg_seconds: float) -> String:
