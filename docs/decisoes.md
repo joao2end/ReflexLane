@@ -257,3 +257,12 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Data: 2026-12-10
 - Área: arte
 - Decisão: Água = gosma; terra e luz = cristal; natureza = planta; vazio = mistura de gosma com cristal.
+
+### D-036 · Fórmula de elo baseada em CS/min por elo do LoL
+- Status: Proposta
+- Data: 2026-12-10
+- Área: pontuação
+- Decisão: Não existe um padrão oficial da Riot; os dados públicos mais completos (Am I Tilted via Gameboost, NA, ADC) dão em média ~5,5 CS/min em Ferro, 6,3 em Prata, 7,0 em Ouro e 7,4 em Esmeralda, e guias citam 9–10 CS/min como meta de Desafiante/pro. Como o treino não tem distrações de partida real, a régua fica um pouco acima. **Farm**: faixa base pelo CS/min (Ferro < 5,0 ≤ Bronze < 5,5 ≤ Prata < 6,3 ≤ Ouro < 7,0 ≤ Platina < 7,4 ≤ Esmeralda < 8,0 ≤ Diamante < 9,0 ≤ Mestre < 10,0 ≤ Grão-Mestre < 11,0 ≤ Desafiante); depois a vida restante ajusta: abaixo de 25% desce 2 faixas, abaixo de 50% desce 1, acima de 90% sobe 1 (limitado à escada). Tempo: só conta para CS/min (partida curta não ganha bônus). Respeita D-028. **Kiting** (sem CS): faixa = 2 por fase vencida (0–10), menos 1 para cada 2 reinícios de fase, mais 1 se venceu as 5 fases em menos de 3 minutos; limitado de Ferro a Desafiante.
+- Porquê: usuário pediu para pesquisar um padrão existente.
+- Impacto: `game/src/core/elo_score.gd`, `tests/core/test_elo_score.gd` (tabela de casos depois do "sim").
+
