@@ -12,9 +12,9 @@ const MODE_DESCRIPTIONS: Dictionary = {
 	"combos": "Execute o combo dentro da janela de tempo",
 }
 const MODE_COMBOS: String = "combos"
-const EXERCISE_BUTTON_SIZE: Vector2 = Vector2(300.0, 60.0)
+const EXERCISE_BUTTON_SIZE: Vector2 = Vector2(320.0, 60.0)
 const ELO_COLUMNS: int = 5
-const MODE_BUTTON_SIZE: Vector2 = Vector2(460.0, 76.0)
+const MODE_BUTTON_SIZE: Vector2 = Vector2(400.0, 76.0)
 const ELO_BUTTON_SIZE: Vector2 = Vector2(220.0, 60.0)
 const PLAY_BUTTON_SIZE: Vector2 = Vector2(420.0, 84.0)
 const SECTION_GAP: int = 28

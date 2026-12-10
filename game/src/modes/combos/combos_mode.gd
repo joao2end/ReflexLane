@@ -361,8 +361,13 @@ func _end_session() -> void:
 		"successes": _successes, "seconds": _clock.elapsed, "elo": _elo,
 	})
 	_update_hud()
-	_result = MatchResult.combos(_elo, _exercise_id, _attempts, _successes, get_avg_seconds(), _clock.elapsed)
-	_result_screen = Flow.show_result(self, _result, auto_navigate)
+	_show_result(MatchResult.combos(_elo, _exercise_id, _attempts, _successes, get_avg_seconds(), _clock.elapsed))
+
+
+func _show_result(result: Dictionary) -> void:
+	_result = result
+	ProgressStore.record_match(result)
+	_result_screen = Flow.show_result(self, result, auto_navigate)
 
 
 # --- HUD -----------------------------------------------------------------------
