@@ -281,3 +281,11 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Nomes originais (personagem de água/gosma): Q Deslize, W Ressaca (passiva), E Lança da Maré, R Hora da Cheia; D Flash, F Curar. Valores iniciais em `game/data/kit_jogavel.tres` (a balancear por D-029): Q rola 2,5 m em 0,25 s, +25 de dano, recarga 3 s; W +40 de dano verdadeiro no 3º acerto; E alcance 5,5 m, empurra 3,5 m, atordoa 1,5 s, recarga 8 s; R 6 s, +30 de dano, invisível 1 s, recarga 40 s; Flash 4 m, recarga 30 s; Curar +100 de vida e +1,5 de velocidade por 1,5 s, recarga 40 s. Invisível: inimigos não começam novos ataques.
 - Impacto: `game/src/core/player.gd`, `game/data/kit_jogavel.tres`.
 
+### D-039 · Attack-move com A, como no LoL
+- Status: Aceita
+- Data: 2026-12-10
+- Área: controles
+- Decisão: Refina D-004. A arma o attack-move; o clique esquerdo seguinte ataca o inimigo mais próximo do clique (se houver um perto do clique) ou, no chão vazio, anda até o ponto e ataca o primeiro inimigo que entrar no alcance. Clique direito depois do A cancela e vira movimento normal. Clique esquerdo sem A não ataca. Serve para kitar: A + clique, recua com clique direito, repete.
+- Porquê: o usuário quer kitar com o A, como no LoL.
+- Impacto: `game/src/core/player.gd`, `tests/controles/test_attack_move.gd`.
+
