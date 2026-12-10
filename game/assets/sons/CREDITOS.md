@@ -23,4 +23,5 @@ Cada arquivo foi copiado sem edição e renomeado pelo evento que toca.
 | `enemy_shot.ogg` | atirador do Kiting dispara | Kenney Sci-fi Sounds / `laserRetro_000.ogg` | CC0 |
 | `tower_shot.ogg` | torre do Wave dispara | Kenney Sci-fi Sounds / `laserLarge_002.ogg` | CC0 |
 | `skill_warn.ogg` | aviso de habilidade do Reflexo | Kenney Interface Sounds / `error_007.ogg` | CC0 |
+| `bubble_pop.ogg` | Bolha de Lentidão do Reflexo estoura no jogador | Kenney Interface Sounds / `drop_002.ogg` | CC0 |
 | `ui_click.ogg` | clique em botão de tela | Kenney Interface Sounds / `click_001.ogg` | CC0 |
