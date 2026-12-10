@@ -481,3 +481,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Refina D-007/D-027. O Farm passa a ter torre aliada e torre inimiga, waves aliadas e inimigas que lutam entre si (reaproveitando a lane do Controle de Wave), e um adversário (laner inimigo com IA que farma e provoca a heroína com ataques). Objetivos claros na tela, com progresso: meta de CS por minuto do elo escolhido (faixas da D-036), last hit de minions sob a torre aliada, não perder o minion de cerco (canhão, a cada 3 waves), e não ficar abaixo de 30% de vida por causa do adversário. O resultado mostra cada objetivo cumprido ou não.
 - Porquê: pedido do usuário (Farm estava simplificado demais).
 
+### D-066 · Aprimoramentos mais fortes e mais frequentes
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modos-futuros
+- Decisão: Refina D-060. No Reflexo, a oferta de aprimoramentos vem no início, a cada 30 s e também a cada 10 desvios; os efeitos ficam maiores (ex.: +15% de velocidade, -30% de recarga, +1,5 m no Flash), para serem perceptíveis mesmo em partidas curtas de elo alto.
+- Porquê: escolha do usuário ("mais fortes e mais frequentes").
+
