@@ -1,9 +1,8 @@
 extends Node3D
 ## Kiting mode (D-006, D-024): survive enemies that chase you, phase n has n enemies.
-## D-023: a hit restarts the current phase (enemies back to their phase start
-## positions); the run only ends on win or time up. The player is never
-## repositioned between phases, so a restart leaves the player where it is
-## (with a short grace period).
+## D-023/D-037: a hit restarts the current phase: enemies (position, hp) and the
+## player (position, hp, target, pending commands) go back to the phase start
+## state (plus a short grace period); the run only ends on win or time up.
 ## scenario_setup keys: elo, phase, player_pos [x,y,z], enemies [[x,y,z], ...].
 
 const DEFAULT_ELO: String = "bronze"
@@ -21,6 +20,8 @@ var _player_start: Vector3 = Vector3.ZERO
 var _custom_enemy_positions: Array[Vector3] = []
 ## Where the current phase's enemies started (reused by a restart, D-023).
 var _phase_enemy_positions: Array[Vector3] = []
+## Where the player stood when the current phase began (restored by a restart, D-037).
+var _phase_player_position: Vector3 = Vector3.ZERO
 var _params: EloParams
 var _run: KitingRun
 ## Shared with Player.targets: mutate in place, never reassign.
@@ -96,6 +97,7 @@ func _spawn_phase() -> void:
 			var a: float = TAU * float(i) / float(n)
 			_phase_enemy_positions.append(Vector3(cos(a), 0.0, sin(a)) * ENEMY_SPAWN_RADIUS)
 	_custom_enemy_positions.clear()
+	_phase_player_position = _player.position
 	_place_enemies()
 	Log.event("kiting", "phase_started", {"phase": _run.phase, "enemies": n})
 	_update_hud()
@@ -137,10 +139,11 @@ func _on_player_hit(_amount: float, kind: String) -> void:
 	_update_hud()
 
 
-## D-023: same phase again, enemies back to where the phase began.
+## D-023/D-037: same phase again, everything back to where the phase began.
 func _on_phase_restarted(phase: int) -> void:
 	_clear_enemies()
 	_break_left = -1.0
+	_player.reset_to(_phase_player_position)
 	_player.grant_invulnerability(RESTART_GRACE_SECONDS)
 	_place_enemies()
 	Log.event("kiting", "phase_restarted", {

@@ -78,6 +78,17 @@ func stop() -> void:
 	_attack_target = null
 
 
+## Back to the phase start state (D-037): position, full hp, no target or
+## pending move. Hit count and invulnerability are kept.
+func reset_to(pos: Vector3) -> void:
+	position = Vector3(pos.x, 0.0, pos.z)
+	hp = max_hp
+	_moving = false
+	_attack_target = null
+	_cooldown_left = 0.0
+	_pending_response = false
+
+
 ## Ignores enemy hits for `seconds` (e.g. right after a phase restart).
 func grant_invulnerability(seconds: float) -> void:
 	_invulnerable_left = maxf(_invulnerable_left, seconds)
