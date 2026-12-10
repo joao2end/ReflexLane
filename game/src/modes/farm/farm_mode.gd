@@ -58,7 +58,8 @@ func _ready() -> void:
 		push_warning("farm: unknown elo '%s', using %s" % [_elo, DEFAULT_ELO])
 		_elo = DEFAULT_ELO
 		_params = Difficulty.params(_elo)
-	Arena.build(self, LANE_CENTER, GROUND_SIZE, CAMERA_ORTHO_SIZE)
+	var cam: Camera3D = Arena.build(self, LANE_CENTER, GROUND_SIZE, CAMERA_ORTHO_SIZE)
+	CameraCenter.attach(self, cam, _player, LANE_CENTER)
 	_hud = Arena.build_hud(self)
 	_player.position = PLAYER_START
 	_player.configure(_params)

@@ -20,6 +20,9 @@ const KEY_ACTIONS: Dictionary = {
 	"ability_r": KEY_R,
 	"spell_d": KEY_D,
 	"spell_f": KEY_F,
+	## D-033: S stops the champion; space (held) centers the camera on it.
+	"stop": KEY_S,
+	"center_camera": KEY_SPACE,
 }
 const MOUSE_ACTIONS: Dictionary = {
 	"move_command": MOUSE_BUTTON_RIGHT,

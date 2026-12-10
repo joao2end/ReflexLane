@@ -1,23 +1,30 @@
 class_name KitingRun
 extends RefCounted
-## Pure rules of the Kiting mode (D-006, D-008). No scene, no nodes.
+## Pure rules of the Kiting mode (D-006, D-008, D-023, D-024, D-025). No scene, no nodes.
 
+## D-023: a hit restarts the current phase (same phase, enemies back to start).
+signal phase_restarted(phase: int)
+## Emitted once, only on win or time up.
 signal ended(state: String)
 
 const STATE_RUNNING: String = "running"
-const STATE_FAILED: String = "failed"
 const STATE_WON: String = "won"
 const STATE_TIME_UP: String = "time_up"
 
-## Accepted readings (tests/CONTRATO_kiting_farm.md, "Leituras"). Change here.
-## 1) Any hit taken ends the run as failed (instead of restarting the phase).
-const HIT_ENDS_RUN: bool = true
-## 2) Phase n has n enemies; clearing the phase with the max count wins.
+## D-025: any enemy damage counts as a hit.
+const HIT_AUTO: String = "auto"
+const HIT_PROJECTILE: String = "projectile"
+const HIT_ABILITY: String = "ability"
+
+## D-023: a hit restarts the current phase instead of ending the run.
+const HIT_RESTARTS_PHASE: bool = true
+## D-024: phase n has n enemies; clearing the phase with the max count wins.
 const LAST_PHASE: int = Rules.KITING_MAX_ENEMIES
 
 var elo: String
 var phase: int = 1
 var hits_taken: int = 0
+var phase_restarts: int = 0
 var state: String = STATE_RUNNING
 var clock: MatchClock = MatchClock.new()
 
@@ -39,12 +46,14 @@ func is_running() -> bool:
 	return state == STATE_RUNNING
 
 
-func on_player_hit() -> void:
+## `kind`: HIT_AUTO, HIT_PROJECTILE or HIT_ABILITY; all count the same (D-025).
+func on_player_hit(_kind: String = HIT_AUTO) -> void:
 	if not is_running():
 		return
 	hits_taken += 1
-	if HIT_ENDS_RUN:
-		_end(STATE_FAILED)
+	if HIT_RESTARTS_PHASE:
+		phase_restarts += 1
+		phase_restarted.emit(phase)
 
 
 func on_phase_cleared() -> void:

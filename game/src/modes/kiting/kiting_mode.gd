@@ -1,11 +1,17 @@
 extends Node3D
-## Kiting mode (D-006): survive enemies that chase you, phase n has n enemies.
+## Kiting mode (D-006, D-024): survive enemies that chase you, phase n has n enemies.
+## D-023: a hit restarts the current phase (enemies back to their phase start
+## positions); the run only ends on win or time up. The player is never
+## repositioned between phases, so a restart leaves the player where it is
+## (with a short grace period).
 ## scenario_setup keys: elo, phase, player_pos [x,y,z], enemies [[x,y,z], ...].
 
 const DEFAULT_ELO: String = "bronze"
 const ENEMY_SPAWN_RADIUS: float = 8.0
 ## Pause between clearing a phase and spawning the next one.
 const PHASE_BREAK_SECONDS: float = 1.0
+## Grace after a phase restart so the player is not hit again instantly.
+const RESTART_GRACE_SECONDS: float = 1.0
 const ARENA_SIZE: Vector2 = Vector2(30.0, 30.0)
 const CAMERA_ORTHO_SIZE: float = 24.0
 
@@ -13,8 +19,11 @@ var _elo: String = DEFAULT_ELO
 var _start_phase: int = 1
 var _player_start: Vector3 = Vector3.ZERO
 var _custom_enemy_positions: Array[Vector3] = []
+## Where the current phase's enemies started (reused by a restart, D-023).
+var _phase_enemy_positions: Array[Vector3] = []
 var _params: EloParams
 var _run: KitingRun
+## Shared with Player.targets: mutate in place, never reassign.
 var _enemies: Array[Unit] = []
 var _break_left: float = -1.0
 var _hud: Label
@@ -39,10 +48,12 @@ func _ready() -> void:
 		push_warning("kiting: unknown elo '%s', using %s" % [_elo, DEFAULT_ELO])
 		_elo = DEFAULT_ELO
 		_params = Difficulty.params(_elo)
-	Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
+	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
+	CameraCenter.attach(self, cam, _player, Vector3.ZERO)
 	_hud = Arena.build_hud(self)
 	_run = KitingRun.new(_elo, _start_phase)
 	_run.ended.connect(_on_run_ended)
+	_run.phase_restarted.connect(_on_phase_restarted)
 	_player.position = _player_start
 	_player.configure(_params)
 	_player.targets = _enemies
@@ -74,25 +85,39 @@ func _physics_process(delta: float) -> void:
 			_spawn_phase()
 
 
+## Starts a new phase: records where the enemies start so a restart can reuse it.
 func _spawn_phase() -> void:
 	var n: int = _run.enemy_count()
+	_phase_enemy_positions.clear()
 	for i: int in n:
-		var pos: Vector3
 		if i < _custom_enemy_positions.size():
-			pos = _custom_enemy_positions[i]
+			_phase_enemy_positions.append(_custom_enemy_positions[i])
 		else:
 			var a: float = TAU * float(i) / float(n)
-			pos = Vector3(cos(a), 0.0, sin(a)) * ENEMY_SPAWN_RADIUS
+			_phase_enemy_positions.append(Vector3(cos(a), 0.0, sin(a)) * ENEMY_SPAWN_RADIUS)
+	_custom_enemy_positions.clear()
+	_place_enemies()
+	Log.event("kiting", "phase_started", {"phase": _run.phase, "enemies": n})
+	_update_hud()
+
+
+func _place_enemies() -> void:
+	for i: int in _phase_enemy_positions.size():
 		var e: KitingEnemy = KitingEnemy.new()
 		e.name = "Enemy%d" % i
 		e.configure(_params, _player)
-		e.position = pos
+		e.position = _phase_enemy_positions[i]
 		e.died.connect(_on_enemy_died.bind(e))
 		_enemies_root.add_child(e)
 		_enemies.append(e)
-	_custom_enemy_positions.clear()
-	Log.event("kiting", "phase_started", {"phase": _run.phase, "enemies": n})
-	_update_hud()
+
+
+func _clear_enemies() -> void:
+	for e: Unit in _enemies:
+		(e as KitingEnemy).active = false
+		_enemies_root.remove_child(e)
+		e.queue_free()
+	_enemies.clear()
 
 
 func _on_enemy_died(by_player: bool, e: Unit) -> void:
@@ -106,15 +131,27 @@ func _on_enemy_died(by_player: bool, e: Unit) -> void:
 	_update_hud()
 
 
-func _on_player_hit(_amount: float) -> void:
-	_run.on_player_hit()
+## Any enemy damage (auto, projectile, ability) counts as a hit (D-025).
+func _on_player_hit(_amount: float, kind: String) -> void:
+	_run.on_player_hit(kind)
 	_update_hud()
+
+
+## D-023: same phase again, enemies back to where the phase began.
+func _on_phase_restarted(phase: int) -> void:
+	_clear_enemies()
+	_break_left = -1.0
+	_player.grant_invulnerability(RESTART_GRACE_SECONDS)
+	_place_enemies()
+	Log.event("kiting", "phase_restarted", {
+		"phase": phase, "enemies": _enemies.size(), "restarts": _run.phase_restarts,
+	})
 
 
 func _on_run_ended(state: String) -> void:
 	Log.event("kiting", "ended", {
 		"state": state, "phase": _run.phase, "hits_taken": _run.hits_taken,
-		"seconds": _run.clock.elapsed, "elo": _elo,
+		"restarts": _run.phase_restarts, "seconds": _run.clock.elapsed, "elo": _elo,
 	})
 	_player.set_active(false)
 	for e: Unit in _enemies:
@@ -127,11 +164,9 @@ func _update_hud() -> void:
 		return
 	var status: String = ""
 	match _run.state:
-		KitingRun.STATE_FAILED:
-			status = "  -  FALHOU (tomou acerto)"
 		KitingRun.STATE_WON:
 			status = "  -  VENCEU"
 		KitingRun.STATE_TIME_UP:
 			status = "  -  TEMPO ESGOTADO"
-	_hud.text = "Kiting  %s  |  Fase %d/%d  |  Acertos %d%s" % [
-		_elo, _run.phase, KitingRun.LAST_PHASE, _run.hits_taken, status]
+	_hud.text = "Kiting  %s  |  Fase %d/%d  |  Acertos %d  |  Reinicios %d%s" % [
+		_elo, _run.phase, KitingRun.LAST_PHASE, _run.hits_taken, _run.phase_restarts, status]

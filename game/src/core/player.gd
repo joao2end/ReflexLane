@@ -1,9 +1,11 @@
 class_name Player
 extends Node3D
 ## Player champion (placeholder). Right click (action move_command, D-004) on
-## the ground moves; on a target attacks it. Stats come from EloParams.
+## the ground moves; on a target attacks it; S (action stop, D-033) stops.
+## Stats come from EloParams.
 
-signal hit_taken(amount: float)
+## `kind`: "auto" | "projectile" | "ability" (D-025, see KitingRun.HIT_*).
+signal hit_taken(amount: float, kind: String)
 signal attack_landed(target: Unit)
 
 const BODY_RADIUS: float = 0.4
@@ -14,6 +16,8 @@ const ARRIVE_EPSILON: float = 0.05
 const MARKER_WIDTH: float = 0.08
 const MARKER_HEIGHT: float = 0.02
 const ACTION_MOVE: StringName = &"move_command"
+const ACTION_STOP: StringName = &"stop"
+const HIT_KIND_AUTO: String = "auto"
 
 var max_hp: float = 1.0
 var hp: float = 1.0
@@ -31,6 +35,8 @@ var _cooldown_left: float = 0.0
 var _hits_taken: int = 0
 var _pending_response: bool = false
 var _active: bool = true
+## Seconds left in which hits are ignored (grace after a phase restart).
+var _invulnerable_left: float = 0.0
 
 @onready var _body: MeshInstance3D = $Body
 @onready var _marker: MeshInstance3D = $RangeMarker
@@ -66,6 +72,21 @@ func set_active(active: bool) -> void:
 		_attack_target = null
 
 
+## Cancels movement and the attack target (action stop, D-033).
+func stop() -> void:
+	_moving = false
+	_attack_target = null
+
+
+## Ignores enemy hits for `seconds` (e.g. right after a phase restart).
+func grant_invulnerability(seconds: float) -> void:
+	_invulnerable_left = maxf(_invulnerable_left, seconds)
+
+
+func is_invulnerable() -> bool:
+	return _invulnerable_left > 0.0
+
+
 func get_hits_taken() -> int:
 	return _hits_taken
 
@@ -88,20 +109,28 @@ func command_attack(target: Unit) -> void:
 	_pending_response = true
 
 
-## Called by enemies when their attack lands.
-func take_hit(amount: float, source: String) -> void:
-	if not _active:
+## Called by any enemy damage that lands: auto attack, projectile or ability (D-025).
+func take_hit(amount: float, source: String, kind: String = HIT_KIND_AUTO) -> void:
+	if not _active or is_invulnerable():
 		return
 	_hits_taken += 1
 	hp = maxf(hp - amount, 0.0)
-	Log.event("combat", "hit_taken", {"by": source, "dmg": amount, "hp": hp})
-	hit_taken.emit(amount)
+	Log.event("combat", "hit_taken", {"by": source, "dmg": amount, "hp": hp, "kind": kind})
+	hit_taken.emit(amount, kind)
 
 
 ## Uses _input (not _unhandled_input) so overlay UI never swallows move orders;
 ## the HUD has no clickable controls.
 func _input(event: InputEvent) -> void:
-	if not _active or not event.is_action_pressed(ACTION_MOVE):
+	if not _active:
+		return
+	if event.is_action_pressed(ACTION_STOP):
+		PerfProbe.mark_input(ACTION_STOP)
+		stop()
+		PerfProbe.mark_response(ACTION_STOP)
+		get_viewport().set_input_as_handled()
+		return
+	if not event.is_action_pressed(ACTION_MOVE):
 		return
 	var mb: InputEventMouseButton = event as InputEventMouseButton
 	if mb == null:
@@ -140,6 +169,8 @@ func _pick_target(point: Vector3) -> Unit:
 func _physics_process(delta: float) -> void:
 	if not _active:
 		return
+	if _invulnerable_left > 0.0:
+		_invulnerable_left = maxf(_invulnerable_left - delta, 0.0)
 	if _pending_response:
 		_pending_response = false
 		PerfProbe.mark_response(ACTION_MOVE)
