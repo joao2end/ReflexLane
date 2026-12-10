@@ -9,7 +9,11 @@ const MIN_ANIMS: Dictionary = {
 	"minion": ["idle", "walk", "attack", "hit", "death"],
 	"calibracao": ["idle", "attack"],
 	"efeito": [],
+	"cenario": [],
 }
+## D-061/D-062: teto de um cenario/modulo de terreno estatico (sem animacoes).
+const CENARIO_MAX_TRIS: int = 20000
+const CENARIO_MAX_MATERIALS: int = 6
 
 
 func _manifests() -> Array[String]:
@@ -52,3 +56,7 @@ func test_assets_dentro_do_orcamento() -> void:
 		assert_true(int(m["tris"]) <= int(m["budget"]["tris"]), "%s: tris acima do orcamento" % mpath)
 		assert_true(bool(m["palette_ok"]), "%s: cor fora da paleta" % mpath)
 		assert_true(bool(m["scale_ok"]), "%s: escala fora do padrao" % mpath)
+		if str(m["kind"]) == "cenario":
+			assert_lte(int(m["tris"]), CENARIO_MAX_TRIS, "%s: cenario acima de %d tris" % [mpath, CENARIO_MAX_TRIS])
+			assert_lte((m["materials"] as Array).size(), CENARIO_MAX_MATERIALS,
+				"%s: cenario com mais de %d materiais" % [mpath, CENARIO_MAX_MATERIALS])
