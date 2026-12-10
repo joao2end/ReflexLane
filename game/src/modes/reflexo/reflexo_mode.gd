@@ -347,6 +347,7 @@ func _end(state: String) -> void:
 	})
 	_update_hud()
 	_result = MatchResult.reflexo(_elo, state, _dodged, _hit, _avg_reaction_ms(), _clock.elapsed)
+	ProgressStore.record_match(_result)
 	_result_screen = Flow.show_result(self, _result, auto_navigate)
 
 
