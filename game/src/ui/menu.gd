@@ -6,6 +6,8 @@ signal scene_requested(next: Node)
 
 const DEFAULT_MODE: String = "kiting"
 const DEFAULT_ELO: String = "bronze"
+const CONTROLS_SCENE: String = "res://src/ui/controles.tscn"
+const CONTROLS_BUTTON_SIZE: Vector2 = Vector2(320.0, 60.0)
 const MODE_DESCRIPTIONS: Dictionary = {
 	"kiting": "Fuja e ataque sem ser atingido: 5 fases",
 	"farm": "Dê o último golpe nos minions por 5 minutos",
@@ -27,6 +29,7 @@ var _play_button: Button
 
 
 func _ready() -> void:
+	KeyBindings.new().apply()  # M6: saved controls apply from the main scene on
 	UiStyle.full_rect(self)
 	_build()
 	_refresh()
@@ -57,6 +60,16 @@ func get_elo() -> String:
 
 func start() -> Node:
 	var next: Node = Flow.build_mode(_mode, _elo)
+	scene_requested.emit(next)
+	if auto_navigate:
+		Flow.go_to(self, next)
+	return next
+
+
+## M6: opens the controls screen (remap keys).
+func open_controls() -> Node:
+	var packed: PackedScene = load(CONTROLS_SCENE) as PackedScene
+	var next: Node = packed.instantiate() if packed != null else null
 	scene_requested.emit(next)
 	if auto_navigate:
 		Flow.go_to(self, next)
@@ -129,12 +142,22 @@ func _build() -> void:
 	_play_button.pressed.connect(_on_play_pressed)
 	col.add_child(_play_button)
 
+	var controls: Button = UiStyle.button("Controles", UiStyle.SIZE_BODY, Palette.AGUA_BASE)
+	controls.custom_minimum_size = CONTROLS_BUTTON_SIZE
+	controls.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	controls.pressed.connect(_on_controls_pressed)
+	col.add_child(controls)
+
 	col.add_child(UiStyle.label("Setas: navegar   ·   Enter: escolher   ·   Esc na partida: voltar ao menu",
 		UiStyle.SIZE_SMALL, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
 
 
 func _on_play_pressed() -> void:
 	start()
+
+
+func _on_controls_pressed() -> void:
+	open_controls()
 
 
 ## Shows the current choice on the toggle buttons.
