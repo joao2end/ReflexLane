@@ -64,6 +64,7 @@ static func button(text: String, size: int, accent: Color, toggle: bool = false)
 	var focus: StyleBoxFlat = box(Palette.ARENA_CHAO, Palette.AGUA_ACENTO, FOCUS_BORDER)
 	focus.draw_center = false
 	b.add_theme_stylebox_override(&"focus", focus)
+	b.pressed.connect(func() -> void: Sfx.play("ui_click"))  # D-058: one click per press
 	return b
 
 

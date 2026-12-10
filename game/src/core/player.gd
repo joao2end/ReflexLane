@@ -299,6 +299,7 @@ func cast_q(point: Vector3) -> void:
 	_model.play_special(ANIM_CAST_Q, kit.q_dash_seconds)
 	Log.event("combat", "ability", {"slot": "q", "dir": [_dash_dir.x, _dash_dir.z]})
 	Sfx.play("ability_q", global_position)
+	Sfx.play("q_dash", global_position)
 	ability_cast.emit("q")
 	command_issued.emit()
 

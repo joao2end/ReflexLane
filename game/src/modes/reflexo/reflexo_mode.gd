@@ -199,6 +199,7 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 	Log.event("reflexo", "warn", {
 		"id": id, "type": type, "from": [from.x, from.z], "to": [to.x, to.z], "warn_s": warn,
 	})
+	Sfx.play("skill_warn", from)
 	return id
 
 
