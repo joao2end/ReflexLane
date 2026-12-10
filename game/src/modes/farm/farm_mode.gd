@@ -48,6 +48,8 @@ var _waves: int = 0
 var _ally_cd: PackedFloat32Array = PackedFloat32Array()
 var _over: bool = false
 var _hud: Label
+## D-044: ability bar + controls hint.
+var _ability_hud: AbilityHud
 var _hud_second: int = -1
 ## Dead minions playing their death animation (out of Minions and of the target list).
 var _dying_root: Node3D
@@ -71,6 +73,7 @@ func _ready() -> void:
 	var cam: Camera3D = Arena.build(self, LANE_CENTER, GROUND_SIZE, CAMERA_ORTHO_SIZE)
 	CameraCenter.attach(self, cam, _player, LANE_CENTER)
 	_hud = Arena.build_hud(self)
+	_ability_hud = AbilityHud.build(self, _player)
 	_dying_root = Node3D.new()
 	_dying_root.name = "Dying"
 	add_child(_dying_root)
@@ -86,6 +89,10 @@ func _ready() -> void:
 
 func get_player() -> Player:
 	return _player
+
+
+func get_hud() -> AbilityHud:
+	return _ability_hud
 
 
 func get_minions() -> Array[Unit]:

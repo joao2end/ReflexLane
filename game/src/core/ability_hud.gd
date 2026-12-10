@@ -1,0 +1,77 @@
+class_name AbilityHud
+extends CanvasLayer
+## D-044: ability bar (Q, W, E, R, D, F) at the bottom center of the screen and a
+## fixed hint with the action keys, shared by every mode. Nothing here takes the mouse.
+
+const NODE_NAME: String = "AbilityHud"
+const SLOT_SPACING: int = 8
+const BOTTOM_MARGIN: float = 16.0
+const HINT_GAP: float = 8.0
+const HINT_FONT_SIZE: int = 16
+const BAR_HEIGHT: float = 76.0
+## Slot id -> [Input Map action, ability name shown under the key].
+const SLOTS: Array[Array] = [
+	["q", &"ability_q", "Deslize"],
+	["w", &"ability_w", "Ressaca"],
+	["e", &"ability_e", "Lança da Maré"],
+	["r", &"ability_r", "Hora da Cheia"],
+	["d", &"spell_d", "Flash"],
+	["f", &"spell_f", "Curar"],
+]
+const CONTROLS_HINT: String = "Clique direito: mover/atacar   |   A + clique: attack-move   |   S: parar   |   Espaço (segurar): centralizar câmera"
+
+var _slots: Dictionary = {}
+var _hint: Label
+
+
+## Builds the HUD for `player` under `parent` and returns it.
+static func build(parent: Node, player: Player) -> AbilityHud:
+	var hud: AbilityHud = AbilityHud.new()
+	hud.name = NODE_NAME
+	var root: Control = Control.new()
+	root.name = "Root"
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.add_child(root)
+	var bar: HBoxContainer = HBoxContainer.new()
+	bar.name = "Bar"
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_constant_override(&"separation", SLOT_SPACING)
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bar.offset_bottom = -BOTTOM_MARGIN
+	bar.offset_top = -BOTTOM_MARGIN - BAR_HEIGHT
+	root.add_child(bar)
+	for entry: Array in SLOTS:
+		var id: String = entry[0]
+		var s: AbilitySlot = AbilitySlot.create(player, id, entry[1], entry[2])
+		bar.add_child(s)
+		hud._slots[id] = s
+	hud._hint = Label.new()
+	hud._hint.name = "ControlsHint"
+	hud._hint.text = CONTROLS_HINT
+	hud._hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud._hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud._hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
+	hud._hint.add_theme_color_override(&"font_color", Palette.NEUTRO_CLARO)
+	hud._hint.add_theme_color_override(&"font_outline_color", Palette.NEUTRO_ESCURO)
+	hud._hint.add_theme_constant_override(&"outline_size", 4)
+	hud._hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	hud._hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hud._hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hud._hint.offset_bottom = -BOTTOM_MARGIN - BAR_HEIGHT - HINT_GAP
+	hud._hint.offset_top = hud._hint.offset_bottom - HINT_FONT_SIZE * 2.0
+	root.add_child(hud._hint)
+	parent.add_child(hud)
+	return hud
+
+
+## Slot "q", "w", "e", "r", "d" or "f", or null.
+func get_slot(slot: String) -> AbilitySlot:
+	return _slots.get(slot, null) as AbilitySlot
+
+
+func get_controls_hint() -> String:
+	return CONTROLS_HINT

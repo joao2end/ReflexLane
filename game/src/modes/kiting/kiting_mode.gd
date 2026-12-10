@@ -1,11 +1,14 @@
 extends Node3D
-## Kiting mode (D-006, D-024): survive enemies that chase you, phase n has n enemies.
+## Kiting mode (D-006, D-024): survive enemies that chase you, phase n has n enemies
+## (melee chasers and, from phase 3, shooters: KitingRun.enemy_types_for_phase, D-030).
 ## D-023/D-037: a hit restarts the current phase: enemies (position, hp) and the
 ## player (position, hp, target, pending commands) go back to the phase start
-## state (plus a short grace period); the run only ends on win or time up.
-## scenario_setup keys: elo, phase, player_pos [x,y,z], enemies [[x,y,z], ...]
-## (the starting phase spawns exactly these, whatever the phase count), and
-## enemies_passive (bool: enemies neither move nor attack, for ability drills).
+## state (plus a short grace period) and projectiles in flight vanish; the run
+## only ends on win or time up.
+## scenario_setup keys: elo, phase, player_pos [x,y,z], enemies: each [x,y,z]
+## (melee) or {"pos": [x,y,z], "type": "melee" | "ranged"} (the starting phase
+## spawns exactly these, whatever the phase count), and enemies_passive (bool:
+## enemies neither move nor attack, for ability drills).
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
@@ -28,9 +31,11 @@ var _elo: String = DEFAULT_ELO
 var _start_phase: int = 1
 var _player_start: Vector3 = Vector3.ZERO
 var _custom_enemy_positions: Array[Vector3] = []
+var _custom_enemy_types: Array[String] = []
 var _enemies_passive: bool = false
 ## Where the current phase's enemies started (reused by a restart, D-023).
 var _phase_enemy_positions: Array[Vector3] = []
+var _phase_enemy_types: Array[String] = []
 ## Where the player stood when the current phase began (restored by a restart, D-037).
 var _phase_player_position: Vector3 = Vector3.ZERO
 var _params: EloParams
@@ -39,11 +44,17 @@ var _run: KitingRun
 var _enemies: Array[Unit] = []
 var _break_left: float = -1.0
 var _hud: Label
+## Projectiles in flight (children of Projectiles) and the free ones kept for reuse.
+var _projectiles: Array[KitingProjectile] = []
+var _projectile_pool: Array[KitingProjectile] = []
+## D-044: ability bar + controls hint.
+var _ability_hud: AbilityHud
 ## Dead enemies playing their death animation (out of Enemies and of the target list).
 var _dying_root: Node3D
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
+@onready var _projectiles_root: Node3D = $Projectiles
 
 
 func scenario_setup(cfg: Dictionary) -> void:
@@ -54,7 +65,14 @@ func scenario_setup(cfg: Dictionary) -> void:
 	var list: Variant = cfg.get("enemies", [])
 	if list is Array:
 		for v: Variant in list:
-			_custom_enemy_positions.append(Arena.to_vec3(v))
+			var kind: String = KitingRun.ENEMY_MELEE
+			var pos: Variant = v
+			if v is Dictionary:
+				var d: Dictionary = v
+				pos = d.get("pos", null)
+				kind = str(d.get("type", KitingRun.ENEMY_MELEE))
+			_custom_enemy_positions.append(Arena.to_vec3(pos))
+			_custom_enemy_types.append(kind)
 
 
 func _ready() -> void:
@@ -66,6 +84,7 @@ func _ready() -> void:
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
 	CameraCenter.attach(self, cam, _player, Vector3.ZERO)
 	_hud = Arena.build_hud(self)
+	_ability_hud = AbilityHud.build(self, _player)
 	_dying_root = Node3D.new()
 	_dying_root.name = "Dying"
 	add_child(_dying_root)
@@ -84,6 +103,10 @@ func get_player() -> Player:
 	return _player
 
 
+func get_hud() -> AbilityHud:
+	return _ability_hud
+
+
 func get_enemies() -> Array[Unit]:
 	return _enemies
 
@@ -92,10 +115,23 @@ func get_run() -> KitingRun:
 	return _run
 
 
+func get_projectiles() -> Array[KitingProjectile]:
+	return _projectiles
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		# Pooled projectiles are out of the tree: free them with the mode.
+		for pr: KitingProjectile in _projectile_pool:
+			pr.free()
+		_projectile_pool.clear()
+
+
 func _physics_process(delta: float) -> void:
 	if not _run.is_running():
 		return
 	_run.tick(delta)
+	_tick_projectiles(delta)
 	if _break_left > 0.0 and _run.is_running():
 		_break_left -= delta
 		if _break_left <= 0.0:
@@ -106,16 +142,21 @@ func _physics_process(delta: float) -> void:
 ## Starts a new phase: records where the enemies start so a restart can reuse it.
 func _spawn_phase() -> void:
 	var n: int = _run.enemy_count()
+	var types: Array[String] = KitingRun.enemy_types_for_phase(_run.phase)
 	if not _custom_enemy_positions.is_empty():
 		n = _custom_enemy_positions.size()
+		types = _custom_enemy_types
 	_phase_enemy_positions.clear()
+	_phase_enemy_types.clear()
 	for i: int in n:
 		if i < _custom_enemy_positions.size():
 			_phase_enemy_positions.append(_custom_enemy_positions[i])
 		else:
 			var a: float = TAU * float(i) / float(n)
 			_phase_enemy_positions.append(Vector3(cos(a), 0.0, sin(a)) * ENEMY_SPAWN_RADIUS)
+		_phase_enemy_types.append(types[i] if i < types.size() else KitingRun.ENEMY_MELEE)
 	_custom_enemy_positions.clear()
+	_custom_enemy_types.clear()
 	_phase_player_position = _player.position
 	_place_enemies()
 	Log.event("kiting", "phase_started", {"phase": _run.phase, "enemies": n})
@@ -125,7 +166,13 @@ func _spawn_phase() -> void:
 
 func _place_enemies() -> void:
 	for i: int in _phase_enemy_positions.size():
-		var e: KitingEnemy = KitingEnemy.new()
+		var e: KitingEnemy
+		if _phase_enemy_types[i] == KitingRun.ENEMY_RANGED:
+			var s: KitingShooter = KitingShooter.new()
+			s.fired.connect(_on_shooter_fired.bind(s))
+			e = s
+		else:
+			e = KitingEnemy.new()
 		e.name = "Enemy%d" % i
 		e.configure(_params, _player)
 		e.passive = _enemies_passive
@@ -157,6 +204,50 @@ func _on_enemy_died(by_player: bool, e: Unit) -> void:
 	_update_hud()
 
 
+func _on_shooter_fired(from: Vector3, aim: Vector3, shooter: KitingShooter) -> void:
+	var pr: KitingProjectile
+	if _projectile_pool.is_empty():
+		pr = KitingProjectile.new()
+	else:
+		pr = _projectile_pool.pop_back() as KitingProjectile
+	pr.launch(from, aim, _params, str(shooter.name))
+	_projectiles_root.add_child(pr)
+	_projectiles.append(pr)
+	Log.event("combat", "projectile_fired", {"by": pr.source})
+
+
+## Moves the projectiles; a hit restarts the phase (D-023), which clears them all.
+func _tick_projectiles(delta: float) -> void:
+	var i: int = _projectiles.size() - 1
+	while i >= 0:
+		var pr: KitingProjectile = _projectiles[i]
+		var flying: bool = pr.advance(delta)
+		if not _player.is_invulnerable() and \
+				pr.ground_distance(_player.global_position) <= pr.hit_radius + Player.BODY_RADIUS:
+			_recycle_projectile(i)
+			Log.event("combat", "projectile_hit", {"by": pr.source})
+			_player.take_hit(pr.damage, pr.source, KitingRun.HIT_PROJECTILE)
+			# The hit restarted the phase: the remaining projectiles are already gone.
+			i = mini(i - 1, _projectiles.size() - 1)
+			continue
+		if not flying:
+			_recycle_projectile(i)
+			Log.event("combat", "projectile_missed", {"by": pr.source})
+		i -= 1
+
+
+func _recycle_projectile(index: int) -> void:
+	var pr: KitingProjectile = _projectiles[index]
+	_projectiles.remove_at(index)
+	_projectiles_root.remove_child(pr)
+	_projectile_pool.append(pr)
+
+
+func _clear_projectiles() -> void:
+	while not _projectiles.is_empty():
+		_recycle_projectile(_projectiles.size() - 1)
+
+
 ## Any enemy damage (auto, projectile, ability) counts as a hit (D-025).
 func _on_player_hit(_amount: float, kind: String) -> void:
 	_run.on_player_hit(kind)
@@ -166,6 +257,7 @@ func _on_player_hit(_amount: float, kind: String) -> void:
 ## D-023/D-037: same phase again, everything back to where the phase began.
 func _on_phase_restarted(phase: int) -> void:
 	_clear_enemies()
+	_clear_projectiles()
 	_break_left = -1.0
 	_player.reset_to(_phase_player_position)
 	_player.grant_invulnerability(RESTART_GRACE_SECONDS)
