@@ -65,3 +65,31 @@ func spawn_mode(path: String, cfg: Dictionary) -> Node:
 	root.call(&"scenario_setup", cfg)
 	add_child_autofree(root)
 	return root
+
+## Isolamento do save (D-054) e dos controles (M6): nenhum teste que herda daqui grava os
+## arquivos reais do jogador. Subclasses que definem before_each/after_each cuidam disso sozinhas.
+const _ISO_PROGRESS: String = "res://src/core/progress_store.gd"
+const _ISO_KEYS: String = "res://src/core/key_bindings.gd"
+const _ISO_PROGRESS_FILE: String = "user://test_progresso_iso.json"
+const _ISO_KEYS_FILE: String = "user://test_controles_iso.cfg"
+
+
+func before_each() -> void:
+	_iso_set(_ISO_PROGRESS, _ISO_PROGRESS_FILE)
+	_iso_set(_ISO_KEYS, _ISO_KEYS_FILE)
+
+
+func after_each() -> void:
+	_iso_set(_ISO_PROGRESS, "")
+	_iso_set(_ISO_KEYS, "")
+	for f: String in [_ISO_PROGRESS_FILE, _ISO_KEYS_FILE]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+
+
+func _iso_set(script_path: String, file: String) -> void:
+	if not ResourceLoader.exists(script_path):
+		return
+	var s: GDScript = load(script_path) as GDScript
+	if s != null:
+		s.call(&"set_default_path", file)
