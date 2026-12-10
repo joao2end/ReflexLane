@@ -1,0 +1,135 @@
+extends Control
+## Result screen (D-009, D-036, D-047): overlay shown by a mode when the match
+## ends, with the elo earned and the numbers behind it. setup() before the tree.
+
+signal scene_requested(next: Node)
+
+const PANEL_MIN_WIDTH: float = 760.0
+const TILE_MIN_WIDTH: float = 200.0
+const BUTTON_SIZE: Vector2 = Vector2(320.0, 72.0)
+const SECTION_GAP: int = 24
+const TILE_GAP: int = 20
+const PERCENT: float = 100.0
+const SECONDS_PER_MINUTE: int = 60
+const STATE_TITLES: Dictionary = {
+	"won": "Vitória!",
+	"time_up": "Tempo esgotado",
+}
+const DEFAULT_TITLE: String = "Fim da partida"
+
+var auto_navigate: bool = true
+
+var _result: Dictionary = {}
+var _again_button: Button
+
+
+func setup(result: Dictionary) -> void:
+	_result = result
+
+
+func get_result() -> Dictionary:
+	return _result
+
+
+func get_rating() -> String:
+	return str(_result.get("rating", ""))
+
+
+func play_again() -> void:
+	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")))
+	_request(next)
+
+
+func go_to_menu() -> void:
+	_request(Flow.build_menu())
+
+
+func _request(next: Node) -> void:
+	scene_requested.emit(next)
+	if auto_navigate:
+		Flow.go_to(self, next)
+
+
+func _ready() -> void:
+	UiStyle.full_rect(self)
+	_build()
+	_again_button.grab_focus.call_deferred()
+
+
+func _build() -> void:
+	var shade: ColorRect = ColorRect.new()
+	shade.color = UiStyle.with_alpha(Palette.NEUTRO_ESCURO, UiStyle.OVERLAY_ALPHA)
+	add_child(shade)
+	UiStyle.full_rect(shade)
+
+	var center: CenterContainer = CenterContainer.new()
+	add_child(center)
+	UiStyle.full_rect(center)
+	var panel: PanelContainer = PanelContainer.new()
+	var style: StyleBoxFlat = UiStyle.box(Palette.ARENA_CHAO, Palette.ARENA_LINHA)
+	style.set_content_margin_all(UiStyle.PANEL_PAD)
+	panel.add_theme_stylebox_override(&"panel", style)
+	panel.custom_minimum_size = Vector2(PANEL_MIN_WIDTH, 0.0)
+	center.add_child(panel)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.add_theme_constant_override(&"separation", SECTION_GAP)
+	panel.add_child(col)
+
+	var mode: String = str(_result.get("mode", ""))
+	var muted: Color = UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)
+	col.add_child(UiStyle.label(str(STATE_TITLES.get(str(_result.get("state", "")), DEFAULT_TITLE)),
+		UiStyle.SIZE_HEADING, Palette.AGUA_BASE))
+	col.add_child(UiStyle.label("%s  ·  jogado no elo %s" % [
+		Flow.mode_name(mode), Flow.elo_name(str(_result.get("elo_played", "")))], UiStyle.SIZE_SMALL, muted))
+
+	var elo_box: VBoxContainer = VBoxContainer.new()
+	elo_box.add_child(UiStyle.label("Seu elo", UiStyle.SIZE_BODY, muted))
+	elo_box.add_child(UiStyle.label(Flow.elo_name(get_rating()), UiStyle.SIZE_TITLE, Palette.CRISTAL_BASE))
+	col.add_child(elo_box)
+
+	var tiles: HBoxContainer = HBoxContainer.new()
+	tiles.alignment = BoxContainer.ALIGNMENT_CENTER
+	tiles.add_theme_constant_override(&"separation", TILE_GAP)
+	col.add_child(tiles)
+	var seconds: float = float(_result.get("seconds", 0.0))
+	if mode == MatchResult.MODE_FARM:
+		var cpm: String = ("%.1f" % float(_result.get("cs_per_min", 0.0))).replace(".", ",")
+		var hp: int = roundi(float(_result.get("hp_ratio", 0.0)) * PERCENT)
+		_tile(tiles, cpm, "CS/min")
+		_tile(tiles, str(int(_result.get("cs", 0))), "CS")
+		_tile(tiles, "%d%%" % hp, "Vida restante")
+	elif mode == MatchResult.MODE_KITING:
+		_tile(tiles, "%d/%d" % [int(_result.get("phases_cleared", 0)), Rules.KITING_MAX_ENEMIES], "Fases vencidas")
+		_tile(tiles, str(int(_result.get("restarts", 0))), "Reinícios")
+	_tile(tiles, _clock_text(seconds), "Tempo")
+
+	var buttons: HBoxContainer = HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override(&"separation", TILE_GAP)
+	_again_button = UiStyle.button("Jogar de novo", UiStyle.SIZE_BODY, Palette.PLANTA_BASE)
+	_again_button.custom_minimum_size = BUTTON_SIZE
+	_again_button.pressed.connect(play_again)
+	buttons.add_child(_again_button)
+	var menu_button: Button = UiStyle.button("Menu", UiStyle.SIZE_BODY, Palette.AGUA_BASE)
+	menu_button.custom_minimum_size = BUTTON_SIZE
+	menu_button.pressed.connect(go_to_menu)
+	buttons.add_child(menu_button)
+	col.add_child(buttons)
+	col.add_child(UiStyle.label("Enter: escolher   ·   Esc: menu", UiStyle.SIZE_SMALL, muted))
+
+
+## Value on top, caption below (reads "4 / Reinícios").
+func _tile(parent: Container, value: String, caption: String) -> void:
+	var tile: PanelContainer = PanelContainer.new()
+	tile.add_theme_stylebox_override(&"panel", UiStyle.box(Palette.NEUTRO_ESCURO, Palette.ARENA_LINHA))
+	tile.custom_minimum_size = Vector2(TILE_MIN_WIDTH, 0.0)
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_child(UiStyle.label(value, UiStyle.SIZE_BIG_VALUE))
+	v.add_child(UiStyle.label(caption, UiStyle.SIZE_SMALL, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
+	tile.add_child(v)
+	parent.add_child(tile)
+
+
+static func _clock_text(seconds: float) -> String:
+	var s: int = maxi(roundi(seconds), 0)
+	return "%d:%02d" % [s / SECONDS_PER_MINUTE, s % SECONDS_PER_MINUTE]

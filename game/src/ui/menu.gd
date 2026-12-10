@@ -1,0 +1,145 @@
+extends Control
+## Main menu (D-047, D-010): choose the mode and the elo, then "Jogar".
+## Navigation contract in tests/CONTRATO_menu_resultado.md.
+
+signal scene_requested(next: Node)
+
+const DEFAULT_MODE: String = "kiting"
+const DEFAULT_ELO: String = "bronze"
+const MODE_DESCRIPTIONS: Dictionary = {
+	"kiting": "Fuja e ataque sem ser atingido: 5 fases",
+	"farm": "Dê o último golpe nos minions por 5 minutos",
+}
+const ELO_COLUMNS: int = 5
+const MODE_BUTTON_SIZE: Vector2 = Vector2(460.0, 76.0)
+const ELO_BUTTON_SIZE: Vector2 = Vector2(220.0, 60.0)
+const PLAY_BUTTON_SIZE: Vector2 = Vector2(420.0, 84.0)
+const SECTION_GAP: int = 28
+const ROW_GAP: int = 16
+
+var auto_navigate: bool = true
+
+var _mode: String = DEFAULT_MODE
+var _elo: String = DEFAULT_ELO
+var _mode_buttons: Dictionary = {}
+var _elo_buttons: Dictionary = {}
+var _play_button: Button
+
+
+func _ready() -> void:
+	UiStyle.full_rect(self)
+	_build()
+	_refresh()
+	_play_button.grab_focus.call_deferred()
+
+
+func select_mode(mode: String) -> void:
+	if not Flow.MODE_SCENES.has(mode):
+		return
+	_mode = mode
+	_refresh()
+
+
+func get_mode() -> String:
+	return _mode
+
+
+func select_elo(elo: String) -> void:
+	if not Rules.ELOS.has(elo):
+		return
+	_elo = elo
+	_refresh()
+
+
+func get_elo() -> String:
+	return _elo
+
+
+func start() -> Node:
+	var next: Node = Flow.build_mode(_mode, _elo)
+	scene_requested.emit(next)
+	if auto_navigate:
+		Flow.go_to(self, next)
+	return next
+
+
+func _build() -> void:
+	var bg: ColorRect = ColorRect.new()
+	bg.color = Palette.NEUTRO_ESCURO
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	UiStyle.full_rect(bg)
+
+	var center: CenterContainer = CenterContainer.new()
+	add_child(center)
+	UiStyle.full_rect(center)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.add_theme_constant_override(&"separation", SECTION_GAP)
+	center.add_child(col)
+
+	var head: VBoxContainer = VBoxContainer.new()
+	head.add_child(UiStyle.label("REFLEX LANE", UiStyle.SIZE_TITLE, Palette.AGUA_BASE))
+	head.add_child(UiStyle.label("Treino de mecânicas de MOBA", UiStyle.SIZE_BODY,
+		UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
+	col.add_child(head)
+
+	col.add_child(UiStyle.label("Modo", UiStyle.SIZE_HEADING))
+	var modes: HBoxContainer = HBoxContainer.new()
+	modes.alignment = BoxContainer.ALIGNMENT_CENTER
+	modes.add_theme_constant_override(&"separation", ROW_GAP)
+	var mode_group: ButtonGroup = ButtonGroup.new()
+	for mode: String in Flow.MODE_SCENES:
+		var box: VBoxContainer = VBoxContainer.new()
+		var b: Button = UiStyle.button(Flow.mode_name(mode), UiStyle.SIZE_HEADING, Palette.AGUA_BASE, true)
+		b.button_group = mode_group
+		b.custom_minimum_size = MODE_BUTTON_SIZE
+		b.pressed.connect(select_mode.bind(mode))
+		box.add_child(b)
+		var desc: Label = UiStyle.label(str(MODE_DESCRIPTIONS.get(mode, "")), UiStyle.SIZE_SMALL,
+			UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA))
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.custom_minimum_size = Vector2(MODE_BUTTON_SIZE.x, 0.0)
+		box.add_child(desc)
+		modes.add_child(box)
+		_mode_buttons[mode] = b
+	col.add_child(modes)
+
+	col.add_child(UiStyle.label("Elo", UiStyle.SIZE_HEADING))
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = ELO_COLUMNS
+	grid.add_theme_constant_override(&"h_separation", ROW_GAP)
+	grid.add_theme_constant_override(&"v_separation", ROW_GAP)
+	var elo_group: ButtonGroup = ButtonGroup.new()
+	for elo: String in Rules.ELOS:
+		var b: Button = UiStyle.button(Flow.elo_name(elo), UiStyle.SIZE_BODY, Palette.CRISTAL_BASE, true)
+		b.button_group = elo_group
+		b.custom_minimum_size = ELO_BUTTON_SIZE
+		b.pressed.connect(select_elo.bind(elo))
+		grid.add_child(b)
+		_elo_buttons[elo] = b
+	col.add_child(grid)
+
+	_play_button = UiStyle.button("Jogar", UiStyle.SIZE_HEADING, Palette.PLANTA_BASE)
+	_play_button.custom_minimum_size = PLAY_BUTTON_SIZE
+	_play_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_play_button.add_theme_stylebox_override(&"normal", UiStyle.box(Palette.PLANTA_BASE, Palette.PLANTA_BASE))
+	_play_button.add_theme_stylebox_override(&"hover", UiStyle.box(Palette.PLANTA_BASE, Palette.AGUA_ACENTO))
+	for c: StringName in [&"font_color", &"font_hover_color", &"font_focus_color"]:
+		_play_button.add_theme_color_override(c, Palette.NEUTRO_ESCURO)
+	_play_button.pressed.connect(_on_play_pressed)
+	col.add_child(_play_button)
+
+	col.add_child(UiStyle.label("Setas: navegar   ·   Enter: escolher   ·   Esc na partida: voltar ao menu",
+		UiStyle.SIZE_SMALL, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
+
+
+func _on_play_pressed() -> void:
+	start()
+
+
+## Shows the current choice on the toggle buttons.
+func _refresh() -> void:
+	for mode: String in _mode_buttons:
+		(_mode_buttons[mode] as Button).set_pressed_no_signal(mode == _mode)
+	for elo: String in _elo_buttons:
+		(_elo_buttons[elo] as Button).set_pressed_no_signal(elo == _elo)

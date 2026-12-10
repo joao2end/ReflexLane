@@ -7,6 +7,9 @@ extends Node3D
 ## (the starting phase spawns exactly these, whatever the phase count), and
 ## enemies_passive (bool: enemies neither move nor attack, for ability drills).
 
+## D-047 navigation (tests/CONTRATO_menu_resultado.md).
+signal scene_requested(next: Node)
+
 const DEFAULT_ELO: String = "bronze"
 const ENEMY_SPAWN_RADIUS: float = 8.0
 ## Pause between clearing a phase and spawning the next one.
@@ -15,6 +18,11 @@ const PHASE_BREAK_SECONDS: float = 1.0
 const RESTART_GRACE_SECONDS: float = 1.0
 const ARENA_SIZE: Vector2 = Vector2(30.0, 30.0)
 const CAMERA_ORTHO_SIZE: float = 24.0
+const ACTION_MENU_BACK: StringName = &"menu_back"
+
+var auto_navigate: bool = true
+var _result: Dictionary = {}
+var _result_screen: Node
 
 var _elo: String = DEFAULT_ELO
 var _start_phase: int = 1
@@ -177,6 +185,8 @@ func _on_run_ended(state: String) -> void:
 	for e: Unit in _enemies:
 		(e as KitingEnemy).active = false
 	_update_hud()
+	var cleared: int = KitingRun.LAST_PHASE if state == KitingRun.STATE_WON else _run.phase - 1
+	_show_result(MatchResult.kiting(_elo, state, cleared, _run.phase_restarts, _run.clock.elapsed))
 
 
 func _update_hud() -> void:
@@ -190,3 +200,35 @@ func _update_hud() -> void:
 			status = "  -  TEMPO ESGOTADO"
 	_hud.text = "Kiting  %s  |  Fase %d/%d  |  Acertos %d  |  Reinicios %d%s" % [
 		_elo, _run.phase, KitingRun.LAST_PHASE, _run.hits_taken, _run.phase_restarts, status]
+
+
+## --- D-047: menu / result navigation -----------------------------------------
+
+func get_elo() -> String:
+	return _elo
+
+
+func get_result() -> Dictionary:
+	return _result
+
+
+func get_result_screen() -> Node:
+	return _result_screen
+
+
+func back_to_menu() -> void:
+	var next: Node = Flow.build_menu()
+	scene_requested.emit(next)
+	if auto_navigate:
+		Flow.go_to(self, next)
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed(ACTION_MENU_BACK):
+		get_viewport().set_input_as_handled()
+		back_to_menu()
+
+
+func _show_result(result: Dictionary) -> void:
+	_result = result
+	_result_screen = Flow.show_result(self, result, auto_navigate)

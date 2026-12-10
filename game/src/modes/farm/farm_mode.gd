@@ -3,6 +3,9 @@ extends Node3D
 ## progressive damage from allied units; only the player's last hit is CS.
 ## scenario_setup keys: elo, first_wave_delay (s), wave_damage_enabled (bool).
 
+## D-047 navigation (tests/CONTRATO_menu_resultado.md).
+signal scene_requested(next: Node)
+
 const DEFAULT_ELO: String = "bronze"
 const DEFAULT_FIRST_WAVE_DELAY: float = 2.0
 const WAVE_INTERVAL: float = 30.0
@@ -27,6 +30,11 @@ const PLAYER_START: Vector3 = Vector3(-4.0, 0.0, 0.0)
 const LANE_CENTER: Vector3 = Vector3(4.0, 0.0, 0.0)
 const GROUND_SIZE: Vector2 = Vector2(40.0, 24.0)
 const CAMERA_ORTHO_SIZE: float = 22.0
+const ACTION_MENU_BACK: StringName = &"menu_back"
+
+var auto_navigate: bool = true
+var _result: Dictionary = {}
+var _result_screen: Node
 
 var _elo: String = DEFAULT_ELO
 var _first_wave_delay: float = DEFAULT_FIRST_WAVE_DELAY
@@ -213,6 +221,7 @@ func _on_match_finished() -> void:
 		"hp_ratio": hp_ratio, "seconds": elapsed, "rating": EloScore.rate(cpm, hp_ratio, elapsed),
 	})
 	_update_hud()
+	_show_result(MatchResult.farm(_elo, _cs.cs, elapsed, hp_ratio))
 
 
 func _update_hud() -> void:
@@ -222,3 +231,35 @@ func _update_hud() -> void:
 	var status: String = "  -  FIM" if _over else ""
 	_hud.text = "Farm  %s  |  CS %d  |  %d:%02d%s" % [
 		_elo, _cs.cs, _hud_second / 60, _hud_second % 60, status]
+
+
+## --- D-047: menu / result navigation -----------------------------------------
+
+func get_elo() -> String:
+	return _elo
+
+
+func get_result() -> Dictionary:
+	return _result
+
+
+func get_result_screen() -> Node:
+	return _result_screen
+
+
+func back_to_menu() -> void:
+	var next: Node = Flow.build_menu()
+	scene_requested.emit(next)
+	if auto_navigate:
+		Flow.go_to(self, next)
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed(ACTION_MENU_BACK):
+		get_viewport().set_input_as_handled()
+		back_to_menu()
+
+
+func _show_result(result: Dictionary) -> void:
+	_result = result
+	_result_screen = Flow.show_result(self, result, auto_navigate)
