@@ -2,14 +2,21 @@ class_name ReflexoSkill
 extends Node3D
 ## One enemy skill of the Reflexo mode (D-051): a telegraphed warning in enemy red
 ## (line for skillshot/dash, circle for area) whose fill grows until the impact,
-## then the projectile / charge travels (circle: detonates). Pure state + visuals:
+## then the projectile / charge travels (circle: detonates). D-064 "bolha": a
+## translucent slow bubble waits at `from` during its warning, then drifts to `to`. D-064 "leque":
+## N thin bolts fanned out from `from` around the direction to `to`, one telegraph line each,
+## resolved as ONE hazard (the mode checks every bolt's swept segment). Pure state + visuals:
 ## the mode advances it, checks hits against the player and pools the nodes
 ## (no allocation per skill after the first ones, D-002).
 
 const TYPE_SKILLSHOT: String = "skillshot"
 const TYPE_CIRCLE: String = "circle"
 const TYPE_DASH: String = "dash"
-const TYPES: PackedStringArray = [TYPE_SKILLSHOT, TYPE_CIRCLE, TYPE_DASH]
+const TYPE_BOLHA: String = "bolha"
+const TYPE_LEQUE: String = "leque"
+const TYPES: PackedStringArray = [TYPE_SKILLSHOT, TYPE_CIRCLE, TYPE_DASH, TYPE_BOLHA, TYPE_LEQUE]
+## Leque: most bolts one fan holds (parts are built once per pooled node).
+const LEQUE_MAX_BOLTS: int = 5
 
 ## Heights above the ground of the telegraph layers (avoid z-fighting).
 const AREA_HEIGHT: float = 0.02
@@ -31,6 +38,20 @@ const GLOW_ENERGY: float = 2.0
 const CHARGE_HEIGHT: float = 0.9
 const CHARGE_LENGTH: float = 1.4
 const CHARGE_WIDTH_FACTOR: float = 0.7
+## Bolha: light translucent sphere (reads over every arena floor), center this many radii up.
+const BUBBLE_HEIGHT_FACTOR: float = 1.0
+const BUBBLE_ALPHA: float = 0.55
+const BUBBLE_GLOW_ENERGY: float = 0.5
+## The bubble path telegraph is tinted like the bubble (not enemy red) and fainter.
+const BUBBLE_PATH_AREA_ALPHA: float = 0.07
+const BUBBLE_PATH_FILL_ALPHA: float = 0.14
+const BUBBLE_SEGMENTS: int = 24
+const BUBBLE_RINGS: int = 12
+## Leque bolt: an elongated glowing dart, radius = width x factor, this many radii long.
+const BOLT_RADIUS_FACTOR: float = 0.35
+const BOLT_LENGTH_FACTOR: float = 5.0
+## Leque telegraph: thin bright center line on each bolt lane (m wide).
+const BOLT_CORE_WIDTH: float = 0.06
 ## Seconds the end of the warning counts as reached (float accumulation).
 const TIME_EPSILON: float = 0.0001
 
@@ -42,6 +63,11 @@ static var _area_material: StandardMaterial3D
 static var _fill_material: StandardMaterial3D
 static var _edge_material: StandardMaterial3D
 static var _body_material: StandardMaterial3D
+static var _bubble_mesh: SphereMesh
+static var _bubble_material: StandardMaterial3D
+static var _bubble_area_material: StandardMaterial3D
+static var _bubble_fill_material: StandardMaterial3D
+static var _bubble_edge_material: StandardMaterial3D
 
 var id: int = -1
 var type: String = TYPE_SKILLSHOT
@@ -70,6 +96,17 @@ var _fill_disc: MeshInstance3D
 var _ring: MeshInstance3D
 var _projectile: MeshInstance3D
 var _charge: MeshInstance3D
+var _bubble: MeshInstance3D
+## Leque: bolts in this fan, angle of each from the center direction (rad), one pivot per bolt
+## (rotated by its angle) holding its lane, fill, core line and dart.
+var bolt_count: int = 0
+var _bolt_angles: PackedFloat32Array = PackedFloat32Array()
+var _bolt_dirs: PackedVector3Array = PackedVector3Array()
+var _bolt_pivots: Array[Node3D] = []
+var _bolt_areas: Array[MeshInstance3D] = []
+var _bolt_fills: Array[MeshInstance3D] = []
+var _bolt_cores: Array[MeshInstance3D] = []
+var _bolt_darts: Array[MeshInstance3D] = []
 
 
 func _init() -> void:
@@ -85,13 +122,26 @@ func _init() -> void:
 	_ring = _part("Ring", _ring_mesh, _edge_material)
 	_projectile = _part("Projectile", _sphere_mesh, _body_material)
 	_charge = _part("Charge", _box_mesh, _body_material)
+	_bubble = _part("Bubble", _bubble_mesh, _bubble_material)
+	_bolt_angles.resize(LEQUE_MAX_BOLTS)
+	_bolt_dirs.resize(LEQUE_MAX_BOLTS)
+	for i: int in LEQUE_MAX_BOLTS:
+		var pivot: Node3D = Node3D.new()
+		pivot.name = "Bolt%d" % i
+		add_child(pivot)
+		_bolt_pivots.append(pivot)
+		_bolt_areas.append(_part("Area", _box_mesh, _area_material, pivot))
+		_bolt_fills.append(_part("Fill", _box_mesh, _fill_material, pivot))
+		_bolt_cores.append(_part("Core", _box_mesh, _edge_material, pivot))
+		_bolt_darts.append(_part("Dart", _sphere_mesh, _body_material, pivot))
 
 
 ## Shared area/fill/edge/body materials (same objects every skill uses; mode prewarm lists).
 static func shared_materials() -> Array[Material]:
 	if _box_mesh == null:
 		_build_shared()
-	return [_area_material, _fill_material, _edge_material, _body_material]
+	return [_area_material, _fill_material, _edge_material, _body_material, _bubble_material,
+		_bubble_area_material, _bubble_fill_material, _bubble_edge_material]
 
 
 static func _build_shared() -> void:
@@ -112,17 +162,32 @@ static func _build_shared() -> void:
 	_sphere_mesh.height = 2.0
 	_sphere_mesh.radial_segments = 12
 	_sphere_mesh.rings = 6
-	_area_material = _translucent(AREA_ALPHA)
-	_fill_material = _translucent(FILL_ALPHA)
-	_edge_material = _translucent(EDGE_ALPHA)
+	_area_material = _translucent(Palette.TIME_INIMIGO, AREA_ALPHA)
+	_fill_material = _translucent(Palette.TIME_INIMIGO, FILL_ALPHA)
+	_edge_material = _translucent(Palette.TIME_INIMIGO, EDGE_ALPHA)
+	_bubble_area_material = _translucent(Palette.AGUA_BASE, BUBBLE_PATH_AREA_ALPHA)
+	_bubble_fill_material = _translucent(Palette.AGUA_BASE, BUBBLE_PATH_FILL_ALPHA)
+	_bubble_edge_material = _translucent(Palette.AGUA_BASE, EDGE_ALPHA)
 	_body_material = Arena.material(Palette.TIME_INIMIGO, true)
 	_body_material.emission_enabled = true
 	_body_material.emission = Palette.TIME_INIMIGO
 	_body_material.emission_energy_multiplier = GLOW_ENERGY
+	_bubble_mesh = SphereMesh.new()
+	_bubble_mesh.radius = 1.0
+	_bubble_mesh.height = 2.0
+	_bubble_mesh.radial_segments = BUBBLE_SEGMENTS
+	_bubble_mesh.rings = BUBBLE_RINGS
+	var bc: Color = Palette.AGUA_ACENTO
+	bc.a = BUBBLE_ALPHA
+	_bubble_material = Arena.material(bc, true)
+	_bubble_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_bubble_material.emission_enabled = true
+	_bubble_material.emission = Palette.AGUA_BASE
+	_bubble_material.emission_energy_multiplier = BUBBLE_GLOW_ENERGY
 
 
-static func _translucent(alpha: float) -> StandardMaterial3D:
-	var c: Color = Palette.TIME_INIMIGO
+static func _translucent(color: Color, alpha: float) -> StandardMaterial3D:
+	var c: Color = color
 	c.a = alpha
 	var m: StandardMaterial3D = Arena.material(c, true)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -130,19 +195,21 @@ static func _translucent(alpha: float) -> StandardMaterial3D:
 	return m
 
 
-func _part(part_name: String, mesh: Mesh, mat: Material) -> MeshInstance3D:
+func _part(part_name: String, mesh: Mesh, mat: Material, parent: Node = self) -> MeshInstance3D:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = part_name
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	parent.add_child(mi)
 	return mi
 
 
-## Sets up a skill (call before add_child). `skill_size`: width or radius.
+## Sets up a skill (call before add_child). `skill_size`: width or radius. Leque:
+## `fan_count` bolts spread over `fan_spread_deg` degrees (ignored by the other types).
 func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn: float,
-		skill_speed: float, skill_size: float, frame: int) -> void:
+		skill_speed: float, skill_size: float, frame: int, fan_count: int = 0,
+		fan_spread_deg: float = 0.0) -> void:
 	id = skill_id
 	type = skill_type
 	origin = Vector3(from.x, 0.0, from.z)
@@ -154,39 +221,64 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 	warn_frame = frame
 	reaction_frame = -1
 	_traveled = 0.0
+	var fan: bool = type == TYPE_LEQUE
+	bolt_count = clampi(fan_count, 1, LEQUE_MAX_BOLTS) if fan else 0
 	var line: bool = is_line()
-	_area_line.visible = line
-	_fill_line.visible = line
-	_edge_left.visible = line
-	_edge_right.visible = line
+	var single: bool = line and not fan
+	_area_line.visible = single
+	_fill_line.visible = single
+	_edge_left.visible = single
+	_edge_right.visible = single
 	_area_disc.visible = not line
 	_fill_disc.visible = not line
 	_ring.visible = not line
 	_projectile.visible = false
 	_charge.visible = false
+	var bubble: bool = type == TYPE_BOLHA
+	_bubble.visible = bubble
+	_area_line.material_override = _bubble_area_material if bubble else _area_material
+	_fill_line.material_override = _bubble_fill_material if bubble else _fill_material
+	_edge_left.material_override = _bubble_edge_material if bubble else _edge_material
+	_edge_right.material_override = _bubble_edge_material if bubble else _edge_material
 	if line:
 		var d: Vector3 = target - origin
 		_length = d.length()
 		_dir = d / _length if _length > 0.0 else Vector3.FORWARD
 		position = origin
 		rotation = Vector3(0.0, atan2(_dir.x, _dir.z), 0.0)
-		_place_strip(_area_line, 0.0, _length, size, AREA_HEIGHT)
-		var half: float = (size - EDGE_WIDTH) * 0.5
+		var width: float = line_width()
+		_setup_bolts(deg_to_rad(fan_spread_deg))
+		_place_strip(_area_line, 0.0, _length, width, AREA_HEIGHT)
+		var half: float = (width - EDGE_WIDTH) * 0.5
 		_place_strip(_edge_left, 0.0, _length, EDGE_WIDTH, EDGE_HEIGHT, -half)
 		_place_strip(_edge_right, 0.0, _length, EDGE_WIDTH, EDGE_HEIGHT, half)
 	else:
 		_length = 0.0
 		position = target
 		rotation = Vector3.ZERO
+		_setup_bolts(0.0)
 		_area_disc.position = Vector3(0.0, AREA_HEIGHT, 0.0)
 		_area_disc.scale = Vector3(size, 1.0, size)
 		_ring.position = Vector3(0.0, EDGE_HEIGHT, 0.0)
 		_ring.scale = Vector3(size, LAYER_THICKNESS, size)
+	if type == TYPE_BOLHA:
+		_place_bubble()
 	_update_fill()
 
 
+## Travelers (skillshot, dash, bolha) move along from -> to; the circle detonates in place.
 func is_line() -> bool:
 	return type != TYPE_CIRCLE
+
+
+## Distance from the hazard center (line axis / circle or bubble center) that touches.
+func contact_radius() -> float:
+	return size if type == TYPE_CIRCLE or type == TYPE_BOLHA else size * 0.5
+
+
+## Width of the telegraphed path on the ground.
+func line_width() -> float:
+	return contact_radius() * 2.0
 
 
 func is_warning() -> bool:
@@ -205,6 +297,22 @@ func advance(delta: float, swept: PackedVector3Array) -> void:
 	_traveled = minf((elapsed - warn_seconds) * speed, _length)
 	swept.append(origin + _dir * before)
 	swept.append(origin + _dir * _traveled)
+	if type == TYPE_BOLHA:
+		_place_bubble()
+		return
+	if type == TYPE_LEQUE:
+		swept.clear()
+		var r: float = size * BOLT_RADIUS_FACTOR
+		for i: int in bolt_count:
+			## In flight the full fill would hide the darts: only the faint lane and core stay.
+			_bolt_fills[i].visible = false
+			swept.append(origin + _bolt_dirs[i] * before)
+			swept.append(origin + _bolt_dirs[i] * _traveled)
+			var dart: MeshInstance3D = _bolt_darts[i]
+			dart.visible = true
+			dart.scale = Vector3(r, r, r * BOLT_LENGTH_FACTOR)
+			dart.position = Vector3(0.0, PROJECTILE_HEIGHT, _traveled)
+		return
 	var body: MeshInstance3D = _projectile if type == TYPE_SKILLSHOT else _charge
 	body.visible = true
 	if type == TYPE_SKILLSHOT:
@@ -216,6 +324,32 @@ func advance(delta: float, swept: PackedVector3Array) -> void:
 		body.position = Vector3(0.0, CHARGE_HEIGHT * 0.5, maxf(_traveled - CHARGE_LENGTH * 0.5, 0.0))
 
 
+## Leque: bolt angles evenly spaced from -spread/2 to +spread/2 (center = direction to
+## `target`); each pivot is turned by its angle, its lane laid along its local +Z.
+func _setup_bolts(spread: float) -> void:
+	for i: int in LEQUE_MAX_BOLTS:
+		var on: bool = i < bolt_count
+		_bolt_pivots[i].visible = on
+		_bolt_darts[i].visible = false
+		_bolt_fills[i].visible = true
+		if not on:
+			continue
+		var a: float = 0.0
+		if bolt_count > 1:
+			a = -spread * 0.5 + spread * float(i) / float(bolt_count - 1)
+		_bolt_angles[i] = a
+		_bolt_dirs[i] = _dir.rotated(Vector3.UP, a)
+		_bolt_pivots[i].rotation = Vector3(0.0, a, 0.0)
+		_place_strip(_bolt_areas[i], 0.0, _length, size, AREA_HEIGHT)
+		_place_strip(_bolt_cores[i], 0.0, _length, BOLT_CORE_WIDTH, EDGE_HEIGHT)
+
+
+## The bubble sits on the path at the traveled distance (0 during the warning).
+func _place_bubble() -> void:
+	_bubble.scale = Vector3(size, size, size)
+	_bubble.position = Vector3(0.0, size * BUBBLE_HEIGHT_FACTOR, _traveled)
+
+
 ## True once the line front reached the end (line skills only).
 func finished_travel() -> bool:
 	return is_line() and not is_warning() and _traveled >= _length
@@ -224,8 +358,12 @@ func finished_travel() -> bool:
 ## The warning fill grows from empty to full at the impact moment.
 func _update_fill() -> void:
 	var t: float = clampf(elapsed / warn_seconds, 0.0, 1.0) if warn_seconds > 0.0 else 1.0
-	if is_line():
-		_place_strip(_fill_line, 0.0, maxf(_length * t, MIN_SCALE), size, FILL_HEIGHT)
+	if type == TYPE_LEQUE:
+		var fill: float = maxf(_length * t, MIN_SCALE)
+		for i: int in bolt_count:
+			_place_strip(_bolt_fills[i], 0.0, fill, size, FILL_HEIGHT)
+	elif is_line():
+		_place_strip(_fill_line, 0.0, maxf(_length * t, MIN_SCALE), line_width(), FILL_HEIGHT)
 	else:
 		var r: float = maxf(size * t, MIN_SCALE)
 		_fill_disc.position = Vector3(0.0, FILL_HEIGHT, 0.0)

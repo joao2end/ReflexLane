@@ -68,24 +68,32 @@ func spawn_mode(path: String, cfg: Dictionary) -> Node:
 
 ## Isolamento do save (D-054), dos controles (M6) e das opcoes graficas (D-063): nenhum teste que herda daqui grava os
 ## arquivos reais do jogador. Subclasses que definem before_each/after_each cuidam disso sozinhas.
+## O user:// e o mesmo para todo processo do projeto (worktrees e execucoes em paralelo usam
+## %APPDATA%/Godot/app_userdata/Reflex Lane): por isso os arquivos isolados levam o PID no nome.
+## Com um nome fixo, o after_each de outra execucao apagava o save que este teste acabou de gravar.
 const _ISO_PROGRESS: String = "res://src/core/progress_store.gd"
 const _ISO_KEYS: String = "res://src/core/key_bindings.gd"
-const _ISO_PROGRESS_FILE: String = "user://test_progresso_iso.json"
-const _ISO_KEYS_FILE: String = "user://test_controles_iso.cfg"
 const _ISO_GRAPHICS: String = "res://src/core/graphics_settings.gd"
-const _ISO_GRAPHICS_FILE: String = "user://test_graficos_iso.cfg"
+var _iso_progress_file: String = "user://test_progresso_iso_%d.json" % OS.get_process_id()
+var _iso_keys_file: String = "user://test_controles_iso_%d.cfg" % OS.get_process_id()
+var _iso_graphics_file: String = "user://test_graficos_iso_%d.cfg" % OS.get_process_id()
+
+
+## Caminho user:// unico entre processos e testes: <prefixo>_<pid>_<usec>_<aleatorio>.<ext>.
+func unique_user_path(prefix: String, ext: String) -> String:
+	return "user://%s_%d_%d_%d.%s" % [prefix, OS.get_process_id(), Time.get_ticks_usec(), randi(), ext]
 
 
 func before_each() -> void:
-	_iso_set(_ISO_PROGRESS, _ISO_PROGRESS_FILE)
-	_iso_set(_ISO_KEYS, _ISO_KEYS_FILE)
-	_iso_set(_ISO_GRAPHICS, _ISO_GRAPHICS_FILE)
+	_iso_set(_ISO_PROGRESS, _iso_progress_file)
+	_iso_set(_ISO_KEYS, _iso_keys_file)
+	_iso_set(_ISO_GRAPHICS, _iso_graphics_file)
 
 
 ## O caminho isolado continua valendo depois do teste: um modo pode terminar a partida num
 ## frame depois do teste (antes do autofree) e nao pode gravar no save real.
 func after_each() -> void:
-	for f: String in [_ISO_PROGRESS_FILE, _ISO_KEYS_FILE, _ISO_GRAPHICS_FILE]:
+	for f: String in [_iso_progress_file, _iso_keys_file, _iso_graphics_file]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 

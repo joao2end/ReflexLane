@@ -45,7 +45,7 @@ var _keys_tmp: String = ""
 func before_each() -> void:
 	super.before_each()
 	use_tmp_default()  # progresso (D-054) num arquivo temporario
-	_keys_tmp = "user://test_controles_gfx_%d_%d.cfg" % [Time.get_ticks_usec(), randi()]
+	_keys_tmp = unique_user_path("test_controles_gfx", "cfg")
 	if ResourceLoader.exists(KEYS_SCRIPT):
 		(load(KEYS_SCRIPT) as GDScript).call(&"set_default_path", _keys_tmp)
 	_set_gfx_default(gfx_path())  # graficos: arquivo temporario novo (padrao = tudo ligado)
@@ -54,20 +54,20 @@ func before_each() -> void:
 func after_each() -> void:
 	# Os modos podem viver mais um frame (autofree): o caminho continua temporario,
 	# mas apontando para um arquivo que sera apagado.
-	_set_gfx_default("user://test_graficos_iso.cfg")
+	_set_gfx_default(_iso_graphics_file)
 	if ResourceLoader.exists(KEYS_SCRIPT):
-		(load(KEYS_SCRIPT) as GDScript).call(&"set_default_path", "user://test_controles_iso.cfg")
+		(load(KEYS_SCRIPT) as GDScript).call(&"set_default_path", _iso_keys_file)
 	for p: String in _gfx_paths + [_keys_tmp]:
 		if p != "" and FileAccess.file_exists(p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	_gfx_paths.clear()
 	super.after_each()
 	if ResourceLoader.exists(STORE):
-		(load(STORE) as GDScript).call(&"set_default_path", "user://test_progresso_iso.json")
+		(load(STORE) as GDScript).call(&"set_default_path", _iso_progress_file)
 
 
 func gfx_path() -> String:
-	var p: String = "user://test_graficos_%d_%d.cfg" % [Time.get_ticks_usec(), randi()]
+	var p: String = unique_user_path("test_graficos", "cfg")
 	_gfx_paths.append(p)
 	return p
 

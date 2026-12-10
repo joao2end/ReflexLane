@@ -1,0 +1,135 @@
+# Contrato: perigos do modo Reflexo (D-064)
+
+Escrito pelo agente **testador** antes do código (D-018). O implementador não edita estes testes; se um teste contradiz `docs/decisoes.md` ou é impossível, avisa o gerente. Estende `CONTRATO_modo_reflexo.md` (D-051) e vale para todo perigo novo da lista de D-064 (um por vez).
+
+Decisões: **D-064** (todo perigo escapável só andando com a reação típica do elo; novos tipos um por vez), **D-055** (reação típica por elo), D-051, D-010 (números em dados), D-025 (tipo de acerto), D-060 (escudo, aviso extra), D-002 (pool).
+
+## Moldura: cada perigo = id + campos + regra de escape + testes
+
+| Item | Onde |
+| --- | --- |
+| id do tipo | `ReflexoSkill.TYPES` (`res://src/modes/reflexo/reflexo_skill.gd`); `fire_skill(id, from, to)` aceita; log `reflexo/warn` com `type = id` |
+| campos por elo | `res://data/reflexo.tres` (`ReflexoParams`), prefixados com o id; números > 0 |
+| regra de escape | entrada em `RULES` de `tests/_support/perigos_reflexo.gd` (o **testador** adiciona ao registrar um tipo novo; tipo registrado sem regra falha) |
+| testes | `tests/reflexo/test_perigos_escapaveis.gd` (regra para todos) + `tests/reflexo/test_perigo_<id>.gd` (comportamento) |
+
+## Regra de escape (bug "círculo grande demais")
+
+Para **todo elo** e **todo tipo registrado**:
+
+```
+velocidade_do_jogador(elo) * (tempo_disponivel - reacao(elo)) * 0.85 >= distancia_de_escape
+```
+
+- `reacao(elo)` (D-055): ferro 0,45 s · bronze 0,40 · prata 0,35 · ouro 0,30 · platina 0,26 · esmeralda 0,23 · diamante 0,20 · mestre 0,18 · grão-mestre 0,16 · desafiante 0,14.
+- `velocidade_do_jogador` = `player_move_speed` de `elos.tres` (sem aprimoramentos).
+- `distancia_de_escape` = raio de contato + `Player.BODY_RADIUS`, no **pior caso** que a mira automática permite: jogador no centro (linha centrada nele, círculo com centro nele — `CIRCLE_OFFSET_FRACTION` permite deslocamento 0).
+- `tempo_disponivel` = segundos entre o aviso e o primeiro instante em que o perigo pode encostar:
+  - quem detona no lugar (círculo): o aviso;
+  - quem viaja (skillshot, avanço, bolha): `aviso + max(SPAWN_DISTANCE - distancia_de_escape, 0) / velocidade`, porque a mira automática lança a `SPAWN_DISTANCE` (constante de `reflexo_mode.gd`) do jogador e o contato começa quando a frente chega a `distancia_de_escape` dele.
+
+| tipo | aviso | raio de contato | velocidade |
+| --- | --- | --- | --- |
+| `skillshot` | `skillshot_warn` | `skillshot_width / 2` | `skillshot_speed` |
+| `dash` | `dash_warn` | `dash_width / 2` | `dash_speed` |
+| `circle` | `circle_warn` | `circle_radius` | — (detona no lugar) |
+| `bolha` | `bolha_warn` | `bolha_radius` | `bolha_speed` |
+| `leque` | `leque_warn` | `leque_width / 2` (de **um** disparo; ver regra da brecha) | `leque_speed` |
+| `orbe` | `orbe_warn` | `orbe_radius` | `orbe_speed` |
+
+Robô de ponta a ponta (sem a folga de 15%): dispara o perigo no pior caso, espera `ceil(reacao * 60)` frames de física e anda reto para longe (perpendicular). Precisa **desviar** em ferro, ouro e desafiante, para círculo, skillshot, avanço e bolha.
+
+Com os dados atuais o círculo falha (mestre, grão-mestre e desafiante; o robô do desafiante toma o acerto): o implementador ajusta `circle_radius` e/ou `circle_warn` em `reflexo.tres` (D-064: "o círculo atual fica menor/com mais aviso"), mantendo as regras de `CONTRATO_modo_reflexo.md` (avisos não sobem com o elo, Flash tira do círculo).
+
+## Perigo 1: Bolha de Lentidão (`"bolha"`)
+
+Campos por elo (`reflexo.tres`):
+
+| Campo | Significado | Regras testadas |
+| --- | --- | --- |
+| `bolha_warn` | segundos de aviso (bolha parada em `from`) | > 0; não sobe com o elo |
+| `bolha_speed` | m/s da bolha flutuando | > 0; não desce com o elo; `< skillshot_speed / 2` (devagar) |
+| `bolha_radius` | raio da bolha (m) | > 0; regra de escape |
+| `bolha_slow_factor` | multiplicador da velocidade do jogador | 0 < f < 1 |
+| `bolha_slow_seconds` | duração da lentidão | > 0 |
+
+Comportamento:
+- `fire_skill("bolha", from, to)`: aviso no mesmo frame (log `reflexo/warn` com `type = "bolha"`, `warn_s = bolha_warn`). Visual: uma esfera (`MeshInstance3D` com `SphereMesh`) **visível e translúcida** (material com transparência), de raio `bolha_radius` (escala × raio da malha), parada em `from` durante o aviso; depois flutua em linha reta de `from` até `to` a `bolha_speed` (posição testada com tolerância de 0,3 m). Pode ter um telegrafo do caminho no chão.
+- **Acerto**: em algum momento do trajeto (varrendo o trecho do frame), distância entre o centro da bolha e o jogador `<= bolha_radius + BODY_RADIUS`. A bolha estoura (sai de `get_active_skills`), conta como **acerto**: `hit` +1 (conta para `max_hits`), log `reflexo/hit` com `type = "bolha"`, `kind = "ability"` (D-025), `player.take_hit(..., "ability")` — **e** deixa o jogador lento.
+- **Lentidão**: por `bolha_slow_seconds`, `player.current_move_speed()` = velocidade normal × `bolha_slow_factor` e o `command_move` anda de fato nessa velocidade (medido pelo deslocamento). Depois volta ao normal. Outra bolha durante a lentidão **renova** a duração, não multiplica (fator, nunca fator²). Sugestão: modificador temporário no sistema de atributos do `Player` (`move_speed`), sem gravar no kit compartilhado.
+- **Escudo** (D-060): carga de escudo absorve a bolha (`blocked` +1, não é acerto) e **não** deixa lento.
+- **Desvio**: o centro chega a `to` sem encostar → `dodged` +1, log `reflexo/dodge` com `type = "bolha"` e a reação (primeiro comando depois do aviso). Não resolve antes de chegar a `to`.
+- **Lançamento automático**: a bolha entra **sempre** no sorteio (sem esperar N segundos): o saco embaralhado tem todos os tipos de `ReflexoSkill.TYPES`, então cada bloco de 4 lançamentos tem skillshot, circle, dash e bolha uma vez cada. Bolha automática: sai a pelo menos `SPAWN_DISTANCE` do jogador e o caminho passa por ele (distância jogador–segmento `<= bolha_radius`), como as linhas.
+- **Determinístico**: com a chave `seed` do `scenario_setup`, a sequência de lançamentos automáticos (tipo, `from`, `to`) é a mesma em duas partidas com a mesma seed e o jogador parado.
+- **Pool** (D-002): bolhas resolvidas voltam ao pool; o número de nós do modo não cresce com bolhas já resolvidas.
+
+## Perigo 2: Leque de Disparos (`"leque"`)
+
+Campos por elo (`reflexo.tres`):
+
+| Campo | Significado | Regras testadas |
+| --- | --- | --- |
+| `leque_warn` | segundos de aviso (N linhas no chão) | > 0; não sobe com o elo |
+| `leque_speed` | m/s de cada disparo | > 0; não desce com o elo; `>= skillshot_speed` (rápido) |
+| `leque_width` | largura de cada disparo (m) | > 0; `< skillshot_width` (fino); regra de escape e da brecha |
+| `leque_count` | número de disparos N | inteiro de 3 a 5 |
+| `leque_spread_deg` | abertura total do leque (graus) | > 0 e < 180; regra da brecha |
+
+Geometria: da mesma origem `from` saem N disparos; o disparo `i` (0..N-1) sai no ângulo `-spread/2 + spread * i / (N-1)` em relação à direção central `from -> to` (igualmente espaçados, simétricos; com N ímpar há um disparo central mirando em `to`). Cada disparo percorre `|to - from|` na sua direção. Apoio: `Perigos.leque_angles(elo)`.
+
+**Regra da brecha** (o corpo cabe entre dois disparos), para todo elo, na distância do jogador na mira automática (`R = SPAWN_DISTANCE`):
+
+```
+2 * R * sin(passo / 2) - leque_width >= 2 * BODY_RADIUS * 1,2      (passo = spread / (N - 1))
+```
+
+(`Perigos.leque_gap(elo, R)`, `Perigos.LEQUE_GAP_FACTOR = 1,2`.) O lado esquerdo é a largura livre entre as bordas de dois disparos vizinhos, medida na bissetriz a `R` da origem: quem está no meio da brecha fica a `>= leque_width/2 + 1,2 * corpo` de cada eixo.
+
+**Regra de escape** (entrada `leque` em `RULES`): pior caso = jogador **em cima de um disparo** (o central, na mira automática) a `SPAWN_DISTANCE` da origem. Ele escapa andando de lado até sair do corredor desse disparo — `leque_width/2 + corpo` — entrando na brecha vizinha (que, pela regra da brecha, o comporta sem encostar no outro disparo), ou para fora do leque se estiver no disparo da ponta. Mesma fórmula das linhas: `tempo_disponivel = leque_warn + max(SPAWN_DISTANCE - distancia_de_escape, 0) / leque_speed`. O teste genérico `test_todo_tipo_registrado_escapavel_andando` cobre o leque por essa entrada assim que ele estiver em `ReflexoSkill.TYPES`; `test_leque_escapavel_andando_com_reacao_do_elo` (em `test_perigos_escapaveis.gd`) exige o registro e a regra já.
+
+Comportamento:
+- `fire_skill("leque", from, to)`: **um** perigo (um id, `fired` +1, uma entrada em `get_active_skills`). Aviso no mesmo frame: log `reflexo/warn` com `type = "leque"`, `from`, `to` (direção central), `warn_s = leque_warn` e **`count = leque_count`**. Visual: N linhas de telegrafo no chão, uma ao longo de cada disparo — `MeshInstance3D` com `BoxMesh` e material translúcido, eixo comprido paralelo ao disparo e centro sobre o corredor dele (`<= leque_width/2` do eixo); nenhuma linha fora dos disparos.
+- Depois do aviso cada disparo viaja como um skillshot (frente varrendo o trecho do frame). **Acerto**: algum disparo encosta (distância do trecho varrido ao jogador `<= leque_width/2 + corpo`) → o leque inteiro resolve **uma vez**: `hit` +1, um log `reflexo/hit` com `type = "leque"`, `kind = "projectile"` (D-025), um `take_hit(..., "projectile")`, e sai de `get_active_skills`. Disparos sobrepostos em cima do jogador (perto da origem) continuam valendo **um** acerto.
+- **Desvio**: todos os disparos chegam ao fim sem encostar → `dodged` +1, log `reflexo/dodge` com `type = "leque"` e a reação. Não resolve antes do fim do trajeto. Parado no meio da brecha = desvio; passo de lado para a brecha = desvio; do disparo da ponta, andar para fora do leque = desvio.
+- Escudo (D-060): igual aos outros (absorve o acerto) — não há teste específico.
+- **Lançamento automático**: o saco embaralhado tem todos os tipos de `ReflexoSkill.TYPES` (agora 5): cada bloco de N lançamentos tem cada tipo uma vez. Leque automático: `from` a pelo menos `SPAWN_DISTANCE` do jogador e a direção central passando por ele (distância jogador–segmento `from-to` `<= leque_width/2`).
+- **Determinístico** com `seed` (inclui o leque na sequência). **Pool** (D-002): leques resolvidos voltam ao pool; o número de nós não cresce.
+
+## Perigo 3: Orbe Pesado (`"orbe"`)
+
+Um orbe largo, lento e bem visível que sai da borda e atravessa a posição do jogador em linha reta. Difícil de contornar por ser largo, mas lento e com aviso claro.
+
+Campos por elo (`reflexo.tres`):
+
+| Campo | Significado | Regras testadas |
+| --- | --- | --- |
+| `orbe_warn` | segundos de aviso (orbe parado em `from`, corredor no chão) | > 0; não sobe com o elo; `>= bolha_warn` (aviso claro) |
+| `orbe_speed` | m/s do orbe | > 0; não desce com o elo; `< skillshot_speed / 2` (lento) |
+| `orbe_radius` | raio do orbe (m) | > 0; `>= 1,5 × bolha_radius` (largo); regra de escape |
+| `orbe_knockback` | metros que o acerto empurra o jogador | `>= 0` (0 = sem empurrão); `<= 2,0` e `<= orbe_radius` ("um pouco") |
+
+**Regra de escape** (entrada `orbe` em `RULES`): pior caso = caminho centrado no jogador, a `SPAWN_DISTANCE`. Ele anda de lado `orbe_radius + corpo` antes de a frente chegar; mesma fórmula de quem viaja: `tempo_disponivel = orbe_warn + max(SPAWN_DISTANCE - distancia_de_escape, 0) / orbe_speed`. Coberto por `test_todo_tipo_registrado_escapavel_andando` e por `test_orbe_escapavel_andando_com_reacao_do_elo` (em `test_perigos_escapaveis.gd` e em `test_perigo_orbe.gd`).
+
+Comportamento:
+- `fire_skill("orbe", from, to)`: **um** perigo (um id, `fired` +1, uma entrada em `get_active_skills`). Aviso no mesmo frame: log `reflexo/warn` com `type = "orbe"`, `from`, `to`, `warn_s = orbe_warn`.
+- **Visual**: uma esfera (`MeshInstance3D` com `SphereMesh`) **visível e translúcida** (material com transparência), de raio ≈ `orbe_radius` (escala × raio da malha; a maior esfera translúcida do nó é o orbe), parada em `from` durante o aviso, com cor **distinta do vermelho inimigo** das linhas (distância RGB de `albedo_color` a `Palette.TIME_INIMIGO` `>= 0,25`). Aviso claro: o telegrafo no chão tem um corredor (`BoxMesh` translúcido) paralelo a `from -> to` com largura `>= 0,9 × 2 × orbe_radius`. Depois do aviso o orbe viaja em linha reta de `from` até `to` a `orbe_speed` (posição testada com tolerância de 0,3 m).
+- **Acerto**: em algum momento do trajeto (varrendo o trecho do frame), distância centro do orbe–jogador `<= orbe_radius + BODY_RADIUS`. Resolve **uma vez**: `hit` +1, um log `reflexo/hit` com `type = "orbe"`, `kind = "projectile"` (D-025), um `take_hit(..., "projectile")`, e sai de `get_active_skills`.
+- **Empurrão**: no acerto o jogador é empurrado `orbe_knockback` metros na direção de viagem do orbe (`(to - from).normalized()`, no chão), em no máximo 15 frames de física (instantâneo ou curto); tolerância 0,2 m. Não conta como comando do jogador (reação). Sugestão: limitar à arena.
+- **Escudo** (D-060): carga de escudo absorve o orbe (`blocked` +1, não é acerto) e **não** empurra.
+- **Desvio**: o centro chega a `to` sem encostar → `dodged` +1, log `reflexo/dodge` com `type = "orbe"` e a reação. Não resolve antes de chegar a `to`. Andar de lado `orbe_radius + corpo` = desvio.
+- **Lançamento automático**: o saco embaralhado tem todos os tipos de `ReflexoSkill.TYPES` (agora 6): cada bloco de N lançamentos tem cada tipo uma vez. Orbe automático: `from` a pelo menos `SPAWN_DISTANCE` do jogador e o caminho passando por ele (distância jogador–segmento `<= orbe_radius`).
+- **Determinístico** com `seed` (inclui o orbe na sequência). **Pool** (D-002): orbes resolvidos voltam ao pool; o número de nós não cresce.
+
+## Testes
+
+| Arquivo | O que prova |
+| --- | --- |
+| `tests/reflexo/test_perigos_escapaveis.gd` | Tipo registrado sem regra falha; regra de escape para círculo, skillshot, avanço e todo tipo registrado em todos os elos; robô com a reação do elo escapa do pior caso (círculo, skillshot, avanço) em ferro, ouro e desafiante. |
+| `tests/reflexo/test_perigo_bolha.gd` | Dados da bolha; registro e regra de escape; warn + visual translúcido + trajeto; parado = acerto `ability` + lentidão medida andando; lentidão passa; não acumula; escudo bloqueia sem lentidão; sair do caminho = desvio sem lentidão; bolha longe só resolve em `to`; robô escapa (ferro, desafiante); pool; sorteio automático com bolha sempre e mirando no jogador; determinismo com seed. |
+| `tests/reflexo/test_perigo_leque.gd` | Dados do leque (N de 3 a 5, fino, rápido, monotônico); regra da brecha; registro e regra de escape; warn com `count` + N linhas de telegrafo; parado no disparo central = 1 acerto `projectile`; disparos sobrepostos = 1 acerto; passo para a brecha, parado na brecha e sair pela ponta = desvio; só resolve no fim; robô escapa (ferro, desafiante); pool; saco automático com o leque e mirando no jogador; determinismo com seed. |
+| `tests/reflexo/test_perigo_orbe.gd` | Dados do orbe (largo, lento, aviso claro, empurrão pequeno, monotônico); registro e regra de escape; warn + esfera translúcida do raio do orbe, cor distinta do vermelho inimigo, corredor largo no chão + trajeto; parado = 1 acerto `projectile` + empurrão `orbe_knockback` na direção do orbe; escudo bloqueia sem empurrão; andar de lado = desvio; só resolve em `to`; robô escapa (ferro, desafiante); pool; saco automático com o orbe e mirando no jogador; determinismo com seed. |
+| `tests/_support/perigos_reflexo.gd` | Tabela de reação (D-055), `RULES` por tipo e cálculo da regra (apoio, não é teste). |
+
+`tests/reflexo/test_modo_reflexo.gd` (`test_auto_mira_no_jogador_e_varia_os_tipos`) aceita os tipos `bolha`, `leque` e `orbe` no lançamento automático. `test_perigo_bolha.gd` (`test_auto_inclui_a_bolha_sempre_e_mira_no_jogador`) usa blocos do tamanho de `ReflexoSkill.TYPES` (o saco cresce a cada tipo novo).
+
+Rodar: `.\scripts\test.ps1 -Filter test_perigo` (pega os arquivos `test_perigo_*` e `test_perigos_escapaveis`).

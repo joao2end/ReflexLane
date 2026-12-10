@@ -644,6 +644,18 @@ func test_auto_mira_no_jogador_e_varia_os_tipos() -> void:
 			"skillshot", "dash":
 				assert_true(_dist_point_segment(me, from, to) <= _p(elo, type + "_width") * 0.5 + 0.01,
 					"%s automatico passa pelo jogador no aviso" % type)
+			"bolha":
+				## D-064: perigo novo (tests/CONTRATO_perigos_reflexo.md); a bolha cruza o jogador.
+				assert_true(_dist_point_segment(me, from, to) <= _p(elo, "bolha_radius") + 0.01,
+					"bolha automatica passa pelo jogador no aviso")
+			"leque":
+				## D-064: leque de disparos; a direcao central mira no jogador.
+				assert_true(_dist_point_segment(me, from, to) <= _p(elo, "leque_width") * 0.5 + 0.01,
+					"leque automatico mira no jogador no aviso")
+			"orbe":
+				## D-064: orbe pesado, largo; o caminho passa pelo jogador.
+				assert_true(_dist_point_segment(me, from, to) <= _p(elo, "orbe_radius") + 0.01,
+					"orbe automatico passa pelo jogador no aviso")
 			_:
 				fail_test("tipo desconhecido no lancamento automatico: %s" % type)
 	for type: String in TYPES:

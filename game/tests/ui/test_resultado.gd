@@ -11,12 +11,12 @@ var _tmp_keys: String = ""
 
 
 func before_each() -> void:
-	_tmp_progress = "user://test_progresso_ui_%d.json" % randi()
+	_tmp_progress = unique_user_path("test_progresso_ui", "json")
 	if ResourceLoader.exists(_PROGRESS_STORE):
 		var s: GDScript = load(_PROGRESS_STORE) as GDScript
 		if s != null:
 			s.call(&"set_default_path", _tmp_progress)
-	_tmp_keys = "user://test_controles_ui_%d.cfg" % randi()
+	_tmp_keys = unique_user_path("test_controles_ui", "cfg")
 	if ResourceLoader.exists(_KEY_BINDINGS):
 		var k: GDScript = load(_KEY_BINDINGS) as GDScript
 		if k != null:

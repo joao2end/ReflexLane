@@ -37,7 +37,7 @@ func after_each() -> void:
 	if _overrode_default and ResourceLoader.exists(STORE):
 		var s: GDScript = load(STORE) as GDScript
 		if s != null and _has_static(s, "set_default_path"):
-			s.call(&"set_default_path", "")
+			s.call(&"set_default_path", _iso_progress_file)
 	_overrode_default = false
 	for p: String in _tmp_paths:
 		var abs_path: String = ProjectSettings.globalize_path(p)
@@ -49,7 +49,7 @@ func after_each() -> void:
 # --- arquivo temporario / store ----------------------------------------------
 
 func tmp_path() -> String:
-	var p: String = "user://test_progresso_%d_%d.json" % [Time.get_ticks_usec(), randi()]
+	var p: String = unique_user_path("test_progresso", "json")
 	_tmp_paths.append(p)
 	return p
 

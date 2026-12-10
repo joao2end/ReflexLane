@@ -1,5 +1,6 @@
 extends Node3D
-## Reflexo mode (D-051): enemy skills (skillshot line, area circle, dash) are
+## Reflexo mode (D-051): enemy skills (skillshot line, area circle, dash; D-064 slow
+## bubble "bolha", fan of bolts "leque") are
 ## launched at the player, who dodges by walking (right click), Q or Flash (D-032).
 ## Measures dodges, hits (D-025) and the reaction time from the warning to the
 ## first movement command. Numbers per elo in res://data/reflexo.tres (D-010).
@@ -9,7 +10,8 @@ extends Node3D
 ## spawn_interval, max_hits (overrides), skills [{type, from, to, at}];
 ## D-060 augments ("auto" | "manual" | "off"), seed (offer draw and arena,
 ## ReflexoArenas.pick), augment_interval (tests/CONTRATO_aprimoramentos.md, offers in
-## ReflexoAugments); D-061 arena (id; wins over the seed).
+## ReflexoAugments); D-061 arena (id; wins over the seed). The seed also fixes the
+## automatic launch sequence (D-064).
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
@@ -37,7 +39,13 @@ const HIT_KINDS: Dictionary = {
 	ReflexoSkill.TYPE_SKILLSHOT: KitingRun.HIT_PROJECTILE,
 	ReflexoSkill.TYPE_CIRCLE: KitingRun.HIT_ABILITY,
 	ReflexoSkill.TYPE_DASH: KitingRun.HIT_ABILITY,
+	ReflexoSkill.TYPE_BOLHA: KitingRun.HIT_ABILITY,
+	ReflexoSkill.TYPE_LEQUE: KitingRun.HIT_PROJECTILE,
 }
+## D-064: sound when a bubble pops on the player (the warning reuses skill_warn).
+const SFX_BUBBLE_POP: String = "bubble_pop"
+## D-064: the fan warning layers the enemy shot sound on top of skill_warn.
+const SFX_FAN_WARN: String = "enemy_shot"
 const HUD_SECONDS_STEP: float = 1.0
 const SECONDS_PER_MINUTE: int = 60
 ## D-061/D-062: node holding the terrain of the match arena.
@@ -66,7 +74,7 @@ var _reaction_sum_ms: float = 0.0
 var _reaction_count: int = 0
 var _hit_damage: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-## Shuffled bag of types for automatic launch (all three appear).
+## Shuffled bag of types for automatic launch (every ReflexoSkill.TYPES once per bag).
 var _type_bag: Array[String] = []
 ## Skills in progress (children of Skills) and the free ones kept for reuse.
 var _active: Array[ReflexoSkill] = []
@@ -114,7 +122,10 @@ func scenario_setup(cfg: Dictionary) -> void:
 
 func _ready() -> void:
 	_load_params()
-	_rng.randomize()
+	if _augment_seed >= 0:
+		_rng.seed = _augment_seed
+	else:
+		_rng.randomize()
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
 	_build_arena()
 	CameraCenter.attach(self, cam, _player, Vector3.ZERO)
@@ -142,7 +153,7 @@ func _setup_augments() -> void:
 	_augments.offer_opened.connect(_on_offer_opened)
 	_augments.augment_chosen.connect(_on_augment_chosen)
 	if _augment_setting == ReflexoAugments.SETTING_AUTO:
-		open_augment_offer()
+		_open_offer(ReflexoAugments.REASON_START)
 
 
 func _load_params() -> void:
@@ -262,9 +273,14 @@ func choose_augment(index: int) -> bool:
 
 
 func open_augment_offer() -> bool:
+	return _open_offer(ReflexoAugments.REASON_MANUAL)
+
+
+## D-066: `reason` goes to augment/offered (start, time, dodges, manual).
+func _open_offer(reason: String) -> bool:
 	if _augments == null or _state != STATE_RUNNING:
 		return false
-	return _augments.open(_clock.elapsed)
+	return _augments.open(_clock.elapsed, reason)
 
 
 func get_chosen_augments() -> Array:
@@ -305,6 +321,12 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 		ReflexoSkill.TYPE_DASH:
 			skill_speed = _params.dash_speed
 			skill_size = _params.dash_width
+		ReflexoSkill.TYPE_BOLHA:
+			skill_speed = _params.bolha_speed
+			skill_size = _params.bolha_radius
+		ReflexoSkill.TYPE_LEQUE:
+			skill_speed = _params.leque_speed
+			skill_size = _params.leque_width
 	var s: ReflexoSkill
 	if _pool.is_empty():
 		s = ReflexoSkill.new()
@@ -312,14 +334,20 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 		s = _pool.pop_back() as ReflexoSkill
 	var id: int = _next_id
 	_next_id += 1
-	s.launch(id, type, from, to, warn, skill_speed, skill_size, Engine.get_physics_frames())
+	s.launch(id, type, from, to, warn, skill_speed, skill_size, Engine.get_physics_frames(),
+		_params.leque_count, _params.leque_spread_deg)
 	_skills_root.add_child(s)
 	_active.append(s)
 	_fired += 1
-	Log.event("reflexo", "warn", {
+	var warn_data: Dictionary = {
 		"id": id, "type": type, "from": [from.x, from.z], "to": [to.x, to.z], "warn_s": warn,
-	})
+	}
+	if type == ReflexoSkill.TYPE_LEQUE:
+		warn_data["count"] = s.bolt_count
+	Log.event("reflexo", "warn", warn_data)
 	Sfx.play("skill_warn", from)
+	if type == ReflexoSkill.TYPE_LEQUE:
+		Sfx.play(SFX_FAN_WARN, from)
 	return id
 
 
@@ -329,6 +357,10 @@ func _warn_of(type: String) -> float:
 			return _params.skillshot_warn
 		ReflexoSkill.TYPE_DASH:
 			return _params.dash_warn
+		ReflexoSkill.TYPE_BOLHA:
+			return _params.bolha_warn
+		ReflexoSkill.TYPE_LEQUE:
+			return _params.leque_warn
 	return _params.circle_warn
 
 
@@ -348,8 +380,10 @@ func _physics_process(delta: float) -> void:
 	if _state != STATE_RUNNING:
 		return
 	_clock.tick(delta)
-	if _state == STATE_RUNNING and _augments.offer_due(_clock.elapsed):
-		open_augment_offer()
+	if _state == STATE_RUNNING:
+		var reason: String = _augments.offer_due(_clock.elapsed)
+		if reason != ReflexoAugments.REASON_NONE:
+			_open_offer(reason)
 	_hud_seconds += delta
 	if _hud_seconds >= HUD_SECONDS_STEP:
 		_hud_seconds = 0.0
@@ -386,7 +420,14 @@ func _fire_auto() -> void:
 		var off: float = _rng.randf() * _params.circle_radius * CIRCLE_OFFSET_FRACTION
 		fire_skill(type, from, me + Vector3(cos(b), 0.0, sin(b)) * off)
 		return
-	var width: float = _params.skillshot_width if type == ReflexoSkill.TYPE_SKILLSHOT else _params.dash_width
+	var width: float = _params.dash_width
+	match type:
+		ReflexoSkill.TYPE_SKILLSHOT:
+			width = _params.skillshot_width
+		ReflexoSkill.TYPE_BOLHA:
+			width = _params.bolha_radius * 2.0
+		ReflexoSkill.TYPE_LEQUE:
+			width = _params.leque_width
 	var side: Vector3 = Vector3(-dir.z, 0.0, dir.x) * _rng.randf_range(-1.0, 1.0) * width * LINE_OFFSET_FRACTION
 	fire_skill(type, from + side, me + side - dir * LINE_OVERSHOOT)
 
@@ -400,7 +441,7 @@ func _tick_skills(delta: float) -> void:
 		var s: ReflexoSkill = _active[i]
 		s.advance(delta, _swept)
 		if s.is_line():
-			if _swept.size() == 2 and _ground_dist_to_segment(me, _swept[0], _swept[1]) <= s.size * 0.5 + body:
+			if _touches_swept(me, s.contact_radius() + body):
 				_resolve_hit(i)
 			elif s.finished_travel():
 				_resolve_dodge(i)
@@ -414,6 +455,17 @@ func _tick_skills(delta: float) -> void:
 		i = mini(i - 1, _active.size() - 1)
 
 
+## True if any segment the hazard swept this step (pairs in _swept: one per line, one per
+## leque bolt) passes within `reach` of `me`.
+func _touches_swept(me: Vector3, reach: float) -> bool:
+	var k: int = 0
+	while k + 1 < _swept.size():
+		if _ground_dist_to_segment(me, _swept[k], _swept[k + 1]) <= reach:
+			return true
+		k += 2
+	return false
+
+
 func _resolve_hit(index: int) -> void:
 	var s: ReflexoSkill = _active[index]
 	var kind: String = str(HIT_KINDS[s.type])
@@ -424,6 +476,9 @@ func _resolve_hit(index: int) -> void:
 	Log.event("reflexo", "hit", {"id": s.id, "type": s.type, "kind": kind})
 	_recycle(index)
 	_player.take_hit(_hit_damage, "reflexo_" + s.type, kind)
+	if s.type == ReflexoSkill.TYPE_BOLHA:
+		_player.apply_slow(_params.bolha_slow_factor, _params.bolha_slow_seconds)
+		Sfx.play(SFX_BUBBLE_POP, _player.global_position)
 	_update_hud()
 	if _hit >= _params.max_hits:
 		_end(STATE_MAX_HITS)
@@ -447,6 +502,8 @@ func _resolve_dodge(index: int) -> void:
 		_reaction_sum_ms += reaction
 		_reaction_count += 1
 	_dodged += 1
+	if _augments != null:
+		_augments.note_dodge()
 	Log.event("reflexo", "dodge", {"id": s.id, "type": s.type, "reaction_ms": reaction})
 	_recycle(index)
 	_update_hud()

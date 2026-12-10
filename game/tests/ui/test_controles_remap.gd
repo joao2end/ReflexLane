@@ -58,7 +58,7 @@ func _all_actions() -> Array[String]:
 
 
 func cfg_path() -> String:
-	var p: String = "user://test_controles_%d_%d.cfg" % [Time.get_ticks_usec(), randi()]
+	var p: String = unique_user_path("test_controles", "cfg")
 	_cfg_paths.append(p)
 	return p
 

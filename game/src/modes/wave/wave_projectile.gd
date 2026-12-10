@@ -21,6 +21,8 @@ var to_player: bool = false
 var damage: float = 0.0
 var speed: float = 16.0
 var team: String = ""
+## Names the hit on the player (Player.take_hit source).
+var source: String = ""
 
 var _sphere: MeshInstance3D
 
@@ -56,14 +58,19 @@ static func _material(color: Color) -> StandardMaterial3D:
 
 
 ## Sets up a shot from `from` (world point) at `at`; call before add_child.
-func launch(from: Vector3, at: Node3D, hit_player: bool, dmg: float, spd: float, side: String) -> void:
+## `color` (alpha > 0) overrides the team color (e.g. the Farm opponent's poke).
+func launch(from: Vector3, at: Node3D, hit_player: bool, dmg: float, spd: float, side: String,
+		color: Color = Color.TRANSPARENT) -> void:
 	position = from
 	target = at
 	to_player = hit_player
 	damage = dmg
 	speed = spd
 	team = side
-	_sphere.material_override = _material(Palette.TIME_ALIADO if side == WaveTower.TEAM_ALLY else Palette.TIME_INIMIGO)
+	var c: Color = color
+	if c.a <= 0.0:
+		c = Palette.TIME_ALIADO if side == WaveTower.TEAM_ALLY else Palette.TIME_INIMIGO
+	_sphere.material_override = _material(c)
 
 
 ## Flies toward the target; returns true when it arrived (the mode applies the hit).

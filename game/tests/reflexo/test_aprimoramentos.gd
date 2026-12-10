@@ -1,6 +1,6 @@
 extends "res://tests/_support/contract_test.gd"
-## D-060: aprimoramentos no modo Reflexo. No inicio e a cada 60 s o jogo pausa e oferece 3
-## aprimoramentos sorteados (dados em res://data/aprimoramentos.tres); o jogador escolhe um
+## D-060/D-066: aprimoramentos no modo Reflexo. No inicio, a cada 30 s (offer_interval_seconds)
+## e a cada 10 desvios (offer_every_dodges) o jogo pausa e oferece 3 aprimoramentos sorteados (dados em res://data/aprimoramentos.tres); o jogador escolhe um
 ## (1/2/3, clique ou choose_augment). Os efeitos acumulam sobre atributos da heroina (lista
 ## branca, API do Player: get_stat/apply_augment) e a escolha nao conta para o relogio (D-008)
 ## nem para a reacao (D-051). Contrato completo: tests/CONTRATO_aprimoramentos.md.
@@ -301,11 +301,13 @@ func _overlay_visible(m: Node) -> bool:
 
 # --- dados -----------------------------------------------------------------------
 
-func test_dados_tem_intervalo_de_60s_e_ofertas_de_3() -> void:
+func test_dados_tem_intervalo_de_30s_10_desvios_e_ofertas_de_3() -> void:
 	var d: Resource = _data()
 	if d == null:
 		return
-	assert_almost_eq(num(d, "offer_interval_seconds"), 60.0, EPS, "D-060: oferta a cada 60 s")
+	assert_almost_eq(num(d, "offer_interval_seconds"), 30.0, EPS, "D-066: oferta a cada 30 s")
+	if need_prop(d, "offer_every_dodges"):
+		assert_eq(int(num(d, "offer_every_dodges")), 10, "D-066: oferta a cada 10 desvios")
 	assert_eq(int(num(d, "offer_count")), 3, "D-060: 3 aprimoramentos por oferta")
 
 
@@ -958,16 +960,21 @@ func test_ofertas_a_cada_intervalo_do_relogio() -> void:
 	assert_eq(_chosen(m).size(), 3)
 
 
-func test_oferta_aos_60_segundos_de_partida() -> void:
+func test_oferta_no_intervalo_dos_dados() -> void:
+	var d: Resource = _data()
+	if d == null:
+		return
+	var interval: float = num(d, "offer_interval_seconds")
+	assert_almost_eq(interval, 30.0, EPS, "D-066: intervalo de 30 s nos dados")
 	var m: Node = await _mode({"elo": "ouro", "augments": "auto", "max_hits": 100000})
 	if m == null:
 		return
 	_choose(m, 0)
-	await wait_physics_frames(int(59.5 * _tps()))
-	assert_false(_choosing(m), "sem oferta antes de 60 s")
+	await wait_physics_frames(int((interval - 0.5) * _tps()))
+	assert_false(_choosing(m), "sem oferta antes de %.0f s" % interval)
 	await wait_until(func() -> bool: return _choosing(m), 1.5)
-	assert_true(_choosing(m), "D-060: oferta aos 60 s")
-	assert_almost_eq(_clock_s(m), 60.0, 2.0 * _frame_s())
+	assert_true(_choosing(m), "D-066: oferta aos %.0f s" % interval)
+	assert_almost_eq(_clock_s(m), interval, 2.0 * _frame_s())
 
 
 # --- partida nova e resultado --------------------------------------------------------
@@ -1138,9 +1145,14 @@ func test_resultado_com_aprimoramentos_cabe_em_1280x720() -> void:
 	var r: Dictionary = mr.call(&"reflexo", "grao_mestre", "time_up", 34, 6, 312.0, 300.0) as Dictionary
 	var ids: Array[String] = []
 	var augs: Array[Resource] = _augs()
-	## Uma partida cheia: 5 ofertas (inicio + 4 x 60 s); os nomes mais longos.
+	## Uma partida cheia so pelo tempo: inicio + uma a cada offer_interval_seconds antes do fim
+	## (D-066: 30 s -> 10 ofertas); os nomes mais longos.
+	var d: Resource = _data()
+	if d == null:
+		return
+	var offers: int = int(ceil(Rules.MAX_MATCH_SECONDS / num(d, "offer_interval_seconds") - EPS))
 	augs.sort_custom(func(a: Resource, b: Resource) -> bool: return str(a.get("name")).length() > str(b.get("name")).length())
-	for i: int in mini(5, augs.size()):
+	for i: int in mini(offers, augs.size()):
 		ids.append(str(augs[i].get("id")))
 	r["augments"] = ids
 	var view: Dictionary = _view(SMALL_WINDOW)
@@ -1158,3 +1170,282 @@ func test_resultado_com_aprimoramentos_cabe_em_1280x720() -> void:
 	for nm: String in _augment_names(ids):
 		assert_true(text.contains(nm), "resultado mostra %s" % nm)
 	_check_readable(s, view, "resultado")
+
+
+# =====================================================================================
+# D-066: aprimoramentos mais fortes e mais frequentes (oferta tambem a cada 10 desvios)
+# =====================================================================================
+
+## Minimo por escolha (um efeito, uma vez), medido como mudanca sobre a base do elo "ouro".
+## Atributos fora destas tabelas (heal_speed_bonus, heal_speed_seconds) so seguem a direcao.
+const MIN_MOVE_SPEED_MUL: float = 1.15
+const MIN_MOVE_SPEED_ADD: float = 0.75
+const MIN_ADD_UP: Dictionary = {
+	"flash_distance": 1.5, "q_dash_distance": 1.0, "heal_amount": 60.0,
+	"warn_bonus_seconds": 0.2, "shield_hits": 1.0,
+}
+## Razao maxima valor/base por escolha (atributos que ajudam quando diminuem).
+const MAX_RATIO_DOWN: Dictionary = {
+	"flash_cooldown": 0.7, "q_cooldown": 0.7, "heal_cooldown": 0.7, "body_radius": 0.75,
+}
+## Valor de D-066 usado se o campo faltar nos dados (o teste ja falha por isso).
+const D066_EVERY_DODGES: int = 10
+## Centro de circulo que erra o jogador parado na origem (raio do circulo << 8 m).
+const MISS_TARGET: Vector3 = Vector3(8, 0, 0)
+const MISS_FROM: Vector3 = Vector3(12, 0, 0)
+## Intervalo de tempo longo para isolar as ofertas por desvio.
+const NO_TIMER: float = 1000.0
+
+
+func _every_dodges() -> int:
+	var d: Resource = _data()
+	if d == null or not need_prop(d, "offer_every_dodges"):
+		return D066_EVERY_DODGES
+	return int(num(d, "offer_every_dodges"))
+
+
+func test_d066_cada_efeito_tem_magnitude_perceptivel() -> void:
+	var checked: int = 0
+	for a: Resource in _augs():
+		var id: String = str(a.get("id"))
+		for e: Dictionary in _effects(a):
+			var stat: String = str(e.get("stat"))
+			var op: String = str(e.get("op"))
+			var v: float = float(e.get("value"))
+			var base: float = _base(stat, "ouro")
+			var after: float = base + v if op == "add" else base * v
+			if MAX_RATIO_DOWN.has(stat):
+				checked += 1
+				var lim: float = float(MAX_RATIO_DOWN[stat])
+				assert_true(base > 0.0 and after / base <= lim + EPS,
+					"D-066: %s deixa %s em <= %.0f%% da base por escolha (%s %.3f: %.3f de %.3f)" % [id, stat, lim * 100.0, op, v, after, base])
+			elif stat == "move_speed":
+				checked += 1
+				var ok: bool = (op == "mul" and v >= MIN_MOVE_SPEED_MUL - EPS) or (op == "add" and v >= MIN_MOVE_SPEED_ADD - EPS)
+				assert_true(ok, "D-066: %s da >= +15%% (mul >= 1.15) ou >= +0.75 m/s em move_speed (%s %.3f)" % [id, op, v])
+			elif MIN_ADD_UP.has(stat):
+				checked += 1
+				var need: float = float(MIN_ADD_UP[stat])
+				assert_gte(after - base, need - EPS,
+					"D-066: %s aumenta %s em >= %.2f por escolha (%s %.3f: +%.3f)" % [id, stat, need, op, v, after - base])
+	assert_gt(checked, 0, "algum efeito conferido")
+
+
+func test_d066_shield_hits_da_cargas_inteiras() -> void:
+	for a: Resource in _augs():
+		for e: Dictionary in _effects(a):
+			if str(e.get("stat")) != "shield_hits":
+				continue
+			var v: float = float(e.get("value"))
+			assert_eq(str(e.get("op")), "add", "%s: shield_hits e add" % str(a.get("id")))
+			assert_almost_eq(v, roundf(v), EPS, "%s: cargas inteiras" % str(a.get("id")))
+
+
+func _fire_misses(m: Node, n: int) -> void:
+	for i: int in n:
+		m.call(&"fire_skill", "circle", MISS_FROM, MISS_TARGET)
+
+
+func _fire_hits(m: Node, n: int) -> void:
+	for i: int in n:
+		m.call(&"fire_skill", "circle", Vector3(5, 0, 0), Vector3.ZERO)
+
+
+func _dodged(m: Node) -> int:
+	return int(_stats(m).get("dodged", -1))
+
+
+## Espera ate `n` desvios resolverem, mais 2 frames.
+func _wait_dodged(m: Node, n: int, elo: String) -> void:
+	await wait_until(func() -> bool: return _dodged(m) >= n, _rp(elo, "circle_warn") + RESOLVE_MARGIN)
+	await wait_physics_frames(2)
+
+
+func _offered_reasons() -> Array[String]:
+	var out: Array[String] = []
+	for e: Dictionary in Log.find("augment", "offered"):
+		out.append(str((e.get("data", {}) as Dictionary).get("reason", "")))
+	return out
+
+
+## Modo "auto" com a oferta do inicio ja escolhida; jogador parado na origem, spawn manual.
+func _auto_after_start(elo: String, interval: float, seed_value: int = 1) -> Node:
+	var m: Node = await _mode({"elo": elo, "augments": "auto", "augment_interval": interval,
+		"max_hits": 100000, "seed": seed_value})
+	if m == null:
+		return null
+	if not _choosing(m):
+		fail_test("auto: oferta do inicio nao abriu")
+		return null
+	_choose(m, 0)
+	return m
+
+
+func test_d066_oferta_exatamente_no_decimo_desvio() -> void:
+	var elo: String = "ouro"
+	var n: int = _every_dodges()
+	var m: Node = await _auto_after_start(elo, NO_TIMER)
+	if m == null:
+		return
+	_fire_misses(m, n - 1)
+	await _wait_dodged(m, n - 1, elo)
+	assert_eq(_dodged(m), n - 1, "%d desvios" % (n - 1))
+	assert_false(_choosing(m), "D-066: sem oferta com %d desvios" % (n - 1))
+	assert_eq(Log.find("augment", "offered").size(), 1, "so a oferta do inicio ate aqui")
+	_fire_misses(m, 1)
+	await _wait_dodged(m, n, elo)
+	assert_eq(_dodged(m), n)
+	assert_true(_choosing(m), "D-066: oferta no %do desvio" % n)
+	assert_eq(_offer(m).size(), 3, "3 cartas")
+	var ev: Array[Dictionary] = Log.find("augment", "offered")
+	assert_eq(ev.size(), 2, "inicio + desvios")
+	if ev.size() == 2:
+		var d: Dictionary = ev[1].get("data", {}) as Dictionary
+		assert_eq(str(d.get("reason", "")), "dodges", "augment/offered.reason = dodges")
+		assert_almost_eq(float(d.get("at_s", -1.0)), _clock_s(m), 2.0 * _frame_s(), "at_s = relogio da oferta")
+		assert_eq(str((ev[0].get("data", {}) as Dictionary).get("reason", "")), "start", "reason da primeira = start")
+	## A oferta por desvio pausa como as outras.
+	var c0: float = _clock_s(m)
+	await wait_physics_frames(10)
+	assert_almost_eq(_clock_s(m), c0, 1e-6, "relogio parado na oferta por desvio")
+
+
+func test_d066_acertos_nao_contam_como_desvio() -> void:
+	var elo: String = "ouro"
+	var n: int = _every_dodges()
+	var m: Node = await _auto_after_start(elo, NO_TIMER)
+	if m == null:
+		return
+	_fire_hits(m, n)
+	await wait_until(func() -> bool: return int(_stats(m).get("hit", 0)) >= n, _rp(elo, "circle_warn") + RESOLVE_MARGIN)
+	await wait_physics_frames(2)
+	assert_eq(int(_stats(m).get("hit", -1)), n, "%d acertos" % n)
+	assert_false(_choosing(m), "acertos nao abrem oferta por desvio")
+	_fire_misses(m, n - 1)
+	await _wait_dodged(m, n - 1, elo)
+	assert_false(_choosing(m), "acertos nao somam no contador")
+	_fire_misses(m, 1)
+	await _wait_dodged(m, n, elo)
+	assert_true(_choosing(m), "%d desvios abrem" % n)
+
+
+func test_d066_contador_zera_e_sem_oferta_dupla() -> void:
+	var elo: String = "ouro"
+	var n: int = _every_dodges()
+	var m: Node = await _auto_after_start(elo, NO_TIMER)
+	if m == null:
+		return
+	## n + 2 desvios no mesmo frame: uma unica oferta; o excesso do frame e descartado.
+	_fire_misses(m, n + 2)
+	await _wait_dodged(m, n + 2, elo)
+	assert_true(_choosing(m), "oferta pelos desvios")
+	assert_eq(Log.find("augment", "offered").size(), 2, "D-066: nunca duas ofertas de uma vez")
+	assert_false(_open(m), "ja ha oferta aberta")
+	_choose(m, 0)
+	await wait_physics_frames(5)
+	assert_false(_choosing(m), "nada empilhado depois da escolha")
+	assert_eq(Log.find("augment", "offered").size(), 2, "sem segunda oferta pendente")
+	## Contador zerou ao abrir: n - 1 desvios novos nao abrem; o n-esimo abre.
+	var base: int = _dodged(m)
+	_fire_misses(m, n - 1)
+	await _wait_dodged(m, base + n - 1, elo)
+	assert_false(_choosing(m), "contador zera quando a oferta abre (%d desvios novos)" % (n - 1))
+	_fire_misses(m, 1)
+	await _wait_dodged(m, base + n, elo)
+	assert_true(_choosing(m), "%d desvios depois da ultima oferta abrem a proxima" % n)
+	assert_eq(Log.find("augment", "offered").size(), 3)
+
+
+func test_d066_oferta_por_desvio_reinicia_o_relogio_das_ofertas() -> void:
+	var elo: String = "ouro"
+	var n: int = _every_dodges()
+	var warn: float = _rp(elo, "circle_warn")
+	var interval: float = warn + 1.0
+	var m: Node = await _auto_after_start(elo, interval)
+	if m == null:
+		return
+	_fire_misses(m, n)
+	await _wait_dodged(m, n, elo)
+	assert_true(_choosing(m), "oferta por desvio")
+	var t0: float = _clock_s(m)
+	assert_lt(t0, interval, "a oferta por desvio veio antes do intervalo")
+	_choose(m, 0)
+	## Sem o reinicio, a oferta do tempo viria em `interval` (e o relogio pararia ali).
+	await wait_until(func() -> bool: return _clock_s(m) >= interval + 0.2, interval + RESOLVE_MARGIN)
+	assert_false(_choosing(m), "D-066: o relogio das ofertas reinicia quando uma oferta abre")
+	assert_eq(Log.find("augment", "offered").size(), 2)
+	await wait_until(func() -> bool: return _choosing(m), interval + RESOLVE_MARGIN)
+	assert_true(_choosing(m), "oferta do tempo depois do reinicio")
+	assert_almost_eq(_clock_s(m), t0 + interval, 2.0 * _frame_s(), "proxima oferta = ultima oferta + intervalo")
+	assert_eq(PackedStringArray(_offered_reasons()), PackedStringArray(["start", "dodges", "time"]), "reasons")
+
+
+func test_d066_oferta_do_tempo_zera_o_contador_de_desvios() -> void:
+	var elo: String = "ouro"
+	var n: int = _every_dodges()
+	var warn: float = _rp(elo, "circle_warn")
+	var interval: float = warn + 0.5
+	var m: Node = await _auto_after_start(elo, interval)
+	if m == null:
+		return
+	_fire_misses(m, n - 1)
+	await _wait_dodged(m, n - 1, elo)
+	assert_false(_choosing(m))
+	await wait_until(func() -> bool: return _choosing(m), interval + RESOLVE_MARGIN)
+	assert_true(_choosing(m), "oferta do tempo")
+	_choose(m, 0)
+	## Sem o reset, 1 desvio a mais completaria n.
+	_fire_misses(m, 1)
+	await _wait_dodged(m, n, elo)
+	assert_eq(_dodged(m), n)
+	assert_false(_choosing(m), "D-066: a oferta do tempo zera o contador de desvios")
+	assert_eq(PackedStringArray(_offered_reasons()), PackedStringArray(["start", "time"]))
+
+
+func test_d066_manual_e_off_nao_oferecem_por_desvio() -> void:
+	var elo: String = "ouro"
+	var n: int = _every_dodges()
+	for setting: String in ["manual", "off"]:
+		Log.clear_buffer()
+		var m: Node = await _mode({"elo": elo, "augments": setting, "max_hits": 100000})
+		if m == null:
+			return
+		_fire_misses(m, n)
+		await _wait_dodged(m, n, elo)
+		assert_eq(_dodged(m), n)
+		assert_false(_choosing(m), "%s: desvios nao abrem oferta" % setting)
+		assert_eq(Log.find("augment", "offered").size(), 0, "%s: sem augment/offered" % setting)
+
+
+func test_d066_reason_manual_start_e_tempo() -> void:
+	var m: Node = await _mode({"elo": "ouro"})
+	if m == null:
+		return
+	assert_true(_open(m))
+	assert_eq(PackedStringArray(_offered_reasons()), PackedStringArray(["manual"]), "open_augment_offer: reason = manual")
+	_choose(m, 0)
+	Log.clear_buffer()
+	var a: Node = await _auto_after_start("ouro", 0.5)
+	if a == null:
+		return
+	await wait_until(func() -> bool: return _choosing(a), 0.5 + RESOLVE_MARGIN)
+	assert_eq(PackedStringArray(_offered_reasons()), PackedStringArray(["start", "time"]), "reason = start, time")
+
+
+func test_d066_ofertas_por_desvio_deterministicas_pela_semente() -> void:
+	var elo: String = "ouro"
+	var n: int = _every_dodges()
+	var seqs: Array[String] = []
+	for run: int in 2:
+		var m: Node = await _auto_after_start(elo, NO_TIMER, 77)
+		if m == null:
+			return
+		var seq: PackedStringArray = PackedStringArray()
+		for rnd: int in 2:
+			_fire_misses(m, n)
+			await _wait_dodged(m, n * (rnd + 1), elo)
+			assert_true(_choosing(m), "run %d: oferta por desvio %d" % [run, rnd])
+			seq.append(",".join(PackedStringArray(_offer(m))))
+			_choose(m, rnd % 3)
+		seqs.append("|".join(seq))
+	assert_eq(seqs[0], seqs[1], "mesma semente + mesmas escolhas = mesmas ofertas (inclusive por desvio)")

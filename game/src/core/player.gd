@@ -98,6 +98,9 @@ var attack_range: float = 0.0
 var attack_cooldown: float = 1.0
 ## Units that can be targeted by a right click (shared array owned by the mode).
 var targets: Array[Unit] = []
+## Extra units a right click (and E) can pick, never auto-picked by attack-move
+## (e.g. the Farm opponent: A + click keeps going for minions).
+var click_targets: Array[Unit] = []
 @export var kit: KitParams
 
 var _move_target: Vector3 = Vector3.ZERO
@@ -142,6 +145,9 @@ var _prewarm_frames: int = 0
 var _stat_add: PackedFloat64Array = PackedFloat64Array()
 var _stat_mul: PackedFloat64Array = PackedFloat64Array()
 var _shield_charges: int = 0
+## D-064: temporary slow (Reflexo bubble). Renews, never stacks: one factor, one timer.
+var _slow_factor: float = 1.0
+var _slow_left: float = 0.0
 ## D-060: the mode paused the match (augment choice): no movement, cooldowns or input.
 var _frozen: bool = false
 
@@ -256,6 +262,8 @@ func reset_kit() -> void:
 	_w_stacks = 0
 	_r_left = 0.0
 	_haste_left = 0.0
+	_slow_left = 0.0
+	_slow_factor = 1.0
 	_set_stealth(0.0)
 	if _fx != null:
 		_fx.clear()
@@ -305,7 +313,19 @@ func has_empowered_attack() -> bool:
 
 
 func current_move_speed() -> float:
-	return _stat(STAT_MOVE_SPEED) + (_stat(STAT_HEAL_SPEED_BONUS) if _haste_left > 0.0 else 0.0)
+	var speed: float = _stat(STAT_MOVE_SPEED) + (_stat(STAT_HEAL_SPEED_BONUS) if _haste_left > 0.0 else 0.0)
+	return speed * _slow_factor if _slow_left > 0.0 else speed
+
+
+## D-064: slows the player to `factor` x speed for `seconds`. A new slow during an
+## active one renews it (latest factor and duration), it never multiplies.
+func apply_slow(factor: float, seconds: float) -> void:
+	_slow_factor = clampf(factor, 0.0, 1.0)
+	_slow_left = maxf(seconds, 0.0)
+
+
+func is_slowed() -> bool:
+	return _slow_left > 0.0
 
 
 func is_dashing() -> bool:
@@ -703,6 +723,7 @@ func _tick_kit(delta: float) -> void:
 		if _r_left <= 0.0:
 			_fx.show_r(false)
 	_haste_left = maxf(_haste_left - delta, 0.0)
+	_slow_left = maxf(_slow_left - delta, 0.0)
 	_empowered_left = maxf(_empowered_left - delta, 0.0)
 	if _stealth_left > 0.0:
 		_stealth_left = maxf(_stealth_left - delta, 0.0)
@@ -736,7 +757,16 @@ static func _ground_distance_between(a: Vector3, b: Vector3) -> float:
 
 
 func _pick_target(point: Vector3) -> Unit:
-	return _pick_target_within(point, PICK_RADIUS)
+	var best: Unit = _pick_target_within(point, PICK_RADIUS)
+	var best_d: float = PICK_RADIUS if best == null else _ground_distance_between(best.global_position, point)
+	for u: Unit in click_targets:
+		if u == null or u.is_dead():
+			continue
+		var d: float = _ground_distance_between(u.global_position, point)
+		if d <= best_d:
+			best_d = d
+			best = u
+	return best
 
 
 ## Living target nearest to `point` within `radius` (ground distance), or null.

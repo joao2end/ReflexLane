@@ -20,9 +20,7 @@ ranged_projectile_speed = 18.9
 ranged_projectile_radius = 0.3
 ranged_windup = 0.14
 ranged_attack_cooldown = 1.8
-farm_minion_max_hp = 240.0
-farm_ally_damage = 20.0
-farm_ally_attack_interval = 1.1
+opponent_harass_damage = 25.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_bronze"]
@@ -42,9 +40,7 @@ ranged_projectile_speed = 18.9
 ranged_projectile_radius = 0.3
 ranged_windup = 0.14
 ranged_attack_cooldown = 1.8
-farm_minion_max_hp = 240.0
-farm_ally_damage = 20.0
-farm_ally_attack_interval = 1.05
+opponent_harass_damage = 30.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_prata"]
@@ -64,9 +60,7 @@ ranged_projectile_speed = 18.9
 ranged_projectile_radius = 0.3
 ranged_windup = 0.132
 ranged_attack_cooldown = 1.7
-farm_minion_max_hp = 240.0
-farm_ally_damage = 20.0
-farm_ally_attack_interval = 0.95
+opponent_harass_damage = 35.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_ouro"]
@@ -86,9 +80,7 @@ ranged_projectile_speed = 18.9
 ranged_projectile_radius = 0.3
 ranged_windup = 0.12
 ranged_attack_cooldown = 1.7
-farm_minion_max_hp = 240.0
-farm_ally_damage = 20.0
-farm_ally_attack_interval = 0.9
+opponent_harass_damage = 40.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_platina"]
@@ -108,9 +100,7 @@ ranged_projectile_speed = 18.9
 ranged_projectile_radius = 0.3
 ranged_windup = 0.114
 ranged_attack_cooldown = 1.6
-farm_minion_max_hp = 240.0
-farm_ally_damage = 20.0
-farm_ally_attack_interval = 0.87
+opponent_harass_damage = 45.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_esmeralda"]
@@ -130,9 +120,7 @@ ranged_projectile_speed = 18.9
 ranged_projectile_radius = 0.3
 ranged_windup = 0.11
 ranged_attack_cooldown = 1.6
-farm_minion_max_hp = 240.0
-farm_ally_damage = 20.0
-farm_ally_attack_interval = 0.9
+opponent_harass_damage = 50.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_diamante"]
@@ -152,9 +140,7 @@ ranged_projectile_speed = 19.0
 ranged_projectile_radius = 0.3
 ranged_windup = 0.102
 ranged_attack_cooldown = 1.5
-farm_minion_max_hp = 240.0
-farm_ally_damage = 20.0
-farm_ally_attack_interval = 0.88
+opponent_harass_damage = 55.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_mestre"]
@@ -174,9 +160,7 @@ ranged_projectile_speed = 19.0
 ranged_projectile_radius = 0.3
 ranged_windup = 0.092
 ranged_attack_cooldown = 1.5
-farm_minion_max_hp = 240.0
-farm_ally_damage = 20.0
-farm_ally_attack_interval = 0.95
+opponent_harass_damage = 60.0
 show_range_markers = false
 
 [sub_resource type="Resource" id="Elo_grao_mestre"]
@@ -196,9 +180,7 @@ ranged_projectile_speed = 19.0
 ranged_projectile_radius = 0.3
 ranged_windup = 0.088
 ranged_attack_cooldown = 1.4
-farm_minion_max_hp = 240.0
-farm_ally_damage = 20.0
-farm_ally_attack_interval = 1.1
+opponent_harass_damage = 65.0
 show_range_markers = false
 
 [sub_resource type="Resource" id="Elo_desafiante"]
@@ -218,9 +200,7 @@ ranged_projectile_speed = 19.5
 ranged_projectile_radius = 0.3
 ranged_windup = 0.08
 ranged_attack_cooldown = 1.4
-farm_minion_max_hp = 240.0
-farm_ally_damage = 20.0
-farm_ally_attack_interval = 1.2
+opponent_harass_damage = 70.0
 show_range_markers = false
 
 [resource]

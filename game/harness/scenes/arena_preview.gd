@@ -1,10 +1,15 @@
-﻿extends Node
+extends Node
 ## Screenshot helper (D-061/D-062): shot.ps1 -Scene res://harness/scenes/arena_preview.tscn
 ## -ExtraArgs '--arena=<id>' shows a Reflexo arena with enemy warnings (circle and line)
 ## in flight, so their red reads against the floor. --front puts the player toward the
 ## +X/+Z edge (low rails); the default is toward the -X/-Z edge (walls, pillars).
+## --leque fires only a D-064 fan of bolts at the player (pick -Frames for warning/flight).
 
 const ARG_FRONT: String = "--front"
+const ARG_LEQUE: String = "--leque"
+## The fan comes from this far (SPAWN_DISTANCE) and keeps going past the player.
+const LEQUE_FROM: Vector3 = Vector3(-10.0, 0.0, 0.0)
+const LEQUE_TO: Vector3 = Vector3(6.0, 0.0, 0.0)
 const BACK_POS: Vector3 = Vector3(-4.0, 0.0, -4.0)
 const FRONT_POS: Vector3 = Vector3(6.0, 0.0, 6.0)
 const LINE_OFFSET: Vector3 = Vector3(-9.0, 0.0, 3.0)
@@ -20,6 +25,9 @@ func _ready() -> void:
 	})
 	mode.set(&"auto_navigate", false)
 	add_child(mode)
+	if OS.get_cmdline_user_args().has(ARG_LEQUE):
+		mode.call(&"fire_skill", "leque", at + LEQUE_FROM, at + LEQUE_TO)
+		return
 	var from: Vector3 = at + LINE_OFFSET
 	mode.call(&"fire_skill", "skillshot", from, from + LINE_SPAN)
 	mode.call(&"fire_skill", "circle", at + CIRCLE_OFFSET, at + CIRCLE_OFFSET)

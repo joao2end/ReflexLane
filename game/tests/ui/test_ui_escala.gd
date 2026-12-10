@@ -260,16 +260,38 @@ func test_resultado_cabe_em_cada_modo() -> void:
 	await _settle()
 
 
+## Save proprio deste teste (unico por processo e por teste): o historico le o caminho padrao
+## do ProgressStore no _ready, entao o caminho aponta para ca do seed ate o fim do teste.
+var _hist_path: String = ""
+var _hist_prev_default: String = ""
+
+
+func after_each() -> void:
+	if _hist_path != "":
+		var s: GDScript = load(PROGRESS_STORE) as GDScript
+		if s != null:
+			s.call(&"set_default_path", _hist_prev_default)
+		if FileAccess.file_exists(_hist_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(_hist_path))
+		_hist_path = ""
+	super.after_each()
+
+
 func _seed_history() -> void:
 	var s: GDScript = need_script(PROGRESS_STORE)
 	if s == null:
 		return
-	var store: Object = s.new()
+	_hist_prev_default = str(s.call(&"get_default_path"))
+	_hist_path = unique_user_path("test_ui_escala_historico", "json")
+	s.call(&"set_default_path", _hist_path)
+	var store: Object = s.new(_hist_path)
 	for mode: String in MODES:
 		for i: int in 12:
 			var r: Dictionary = _result_for(mode)
 			r["rating"] = "grao_mestre" if i % 2 == 0 else "desafiante"
 			store.call(&"append", r)
+	assert_eq((store.call(&"history", "") as Array).size(), MODES.size() * 12,
+		"seed do historico gravou %d partidas em %s" % [MODES.size() * 12, _hist_path])
 
 
 func test_historico_cabe_com_lista_cheia() -> void:

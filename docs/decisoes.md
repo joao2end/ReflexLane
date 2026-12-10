@@ -488,3 +488,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Refina D-060. No Reflexo, a oferta de aprimoramentos vem no início, a cada 30 s e também a cada 10 desvios; os efeitos ficam maiores (ex.: +15% de velocidade, -30% de recarga, +1,5 m no Flash), para serem perceptíveis mesmo em partidas curtas de elo alto.
 - Porquê: escolha do usuário ("mais fortes e mais frequentes").
 
+### D-067 · Aprimoramentos claros: velocidade, recarga e vida
+- Status: Aceita (leitura do gerente; ajustável)
+- Data: 2026-12-10
+- Área: modos-futuros
+- Decisão: Refina D-060/D-066. As cartas passam a ser melhorias diretas de atributo, em três categorias com ícone próprio: Velocidade de movimento (+15% / +25% / +35% conforme a raridade), Recarga das habilidades (−20% / −30% / −40% em Q, E, R, D e F) e Vida (+1 / +2 / +3 acertos de vida máxima no Reflexo, recuperando o mesmo tanto). O título da carta é o próprio efeito com o número (ex.: "+25% Velocidade de movimento"); ao escolher, a tela mostra o valor antes → depois (ex.: "5,0 → 6,25 m/s"). As cartas especiais anteriores (escudo, aviso maior, corpo menor, distância de Flash/Q) saem do sorteio por enquanto.
+- Porquê: pedido do usuário ("as melhorias precisam ser mais claras: velocidade de movimento, tempo de recarga e vida").
+

@@ -13,7 +13,7 @@ Decisões: D-063 (sol, céu, DoF, motion blur, tela de Opções, padrão ligado)
 
 Headless não renderiza: os testes conferem só os objetos (`DirectionalLight3D`, `Environment`, `CameraAttributesPractical`, `Compositor`/`CompositorEffect`), nunca pixels.
 
-Isolamento: `tests/_support/contract_test.gd` aponta `GraphicsSettings.set_default_path("user://test_graficos_iso.cfg")` no `before_each` (como `ProgressStore` e `KeyBindings`), se o script existir. O teste novo usa um `user://test_graficos_<aleatório>.cfg` por teste.
+Isolamento: `tests/_support/contract_test.gd` aponta `GraphicsSettings.set_default_path("user://test_graficos_iso_<pid>.cfg")` no `before_each` (como `ProgressStore` e `KeyBindings`), se o script existir. O teste novo usa um `user://test_graficos_<aleatório>.cfg` por teste.
 
 ## `res://src/core/graphics_settings.gd` (RefCounted; `class_name GraphicsSettings` recomendado)
 

@@ -8,6 +8,7 @@ sounds = Dictionary[String, String]({
 "ability_e": "res://assets/sons/ability_e.ogg",
 "ability_q": "res://assets/sons/ability_q.ogg",
 "ability_r": "res://assets/sons/ability_r.ogg",
+"bubble_pop": "res://assets/sons/bubble_pop.ogg",
 "enemy_shot": "res://assets/sons/enemy_shot.ogg",
 "flash": "res://assets/sons/flash.ogg",
 "heal": "res://assets/sons/heal.ogg",
