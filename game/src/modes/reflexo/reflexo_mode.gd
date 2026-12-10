@@ -150,7 +150,7 @@ func _setup_augments() -> void:
 	_augments.offer_opened.connect(_on_offer_opened)
 	_augments.augment_chosen.connect(_on_augment_chosen)
 	if _augment_setting == ReflexoAugments.SETTING_AUTO:
-		open_augment_offer()
+		_open_offer(ReflexoAugments.REASON_START)
 
 
 func _load_params() -> void:
@@ -270,9 +270,14 @@ func choose_augment(index: int) -> bool:
 
 
 func open_augment_offer() -> bool:
+	return _open_offer(ReflexoAugments.REASON_MANUAL)
+
+
+## D-066: `reason` goes to augment/offered (start, time, dodges, manual).
+func _open_offer(reason: String) -> bool:
 	if _augments == null or _state != STATE_RUNNING:
 		return false
-	return _augments.open(_clock.elapsed)
+	return _augments.open(_clock.elapsed, reason)
 
 
 func get_chosen_augments() -> Array:
@@ -361,8 +366,10 @@ func _physics_process(delta: float) -> void:
 	if _state != STATE_RUNNING:
 		return
 	_clock.tick(delta)
-	if _state == STATE_RUNNING and _augments.offer_due(_clock.elapsed):
-		open_augment_offer()
+	if _state == STATE_RUNNING:
+		var reason: String = _augments.offer_due(_clock.elapsed)
+		if reason != ReflexoAugments.REASON_NONE:
+			_open_offer(reason)
 	_hud_seconds += delta
 	if _hud_seconds >= HUD_SECONDS_STEP:
 		_hud_seconds = 0.0
@@ -468,6 +475,8 @@ func _resolve_dodge(index: int) -> void:
 		_reaction_sum_ms += reaction
 		_reaction_count += 1
 	_dodged += 1
+	if _augments != null:
+		_augments.note_dodge()
 	Log.event("reflexo", "dodge", {"id": s.id, "type": s.type, "reaction_ms": reaction})
 	_recycle(index)
 	_update_hud()
