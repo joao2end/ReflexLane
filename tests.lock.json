@@ -1,10 +1,11 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-034 som (testes do testador)",
-    "locked_at":  "2026-12-10T17:44:43",
+    "item":  "barras de vida + indicador do A",
+    "locked_at":  "2026-12-10T17:45:27",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "F81A7F043A6BEBBF0F5378A9687927CD8B8C7593B9C3F46394FB107BAEFF4191",
                   "game/tests/arte/test_modelos_quaternius.gd":  "18FBFF906558069B31609C513DF882E492FFDB7DEE157779E6F971B3F02D3567",
+                  "game/tests/CONTRATO_barras_indicador.md":  "DFC32A7D8C4988865DC3998ECA689CA564A39E019B0C4580D569E661162700FE",
                   "game/tests/CONTRATO_kit.md":  "0C664131B1E3B8930252355D35522595F4D92ECDB79E4A6710B50E9021D25B91",
                   "game/tests/CONTRATO_kiting_farm.md":  "137B7471340F30C87963FCDBAB70BF8F3EA07ABC7A819E68FE75FAB7F43A0FF3",
                   "game/tests/CONTRATO_som.md":  "C42B816994548231507A46F0D1D9B71DA98A79E08A04D8BD849DA4BFAD2B03A3",
@@ -20,7 +21,9 @@
                   "game/tests/guardrails/test_controles_d033.gd":  "F64655945203FECF2EBCB51E67E99C6F4EF419C8591647F0CF9AB28BB2809664",
                   "game/tests/guardrails/test_decisoes.gd":  "EB261886A2879B5A4D79BB877A54D02C161CCB457B50587098C9FB72D04DFB89",
                   "game/tests/guardrails/test_palette.gd":  "66DF105EEFD5DE973F29CFD3F4096CDA447FAB2D122ECAC35AA150E5AE3363EA",
+                  "game/tests/hud/test_barras_de_vida.gd":  "02920425DB56DF7C3DFA7B55783BD4A1B98E22C15633A225CC14B92F87CA6CA9",
                   "game/tests/hud/test_hud_habilidades.gd":  "54BEE4AECF31B2D205BA9EE22DC66103CF4C150AC8BEFAFCB1F7D95D8898077E",
+                  "game/tests/hud/test_indicador_attack_move.gd":  "14E0D0D9A60A788A3D3A8B35A0A8763DECBBD91894FCCD4FC28C0E63E085AEB8",
                   "game/tests/kit/test_kit_jogavel.gd":  "29A819259E54CD724F319787D6948F1725CA78DAD3BE2A1013A4B20BD39594C9",
                   "game/tests/kiting/test_kiting_mode.gd":  "0C57D26B00D4A953F99A94F5EFFBE38E787D19DB60DFF57F2C63ADC585F7CFB8",
                   "game/tests/kiting/test_kiting_run.gd":  "4138C7219AD07243E3A51C9A420C35F45DDF976AEEEF4CFF6ECD58F4EC1F15DA",
