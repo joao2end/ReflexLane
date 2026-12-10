@@ -2,6 +2,28 @@
 
 Cada item tem critério de pronto verificável. Marque `[x]` só depois de passar no `scripts/check.ps1` e, se for visual, depois de ver o screenshot. Itens novos entram no marco certo; mudanças de escopo viram decisão em `decisoes.md`.
 
+## Fila do loop multi-agente (D-045)
+
+Ordem de execução do gerente. `[aguardando usuário]` = tarefa parada até a decisão; o loop segue com as outras.
+
+| # | Tarefa | Estado |
+| --- | --- | --- |
+| 1 | Modelos Quaternius: heroína, Imp, Puglin com animações (D-040..D-042) | implementando |
+| 2 | HUD: barra de habilidades com teclas e recarga + guia de controles (D-044) | testes travados; implementa após 1 |
+| 3 | 2º tipo de inimigo com projétil desviável (D-025, D-030) | testes |
+| 4 | Barras de vida para a câmera + indicador de A armado | testes |
+| 5 | Menu de modo/elo + tela de resultado (D-009, D-036) | testes |
+| 6 | Som v1 (D-034) | testes |
+| 7 | Balanceamento por elo por simulação (D-029) | depois de 3 |
+| 8 | Nomes e valores iniciais do kit (D-038) | aguardando usuário |
+| 9 | Torres com o Steampunk Turret Pack (D-043) | aguardando usuário (onde entram as torres) |
+| 10 | Modo Combos (D-012) | aguardando usuário (regras) |
+| 11 | Modo Controle de Wave (D-012) | aguardando usuário (regras) |
+| 12 | Modo Reflexo puro (tempo de reação) | aguardando usuário (regras) |
+| 13 | Histórico de evolução do elo entre sessões | depois de 5 |
+| 14 | Tela para trocar as teclas (M6) | depois de 2 |
+| 15 | Exportar .exe do Windows (M6) | aguardando usuário (baixar templates de export, ~1 GB) |
+
 ## M0 · Harness (este marco)
 - [x] Estrutura do repositório, CLAUDE.md, docs, playbooks e skills
 - [x] Registro compartilhado de decisões (`docs/decisoes.md`)
