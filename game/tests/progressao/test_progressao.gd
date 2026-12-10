@@ -169,9 +169,9 @@ func test_nota_continua_visivel_com_promocao() -> void:
 	if s == null:
 		return
 	await wait_physics_frames(2)
-	# 5 fases = 10, 4 reinicios = -2 -> diamante (D-036)
-	assert_eq(str(r.get("rating")), "diamante")
-	assert_true(has_re(visible_text(s), "diamante"), "D-054: a nota (D-036) continua na tela. Texto: %s" % visible_text(s))
+	# 5 fases = 10, 4 reinicios = -2 -> indice 8 = grao_mestre (D-036)
+	assert_eq(str(r.get("rating")), "grao_mestre")
+	assert_true(has_re(visible_text(s), "gr.o-mestre"), "D-054: a nota (D-036) continua na tela. Texto: %s" % visible_text(s))
 
 
 # --- fim da partida grava a promocao ------------------------------------------

@@ -35,6 +35,9 @@ var _exercise_box: VBoxContainer
 
 func _ready() -> void:
 	UiStyle.full_rect(self)
+	var highest: String = ProgressStore.new().highest_elo()
+	if highest != "":
+		_elo = highest
 	_build()
 	_refresh()
 	_play_button.grab_focus.call_deferred()
@@ -76,6 +79,16 @@ func start() -> Node:
 	if _mode == MODE_COMBOS and _exercise != "":
 		extra["exercise"] = _exercise
 	var next: Node = Flow.build_mode(_mode, _elo, extra)
+	scene_requested.emit(next)
+	if auto_navigate:
+		Flow.go_to(self, next)
+	return next
+
+
+## Opens the match history screen (D-054).
+func open_history() -> Node:
+	var packed: PackedScene = load(Flow.HISTORY_SCENE) as PackedScene
+	var next: Node = packed.instantiate() if packed != null else null
 	scene_requested.emit(next)
 	if auto_navigate:
 		Flow.go_to(self, next)
@@ -148,6 +161,10 @@ func _build() -> void:
 		_play_button.add_theme_color_override(c, Palette.NEUTRO_ESCURO)
 	_play_button.pressed.connect(_on_play_pressed)
 	col.add_child(_play_button)
+	var history_button: Button = UiStyle.button("Histórico", UiStyle.SIZE_BODY, Palette.AGUA_BASE)
+	history_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	history_button.pressed.connect(_on_history_pressed)
+	col.add_child(history_button)
 
 	col.add_child(UiStyle.label("Setas: navegar   ·   Enter: escolher   ·   Esc na partida: voltar ao menu",
 		UiStyle.SIZE_SMALL, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
@@ -178,6 +195,10 @@ func _build_exercises(col: VBoxContainer) -> void:
 
 func _on_play_pressed() -> void:
 	start()
+
+
+func _on_history_pressed() -> void:
+	open_history()
 
 
 ## Shows the current choice on the toggle buttons.

@@ -378,7 +378,7 @@ func test_historico_mostra_as_ultimas_partidas_do_modo() -> void:
 	s0.queue_free()
 	if shown <= 0:
 		return
-	# shown + 2 partidas de kiting: 0..4 fases ciclando; a ultima e grao_mestre (5 fases, 2 reinicios).
+	# shown + 2 partidas de kiting: 0..4 fases ciclando; a ultima e desafiante (5 fases, 2 reinicios: 10 - 1 = 9, D-036).
 	for i: int in shown + 1:
 		st.call(&"append", kiting_result("prata", "time_up", i % 5, 0, 300.0))
 	st.call(&"append", kiting_result("prata", "won", 5, 2, 250.0))
@@ -390,7 +390,7 @@ func test_historico_mostra_as_ultimas_partidas_do_modo() -> void:
 	var entries: Array = s.call(&"get_entries") as Array
 	assert_eq(entries.size(), shown, "mostra as ultimas %d" % shown)
 	if entries.size() > 0:
-		assert_eq(str((entries[0] as Dictionary).get("rating")), "grao_mestre", "mais novo primeiro")
+		assert_eq(str((entries[0] as Dictionary).get("rating")), "desafiante", "mais novo primeiro")
 	var series: Array = s.call(&"get_series") as Array
 	assert_eq(ints(series), ints(st.call(&"rating_indices", "kiting")), "serie = evolucao das notas do modo")
 	assert_eq(series.size(), shown + 2)
