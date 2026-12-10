@@ -321,3 +321,11 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário.
 - Impacto: `art/vendor/quaternius/turrets/` (quando baixado), futuros testes de torre.
 
+### D-044 · Interface: barra de habilidades com recarga e dica de teclas
+- Status: Aceita
+- Data: 2026-12-10
+- Área: controles
+- Decisão: A interface mostra uma barra com Q, W, E, R, D e F: a tecla de cada uma (lida do Input Map, para continuar certa se o jogador remapear), um escurecimento proporcional à recarga e o número de segundos restantes (arredondado para cima). Também mostra uma dica fixa com as teclas das ações: clique direito mover/atacar, A + clique attack-move, S parar, espaço centralizar a câmera. Vale nos dois modos.
+- Porquê: pedido do usuário.
+- Impacto: HUD dos modos, `tests/hud/test_hud_habilidades.gd`.
+
