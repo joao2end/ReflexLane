@@ -6,29 +6,13 @@ extends RefCounted
 const ISO_PITCH_DEG: float = -55.0
 const ISO_YAW_DEG: float = 45.0
 const CAMERA_DISTANCE: float = 30.0
-const SUN_ROTATION_DEG: Vector3 = Vector3(-60.0, 30.0, 0.0)
-const AMBIENT_ENERGY: float = 0.35
 const HUD_MARGIN: Vector2 = Vector2(16.0, 16.0)
 const HUD_FONT_SIZE: int = 22
 
 
-## Builds environment + ground + camera centered on `center`. Returns the camera.
+## Builds ground + camera centered on `center`, then the shared lighting and effects
+## (SceneEnvironment, D-063). Returns the camera.
 static func build(parent: Node3D, center: Vector3, ground_size: Vector2, ortho_size: float) -> Camera3D:
-	var env: WorldEnvironment = WorldEnvironment.new()
-	var e: Environment = Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Palette.NEUTRO_ESCURO
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Palette.NEUTRO_CLARO
-	e.ambient_light_energy = AMBIENT_ENERGY
-	env.environment = e
-	parent.add_child(env)
-
-	var sun: DirectionalLight3D = DirectionalLight3D.new()
-	sun.rotation_degrees = SUN_ROTATION_DEG
-	sun.shadow_enabled = true
-	parent.add_child(sun)
-
 	var ground: MeshInstance3D = MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane: PlaneMesh = PlaneMesh.new()
@@ -46,6 +30,7 @@ static func build(parent: Node3D, center: Vector3, ground_size: Vector2, ortho_s
 	cam.position = center + cam.basis.z * CAMERA_DISTANCE
 	parent.add_child(cam)
 	cam.current = true
+	SceneEnvironment.attach(parent, cam)  # D-063: sun, sky, DoF, motion blur
 	return cam
 
 
