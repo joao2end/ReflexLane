@@ -173,4 +173,6 @@ static func _detail(stats: Variant) -> String:
 		return "  ·  %d/%d fases" % [int(d["phases_cleared"]), Rules.KITING_MAX_ENEMIES]
 	if d.has("cs"):
 		return "  ·  %d CS" % int(d["cs"])
+	if d.has("successes") and d.has("attempts"):
+		return "  ·  %d/%d combos" % [int(d["successes"]), int(d["attempts"])]
 	return ""
