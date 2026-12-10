@@ -415,3 +415,11 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Refina D-031/D-038. Usar o Q zera a recarga do ataque básico (como o Rolamento da Vayne): o ataque fortalecido sai assim que o deslize termina, se o alvo estiver no alcance. A recarga do próprio Q e das outras habilidades não muda.
 - Porquê: pedido do usuário ("ao usar o Q, o tempo de recarga do auto-ataque é zerado").
 
+### D-057 · Kanban faz parte do fluxo de funcionalidades e bugs
+- Status: Aceita
+- Data: 2026-12-10
+- Área: processo
+- Decisão: Refina D-045. Mover o cartão no quadro Kanban do GitHub (https://github.com/users/joao2end/projects/2, campos Etapa e Status) é passo obrigatório do fluxo: tarefa nova → A fazer; testes → Testes; implementação → Implementando; esperando o usuário → Aguardando decisão; junto no main e verificado → Feito. Ferramenta: `scripts/kanban.ps1`.
+- Porquê: pedido do usuário.
+- Impacto: `CLAUDE.md`, `scripts/kanban.ps1`, skill `rl-build`.
+
