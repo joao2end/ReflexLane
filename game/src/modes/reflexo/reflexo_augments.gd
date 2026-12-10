@@ -16,6 +16,12 @@ signal augment_chosen(id: String, index: int)
 const SETTING_AUTO: String = "auto"
 const SETTING_MANUAL: String = "manual"
 const SETTING_OFF: String = "off"
+## augment/offered reasons (D-066).
+const REASON_START: String = "start"
+const REASON_TIME: String = "time"
+const REASON_DODGES: String = "dodges"
+const REASON_MANUAL: String = "manual"
+const REASON_NONE: String = ""
 const NODE_NAME: String = "Augments"
 ## Above the HUD, below the result overlay (Flow.RESULT_LAYER).
 const LAYER: int = 5
@@ -41,8 +47,11 @@ var setting: String = SETTING_AUTO
 var _set: AugmentSet
 var _player: Player
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _interval: float = 60.0
+var _interval: float = 30.0
 var _next_offer_at: float = 0.0
+## D-066: dodges since the last offer opened and how many open the next one.
+var _dodges_since_offer: int = 0
+var _every_dodges: int = 10
 var _choosing: bool = false
 ## Offer as indexes into _set.augments (reused).
 var _offer: PackedInt32Array = PackedInt32Array()
@@ -72,6 +81,8 @@ func setup(player: Player, mode_setting: String, seed_value: int, interval: floa
 		_rng.randomize()
 	_interval = interval if interval > 0.0 else _set.offer_interval_seconds
 	_next_offer_at = _interval
+	_every_dodges = _set.offer_every_dodges
+	_dodges_since_offer = 0
 	_stacks.resize(_set.augments.size())
 	_stacks.fill(0)
 	_offer.resize(0)
@@ -112,19 +123,37 @@ func get_stacks(augment_id: String) -> int:
 	return 0
 
 
-## Auto offers: true when the match clock reached the next multiple of the interval
-## (advances the schedule even if nothing can be offered).
-func offer_due(clock_elapsed: float) -> bool:
+## D-066: a dodge resolved (counts toward the next offer; only in "auto").
+func note_dodge() -> void:
+	if setting == SETTING_AUTO and not _choosing:
+		_dodges_since_offer += 1
+
+
+## Auto offers (D-066): REASON_TIME when `offer_interval_seconds` of match clock passed
+## since the last offer, REASON_DODGES when `offer_every_dodges` dodges did, else
+## REASON_NONE. A due offer restarts both counts (even if nothing can be offered),
+## so time and dodges due on the same frame give a single offer.
+func offer_due(clock_elapsed: float) -> String:
 	if setting != SETTING_AUTO or _choosing:
-		return false
-	if clock_elapsed + TIME_EPSILON < _next_offer_at:
-		return false
-	_next_offer_at += _interval
-	return true
+		return REASON_NONE
+	var reason: String = REASON_NONE
+	if clock_elapsed + TIME_EPSILON >= _next_offer_at:
+		reason = REASON_TIME
+	elif _every_dodges > 0 and _dodges_since_offer >= _every_dodges:
+		reason = REASON_DODGES
+	if reason != REASON_NONE:
+		_restart_counts(clock_elapsed)
+	return reason
+
+
+func _restart_counts(clock_elapsed: float) -> void:
+	_next_offer_at = clock_elapsed + _interval
+	_dodges_since_offer = 0
 
 
 ## Opens an offer now; false if off, already open or nothing is available.
-func open(at_s: float) -> bool:
+## Any offer that opens restarts the time and dodge counts (D-066).
+func open(at_s: float, reason: String = REASON_MANUAL) -> bool:
 	if setting == SETTING_OFF or _choosing or _set == null:
 		return false
 	_pool.resize(0)
@@ -142,10 +171,11 @@ func open(at_s: float) -> bool:
 		_pool[k] = _pool[j]
 		_pool[j] = tmp
 		_offer[k] = _pool[k]
+	_restart_counts(at_s)
 	_choosing = true
 	_player.set_frozen(true)
 	_show_cards()
-	Log.event("augment", "offered", {"ids": get_offer(), "at_s": at_s})
+	Log.event("augment", "offered", {"ids": get_offer(), "at_s": at_s, "reason": reason})
 	offer_opened.emit()
 	return true
 

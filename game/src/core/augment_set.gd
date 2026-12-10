@@ -4,8 +4,11 @@ extends Resource
 
 const PATH: String = "res://data/aprimoramentos.tres"
 
-## Seconds of match clock between offers (the first one opens at the start).
-@export var offer_interval_seconds: float = 60.0
+## Seconds of match clock since the last offer before the next one (D-066; the
+## first one opens at the start).
+@export var offer_interval_seconds: float = 30.0
+## Dodges since the last offer that open the next one (D-066).
+@export var offer_every_dodges: int = 10
 ## Cards per offer.
 @export var offer_count: int = 3
 @export var augments: Array[Augment] = []
