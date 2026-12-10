@@ -28,9 +28,10 @@ Decisões cobertas: D-003, D-004, D-006, D-007, D-008, D-009, D-010, D-011.
 - `cs_counter.gd`: `cs: int`, `register_kill(by_player: bool)`, `cs_per_min(elapsed_seconds) -> float` (0 quando tempo = 0).
 
 ### `res://src/modes/kiting/`
-- `kiting_run.gd`: `new(elo)`, `static enemies_for_phase(phase) -> int`, `phase`, `hits_taken`, `state` (`running`/`failed`/`won`/`time_up`), `enemy_count()`, `on_player_hit()`, `on_phase_cleared()`, `tick(delta)`, sinal `ended(state)`.
+- `kiting_run.gd`: `new(elo)`, `static enemies_for_phase(phase) -> int`, `phase`, `hits_taken`, `phase_restarts`, `state` (`running`/`won`/`time_up`), `enemy_count()`, `on_player_hit(kind := "auto")` (`auto`/`projectile`/`ability`, D-025), `on_phase_cleared()`, `tick(delta)`, sinais `phase_restarted(phase)` e `ended(state)`.
+- D-023: acerto **reinicia a fase atual** (mesma fase, inimigos voltam ao início da fase), não encerra a partida.
 - `kiting_mode.tscn` (raiz): `scenario_setup(cfg)` com `elo`; `get_player()`, `get_enemies() -> Array`, `get_run()`. Filhos: `Player` (com filho `RangeMarker`) e `Enemies` (contêiner dos inimigos). Inimigo tem `take_damage(amount, by_player)`.
-- Log: `combat/hit_taken` quando o jogador leva acerto; `kiting/ended` ao fim.
+- Log: `combat/hit_taken` quando o jogador leva acerto; `kiting/phase_restarted` quando a fase recomeça; `kiting/ended` só ao vencer ou acabar o tempo.
 
 ### `res://src/modes/farm/`
 - `minion.gd` (estende Node): `max_hp`, `hp`, `take_damage(amount, by_player) -> bool`, `is_dead()`, sinal `died(by_player)`.
@@ -41,7 +42,10 @@ Decisões cobertas: D-003, D-004, D-006, D-007, D-008, D-009, D-010, D-011.
 - Câmera 3D inclinada (isométrica, D-003). Clique direito no chão move o `Player` (ação `move_command`, D-004).
 - Números de balanceamento vêm de `res://data/elos.tres`, nunca soltos no código.
 
-## Leituras que fiz (confirmar com o usuário)
+## Controles (D-033)
+- Ações no Input Map: `stop` = S, `center_camera` = espaço (segurado); também em `Rules.KEY_ACTIONS`. `tests/guardrails/test_controles_d033.gd`.
+
+## Leituras que fiz (respondidas pelo usuário em D-023 a D-028)
 1. Acerto no Kiting encerra a partida (`failed`), em vez de só reiniciar a fase.
 2. Fase *n* tem *n* inimigos (1→5) e vencer a fase de 5 vence o modo.
 3. Extremos da pontuação: 0 CS/min e 0 HP = ferro; 12 CS/min com HP cheio = desafiante. O peso do tempo não é testado (Questão aberta 1).

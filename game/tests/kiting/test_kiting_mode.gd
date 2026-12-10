@@ -60,7 +60,7 @@ func test_inimigo_persegue_jogador_parado() -> void:
 	assert_lt(d1, d0, "o inimigo deveria se aproximar do jogador")
 
 
-func test_ficar_parado_leva_acerto_e_falha() -> void:
+func test_d023_ficar_parado_leva_acerto_e_a_fase_recomeca() -> void:
 	var m: Node = _mode()
 	if m == null:
 		return
@@ -71,8 +71,12 @@ func test_ficar_parado_leva_acerto_e_falha() -> void:
 	Log.clear_buffer()
 	await wait_until(func() -> bool: return int(run.get("hits_taken")) >= 1, 10.0)
 	assert_gte(int(run.get("hits_taken")), 1, "parado, o jogador deveria levar um acerto")
-	assert_eq(str(run.get("state")), "failed")
+	assert_eq(str(run.get("state")), "running", "D-023: acerto nao encerra a partida")
+	assert_eq(int(run.get("phase")), 1)
 	assert_gte(Log.find("combat", "hit_taken").size(), 1, "falta log combat/hit_taken")
+	assert_gte(Log.find("kiting", "phase_restarted").size(), 1, "falta log kiting/phase_restarted")
+	await wait_physics_frames(3)
+	assert_eq(_enemies(m).size(), 1, "a fase recomeca com o mesmo numero de inimigos")
 
 
 func test_matar_inimigos_da_fase_avanca_para_2_inimigos() -> void:

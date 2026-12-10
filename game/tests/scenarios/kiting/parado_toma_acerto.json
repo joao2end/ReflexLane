@@ -1,6 +1,6 @@
 {
-  "name": "Kiting: jogador parado toma acerto e a fase falha (log combat/hit_taken)",
-  "decisions": ["D-006"],
+  "name": "Kiting: jogador parado toma acerto e a fase recomeca, sem encerrar a partida",
+  "decisions": ["D-006", "D-023"],
   "status": "active",
   "scene": "res://src/modes/kiting/kiting_mode.tscn",
   "setup": {"elo": "bronze"},
@@ -9,6 +9,7 @@
   "steps": [
     {"t": 0.1, "expect": {"node": "Enemies", "call": "get_child_count", "op": "==", "value": 1}},
     {"t": 9.5, "expect_log": {"cat": "combat", "ev": "hit_taken", "op": ">=", "count": 1}},
-    {"t": 9.5, "expect_log": {"cat": "kiting", "ev": "ended", "op": "==", "count": 1}}
+    {"t": 9.5, "expect_log": {"cat": "kiting", "ev": "phase_restarted", "op": ">=", "count": 1}},
+    {"t": 9.5, "expect_log": {"cat": "kiting", "ev": "ended", "op": "==", "count": 0}}
   ]
 }
