@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "bug aprimoramentos sem efeito visivel",
-    "locked_at":  "2026-12-10T19:43:30",
+    "item":  "D-065 farm lane",
+    "locked_at":  "2026-12-10T19:55:36",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "DD1F4CE4896A85EEDF4DF85DD3DA5BE09E8B42E207E251593315F1183EC1AB52",
                   "game/tests/_support/progress_test.gd":  "ECC0598F1D9412928D0C7DC11CAA3252430DA1BD13CC3E218A531D78F7FC06ED",
@@ -18,6 +18,7 @@
                   "game/tests/CONTRATO_bug_aprimoramentos.md":  "9D96D0C625573767440BCC612B824CB33A7E06B7AB2E6548292C19849082D9D3",
                   "game/tests/CONTRATO_bugs_usuario_1.md":  "D2E323B7E9FB73E0D2C77C023D1B689C4451F9504B4D1BF251C53D823260F30D",
                   "game/tests/CONTRATO_controles_remap.md":  "C6191C6E7CEAD711254120533222B1FCF315BA35DC955D7A74218615C4C83C3E",
+                  "game/tests/CONTRATO_farm_lane.md":  "8E46B15C94513683C701F7CFB794D62D83B5F4D1F67B10BF84150C1507137DFF",
                   "game/tests/CONTRATO_iluminacao_efeitos.md":  "D735F4AD0D1FBF94F8227C7731C05FD9CE3B1FC2674FDF452EDC4F2236B1E649",
                   "game/tests/CONTRATO_inimigo_atirador.md":  "82BD303B047529F1F79A18B0AA2AF849F5A1ABA1C286A77D32CE165DFC9E70F5",
                   "game/tests/CONTRATO_kit.md":  "0C664131B1E3B8930252355D35522595F4D92ECDB79E4A6710B50E9021D25B91",
@@ -38,6 +39,7 @@
                   "game/tests/core/test_elo_score.gd":  "EBB88EA8B7EE4590BD46A0BAAC62513578CBB7FA53F8E99C210308B964250315",
                   "game/tests/core/test_elo_score_tabela.gd":  "8A2E7F87BDCCB904B823E69773EEFA60D542F6B9E74BD7FEAFB8C32102D53F28",
                   "game/tests/core/test_match_clock.gd":  "0BD66EB502887B6EE8426EB823C91459FA8821E71CA5ECF822283BF60234CD0A",
+                  "game/tests/farm/test_farm_lane.gd":  "42AE0E0E7550DDAF15DCE1CB42B366809E0E0F1F25BD999C0A502ABBFE155D8D",
                   "game/tests/farm/test_farm_mode.gd":  "4571573A11102913E10A4575EDE3755A1B14225759495C60E00FB10A5BE4BC1A",
                   "game/tests/farm/test_minion.gd":  "C02AF9D14182AA346736498BE295EE343CD74A1ADCACBCB49906BD089CDE65C3",
                   "game/tests/guardrails/test_assets.gd":  "04993431BABCCFA4AA7BC23B9FC6EA97875DBCBC023743EFCBFF0AAD0406BA0A",
