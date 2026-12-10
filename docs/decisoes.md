@@ -338,7 +338,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Impacto: `CLAUDE.md`, `.claude/agents/`.
 
 ### D-046 · Origem dos sons da v1
-- Status: Aceita
+- Status: Substituída por D-058
 - Data: 2026-12-10
 - Área: arte
 - Decisão: Os sons da v1 são gerados por um script versionado no repositório (síntese simples, sem download), salvos em `game/assets/sons/` com créditos em `CREDITOS.md`. Pool fixo de até 32 vozes. Detalhes no contrato `game/tests/CONTRATO_som.md`. O usuário pode trocar por sons CC0 baixados depois, com o "sim" dele.
@@ -422,4 +422,11 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Refina D-045. Mover o cartão no quadro Kanban do GitHub (https://github.com/users/joao2end/projects/2, campos Etapa e Status) é passo obrigatório do fluxo: tarefa nova → A fazer; testes → Testes; implementação → Implementando; esperando o usuário → Aguardando decisão; junto no main e verificado → Feito. Ferramenta: `scripts/kanban.ps1`.
 - Porquê: pedido do usuário.
 - Impacto: `CLAUDE.md`, `scripts/kanban.ps1`, skill `rl-build`.
+
+### D-058 · Sons reais de bibliotecas gratuitas (Kenney CC0)
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Substitui D-046. Os sons gerados por script dão lugar a efeitos reais de bibliotecas gratuitas, começando pelos pacotes de áudio da Kenney (CC0; impacto, RPG, sci-fi, interface). Sonniss GDC (royalty-free) e Freesound CC0 ficam como reserva. Cobertura: disparo de projétil, rolamento, ataques, acertos, habilidades, inimigos atirando e cliques de interface. Créditos e licenças em `game/assets/sons/CREDITOS.md`; arquivos originais em `art/vendor/kenney/`.
+- Porquê: aprovado pelo usuário.
 
