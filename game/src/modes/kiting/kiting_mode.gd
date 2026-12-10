@@ -103,6 +103,9 @@ func _ready() -> void:
 	_player.targets = _enemies
 	_player.hit_taken.connect(_on_player_hit)
 	_player.attach_fx(self)
+	# D-059: nobody stands on top of anybody (runs after every unit moved).
+	var sep: UnitSeparation = UnitSeparation.attach(self, _player, [_enemies])
+	sep.set_bounds(Vector3.ZERO, ARENA_SIZE)
 	Log.event("kiting", "started", {"elo": _elo, "phase": _run.phase})
 	_spawn_phase()
 
