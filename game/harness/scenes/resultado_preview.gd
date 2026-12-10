@@ -1,0 +1,16 @@
+extends Node
+## Screenshot helper (shot.ps1 -Scene res://harness/scenes/resultado_preview.tscn):
+## a Kiting match on Ouro that clears phase 1, restarts twice and runs out of
+## time, so the result overlay (D-047) shows over the arena.
+
+
+func _ready() -> void:
+	var mode: Node = Flow.build_mode("kiting", "ouro")
+	mode.set(&"auto_navigate", false)
+	add_child(mode)
+	var run: KitingRun = mode.call(&"get_run") as KitingRun
+	run.on_phase_cleared()
+	run.on_player_hit()
+	run.on_player_hit()
+	run.tick(Rules.MAX_MATCH_SECONDS * 0.5)
+	run.tick(Rules.MAX_MATCH_SECONDS)

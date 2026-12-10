@@ -23,6 +23,8 @@ const KEY_ACTIONS: Dictionary = {
 	## D-033: S stops the champion; space (held) centers the camera on it.
 	"stop": KEY_S,
 	"center_camera": KEY_SPACE,
+	## D-047: Esc inside a mode goes back to the menu.
+	"menu_back": KEY_ESCAPE,
 }
 const MOUSE_ACTIONS: Dictionary = {
 	"move_command": MOUSE_BUTTON_RIGHT,
