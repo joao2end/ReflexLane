@@ -7,6 +7,7 @@ signal scene_requested(next: Node)
 const DEFAULT_MODE: String = "kiting"
 const DEFAULT_ELO: String = "bronze"
 const CONTROLS_SCENE: String = "res://src/ui/controles.tscn"
+const OPTIONS_SCENE: String = "res://src/ui/opcoes.tscn"
 const CONTROLS_BUTTON_SIZE: Vector2 = Vector2(320.0, 60.0)
 const MODE_DESCRIPTIONS: Dictionary = {
 	"kiting": "Fuja e ataque sem ser atingido: 5 fases",
@@ -128,6 +129,16 @@ func open_controls() -> Node:
 	return next
 
 
+## D-063: opens the options screen (graphics effects on/off).
+func open_options() -> Node:
+	var packed: PackedScene = load(OPTIONS_SCENE) as PackedScene
+	var next: Node = packed.instantiate() if packed != null else null
+	scene_requested.emit(next)
+	if auto_navigate:
+		Flow.go_to(self, next)
+	return next
+
+
 func _build() -> void:
 	var bg: ColorRect = ColorRect.new()
 	bg.color = Palette.NEUTRO_ESCURO
@@ -206,6 +217,10 @@ func _build() -> void:
 	controls.custom_minimum_size = CONTROLS_BUTTON_SIZE
 	controls.pressed.connect(_on_controls_pressed)
 	extras.add_child(controls)
+	var options: Button = UiStyle.button("Opções", UiStyle.SIZE_BODY, Palette.AGUA_BASE)
+	options.custom_minimum_size = CONTROLS_BUTTON_SIZE
+	options.pressed.connect(_on_options_pressed)
+	extras.add_child(options)
 	col.add_child(extras)
 
 	col.add_child(UiStyle.label("Setas: navegar   ·   Enter: escolher   ·   Esc na partida: voltar ao menu",
@@ -264,6 +279,10 @@ func _on_history_pressed() -> void:
 
 func _on_controls_pressed() -> void:
 	open_controls()
+
+
+func _on_options_pressed() -> void:
+	open_options()
 
 
 ## Shows the current choice on the toggle buttons.
