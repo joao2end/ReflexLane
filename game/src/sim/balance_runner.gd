@@ -8,11 +8,14 @@ extends RefCounted
 
 const KITING_SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const FARM_SCENE: String = "res://src/modes/farm/farm_mode.tscn"
-## Typical reaction (ms) of a player of each elo (D-055, CONTRATO_balanceamento.md).
+const MS_PER_SECOND: float = 1000.0
+## Typical reaction (ms) of a player of each elo (D-055, CONTRATO_balanceamento.md),
+## written in seconds.
 const TYPICAL_REACTION_MS: Dictionary = {
-	"ferro": 450.0, "bronze": 400.0, "prata": 350.0, "ouro": 300.0, "platina": 260.0,
-	"esmeralda": 230.0, "diamante": 200.0, "mestre": 180.0, "grao_mestre": 160.0,
-	"desafiante": 140.0,
+	"ferro": 0.45 * MS_PER_SECOND, "bronze": 0.40 * MS_PER_SECOND, "prata": 0.35 * MS_PER_SECOND,
+	"ouro": 0.30 * MS_PER_SECOND, "platina": 0.26 * MS_PER_SECOND, "esmeralda": 0.23 * MS_PER_SECOND,
+	"diamante": 0.20 * MS_PER_SECOND, "mestre": 0.18 * MS_PER_SECOND,
+	"grao_mestre": 0.16 * MS_PER_SECOND, "desafiante": 0.14 * MS_PER_SECOND,
 }
 const TYPICAL_ACCURACY: float = 0.9
 const PERFECT_REACTION_MS: float = 0.0
@@ -98,7 +101,7 @@ func table_text(parent: Node, seeds: int, elos: PackedStringArray = Rules.ELOS) 
 		var i: int = Rules.ELOS.find(elo)
 		if i < 0:
 			continue
-		var ms: float = float(TYPICAL_REACTION_MS[elo])
+		var ms: float = roundf(float(TYPICAL_REACTION_MS[elo]))
 		var own: float = _rate(parent, elo, ms, TYPICAL_ACCURACY, n)
 		var up_txt: String = "-"
 		if i + HARDER_STEPS < Rules.ELOS.size():
@@ -185,8 +188,10 @@ func _physics_step(mode: Node, delta: float) -> void:
 		_dirty = false
 		_phys_nodes.clear()
 		_collect(mode)
+	# Nothing is freed while the runner steps (queue_free waits for a frame end), so
+	# a node taken out of the tree mid step is only skipped.
 	for n: Node in _phys_nodes:
-		if is_instance_valid(n) and n.is_inside_tree() and not n.is_queued_for_deletion():
+		if n.is_inside_tree():
 			n.call(&"_physics_process", delta)
 
 

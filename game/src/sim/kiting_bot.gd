@@ -15,7 +15,7 @@ const REACTION_MAX_FACTOR: float = 1.5
 const MAX_ENEMIES: int = 8
 const MAX_PROJECTILES: int = 16
 ## Seconds between movement decisions (a human clicks about this often).
-const MOVE_PERIOD: float = 0.15
+const MOVE_PERIOD: float = 0.2
 ## Seconds before an attack command that did not fire is tried again.
 const ATTACK_RETRY: float = 0.1
 ## Candidate movement directions evaluated per decision.
