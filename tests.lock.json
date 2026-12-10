@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-059 separacao",
-    "locked_at":  "2026-12-10T18:42:42",
+    "item":  "preaquecimento dos modos",
+    "locked_at":  "2026-12-10T19:01:57",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "44935E22269DD362586435DB9172E2DA4E6DD26F1F738574A3F2F9D21D3F12E2",
                   "game/tests/_support/progress_test.gd":  "ECC0598F1D9412928D0C7DC11CAA3252430DA1BD13CC3E218A531D78F7FC06ED",
@@ -21,6 +21,7 @@
                   "game/tests/CONTRATO_modo_combos.md":  "8059504E34848CED407E123B33ED848D253FB451422E6586A1079030799A319A",
                   "game/tests/CONTRATO_modo_reflexo.md":  "14B2522AFAF4C18485A7AFDAB3B2363B3AF9B7EA78FB29C02733EE41529C66A2",
                   "game/tests/CONTRATO_modo_wave.md":  "A30237CCD979CABD8F9366DE53BFFCAC8DE673B012C40759AF2BB7447EA7480E",
+                  "game/tests/CONTRATO_preaquecimento.md":  "371F0CCEEB6844E45E9EF6C5504638C3C33D22949B5371151C6B24711078DA86",
                   "game/tests/CONTRATO_progressao_historico.md":  "B29FF8063B80E476293A8E6DCD021CC580E1769564CCBE09E04ADA6E8753A22D",
                   "game/tests/CONTRATO_q_reseta_ataque.md":  "0E62444CF57742EA218B3ABEDBF3B626FF8C5050924E8C129B423B20204AEADF",
                   "game/tests/CONTRATO_separacao_unidades.md":  "232CE8D50B4DE2BCC522169E4A9BE4D661F011370981B12E9332E181387C2E73",
@@ -50,6 +51,9 @@
                   "game/tests/kiting/test_separacao_inimigos.gd":  "F800285FA571DC86EA8A980B119472D92D600E567CE3B49B2B85617C8BEBB571",
                   "game/tests/perf/perf_kiting_r.gd":  "C70D1C003BC9672C71DBE1E93A1770BD3B9097AE091E68F26DBE159F443CF8DE",
                   "game/tests/perf/perf_kiting_r.tscn":  "4664E33D29E9999B67977BF932BF6871B3BD1F1EC37E953BE6189A2786AC1226",
+                  "game/tests/perf/perf_wave_partida.gd":  "6465C75F79C197BF9138C1A9C44AB00741F00373FC92B85DD3D34CC9B3A0268C",
+                  "game/tests/perf/perf_wave_partida.tscn":  "036DB3C3BD7019F1DFF57F0233A9AC1FE01261663C08F0E21C3A2F26ECFFB086",
+                  "game/tests/perf/test_preaquecimento.gd":  "E9CB0A870B2CB2F0FCF1BE0EC368EA5657CCB3276903B45401408B802D762E45",
                   "game/tests/progressao/test_historico.gd":  "D9E3FC939F877A9C18A12878EDC1617446A9A1E01F2B243C0FCC099BA1D7BC8D",
                   "game/tests/progressao/test_progressao.gd":  "7102BAD01DB847D7EEA5AA9EBBF17DDAE486B859178B803C21A3BD6C9BA5E553",
                   "game/tests/reflexo/test_modo_reflexo.gd":  "F693789374BB22B941A184B598486884C34CBC79DC7D95172B0448D2034BEDB7",
