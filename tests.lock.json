@@ -1,12 +1,13 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "arenas: le MultiMesh pelo buffer; augments off",
-    "locked_at":  "2026-12-10T19:27:12",
+    "item":  "bug aprimoramentos sem efeito visivel",
+    "locked_at":  "2026-12-10T19:43:30",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "DD1F4CE4896A85EEDF4DF85DD3DA5BE09E8B42E207E251593315F1183EC1AB52",
                   "game/tests/_support/progress_test.gd":  "ECC0598F1D9412928D0C7DC11CAA3252430DA1BD13CC3E218A531D78F7FC06ED",
                   "game/tests/arte/test_modelos_quaternius.gd":  "18FBFF906558069B31609C513DF882E492FFDB7DEE157779E6F971B3F02D3567",
                   "game/tests/balanceamento/test_balanceamento.gd":  "B6364B66AD457F58275F2B9E766C1F3286DF62BB8C5BB0AD24AEEB93ED417B75",
+                  "game/tests/bugs/test_bug_aprimoramentos_sem_efeito.gd":  "D75D233E670ECEC7AE351B104111073778B813B76C8AB214E68510DA33B7DDFC",
                   "game/tests/bugs/test_bugs_usuario_1.gd":  "3E0B0CE14DB2C3086AB092CE421906FF75C33B5554D3E8B5E79C74970710717E",
                   "game/tests/combos/test_modo_combos.gd":  "F095D461F8A166C8BFE66D1C1CEA98E0A743337B284F2CAC5EAA8F4BC0827D35",
                   "game/tests/combos/test_modo_combos_nota.gd":  "2E6DDE2FEA3B7A49088EF292FDB234969A0B3B25FCD3225053229CD3C05821A0",
@@ -14,6 +15,7 @@
                   "game/tests/CONTRATO_arenas_reflexo.md":  "EC4BF4081F3FC2926CD010BF72D8CF4DD079A3DB5933EE591D9ED99E0EE3B3D6",
                   "game/tests/CONTRATO_balanceamento.md":  "581F8547F7CB10A0E60B11D2F8EDD5E790EFBFBBE8BB3A4E3F84FD5547FB396F",
                   "game/tests/CONTRATO_barras_indicador.md":  "DFC32A7D8C4988865DC3998ECA689CA564A39E019B0C4580D569E661162700FE",
+                  "game/tests/CONTRATO_bug_aprimoramentos.md":  "9D96D0C625573767440BCC612B824CB33A7E06B7AB2E6548292C19849082D9D3",
                   "game/tests/CONTRATO_bugs_usuario_1.md":  "D2E323B7E9FB73E0D2C77C023D1B689C4451F9504B4D1BF251C53D823260F30D",
                   "game/tests/CONTRATO_controles_remap.md":  "C6191C6E7CEAD711254120533222B1FCF315BA35DC955D7A74218615C4C83C3E",
                   "game/tests/CONTRATO_iluminacao_efeitos.md":  "D735F4AD0D1FBF94F8227C7731C05FD9CE3B1FC2674FDF452EDC4F2236B1E649",

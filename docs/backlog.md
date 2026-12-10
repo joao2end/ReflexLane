@@ -83,3 +83,22 @@ Ordem de execução do gerente. `[aguardando usuário]` = tarefa parada até a d
 ## Depois da v1 (D-012)
 - Modo Combos: insec, skill + flash, passiva + skills
 - Modo Controle de Wave: freeze, lutar/proteger/negar farm/recall
+
+## Reflexo: novos perigos (D-064), um por vez
+
+- [ ] Bolha de Lentidão: bolha que desce devagar e deixa o herói lento se tocar (inspiração: bolhas/orbes lentos)
+- [ ] Leque de Disparos: 3 a 5 tiros rápidos em leque, com brecha entre eles
+- [ ] Orbe Pesado: orbe largo e lento em linha reta, fácil de ver e difícil de contornar
+- [ ] Anel em Expansão: anel que cresce a partir de um ponto e só acerta na borda; dá para ficar dentro ou fora
+- [ ] Varredura em Cone: aviso em cone e golpe depois de um atraso
+- [ ] Bumerangue: projétil que vai e volta pelo mesmo caminho
+- [ ] Disparo Ricochete: tiro que quica entre pontos da arena
+- [ ] Míssil Teleguiado Lento: persegue o herói devagar e some depois de um tempo; dá para despistar
+- [ ] Raio de Longo Alcance: linha que cruza a arena inteira com aviso longo
+- [ ] Linha de Arremesso: linha que, se acertar, arremessa e atordoa por pouco tempo
+- [ ] Poça Persistente: área no chão que causa dano enquanto o herói está dentro
+- [ ] Feixe Giratório: feixe que gira a partir de um ponto; é preciso acompanhar a rotação
+- [ ] Investida de Ida e Volta: inimigo invisível avança em linha e volta
+- [ ] Chuva de Fragmentos: vários círculos pequenos caindo em sequência
+- [ ] Muralha Temporária: parede que surge e bloqueia o caminho por alguns segundos
+- [ ] Gancho: linha estreita que puxa o herói se acertar
