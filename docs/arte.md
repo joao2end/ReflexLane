@@ -1,5 +1,7 @@
 # Direção de arte
 
+> **Atualização (D-040, D-041, D-042):** inimigos, minions e a heroína usam modelos da Quaternius (`art/vendor/quaternius/`), reduzidos e animados por scripts do Blender. A identidade abstrata abaixo vale só para efeitos e elementos futuros.
+
 Base: D-013, D-014, D-015 em [`decisoes.md`](decisoes.md).
 
 ## Identidade
@@ -31,9 +33,9 @@ Proposta até o usuário aprovar; ao aprovar, registre em `decisoes.md`.
 
 | Asset | Triângulos | Ossos | Materiais |
 | --- | --- | --- | --- |
-| Personagem jogável | ≤ 4.000 | ≤ 24 | ≤ 3 |
-| Inimigo | ≤ 3.000 | ≤ 20 | ≤ 3 |
-| Minion | ≤ 1.200 | ≤ 12 | ≤ 2 |
+| Personagem jogável (heroína Quaternius, D-042) | ≤ 15.000 | rig da Quaternius | ≤ 4 |
+| Inimigo (Imp, D-042) | ≤ 8.000 | rig da Quaternius | ≤ 3 |
+| Minion (Puglin, D-042) | ≤ 4.000 | rig da Quaternius | ≤ 2 |
 | Projétil / efeito em malha | ≤ 300 | 0 | 1 |
 
 O build de assets (`scripts/assets.ps1`) falha se um asset passar do orçamento declarado no seu script.

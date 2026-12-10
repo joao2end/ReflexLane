@@ -305,3 +305,19 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário ("para os heróis, utilize esse resource; para representar a Vayne, que seja mulher").
 - Impacto: as roupas precisam da cabeça do pacote "Universal Base Characters" e das animações da "Universal Animation Library" (ambos da Quaternius, CC0). Female_Ranger: ~27 mil triângulos, 65 ossos, sem animações.
 
+### D-042 · Integração dos modelos Quaternius: orçamento, animações e cores
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Os modelos Quaternius passam por um script do Blender (`art/blender/assets/`) que importa os arquivos de `art/vendor/quaternius/`, reduz polígonos (decimate) e aplica as animações da Universal Animation Library (CC0) com os nomes do projeto (`idle`, `walk`, `attack`, `hit`, `death`). Novos limites de triângulos: heroína ≤ 15.000, inimigo ≤ 8.000, minion ≤ 4.000; `perf.ps1` precisa continuar dentro do orçamento. Os modelos mantêm as texturas próprias; a paleta (D-019) vale para os indicadores de time (anel azul/vermelho no chão) e efeitos. Heroína = roupa Female_Ranger + cabeça/cabelo do Universal Base Characters (CC0); inimigo = Imp; minion = Puglin.
+- Porquê: o usuário autorizou usar as bibliotecas e deixou a escolha entre reduzir polígonos ou subir o limite.
+- Impacto: `docs/arte.md`, `game/assets/models/`, `tests/arte/test_modelos_quaternius.gd`.
+
+### D-043 · Torres e estruturas que lançam projéteis: Steampunk Turret Pack
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Torres e estruturas que disparam projéteis usam o "Steampunk Turret Pack" da Quaternius (CC0, 37 torres, FBX/OBJ/Blend; download em pasta do Google Drive indicada na página do pacote). Entram pelo mesmo pipeline do Blender (D-042), quando a funcionalidade de torre for construída.
+- Porquê: pedido do usuário.
+- Impacto: `art/vendor/quaternius/turrets/` (quando baixado), futuros testes de torre.
+
