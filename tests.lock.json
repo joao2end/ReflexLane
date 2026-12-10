@@ -1,10 +1,10 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "isolamento do save persiste apos o teste",
-    "locked_at":  "2026-12-10T18:16:22",
+    "item":  "progress_test comeca no caminho padrao",
+    "locked_at":  "2026-12-10T18:17:03",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "44935E22269DD362586435DB9172E2DA4E6DD26F1F738574A3F2F9D21D3F12E2",
-                  "game/tests/_support/progress_test.gd":  "2A4DDD2F064D319BED32881BE1F592B825B3EC8BD9B1A695D65A7C5FFBED044E",
+                  "game/tests/_support/progress_test.gd":  "ECC0598F1D9412928D0C7DC11CAA3252430DA1BD13CC3E218A531D78F7FC06ED",
                   "game/tests/arte/test_modelos_quaternius.gd":  "18FBFF906558069B31609C513DF882E492FFDB7DEE157779E6F971B3F02D3567",
                   "game/tests/balanceamento/test_balanceamento.gd":  "B6364B66AD457F58275F2B9E766C1F3286DF62BB8C5BB0AD24AEEB93ED417B75",
                   "game/tests/bugs/test_bugs_usuario_1.gd":  "3E0B0CE14DB2C3086AB092CE421906FF75C33B5554D3E8B5E79C74970710717E",
