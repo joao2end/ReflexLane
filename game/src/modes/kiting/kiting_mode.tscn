@@ -9,3 +9,5 @@ script = ExtResource("1_mode")
 [node name="Player" parent="." instance=ExtResource("2_player")]
 
 [node name="Enemies" type="Node3D" parent="."]
+
+[node name="Projectiles" type="Node3D" parent="."]

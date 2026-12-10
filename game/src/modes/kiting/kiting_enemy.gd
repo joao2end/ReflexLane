@@ -1,8 +1,9 @@
 class_name KitingEnemy
 extends Unit
-## Kiting chaser (placeholder). Walks to the player and, in melee range, winds
+## Kiting chaser (enemy_type "melee"). Walks to the player and, in melee range, winds
 ## up an attack; the hit lands only if the player is still close at the end of
 ## the windup (so good kiting dodges it). Stats from EloParams.
+## Base of the shooter too (KitingShooter, enemy_type "ranged", D-030).
 
 const BODY_RADIUS: float = 0.45
 ## Height of the Imp model (imp.manifest.json), used to place the health bar.
@@ -18,6 +19,8 @@ const RANGE_EPSILON: float = 0.01
 const ATTACK_HIT_FRACTION: float = 0.45
 const MODEL: PackedScene = preload("res://assets/models/imp.glb")
 
+## KitingRun.ENEMY_MELEE or KitingRun.ENEMY_RANGED.
+var enemy_type: String = KitingRun.ENEMY_MELEE
 var move_speed: float = 0.0
 var attack_damage: float = 0.0
 var attack_cooldown: float = 1.0
@@ -50,14 +53,22 @@ func _build_visuals() -> void:
 	_attach_model(MODEL, Palette.TIME_INIMIGO)
 
 
+func is_winding_up() -> bool:
+	return _windup_left >= 0.0
+
+
 ## Interrupts a windup when crowd controlled (stunned units do not attack).
 func stun(seconds: float) -> void:
 	super.stun(seconds)
-	_windup_left = -1.0
+	_cancel_windup()
 
 
 func knock_back(dest: Vector3, seconds: float, stun_seconds: float) -> void:
 	super.knock_back(dest, seconds, stun_seconds)
+	_cancel_windup()
+
+
+func _cancel_windup() -> void:
 	_windup_left = -1.0
 
 

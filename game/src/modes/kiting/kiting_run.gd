@@ -2,6 +2,12 @@ class_name KitingRun
 extends RefCounted
 ## Pure rules of the Kiting mode (D-006, D-008, D-023, D-024, D-025). No scene, no nodes.
 
+## D-030: the two Kiting enemy types.
+const ENEMY_MELEE: String = "melee"
+const ENEMY_RANGED: String = "ranged"
+## Shooters in phase n (index n - 1); the rest of the phase is melee (D-024: n enemies).
+const RANGED_PER_PHASE: Array[int] = [0, 0, 1, 1, 2]
+
 ## D-023: a hit restarts the current phase (same phase, enemies back to start).
 signal phase_restarted(phase: int)
 ## Emitted once, only on win or time up.
@@ -36,6 +42,16 @@ func _init(p_elo: String = "bronze", start_phase: int = 1) -> void:
 
 static func enemies_for_phase(p: int) -> int:
 	return clampi(p, Rules.KITING_MIN_ENEMIES, Rules.KITING_MAX_ENEMIES)
+
+
+## Enemy types of phase `p`, melee first then shooters (deterministic).
+static func enemy_types_for_phase(p: int) -> Array[String]:
+	var n: int = enemies_for_phase(p)
+	var ranged: int = clampi(RANGED_PER_PHASE[clampi(p, 1, RANGED_PER_PHASE.size()) - 1], 0, n)
+	var out: Array[String] = []
+	for i: int in n:
+		out.append(ENEMY_RANGED if i >= n - ranged else ENEMY_MELEE)
+	return out
 
 
 func enemy_count() -> int:
