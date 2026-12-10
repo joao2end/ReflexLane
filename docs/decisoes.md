@@ -474,3 +474,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Refina D-051. (1) Todo perigo precisa ser escapável só andando, com o tempo de reação típico do elo (D-055): raio e largura limitados pelo tempo de aviso e pela velocidade do herói; o círculo atual fica menor/com mais aviso. (2) Novos tipos de perigo, inspirados em habilidades desviáveis do LoL mas com nomes e visual originais, implementados um por vez (teste primeiro), cada um com cartão no quadro: Bolha de Lentidão; Leque de Disparos; Orbe Pesado; Anel em Expansão; Varredura em Cone; Bumerangue; Disparo Ricochete; Míssil Teleguiado Lento; Raio de Longo Alcance; Linha de Arremesso; Poça Persistente; Feixe Giratório; Investida de Ida e Volta; Chuva de Fragmentos; Muralha Temporária; Gancho.
 - Porquê: pedido do usuário (círculo grande demais e pouca variedade).
 
+### D-065 · Farm vira uma lane de verdade
+- Status: Aceita (objetivos propostos pelo gerente; ajustáveis)
+- Data: 2026-12-10
+- Área: modo-farm
+- Decisão: Refina D-007/D-027. O Farm passa a ter torre aliada e torre inimiga, waves aliadas e inimigas que lutam entre si (reaproveitando a lane do Controle de Wave), e um adversário (laner inimigo com IA que farma e provoca a heroína com ataques). Objetivos claros na tela, com progresso: meta de CS por minuto do elo escolhido (faixas da D-036), last hit de minions sob a torre aliada, não perder o minion de cerco (canhão, a cada 3 waves), e não ficar abaixo de 30% de vida por causa do adversário. O resultado mostra cada objetivo cumprido ou não.
+- Porquê: pedido do usuário (Farm estava simplificado demais).
+
