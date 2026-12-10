@@ -1,6 +1,6 @@
 extends Node3D
 ## Reflexo mode (D-051): enemy skills (skillshot line, area circle, dash; D-064 slow
-## bubble "bolha") are
+## bubble "bolha", fan of bolts "leque") are
 ## launched at the player, who dodges by walking (right click), Q or Flash (D-032).
 ## Measures dodges, hits (D-025) and the reaction time from the warning to the
 ## first movement command. Numbers per elo in res://data/reflexo.tres (D-010).
@@ -40,9 +40,12 @@ const HIT_KINDS: Dictionary = {
 	ReflexoSkill.TYPE_CIRCLE: KitingRun.HIT_ABILITY,
 	ReflexoSkill.TYPE_DASH: KitingRun.HIT_ABILITY,
 	ReflexoSkill.TYPE_BOLHA: KitingRun.HIT_ABILITY,
+	ReflexoSkill.TYPE_LEQUE: KitingRun.HIT_PROJECTILE,
 }
 ## D-064: sound when a bubble pops on the player (the warning reuses skill_warn).
 const SFX_BUBBLE_POP: String = "bubble_pop"
+## D-064: the fan warning layers the enemy shot sound on top of skill_warn.
+const SFX_FAN_WARN: String = "enemy_shot"
 const HUD_SECONDS_STEP: float = 1.0
 const SECONDS_PER_MINUTE: int = 60
 ## D-061/D-062: node holding the terrain of the match arena.
@@ -316,6 +319,9 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 		ReflexoSkill.TYPE_BOLHA:
 			skill_speed = _params.bolha_speed
 			skill_size = _params.bolha_radius
+		ReflexoSkill.TYPE_LEQUE:
+			skill_speed = _params.leque_speed
+			skill_size = _params.leque_width
 	var s: ReflexoSkill
 	if _pool.is_empty():
 		s = ReflexoSkill.new()
@@ -323,14 +329,20 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 		s = _pool.pop_back() as ReflexoSkill
 	var id: int = _next_id
 	_next_id += 1
-	s.launch(id, type, from, to, warn, skill_speed, skill_size, Engine.get_physics_frames())
+	s.launch(id, type, from, to, warn, skill_speed, skill_size, Engine.get_physics_frames(),
+		_params.leque_count, _params.leque_spread_deg)
 	_skills_root.add_child(s)
 	_active.append(s)
 	_fired += 1
-	Log.event("reflexo", "warn", {
+	var warn_data: Dictionary = {
 		"id": id, "type": type, "from": [from.x, from.z], "to": [to.x, to.z], "warn_s": warn,
-	})
+	}
+	if type == ReflexoSkill.TYPE_LEQUE:
+		warn_data["count"] = s.bolt_count
+	Log.event("reflexo", "warn", warn_data)
 	Sfx.play("skill_warn", from)
+	if type == ReflexoSkill.TYPE_LEQUE:
+		Sfx.play(SFX_FAN_WARN, from)
 	return id
 
 
@@ -342,6 +354,8 @@ func _warn_of(type: String) -> float:
 			return _params.dash_warn
 		ReflexoSkill.TYPE_BOLHA:
 			return _params.bolha_warn
+		ReflexoSkill.TYPE_LEQUE:
+			return _params.leque_warn
 	return _params.circle_warn
 
 
@@ -405,6 +419,8 @@ func _fire_auto() -> void:
 			width = _params.skillshot_width
 		ReflexoSkill.TYPE_BOLHA:
 			width = _params.bolha_radius * 2.0
+		ReflexoSkill.TYPE_LEQUE:
+			width = _params.leque_width
 	var side: Vector3 = Vector3(-dir.z, 0.0, dir.x) * _rng.randf_range(-1.0, 1.0) * width * LINE_OFFSET_FRACTION
 	fire_skill(type, from + side, me + side - dir * LINE_OVERSHOOT)
 
@@ -418,7 +434,7 @@ func _tick_skills(delta: float) -> void:
 		var s: ReflexoSkill = _active[i]
 		s.advance(delta, _swept)
 		if s.is_line():
-			if _swept.size() == 2 and _ground_dist_to_segment(me, _swept[0], _swept[1]) <= s.contact_radius() + body:
+			if _touches_swept(me, s.contact_radius() + body):
 				_resolve_hit(i)
 			elif s.finished_travel():
 				_resolve_dodge(i)
@@ -430,6 +446,17 @@ func _tick_skills(delta: float) -> void:
 		if _state != STATE_RUNNING:
 			return
 		i = mini(i - 1, _active.size() - 1)
+
+
+## True if any segment the hazard swept this step (pairs in _swept: one per line, one per
+## leque bolt) passes within `reach` of `me`.
+func _touches_swept(me: Vector3, reach: float) -> bool:
+	var k: int = 0
+	while k + 1 < _swept.size():
+		if _ground_dist_to_segment(me, _swept[k], _swept[k + 1]) <= reach:
+			return true
+		k += 2
+	return false
 
 
 func _resolve_hit(index: int) -> void:
