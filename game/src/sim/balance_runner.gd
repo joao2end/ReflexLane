@@ -33,6 +33,9 @@ const EXTRA_STEPS: int = 120
 ## Nodes whose _physics_process the runner calls each step (rebuilt when the tree changes).
 var _phys_nodes: Array[Node] = []
 var _dirty: bool = true
+## Nodes taken out of the tree during the match: the ones the mode queued for
+## deletion are freed when the match ends (no frame end runs while the runner steps).
+var _removed: Array = []
 ## Save path in use before the match (restored after it).
 var _saved_path: String = ""
 
@@ -143,7 +146,7 @@ func _start(scene_path: String, parent: Node, elo: String) -> Node:
 	parent.add_child(mode)
 	var tree: SceneTree = parent.get_tree()
 	tree.node_added.connect(_on_tree_changed)
-	tree.node_removed.connect(_on_tree_changed)
+	tree.node_removed.connect(_on_node_removed)
 	_dirty = true
 	return mode
 
@@ -151,10 +154,16 @@ func _start(scene_path: String, parent: Node, elo: String) -> Node:
 func _finish(mode: Node, parent: Node) -> void:
 	var tree: SceneTree = parent.get_tree()
 	tree.node_added.disconnect(_on_tree_changed)
-	tree.node_removed.disconnect(_on_tree_changed)
+	tree.node_removed.disconnect(_on_node_removed)
 	_phys_nodes.clear()
 	parent.remove_child(mode)
 	mode.free()
+	for n: Variant in _removed:
+		if is_instance_valid(n):
+			var node: Node = n as Node
+			if node.is_queued_for_deletion() and node.get_parent() == null:
+				node.free()
+	_removed.clear()
 	ProgressStore.set_default_path(_saved_path)
 	if FileAccess.file_exists(SIM_SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SIM_SAVE_PATH))
@@ -162,6 +171,11 @@ func _finish(mode: Node, parent: Node) -> void:
 
 func _on_tree_changed(_node: Node) -> void:
 	_dirty = true
+
+
+func _on_node_removed(node: Node) -> void:
+	_dirty = true
+	_removed.append(node)
 
 
 ## One physics step of the mode and every node under it, in tree order, over a copy

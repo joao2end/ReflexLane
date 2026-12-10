@@ -15,11 +15,11 @@ const REACTION_MAX_FACTOR: float = 1.5
 const MAX_ENEMIES: int = 8
 const MAX_PROJECTILES: int = 16
 ## Seconds between movement decisions (a human clicks about this often).
-const MOVE_PERIOD: float = 0.1
+const MOVE_PERIOD: float = 0.15
 ## Seconds before an attack command that did not fire is tried again.
 const ATTACK_RETRY: float = 0.1
 ## Candidate movement directions evaluated per decision.
-const DIRECTIONS: int = 16
+const DIRECTIONS: int = 12
 ## How far ahead a move click lands (m).
 const CLICK_DISTANCE: float = 2.0
 ## Seconds ahead the bot imagines when scoring a direction.
@@ -27,17 +27,27 @@ const HORIZON: float = 0.35
 ## Clearance (m) the bot wants from a chaser / from a shooter body.
 const MELEE_DANGER: float = 2.4
 const SHOOTER_DANGER: float = 3.0
+## Room the bot keeps from a shooter body when planning its run (point-blank shots).
+const SHOOTER_ESCAPE_DANGER: float = 1.8
 ## Clearance above this does not make a direction better (no running for nothing).
 const CLEARANCE_CAP: float = 0.2
+## Second look further ahead (s) against chasers, so the bot does not get cornered.
+const LONG_STEP: float = 0.45
+const LONG_STEPS: int = 4
+const LONG_CAP: float = 1.5
+const LONG_WEIGHT: float = 0.7
 ## The bot keeps within this radius of the arena center (m).
-const ARENA_RADIUS: float = 10.0
+const ARENA_RADIUS: float = 12.0
 const ARENA_WEIGHT: float = 2.0
 ## Projectile avoidance: own body radius, extra margin, look-ahead (s), penalty.
 const BODY_RADIUS: float = 0.4
 const DODGE_MARGIN: float = 0.3
 const DODGE_SECONDS: float = 1.2
+## Points along the bot's own path checked against projectile lines (every step s).
+const DODGE_SAMPLES: int = 4
+const DODGE_SAMPLE_STEP: float = 0.15
 const DODGE_PENALTY: float = 10.0
-## Telegraph: penalty for moving along the shooter-player line while it winds up.
+## Telegraph: penalty for standing or moving along the shooter-player line while it winds up.
 const TELEGRAPH_WEIGHT: float = 1.0
 ## Preference for keeping the current direction (avoids jitter between moves).
 const KEEP_DIRECTION_BONUS: float = 0.02
@@ -47,11 +57,10 @@ const MOVE_THRESHOLD: float = 0.05
 const RANGE_MARGIN: float = 0.15
 ## Do not stop to fire when a seen projectile reaches the bot within this (s).
 const DODGE_BEFORE_FIRE: float = 0.35
-## Shooters out of range are approached only when no chaser is closer than this
-## beyond the attack range (m).
-const APPROACH_SAFE_EXTRA: float = 1.5
-## Seen speed estimate window (frames) and the displacement that means a new object.
+## Frames over which the seen speed of an enemy is measured.
 const SPEED_WINDOW: int = 6
+## A seen speed above this (m/s) means the enemy was placed again, not that it walked.
+const MAX_SEEN_SPEED: float = 10.0
 const FLAG_RANGED: int = 1
 const FLAG_WINDING: int = 2
 
@@ -87,10 +96,25 @@ var _last_attack_cmd: float = -INF
 var _next_move: float = 0.0
 var _dir: Vector3 = Vector3.ZERO
 var _restarts: int = 0
+var _last_threats: int = 0
 # Scratch (reused, no allocation per step).
 var _view_vel: PackedVector3Array = PackedVector3Array()
+## Seen flight direction of each projectile (toward the bot when just fired).
+var _view_dir: PackedVector3Array = PackedVector3Array()
 var _view_speed: PackedFloat32Array = PackedFloat32Array()
-var _dirs: PackedVector3Array = PackedVector3Array()
+var _dirs: PackedVector2Array = PackedVector2Array()
+var _sim_e: PackedVector2Array = PackedVector2Array()
+# Per decision: what the bot sees, flattened to the ground plane.
+var _c_me: Vector2 = Vector2.ZERO
+var _c_speed_me: float = 0.0
+var _c_n: int = 0
+var _c_m: int = 0
+var _c_pos: PackedVector2Array = PackedVector2Array()
+var _c_ranged: PackedByteArray = PackedByteArray()
+var _c_winding: PackedByteArray = PackedByteArray()
+var _c_ppos: PackedVector2Array = PackedVector2Array()
+var _c_pdir: PackedVector2Array = PackedVector2Array()
+var _c_pneed: PackedFloat32Array = PackedFloat32Array()
 
 
 func _init(reaction_ms: float, accuracy: float, seed: int) -> void:
@@ -101,9 +125,17 @@ func _init(reaction_ms: float, accuracy: float, seed: int) -> void:
 	_dirs.resize(DIRECTIONS)
 	for i: int in DIRECTIONS:
 		var a: float = TAU * float(i) / float(DIRECTIONS)
-		_dirs[i] = Vector3(cos(a), 0.0, sin(a))
+		_dirs[i] = Vector2(cos(a), sin(a))
 	_view_vel.resize(MAX_PROJECTILES)
+	_view_dir.resize(MAX_PROJECTILES)
 	_view_speed.resize(MAX_ENEMIES)
+	_sim_e.resize(MAX_ENEMIES)
+	_c_pos.resize(MAX_ENEMIES)
+	_c_ranged.resize(MAX_ENEMIES)
+	_c_winding.resize(MAX_ENEMIES)
+	_c_ppos.resize(MAX_PROJECTILES)
+	_c_pdir.resize(MAX_PROJECTILES)
+	_c_pneed.resize(MAX_PROJECTILES)
 
 
 ## Binds the bot to a Kiting mode (its player, enemies and projectiles).
@@ -150,7 +182,12 @@ func step(delta: float) -> void:
 				if _send():
 					_player.command_attack(target as Unit)
 				return
-	if fired_now or _time >= _next_move:
+	# A new threat seen (a telegraph starts, a projectile appears) is an event the bot
+	# reacts to at once; otherwise it re-decides every MOVE_PERIOD.
+	var threats: int = _threat_signature(vs)
+	var new_threat: bool = threats > _last_threats
+	_last_threats = threats
+	if fired_now or new_threat or _time >= _next_move:
 		_next_move = _time + MOVE_PERIOD
 		if not estimated:
 			_estimate(view)
@@ -158,6 +195,15 @@ func step(delta: float) -> void:
 
 
 # --- perception ------------------------------------------------------------------
+
+## Seen telegraphs + projectiles in frame slot `vs` (grows when a new threat shows up).
+func _threat_signature(vs: int) -> int:
+	var n: int = _p_count[vs]
+	for i: int in _e_count[vs]:
+		if (_e_flags[vs * MAX_ENEMIES + i] & FLAG_WINDING) != 0:
+			n += 1
+	return n
+
 
 func _record() -> void:
 	_frame += 1
@@ -202,10 +248,15 @@ func _track_self() -> void:
 ## Seen velocity of each projectile and seen speed of each enemy in frame `view`.
 func _estimate(view: int) -> void:
 	var vs: int = view % _hist
+	var me: Vector3 = _player.global_position
 	var prev: int = view - 1
 	var oldest: int = maxi(0, _frame - _hist + 1)
 	for i: int in _p_count[vs]:
 		_view_vel[i] = Vector3.ZERO
+		# Just fired (no earlier sighting): it comes at the bot.
+		var at: Vector3 = me - _p_pos[vs * MAX_PROJECTILES + i]
+		at.y = 0.0
+		_view_dir[i] = at.normalized() if at.length_squared() > 0.0001 else Vector3.FORWARD
 		if prev < oldest:
 			continue
 		var ps: int = prev % _hist
@@ -217,6 +268,8 @@ func _estimate(view: int) -> void:
 				# A pooled projectile launched again jumps: not a velocity.
 				if d.length() < 1.0:
 					_view_vel[i] = d * _tps
+					if d.length_squared() > 0.000001:
+						_view_dir[i] = d.normalized()
 				break
 	var back: int = maxi(view - SPEED_WINDOW, oldest)
 	var bs: int = back % _hist
@@ -229,7 +282,9 @@ func _estimate(view: int) -> void:
 			if _e_ref[bs * MAX_ENEMIES + j] == ref:
 				var d: Vector3 = _e_pos[vs * MAX_ENEMIES + i] - _e_pos[bs * MAX_ENEMIES + j]
 				d.y = 0.0
-				_view_speed[i] = d.length() * _tps / float(view - back)
+				var v: float = d.length() * _tps / float(view - back)
+				# A jump (the enemy was placed again by a restart) is not a speed.
+				_view_speed[i] = v if v < MAX_SEEN_SPEED else 0.0
 				break
 
 
@@ -273,90 +328,145 @@ func _decide_move(vs: int, pos: Vector3, ready: bool) -> void:
 		if _ground(pos) > ARENA_RADIUS * 0.5:
 			_move(pos, -pos.normalized())
 		return
-	# Approach a shooter (or anything, when no chaser is near) to get it in range.
+	_prepare(vs, pos)
+	# Attack ready: walk toward the nearest enemy while that looks safe right now.
 	if ready:
-		var target: int = _approach_target(vs, pos)
+		var target: int = _approach_target()
 		if target >= 0:
-			var tp: Vector3 = _e_pos[vs * MAX_ENEMIES + target]
-			var to: Vector3 = tp - pos
-			to.y = 0.0
-			if _score(vs, pos, to.normalized()) > 0.0:
-				_move(pos, to.normalized())
+			var d: Vector2 = (_c_pos[target] - _c_me).normalized()
+			if _short(d, false) - _penalty(d) > 0.0:
+				_move(pos, Vector3(d.x, 0.0, d.y))
 				return
-	var best_dir: Vector3 = Vector3.ZERO
+	var best_dir: Vector2 = Vector2.ZERO
 	var best_score: float = -INF
-	for d: Vector3 in _dirs:
-		var s: float = _score(vs, pos, d) + KEEP_DIRECTION_BONUS * d.dot(_dir)
+	var spin: float = _rng.randf() * TAU / float(DIRECTIONS)
+	var cur: Vector2 = Vector2(_dir.x, _dir.z)
+	for d0: Vector2 in _dirs:
+		var d: Vector2 = d0.rotated(spin)
+		var s: float = _score(d) + KEEP_DIRECTION_BONUS * d.dot(cur)
 		if s > best_score:
 			best_score = s
 			best_dir = d
-	if best_score <= _score(vs, pos, Vector3.ZERO) + MOVE_THRESHOLD:
+	if best_score <= _score(Vector2.ZERO) + MOVE_THRESHOLD:
 		if _dir != Vector3.ZERO and _send():
 			_player.stop()
 			_dir = Vector3.ZERO
 		return
-	_move(pos, best_dir)
+	_move(pos, Vector3(best_dir.x, 0.0, best_dir.y))
 
 
-## Index of the seen enemy to walk toward, or -1: the nearest when it is a shooter
-## or when no chaser is within attack range + APPROACH_SAFE_EXTRA.
-func _approach_target(vs: int, pos: Vector3) -> int:
+## Copies what the bot sees in frame slot `vs` into flat ground (x, z) scratch arrays.
+func _prepare(vs: int, pos: Vector3) -> void:
+	_c_me = Vector2(pos.x, pos.z)
+	_c_speed_me = _player.current_move_speed()
+	_c_n = _e_count[vs]
+	for i: int in _c_n:
+		var k: int = vs * MAX_ENEMIES + i
+		var e: Vector3 = _e_pos[k]
+		_c_pos[i] = Vector2(e.x, e.z)
+		_c_ranged[i] = 1 if (_e_flags[k] & FLAG_RANGED) != 0 else 0
+		_c_winding[i] = 1 if (_e_flags[k] & FLAG_RANGED) != 0 and (_e_flags[k] & FLAG_WINDING) != 0 else 0
+	_c_m = _p_count[vs]
+	for i: int in _c_m:
+		var k: int = vs * MAX_PROJECTILES + i
+		var pp: Vector3 = _p_pos[k]
+		_c_ppos[i] = Vector2(pp.x, pp.z)
+		_c_pdir[i] = Vector2(_view_dir[i].x, _view_dir[i].z)
+		_c_pneed[i] = _p_radius[k] + BODY_RADIUS + DODGE_MARGIN
+
+
+## Index of the nearest seen enemy when it is out of attack range, or -1.
+func _approach_target() -> int:
 	var nearest: int = -1
 	var nearest_d: float = INF
-	var chaser_d: float = INF
-	for i: int in _e_count[vs]:
-		var k: int = vs * MAX_ENEMIES + i
-		var d: float = _ground(_e_pos[k] - pos)
+	for i: int in _c_n:
+		var d: float = _c_me.distance_to(_c_pos[i])
 		if d < nearest_d:
 			nearest_d = d
 			nearest = i
-		if _e_flags[k] & FLAG_RANGED == 0:
-			chaser_d = minf(chaser_d, d)
 	if nearest < 0 or nearest_d <= _player.attack_range - RANGE_MARGIN:
-		return -1
-	if chaser_d < _player.attack_range + APPROACH_SAFE_EXTRA:
 		return -1
 	return nearest
 
 
-## How good moving along `d` (zero = standing) looks, from what the bot sees.
-func _score(vs: int, pos: Vector3, d: Vector3) -> float:
-	var speed: float = _player.current_move_speed()
-	var q: Vector3 = pos + d * speed * HORIZON
-	var clearance: float = CLEARANCE_CAP
-	var penalty: float = 0.0
-	for i: int in _e_count[vs]:
-		var k: int = vs * MAX_ENEMIES + i
-		var pe: Vector3 = _e_pos[k]
-		var to: Vector3 = q - pe
-		to.y = 0.0
-		var dist: float = to.length()
-		var reach: float = minf(_view_speed[i] * HORIZON, maxf(dist - 0.01, 0.0))
-		var after: float = dist - reach
-		var ranged: bool = _e_flags[k] & FLAG_RANGED != 0
-		clearance = minf(clearance, after - (SHOOTER_DANGER if ranged else MELEE_DANGER))
-		if ranged and _e_flags[k] & FLAG_WINDING != 0 and d != Vector3.ZERO:
-			var line: Vector3 = pos - pe
-			line.y = 0.0
-			if line.length_squared() > 0.0001:
-				penalty += TELEGRAPH_WEIGHT * absf(d.dot(line.normalized()))
-	var out: float = _ground(q) - ARENA_RADIUS
+## How good moving along `d` (zero = standing) looks, from what the bot sees: room
+## right now, room a bit later (not getting cornered), minus projectile/telegraph costs.
+func _score(d: Vector2) -> float:
+	return _short(d, true) + LONG_WEIGHT * _escape(d) - _penalty(d)
+
+
+## Smallest room (m) left to any seen enemy after HORIZON s of moving along `d`
+## while every enemy walks toward the bot at its seen speed; capped at CLEARANCE_CAP.
+func _short(d: Vector2, shooters: bool) -> float:
+	var q: Vector2 = _c_me + d * (_c_speed_me * HORIZON)
+	var out: float = q.length() - ARENA_RADIUS
 	if out > 0.0:
-		penalty += ARENA_WEIGHT * out
-	for i: int in _p_count[vs]:
-		var v: Vector3 = _view_vel[i]
-		if v.length_squared() < 0.0001:
+		q -= q.normalized() * out
+	var clearance: float = CLEARANCE_CAP
+	for i: int in _c_n:
+		var ranged: bool = _c_ranged[i] != 0
+		if ranged and not shooters:
 			continue
-		var w: Vector3 = _p_pos[vs * MAX_PROJECTILES + i] - pos
-		var g: Vector3 = v - d * speed
-		var t: float = _closest_time(w, g, DODGE_SECONDS)
-		var miss: Vector3 = w + g * t
-		miss.y = 0.0
-		var need: float = _p_radius[vs * MAX_PROJECTILES + i] + BODY_RADIUS + DODGE_MARGIN
-		var m: float = miss.length()
-		if m < need:
-			penalty += DODGE_PENALTY + (need - m) * DODGE_PENALTY
-	return clearance - penalty
+		var dist: float = q.distance_to(_c_pos[i])
+		var after: float = dist - minf(_view_speed[i] * HORIZON, maxf(dist - 0.01, 0.0))
+		clearance = minf(clearance, after - (SHOOTER_DANGER if ranged else MELEE_DANGER))
+	return clearance - ARENA_WEIGHT * maxf(out, 0.0)
+
+
+## Room (m) to the seen enemies while running along `d` for LONG_STEPS x LONG_STEP s (sliding
+## on the arena edge) with the chasers following: the smallest room at each moment
+## (capped at LONG_CAP), averaged over the run, so breaking out of a closing ring
+## scores better than waiting inside it.
+func _escape(d: Vector2) -> float:
+	for i: int in _c_n:
+		_sim_e[i] = _c_pos[i]
+	var p: Vector2 = _c_me
+	var step: Vector2 = d * (_c_speed_me * LONG_STEP)
+	var total: float = 0.0
+	for s: int in LONG_STEPS:
+		p += step
+		var r: float = p.length()
+		if r > ARENA_RADIUS:
+			p *= ARENA_RADIUS / r
+		var worst: float = LONG_CAP
+		for i: int in _c_n:
+			var to: Vector2 = p - _sim_e[i]
+			var dist: float = to.length()
+			var mv: float = minf(_view_speed[i] * LONG_STEP, maxf(dist - 0.01, 0.0))
+			if dist > 0.0001:
+				_sim_e[i] += to * (mv / dist)
+			worst = minf(worst, dist - mv - (SHOOTER_ESCAPE_DANGER if _c_ranged[i] != 0 else MELEE_DANGER))
+		total += worst
+	return total / float(LONG_STEPS)
+
+
+## Costs of moving along `d`: standing or running along a telegraph line (it aims at
+## where the bot will be), staying on the line of a seen projectile (it flies straight;
+## where it really is now is further along that line).
+func _penalty(d: Vector2) -> float:
+	var penalty: float = 0.0
+	var moving: bool = d != Vector2.ZERO
+	for i: int in _c_n:
+		if _c_winding[i] != 0:
+			if not moving:
+				penalty += TELEGRAPH_WEIGHT
+			else:
+				var line: Vector2 = _c_me - _c_pos[i]
+				if line.length_squared() > 0.0001:
+					penalty += TELEGRAPH_WEIGHT * absf(d.dot(line.normalized()))
+	var v: Vector2 = d * (_c_speed_me * DODGE_SAMPLE_STEP)
+	for i: int in _c_m:
+		var u: Vector2 = _c_pdir[i]
+		var need: float = _c_pneed[i]
+		var x: Vector2 = _c_me - _c_ppos[i]
+		for k: int in DODGE_SAMPLES:
+			var along: float = x.dot(u)
+			if along >= -need:
+				var lateral: float = (x - u * along).length()
+				if lateral < need:
+					penalty += (DODGE_PENALTY + (need - lateral) * DODGE_PENALTY) / float(DODGE_SAMPLES)
+			x += v
+	return penalty
 
 
 func _move(pos: Vector3, d: Vector3) -> void:
