@@ -20,11 +20,16 @@ const BODY_RADIUS: float = 0.4
 const BODY_HEIGHT: float = 1.4
 ## How close (m, on the ground) a right click must be to a unit to target it.
 const PICK_RADIUS: float = 1.2
+## Attack-move (D-039): how close (m, on the ground) to an enemy the left click
+## after A must land to attack that enemy instead of walking to the point.
+const ATTACK_MOVE_PICK_RADIUS: float = 1.5
 const ARRIVE_EPSILON: float = 0.05
 const MARKER_WIDTH: float = 0.08
 const MARKER_HEIGHT: float = 0.02
 const ACTION_MOVE: StringName = &"move_command"
 const ACTION_STOP: StringName = &"stop"
+const ACTION_ATTACK_MOVE: StringName = &"attack_move"
+const ACTION_SELECT: StringName = &"select"
 const HIT_KIND_AUTO: String = "auto"
 const ACTION_Q: StringName = &"ability_q"
 const ACTION_E: StringName = &"ability_e"
@@ -60,6 +65,10 @@ var targets: Array[Unit] = []
 var _move_target: Vector3 = Vector3.ZERO
 var _moving: bool = false
 var _attack_target: Unit = null
+## D-039: A pressed, waiting for the next click.
+var _attack_move_armed: bool = false
+## D-039: walking to _move_target, attacking the first enemy that enters range.
+var _attack_moving: bool = false
 var _cooldown_left: float = 0.0
 var _hits_taken: int = 0
 var _pending_response: bool = false
@@ -127,12 +136,16 @@ func set_active(active: bool) -> void:
 	if not active:
 		_moving = false
 		_attack_target = null
+		_attack_move_armed = false
+		_attack_moving = false
 
 
 ## Cancels movement and the attack target (action stop, D-033).
 func stop() -> void:
 	_moving = false
 	_attack_target = null
+	_attack_move_armed = false
+	_attack_moving = false
 
 
 ## Back to the phase start state (D-037): position, full hp, no target or
@@ -142,6 +155,8 @@ func reset_to(pos: Vector3) -> void:
 	hp = max_hp
 	_moving = false
 	_attack_target = null
+	_attack_move_armed = false
+	_attack_moving = false
 	_cooldown_left = 0.0
 	_pending_response = false
 	reset_kit()
@@ -274,9 +289,28 @@ func command_move(point: Vector3) -> void:
 	if not _active:
 		return
 	_attack_target = null
+	_attack_moving = false
 	_move_target = Vector3(point.x, 0.0, point.z)
 	_moving = true
 	_pending_response = true
+
+
+## D-039 attack-move to `point`: attacks the enemy nearest to the point when one
+## is within ATTACK_MOVE_PICK_RADIUS; otherwise walks there and attacks the first
+## enemy that comes within attack range on the way.
+func command_attack_move(point: Vector3) -> void:
+	if not _active:
+		return
+	var target: Unit = _pick_target_within(point, ATTACK_MOVE_PICK_RADIUS)
+	if target != null:
+		command_attack(target)
+		return
+	command_move(point)
+	_attack_moving = true
+
+
+func is_attack_move_armed() -> bool:
+	return _attack_move_armed
 
 
 ## Walks into range of `target` and attacks it (same as right clicking it).
@@ -285,6 +319,7 @@ func command_attack(target: Unit) -> void:
 		return
 	_attack_target = target
 	_moving = false
+	_attack_moving = false
 	_pending_response = true
 
 
@@ -309,8 +344,15 @@ func _input(event: InputEvent) -> void:
 		PerfProbe.mark_response(ACTION_STOP)
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed(ACTION_ATTACK_MOVE):
+		_attack_move_armed = true
+		get_viewport().set_input_as_handled()
+		return
 	if _handle_ability_input(event):
 		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed(ACTION_SELECT):
+		_handle_select(event)
 		return
 	if not event.is_action_pressed(ACTION_MOVE):
 		return
@@ -321,12 +363,31 @@ func _input(event: InputEvent) -> void:
 	if hit == null:
 		return
 	var point: Vector3 = hit
+	_attack_move_armed = false
 	PerfProbe.mark_input(ACTION_MOVE)
 	var target: Unit = _pick_target(point)
 	if target != null:
 		command_attack(target)
 	else:
 		command_move(point)
+	get_viewport().set_input_as_handled()
+
+
+## Left click (action select): attack-move when A armed it (D-039); otherwise
+## plain selection, never an attack.
+func _handle_select(event: InputEvent) -> void:
+	if not _attack_move_armed:
+		return
+	var mb: InputEventMouseButton = event as InputEventMouseButton
+	if mb == null:
+		return
+	var hit: Variant = _ground_point(mb.position)
+	if hit == null:
+		return
+	var point: Vector3 = hit
+	_attack_move_armed = false
+	PerfProbe.mark_input(ACTION_MOVE)
+	command_attack_move(point)
 	get_viewport().set_input_as_handled()
 
 
@@ -452,8 +513,13 @@ static func _ground_distance_between(a: Vector3, b: Vector3) -> float:
 
 
 func _pick_target(point: Vector3) -> Unit:
+	return _pick_target_within(point, PICK_RADIUS)
+
+
+## Living target nearest to `point` within `radius` (ground distance), or null.
+func _pick_target_within(point: Vector3, radius: float) -> Unit:
 	var best: Unit = null
-	var best_d: float = PICK_RADIUS
+	var best_d: float = radius
 	for u: Unit in targets:
 		if u.is_dead():
 			continue
@@ -491,8 +557,18 @@ func _physics_process(delta: float) -> void:
 			else:
 				_step_towards(_attack_target.global_position, delta)
 			return
+	if _attack_moving:
+		var found: Unit = _pick_target_within(global_position, attack_range)
+		if found != null:
+			_attack_moving = false
+			_moving = false
+			_attack_target = found
+			if _cooldown_left <= 0.0:
+				_attack()
+			return
 	if _moving and _step_towards(_move_target, delta):
 		_moving = false
+		_attack_moving = false
 
 
 ## Moves toward `point` on the ground; returns true when arrived.
