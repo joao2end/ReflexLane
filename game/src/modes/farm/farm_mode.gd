@@ -190,6 +190,7 @@ func _on_minion_died(by_player: bool, m: Unit) -> void:
 	_cs.register_kill(by_player)
 	if by_player:
 		Log.event("farm", "last_hit", {"minion": str(m.name), "cs": _cs.cs})
+		Sfx.play("last_hit", m.global_position)
 	else:
 		Log.event("farm", "minion_lost", {"minion": str(m.name)})
 	# The body stays until its death animation ends (Unit frees itself).
@@ -206,6 +207,7 @@ func _on_match_finished() -> void:
 	var elapsed: float = _clock.elapsed
 	var cpm: float = _cs.cs_per_min(elapsed)
 	var hp_ratio: float = _player.hp / _player.max_hp
+	Sfx.play("match_end")
 	Log.event("match", "ended", {
 		"mode": "farm", "elo_played": _elo, "cs": _cs.cs, "cs_per_min": cpm,
 		"hp_ratio": hp_ratio, "seconds": elapsed, "rating": EloScore.rate(cpm, hp_ratio, elapsed),

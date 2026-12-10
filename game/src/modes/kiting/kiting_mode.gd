@@ -111,6 +111,7 @@ func _spawn_phase() -> void:
 	_phase_player_position = _player.position
 	_place_enemies()
 	Log.event("kiting", "phase_started", {"phase": _run.phase, "enemies": n})
+	Sfx.play("phase_start")
 	_update_hud()
 
 
@@ -144,6 +145,7 @@ func _on_enemy_died(by_player: bool, e: Unit) -> void:
 		_run.on_phase_cleared()
 		if _run.is_running():
 			_break_left = PHASE_BREAK_SECONDS
+			Sfx.play("phase_cleared")
 	_update_hud()
 
 
@@ -166,6 +168,7 @@ func _on_phase_restarted(phase: int) -> void:
 
 
 func _on_run_ended(state: String) -> void:
+	Sfx.play("match_end")
 	Log.event("kiting", "ended", {
 		"state": state, "phase": _run.phase, "hits_taken": _run.hits_taken,
 		"restarts": _run.phase_restarts, "seconds": _run.clock.elapsed, "elo": _elo,

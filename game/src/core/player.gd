@@ -217,6 +217,7 @@ func cast_q(point: Vector3) -> void:
 		_set_stealth(kit.r_stealth_seconds)
 	_model.play_special(ANIM_CAST_Q, kit.q_dash_seconds)
 	Log.event("combat", "ability", {"slot": "q", "dir": [_dash_dir.x, _dash_dir.z]})
+	Sfx.play("ability_q", global_position)
 
 
 ## E Tide Lance: pushes `target` e_knockback_distance away from the player.
@@ -230,6 +231,7 @@ func cast_e(target: Node3D) -> void:
 	_cooldowns[SLOT_E] = kit.e_cooldown
 	_e_pending = u
 	Log.event("combat", "ability", {"slot": "e", "target": str(u.name)})
+	Sfx.play("ability_e", u.global_position)
 
 
 ## R Flood Hour: + r_bonus_ad attack damage for r_duration.
@@ -239,6 +241,7 @@ func cast_r() -> void:
 	_cooldowns[SLOT_R] = kit.r_cooldown
 	_r_left = kit.r_duration
 	Log.event("combat", "ability", {"slot": "r"})
+	Sfx.play("ability_r", global_position)
 
 
 ## D Flash: instant blink to `point`, capped at flash_distance.
@@ -255,6 +258,7 @@ func cast_flash(point: Vector3) -> void:
 	_dash_left = 0.0
 	global_position += to
 	Log.event("combat", "ability", {"slot": "d", "to": [global_position.x, global_position.z]})
+	Sfx.play("flash", global_position)
 
 
 ## F Heal: + heal_amount hp (capped) and + heal_speed_bonus move speed for heal_speed_seconds.
@@ -265,6 +269,7 @@ func cast_heal() -> void:
 	hp = minf(hp + kit.heal_amount, max_hp)
 	_haste_left = kit.heal_speed_seconds
 	Log.event("combat", "ability", {"slot": "f", "hp": hp})
+	Sfx.play("heal", global_position)
 
 
 ## Ignores enemy hits for `seconds` (e.g. right after a phase restart).
@@ -326,6 +331,7 @@ func take_hit(amount: float, source: String, kind: String = HIT_KIND_AUTO) -> vo
 	hp = maxf(hp - amount, 0.0)
 	_model.play_hit()
 	Log.event("combat", "hit_taken", {"by": source, "dmg": amount, "hp": hp, "kind": kind})
+	Sfx.play("player_hit", global_position)
 	hit_taken.emit(amount, kind)
 
 
@@ -612,5 +618,6 @@ func _attack() -> void:
 	_model.face(_facing)
 	_model.play_attack(attack_cooldown)
 	Log.event("combat", "player_attack_landed", {"target": str(target.name), "dmg": dmg, "w_proc": proc})
+	Sfx.play("player_attack", target.global_position)
 	attack_landed.emit(target)
 	target.take_damage(dmg, true)

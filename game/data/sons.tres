@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SfxBank" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/sfx_bank.gd" id="1_sfx"]
+
+[resource]
+script = ExtResource("1_sfx")
+sounds = Dictionary[String, String]({
+"ability_e": "res://assets/sons/ability_e.wav",
+"ability_q": "res://assets/sons/ability_q.wav",
+"ability_r": "res://assets/sons/ability_r.wav",
+"flash": "res://assets/sons/flash.wav",
+"heal": "res://assets/sons/heal.wav",
+"last_hit": "res://assets/sons/last_hit.wav",
+"match_end": "res://assets/sons/match_end.wav",
+"phase_cleared": "res://assets/sons/phase_cleared.wav",
+"phase_start": "res://assets/sons/phase_start.wav",
+"player_attack": "res://assets/sons/player_attack.wav",
+"player_hit": "res://assets/sons/player_hit.wav"
+})
+volume_db = -6.0
+unit_size = 18.0
