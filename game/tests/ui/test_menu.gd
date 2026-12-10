@@ -1,0 +1,295 @@
+extends "res://tests/_support/contract_test.gd"
+## Menu principal (D-005, D-010; backlog M4 "selecao de elo no menu").
+## Contrato: tests/CONTRATO_menu_resultado.md. Navegacao sempre com
+## auto_navigate = false: o teste recebe a proxima tela pelo sinal scene_requested.
+
+const MENU: String = "res://src/ui/menu.tscn"
+const FLOW: String = "res://src/ui/flow.gd"
+const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
+const FARM: String = "res://src/modes/farm/farm_mode.tscn"
+const ELO_NAMES: Dictionary = {
+	"ferro": "Ferro", "bronze": "Bronze", "prata": "Prata", "ouro": "Ouro",
+	"platina": "Platina", "esmeralda": "Esmeralda", "diamante": "Diamante",
+	"mestre": "Mestre", "grao_mestre": "Grão-Mestre", "desafiante": "Desafiante",
+}
+
+
+# --- helpers -----------------------------------------------------------------
+
+## Instancia uma cena navegavel com auto_navigate = false (antes de entrar na arvore).
+func _spawn_nav(path: String, cfg: Variant = null) -> Node:
+	var packed: PackedScene = need_scene(path)
+	if packed == null:
+		return null
+	var root: Node = packed.instantiate()
+	if not root.has_signal(&"scene_requested"):
+		fail_test("contrato: %s nao tem o sinal scene_requested" % path)
+		root.free()
+		return null
+	if not need_prop(root, "auto_navigate"):
+		root.free()
+		return null
+	root.set("auto_navigate", false)
+	if cfg is Dictionary:
+		if not need_method(root, "scenario_setup"):
+			root.free()
+			return null
+		root.call(&"scenario_setup", cfg)
+	add_child_autofree(root)
+	return root
+
+
+func _menu() -> Node:
+	var m: Node = _spawn_nav(MENU)
+	if m == null:
+		return null
+	for meth: String in ["select_mode", "get_mode", "select_elo", "get_elo", "start"]:
+		if not need_method(m, meth):
+			return null
+	return m
+
+
+## Guarda tudo que o no pedir por scene_requested.
+func _capture(n: Node) -> Array[Node]:
+	var got: Array[Node] = []
+	n.connect(&"scene_requested", func(next: Node) -> void: got.append(next))
+	return got
+
+
+## Libera (ou poe na arvore) as telas capturadas, para nao vazar nos orfaos.
+func _adopt(nodes: Array[Node], in_tree: bool = false) -> void:
+	for n: Node in nodes:
+		if n == null or not is_instance_valid(n) or n.is_inside_tree():
+			continue
+		if in_tree:
+			add_child_autofree(n)
+		else:
+			autofree(n)
+
+
+func _collect_buttons(n: Node, out: Array[Button]) -> void:
+	if n is Button:
+		out.append(n as Button)
+	for c: Node in n.get_children():
+		_collect_buttons(c, out)
+
+
+func _button(root: Node, text: String) -> Button:
+	var all: Array[Button] = []
+	_collect_buttons(root, all)
+	for b: Button in all:
+		if b.text.strip_edges().to_lower() == text.to_lower():
+			return b
+	fail_test("contrato: falta o botao \"%s\" em %s" % [text, root])
+	return null
+
+
+func _press(root: Node, text: String) -> bool:
+	var b: Button = _button(root, text)
+	if b == null:
+		return false
+	b.pressed.emit()
+	return true
+
+
+func _esc() -> void:
+	for pressed: bool in [true, false]:
+		var ev: InputEventKey = InputEventKey.new()
+		ev.physical_keycode = KEY_ESCAPE
+		ev.keycode = KEY_ESCAPE
+		ev.pressed = pressed
+		Input.parse_input_event(ev)
+		await wait_physics_frames(2)
+
+
+# --- cena principal ---------------------------------------------------------
+
+func test_main_scene_e_o_menu() -> void:
+	var main: String = str(ProjectSettings.get_setting("application/run/main_scene", ""))
+	if main.begins_with("uid://"):
+		var id: int = ResourceUID.text_to_id(main)
+		if ResourceUID.has_id(id):
+			main = ResourceUID.get_id_path(id)
+	assert_eq(main, MENU, "application/run/main_scene deveria apontar para o menu")
+
+
+# --- Flow --------------------------------------------------------------------
+
+func test_flow_monta_o_modo_com_o_elo() -> void:
+	var flow: GDScript = need_script(FLOW)
+	if flow == null:
+		return
+	var k: Node = flow.call(&"build_mode", "kiting", "ouro") as Node
+	assert_not_null(k, "build_mode(kiting) devolveu null")
+	if k != null:
+		autofree(k)
+		assert_eq(k.scene_file_path, KITING)
+		if need_method(k, "get_elo"):
+			assert_eq(str(k.call(&"get_elo")), "ouro")
+	var f: Node = flow.call(&"build_mode", "farm", "mestre") as Node
+	assert_not_null(f, "build_mode(farm) devolveu null")
+	if f != null:
+		autofree(f)
+		assert_eq(f.scene_file_path, FARM)
+		if need_method(f, "get_elo"):
+			assert_eq(str(f.call(&"get_elo")), "mestre")
+	assert_null(flow.call(&"build_mode", "combos", "ouro"), "modo desconhecido devolve null")
+	var menu: Node = flow.call(&"build_menu") as Node
+	assert_not_null(menu, "build_menu() devolveu null")
+	if menu != null:
+		autofree(menu)
+		assert_eq(menu.scene_file_path, MENU)
+
+
+# --- selecao -----------------------------------------------------------------
+
+func test_padroes_kiting_e_bronze() -> void:
+	var m: Node = _menu()
+	if m == null:
+		return
+	assert_eq(str(m.call(&"get_elo")), "bronze", "elo padrao = bronze")
+	assert_eq(str(m.call(&"get_mode")), "kiting", "modo padrao = kiting")
+
+
+func test_select_mode_pelos_metodos() -> void:
+	var m: Node = _menu()
+	if m == null:
+		return
+	m.call(&"select_mode", "farm")
+	assert_eq(str(m.call(&"get_mode")), "farm")
+	m.call(&"select_mode", "kiting")
+	assert_eq(str(m.call(&"get_mode")), "kiting")
+	m.call(&"select_mode", "combos")
+	assert_eq(str(m.call(&"get_mode")), "kiting", "modo desconhecido e ignorado (D-005)")
+
+
+func test_select_elo_aceita_os_10_elos() -> void:
+	var m: Node = _menu()
+	if m == null:
+		return
+	for elo: String in Rules.ELOS:
+		m.call(&"select_elo", elo)
+		assert_eq(str(m.call(&"get_elo")), elo)
+	m.call(&"select_elo", "ouro")
+	m.call(&"select_elo", "lendario")
+	assert_eq(str(m.call(&"get_elo")), "ouro", "elo desconhecido e ignorado")
+
+
+func test_botoes_de_modo() -> void:
+	var m: Node = _menu()
+	if m == null:
+		return
+	if _press(m, "Farm"):
+		assert_eq(str(m.call(&"get_mode")), "farm", "botao Farm")
+	if _press(m, "Kiting"):
+		assert_eq(str(m.call(&"get_mode")), "kiting", "botao Kiting")
+
+
+func test_um_botao_por_elo() -> void:
+	var m: Node = _menu()
+	if m == null:
+		return
+	assert_eq(ELO_NAMES.size(), Rules.ELOS.size())
+	for elo: String in Rules.ELOS:
+		if _press(m, str(ELO_NAMES[elo])):
+			assert_eq(str(m.call(&"get_elo")), elo, "botao %s" % ELO_NAMES[elo])
+
+
+# --- iniciar -----------------------------------------------------------------
+
+func test_start_carrega_kiting_com_o_elo() -> void:
+	var m: Node = _menu()
+	if m == null:
+		return
+	var got: Array[Node] = _capture(m)
+	m.call(&"select_mode", "kiting")
+	m.call(&"select_elo", "diamante")
+	var ret: Node = m.call(&"start") as Node
+	assert_eq(got.size(), 1, "start() emite scene_requested uma vez")
+	if got.size() == 1:
+		assert_eq(ret, got[0], "start() devolve o mesmo no do sinal")
+		var next: Node = got[0]
+		assert_eq(next.scene_file_path, KITING)
+		if need_method(next, "get_elo"):
+			assert_eq(str(next.call(&"get_elo")), "diamante")
+	_adopt(got)
+	if ret != null and is_instance_valid(ret) and not got.has(ret) and not ret.is_inside_tree():
+		autofree(ret)
+
+
+func test_botao_jogar_carrega_farm_com_o_elo_e_os_parametros_do_elo() -> void:
+	var m: Node = _menu()
+	if m == null:
+		return
+	var got: Array[Node] = _capture(m)
+	if not _press(m, "Farm") or not _press(m, "Desafiante"):
+		return
+	if not _press(m, "Jogar"):
+		return
+	assert_eq(got.size(), 1, "Jogar emite scene_requested uma vez")
+	if got.size() != 1:
+		_adopt(got)
+		return
+	var next: Node = got[0]
+	assert_eq(next.scene_file_path, FARM)
+	_adopt(got, true)
+	await wait_physics_frames(2)
+	if need_method(next, "get_elo"):
+		assert_eq(str(next.call(&"get_elo")), "desafiante")
+	if need_method(next, "get_player"):
+		var p: Node = next.call(&"get_player") as Node
+		var params: EloParams = Difficulty.params("desafiante")
+		if p != null and params != null:
+			assert_almost_eq(num(p, "max_hp"), params.player_max_hp, 0.001,
+				"D-010: a partida roda com os parametros do elo escolhido")
+
+
+func test_cada_elo_chega_ao_modo() -> void:
+	var m: Node = _menu()
+	if m == null:
+		return
+	var got: Array[Node] = _capture(m)
+	for elo: String in Rules.ELOS:
+		m.call(&"select_elo", elo)
+		m.call(&"start")
+	assert_eq(got.size(), Rules.ELOS.size())
+	for i: int in mini(got.size(), Rules.ELOS.size()):
+		if need_method(got[i], "get_elo"):
+			assert_eq(str(got[i].call(&"get_elo")), Rules.ELOS[i])
+	_adopt(got)
+
+
+# --- Esc volta ao menu ------------------------------------------------------
+
+func _esc_volta_ao_menu(path: String) -> void:
+	var mode: Node = _spawn_nav(path, {"elo": "prata"})
+	if mode == null:
+		return
+	await wait_physics_frames(3)
+	var got: Array[Node] = _capture(mode)
+	await _esc()
+	assert_eq(got.size(), 1, "Esc em %s deveria pedir o menu" % path)
+	if got.size() >= 1:
+		assert_eq(got[0].scene_file_path, MENU)
+	_adopt(got)
+
+
+func test_esc_no_kiting_volta_ao_menu() -> void:
+	await _esc_volta_ao_menu(KITING)
+
+
+func test_esc_no_farm_volta_ao_menu() -> void:
+	await _esc_volta_ao_menu(FARM)
+
+
+func test_back_to_menu_nos_dois_modos() -> void:
+	for path: String in [KITING, FARM]:
+		var mode: Node = _spawn_nav(path, {"elo": "ouro"})
+		if mode == null or not need_method(mode, "back_to_menu"):
+			return
+		var got: Array[Node] = _capture(mode)
+		mode.call(&"back_to_menu")
+		assert_eq(got.size(), 1, "back_to_menu() em %s" % path)
+		if got.size() >= 1:
+			assert_eq(got[0].scene_file_path, MENU)
+		_adopt(got)
