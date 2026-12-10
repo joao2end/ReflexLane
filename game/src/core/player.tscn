@@ -1,9 +1,11 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/core/player.gd" id="1_player"]
+[ext_resource type="Resource" path="res://data/kit_jogavel.tres" id="2_kit"]
 
 [node name="Player" type="Node3D"]
 script = ExtResource("1_player")
+kit = ExtResource("2_kit")
 
 [node name="Body" type="MeshInstance3D" parent="."]
 

@@ -274,3 +274,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: resposta do usuário ("volta ao estado original de início").
 - Impacto: `kiting_mode.gd`, `player.gd`, `tests/kiting/test_kiting_mode.gd`.
 
+### D-038 · Nomes e valores iniciais do kit do jogável
+- Status: Proposta
+- Data: 2026-12-10
+- Área: controles
+- Decisão: Nomes originais (personagem de água/gosma): Q Deslize, W Ressaca (passiva), E Lança da Maré, R Hora da Cheia; D Flash, F Curar. Valores iniciais em `game/data/kit_jogavel.tres` (a balancear por D-029): Q rola 2,5 m em 0,25 s, +25 de dano, recarga 3 s; W +40 de dano verdadeiro no 3º acerto; E alcance 5,5 m, empurra 3,5 m, atordoa 1,5 s, recarga 8 s; R 6 s, +30 de dano, invisível 1 s, recarga 40 s; Flash 4 m, recarga 30 s; Curar +100 de vida e +1,5 de velocidade por 1,5 s, recarga 40 s. Invisível: inimigos não começam novos ataques.
+- Impacto: `game/src/core/player.gd`, `game/data/kit_jogavel.tres`.
+

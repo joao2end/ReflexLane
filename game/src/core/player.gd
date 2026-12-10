@@ -2,7 +2,15 @@ class_name Player
 extends Node3D
 ## Player champion (placeholder). Right click (action move_command, D-004) on
 ## the ground moves; on a target attacks it; S (action stop, D-033) stops.
-## Stats come from EloParams.
+## Stats come from EloParams; the ability kit (D-031, D-032) from KitParams
+## (res://data/kit_jogavel.tres). Original names (D-013):
+##   Q Slick Glide - short dash toward the cursor; next basic attack deals bonus damage.
+##   W Undertow (passive) - every 3rd consecutive hit on the same target adds true damage.
+##   E Tide Lance - pushes the target under the cursor away; stuns it if it hits a wall
+##     (physics layer WALL_LAYER).
+##   R Flood Hour - bonus attack damage for a while; Q also grants brief stealth.
+##   D Flash - instant blink toward the cursor, capped at flash_distance.
+##   F Heal - instant heal plus a short move speed bonus.
 
 ## `kind`: "auto" | "projectile" | "ability" (D-025, see KitingRun.HIT_*).
 signal hit_taken(amount: float, kind: String)
@@ -18,15 +26,36 @@ const MARKER_HEIGHT: float = 0.02
 const ACTION_MOVE: StringName = &"move_command"
 const ACTION_STOP: StringName = &"stop"
 const HIT_KIND_AUTO: String = "auto"
+const ACTION_Q: StringName = &"ability_q"
+const ACTION_E: StringName = &"ability_e"
+const ACTION_R: StringName = &"ability_r"
+const ACTION_D: StringName = &"spell_d"
+const ACTION_F: StringName = &"spell_f"
+const KIT_PATH: String = "res://data/kit_jogavel.tres"
+## Physics layer value of walls that stop a knockback (layer 2).
+const WALL_LAYER: int = 2
+## Height above the ground of the ray that looks for walls behind a pushed target.
+const WALL_RAY_HEIGHT: float = 0.5
+const DEFAULT_FACING: Vector3 = Vector3(0.0, 0.0, -1.0)
+const STEALTH_ALPHA: float = 0.35
+## Cooldown slots (cooldown_remaining accepts "q", "e", "r", "d", "f").
+const SLOT_Q: int = 0
+const SLOT_E: int = 1
+const SLOT_R: int = 2
+const SLOT_D: int = 3
+const SLOT_F: int = 4
+const SLOT_COUNT: int = 5
 
 var max_hp: float = 1.0
 var hp: float = 1.0
 var move_speed: float = 0.0
-var attack_damage: float = 0.0
+## Attack damage without buffs; attack_damage() adds the active bonuses.
+var base_attack_damage: float = 0.0
 var attack_range: float = 0.0
 var attack_cooldown: float = 1.0
 ## Units that can be targeted by a right click (shared array owned by the mode).
 var targets: Array[Unit] = []
+@export var kit: KitParams
 
 var _move_target: Vector3 = Vector3.ZERO
 var _moving: bool = false
@@ -38,13 +67,41 @@ var _active: bool = true
 ## Seconds left in which hits are ignored (grace after a phase restart).
 var _invulnerable_left: float = 0.0
 
+# --- kit state (all cleared by reset_kit, D-037) ---
+var _cooldowns: PackedFloat32Array = PackedFloat32Array()
+var _facing: Vector3 = DEFAULT_FACING
+var _dash_dir: Vector3 = Vector3.ZERO
+var _dash_left: float = 0.0
+var _dash_speed: float = 0.0
+var _empowered_left: float = 0.0
+var _w_target: Unit = null
+var _w_stacks: int = 0
+var _r_left: float = 0.0
+var _stealth_left: float = 0.0
+var _haste_left: float = 0.0
+var _e_pending: Unit = null
+var _wall_query: PhysicsRayQueryParameters3D
+var _mat_normal: StandardMaterial3D
+var _mat_stealth: StandardMaterial3D
+
 @onready var _body: MeshInstance3D = $Body
 @onready var _marker: MeshInstance3D = $RangeMarker
 
 
 func _ready() -> void:
+	if kit == null:
+		kit = load(KIT_PATH) as KitParams
+	_cooldowns.resize(SLOT_COUNT)
+	_cooldowns.fill(0.0)
+	_wall_query = PhysicsRayQueryParameters3D.new()
+	_wall_query.collision_mask = WALL_LAYER
 	_body.mesh = Arena.capsule(BODY_RADIUS, BODY_HEIGHT)
-	_body.material_override = Arena.material(Palette.AGUA_BASE)
+	_mat_normal = Arena.material(Palette.AGUA_BASE)
+	var ghost: Color = Palette.AGUA_BASE
+	ghost.a = STEALTH_ALPHA
+	_mat_stealth = Arena.material(ghost)
+	_mat_stealth.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_body.material_override = _mat_normal
 	_body.position = Vector3(0.0, BODY_HEIGHT * 0.5, 0.0)
 	_marker.material_override = Arena.material(Palette.ALCANCE, true)
 	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -55,7 +112,7 @@ func configure(p: EloParams) -> void:
 	max_hp = p.player_max_hp
 	hp = max_hp
 	move_speed = p.player_move_speed
-	attack_damage = p.player_attack_damage
+	base_attack_damage = p.player_attack_damage
 	attack_range = p.player_attack_range
 	attack_cooldown = p.player_attack_cooldown
 	var ring: TorusMesh = TorusMesh.new()
@@ -79,7 +136,7 @@ func stop() -> void:
 
 
 ## Back to the phase start state (D-037): position, full hp, no target or
-## pending move. Hit count and invulnerability are kept.
+## pending move, cooldowns and kit effects. Hit count and invulnerability are kept.
 func reset_to(pos: Vector3) -> void:
 	position = Vector3(pos.x, 0.0, pos.z)
 	hp = max_hp
@@ -87,6 +144,117 @@ func reset_to(pos: Vector3) -> void:
 	_attack_target = null
 	_cooldown_left = 0.0
 	_pending_response = false
+	reset_kit()
+
+
+## D-037: cooldowns and every kit effect (R, stealth, Heal, empowered attack,
+## W count, dash, pending E) back to the start.
+func reset_kit() -> void:
+	_cooldowns.fill(0.0)
+	_dash_left = 0.0
+	_empowered_left = 0.0
+	_w_target = null
+	_w_stacks = 0
+	_r_left = 0.0
+	_haste_left = 0.0
+	_e_pending = null
+	_set_stealth(0.0)
+
+
+# --- kit queries -----------------------------------------------------------
+
+## Seconds until `slot` ("q", "e", "r", "d", "f") can be used again; 0 = ready.
+func cooldown_remaining(slot: String) -> float:
+	var i: int = _slot_index(slot)
+	if i < 0:
+		return 0.0
+	return _cooldowns[i]
+
+
+func attack_damage() -> float:
+	return base_attack_damage + (kit.r_bonus_ad if _r_left > 0.0 else 0.0)
+
+
+func is_stealthed() -> bool:
+	return _stealth_left > 0.0
+
+
+func has_empowered_attack() -> bool:
+	return _empowered_left > 0.0
+
+
+func current_move_speed() -> float:
+	return move_speed + (kit.heal_speed_bonus if _haste_left > 0.0 else 0.0)
+
+
+func is_dashing() -> bool:
+	return _dash_left > 0.0
+
+
+# --- abilities ---------------------------------------------------------------
+
+## Q Slick Glide: dash q_dash_distance toward `point` (facing if `point` is on
+## the player) and empower the next basic attack. During R, also stealth.
+func cast_q(point: Vector3) -> void:
+	if not _active or _cooldowns[SLOT_Q] > 0.0:
+		return
+	_cooldowns[SLOT_Q] = kit.q_cooldown
+	_dash_dir = _ground_dir_to(point)
+	_facing = _dash_dir
+	_dash_left = kit.q_dash_distance
+	_dash_speed = kit.q_dash_distance / maxf(kit.q_dash_seconds, ARRIVE_EPSILON)
+	_empowered_left = kit.q_empower_seconds
+	if _r_left > 0.0:
+		_set_stealth(kit.r_stealth_seconds)
+	Log.event("combat", "ability", {"slot": "q", "dir": [_dash_dir.x, _dash_dir.z]})
+
+
+## E Tide Lance: pushes `target` e_knockback_distance away from the player.
+## Applied on the next physics frame (wall ray cast needs the physics space).
+func cast_e(target: Node3D) -> void:
+	var u: Unit = target as Unit
+	if not _active or _cooldowns[SLOT_E] > 0.0 or u == null or u.is_dead():
+		return
+	if _ground_distance(u.global_position) > kit.e_range:
+		return
+	_cooldowns[SLOT_E] = kit.e_cooldown
+	_e_pending = u
+	Log.event("combat", "ability", {"slot": "e", "target": str(u.name)})
+
+
+## R Flood Hour: + r_bonus_ad attack damage for r_duration.
+func cast_r() -> void:
+	if not _active or _cooldowns[SLOT_R] > 0.0:
+		return
+	_cooldowns[SLOT_R] = kit.r_cooldown
+	_r_left = kit.r_duration
+	Log.event("combat", "ability", {"slot": "r"})
+
+
+## D Flash: instant blink to `point`, capped at flash_distance.
+func cast_flash(point: Vector3) -> void:
+	if not _active or _cooldowns[SLOT_D] > 0.0:
+		return
+	_cooldowns[SLOT_D] = kit.flash_cooldown
+	var to: Vector3 = point - global_position
+	to.y = 0.0
+	if to.length() > kit.flash_distance:
+		to = to.normalized() * kit.flash_distance
+	if to.length() > ARRIVE_EPSILON:
+		_facing = to.normalized()
+	_dash_left = 0.0
+	global_position += to
+	Log.event("combat", "ability", {"slot": "d", "to": [global_position.x, global_position.z]})
+
+
+## F Heal: + heal_amount hp (capped) and + heal_speed_bonus move speed for heal_speed_seconds.
+func cast_heal() -> void:
+	if not _active or _cooldowns[SLOT_F] > 0.0:
+		return
+	_cooldowns[SLOT_F] = kit.heal_cooldown
+	hp = minf(hp + kit.heal_amount, max_hp)
+	_haste_left = kit.heal_speed_seconds
+	Log.event("combat", "ability", {"slot": "f", "hp": hp})
 
 
 ## Ignores enemy hits for `seconds` (e.g. right after a phase restart).
@@ -141,17 +309,15 @@ func _input(event: InputEvent) -> void:
 		PerfProbe.mark_response(ACTION_STOP)
 		get_viewport().set_input_as_handled()
 		return
+	if _handle_ability_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not event.is_action_pressed(ACTION_MOVE):
 		return
 	var mb: InputEventMouseButton = event as InputEventMouseButton
 	if mb == null:
 		return
-	var cam: Camera3D = get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var origin: Vector3 = cam.project_ray_origin(mb.position)
-	var dir: Vector3 = cam.project_ray_normal(mb.position)
-	var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(origin, dir)
+	var hit: Variant = _ground_point(mb.position)
 	if hit == null:
 		return
 	var point: Vector3 = hit
@@ -162,6 +328,127 @@ func _input(event: InputEvent) -> void:
 	else:
 		command_move(point)
 	get_viewport().set_input_as_handled()
+
+
+## Q/E/R/D/F keys (D-004, D-032), aimed at the cursor. Returns true if handled.
+func _handle_ability_input(event: InputEvent) -> bool:
+	if event.is_action_pressed(ACTION_Q):
+		cast_q(_aim_point(kit.q_dash_distance))
+	elif event.is_action_pressed(ACTION_E):
+		var cursor: Variant = _ground_point(get_viewport().get_mouse_position())
+		var target: Unit = _attack_target
+		if cursor != null:
+			var cursor_point: Vector3 = cursor
+			target = _pick_target(cursor_point)
+		if target != null:
+			cast_e(target)
+	elif event.is_action_pressed(ACTION_R):
+		cast_r()
+	elif event.is_action_pressed(ACTION_D):
+		cast_flash(_aim_point(kit.flash_distance))
+	elif event.is_action_pressed(ACTION_F):
+		cast_heal()
+	else:
+		return false
+	return true
+
+
+## Cursor point on the ground; when there is none (no camera, ray parallel to
+## the ground, cursor on the player) falls back to `reach` meters ahead.
+func _aim_point(reach: float) -> Vector3:
+	var cursor: Variant = _ground_point(get_viewport().get_mouse_position())
+	if cursor != null:
+		var p: Vector3 = cursor
+		if _ground_distance(p) > ARRIVE_EPSILON:
+			return p
+	return global_position + _facing * reach
+
+
+## Ground point (y = 0) under a screen position, or null.
+func _ground_point(screen_pos: Vector2) -> Variant:
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return null
+	var origin: Vector3 = cam.project_ray_origin(screen_pos)
+	var dir: Vector3 = cam.project_ray_normal(screen_pos)
+	return Plane(Vector3.UP, 0.0).intersects_ray(origin, dir)
+
+
+func _ground_distance(point: Vector3) -> float:
+	return Vector2(point.x - global_position.x, point.z - global_position.z).length()
+
+
+## Unit ground direction from the player to `point`; facing when too close.
+func _ground_dir_to(point: Vector3) -> Vector3:
+	var to: Vector3 = point - global_position
+	to.y = 0.0
+	if to.length() <= ARRIVE_EPSILON:
+		return _facing
+	return to.normalized()
+
+
+func _slot_index(slot: String) -> int:
+	match slot:
+		"q":
+			return SLOT_Q
+		"e":
+			return SLOT_E
+		"r":
+			return SLOT_R
+		"d":
+			return SLOT_D
+		"f":
+			return SLOT_F
+	return -1
+
+
+func _set_stealth(seconds: float) -> void:
+	_stealth_left = seconds
+	if _body != null:
+		_body.material_override = _mat_stealth if seconds > 0.0 else _mat_normal
+
+
+func _tick_kit(delta: float) -> void:
+	for i: int in SLOT_COUNT:
+		if _cooldowns[i] > 0.0:
+			_cooldowns[i] = maxf(_cooldowns[i] - delta, 0.0)
+	_r_left = maxf(_r_left - delta, 0.0)
+	_haste_left = maxf(_haste_left - delta, 0.0)
+	_empowered_left = maxf(_empowered_left - delta, 0.0)
+	if _stealth_left > 0.0:
+		_stealth_left = maxf(_stealth_left - delta, 0.0)
+		if _stealth_left <= 0.0:
+			_set_stealth(0.0)
+	if _e_pending != null:
+		var u: Unit = _e_pending
+		_e_pending = null
+		if is_instance_valid(u) and not u.is_dead():
+			_apply_knockback(u)
+
+
+## E: pushes `u` away from the player; a wall (layer WALL_LAYER) in the way stops it and stuns.
+func _apply_knockback(u: Unit) -> void:
+	var dir: Vector3 = _ground_dir_to(u.global_position)
+	if _ground_distance(u.global_position) <= ARRIVE_EPSILON:
+		dir = _facing
+	var start: Vector3 = u.global_position
+	var dest: Vector3 = start + dir * kit.e_knockback_distance
+	var stun_seconds: float = 0.0
+	var lift: Vector3 = Vector3.UP * WALL_RAY_HEIGHT
+	_wall_query.from = start + lift
+	_wall_query.to = dest + dir * u.body_radius() + lift
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(_wall_query)
+	if not hit.is_empty():
+		var wall_point: Vector3 = hit["position"]
+		var travel: float = maxf(_ground_distance_between(start, wall_point) - u.body_radius(), 0.0)
+		dest = start + dir * travel
+		stun_seconds = kit.e_stun_seconds
+	u.knock_back(dest, kit.e_knockback_seconds, stun_seconds)
+	Log.event("combat", "knockback", {"target": str(u.name), "wall": stun_seconds > 0.0})
+
+
+static func _ground_distance_between(a: Vector3, b: Vector3) -> float:
+	return Vector2(b.x - a.x, b.z - a.z).length()
 
 
 func _pick_target(point: Vector3) -> Unit:
@@ -186,6 +473,12 @@ func _physics_process(delta: float) -> void:
 		_pending_response = false
 		PerfProbe.mark_response(ACTION_MOVE)
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
+	_tick_kit(delta)
+	if _dash_left > 0.0:
+		var step: float = minf(_dash_speed * delta, _dash_left)
+		global_position += _dash_dir * step
+		_dash_left -= step
+		return
 	if _attack_target != null:
 		if not is_instance_valid(_attack_target) or _attack_target.is_dead():
 			_attack_target = null
@@ -209,7 +502,8 @@ func _step_towards(point: Vector3, delta: float) -> bool:
 	var dist: float = to.length()
 	if dist <= ARRIVE_EPSILON:
 		return true
-	var step: float = move_speed * delta
+	_facing = to / dist
+	var step: float = current_move_speed() * delta
 	if step >= dist:
 		global_position += to
 		return true
@@ -217,9 +511,26 @@ func _step_towards(point: Vector3, delta: float) -> bool:
 	return false
 
 
+## One basic attack = one take_damage call with the total (Q bonus and W true damage included).
 func _attack() -> void:
 	var target: Unit = _attack_target
 	_cooldown_left = attack_cooldown
-	Log.event("combat", "player_attack_landed", {"target": str(target.name), "dmg": attack_damage})
+	var dmg: float = attack_damage()
+	if _empowered_left > 0.0:
+		_empowered_left = 0.0
+		dmg += kit.q_bonus_damage
+	if target != _w_target:
+		_w_target = target
+		_w_stacks = 0
+	_w_stacks += 1
+	var proc: bool = _w_stacks >= kit.w_hits_to_proc
+	if proc:
+		_w_stacks = 0
+		dmg += kit.w_true_damage
+	var to: Vector3 = target.global_position - global_position
+	to.y = 0.0
+	if to.length() > ARRIVE_EPSILON:
+		_facing = to.normalized()
+	Log.event("combat", "player_attack_landed", {"target": str(target.name), "dmg": dmg, "w_proc": proc})
 	attack_landed.emit(target)
-	target.take_damage(attack_damage, true)
+	target.take_damage(dmg, true)

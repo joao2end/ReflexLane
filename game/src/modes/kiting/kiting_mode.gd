@@ -3,7 +3,9 @@ extends Node3D
 ## D-023/D-037: a hit restarts the current phase: enemies (position, hp) and the
 ## player (position, hp, target, pending commands) go back to the phase start
 ## state (plus a short grace period); the run only ends on win or time up.
-## scenario_setup keys: elo, phase, player_pos [x,y,z], enemies [[x,y,z], ...].
+## scenario_setup keys: elo, phase, player_pos [x,y,z], enemies [[x,y,z], ...]
+## (the starting phase spawns exactly these, whatever the phase count), and
+## enemies_passive (bool: enemies neither move nor attack, for ability drills).
 
 const DEFAULT_ELO: String = "bronze"
 const ENEMY_SPAWN_RADIUS: float = 8.0
@@ -18,6 +20,7 @@ var _elo: String = DEFAULT_ELO
 var _start_phase: int = 1
 var _player_start: Vector3 = Vector3.ZERO
 var _custom_enemy_positions: Array[Vector3] = []
+var _enemies_passive: bool = false
 ## Where the current phase's enemies started (reused by a restart, D-023).
 var _phase_enemy_positions: Array[Vector3] = []
 ## Where the player stood when the current phase began (restored by a restart, D-037).
@@ -37,6 +40,7 @@ func scenario_setup(cfg: Dictionary) -> void:
 	_elo = str(cfg.get("elo", DEFAULT_ELO))
 	_start_phase = int(cfg.get("phase", 1))
 	_player_start = Arena.to_vec3(cfg.get("player_pos", null), Vector3.ZERO)
+	_enemies_passive = bool(cfg.get("enemies_passive", false))
 	var list: Variant = cfg.get("enemies", [])
 	if list is Array:
 		for v: Variant in list:
@@ -89,6 +93,8 @@ func _physics_process(delta: float) -> void:
 ## Starts a new phase: records where the enemies start so a restart can reuse it.
 func _spawn_phase() -> void:
 	var n: int = _run.enemy_count()
+	if not _custom_enemy_positions.is_empty():
+		n = _custom_enemy_positions.size()
 	_phase_enemy_positions.clear()
 	for i: int in n:
 		if i < _custom_enemy_positions.size():
@@ -108,6 +114,7 @@ func _place_enemies() -> void:
 		var e: KitingEnemy = KitingEnemy.new()
 		e.name = "Enemy%d" % i
 		e.configure(_params, _player)
+		e.passive = _enemies_passive
 		e.position = _phase_enemy_positions[i]
 		e.died.connect(_on_enemy_died.bind(e))
 		_enemies_root.add_child(e)

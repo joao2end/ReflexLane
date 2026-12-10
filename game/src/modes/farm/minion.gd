@@ -14,6 +14,10 @@ var stop_x: float = 0.0
 var marching: bool = false
 
 
+func body_radius() -> float:
+	return BODY_RADIUS
+
+
 func _body_height() -> float:
 	return BODY_HEIGHT
 
@@ -30,7 +34,7 @@ func _build_visuals() -> void:
 	add_child(body)
 
 
-func _physics_process(delta: float) -> void:
+func _unit_physics(delta: float) -> void:
 	if not marching or _dead:
 		return
 	var dx: float = stop_x - position.x

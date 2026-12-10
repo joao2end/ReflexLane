@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="KitParams" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/kit_params.gd" id="1_kit"]
+
+[resource]
+script = ExtResource("1_kit")
+q_dash_distance = 2.5
+q_dash_seconds = 0.25
+q_bonus_damage = 25.0
+q_empower_seconds = 6.0
+q_cooldown = 3.0
+w_hits_to_proc = 3
+w_true_damage = 40.0
+e_range = 5.5
+e_knockback_distance = 3.5
+e_knockback_seconds = 0.2
+e_stun_seconds = 1.5
+e_cooldown = 8.0
+r_duration = 6.0
+r_bonus_ad = 30.0
+r_stealth_seconds = 1.0
+r_cooldown = 40.0
+flash_distance = 4.0
+flash_cooldown = 30.0
+heal_amount = 100.0
+heal_speed_bonus = 1.5
+heal_speed_seconds = 1.5
+heal_cooldown = 40.0

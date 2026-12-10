@@ -20,6 +20,8 @@ var move_speed: float = 0.0
 var attack_damage: float = 0.0
 var attack_cooldown: float = 1.0
 var active: bool = true
+## Test/drill setup (kiting key enemies_passive): never moves nor attacks.
+var passive: bool = false
 
 var _player: Player
 var _cooldown_left: float = 0.0
@@ -32,6 +34,10 @@ func configure(p: EloParams, player: Player) -> void:
 	attack_damage = p.enemy_attack_damage
 	attack_cooldown = p.enemy_attack_cooldown
 	_player = player
+
+
+func body_radius() -> float:
+	return BODY_RADIUS
 
 
 func _body_height() -> float:
@@ -50,8 +56,19 @@ func _build_visuals() -> void:
 	add_child(body)
 
 
-func _physics_process(delta: float) -> void:
-	if not active or _dead or _player == null:
+## Interrupts a windup when crowd controlled (stunned units do not attack).
+func stun(seconds: float) -> void:
+	super.stun(seconds)
+	_windup_left = -1.0
+
+
+func knock_back(dest: Vector3, seconds: float, stun_seconds: float) -> void:
+	super.knock_back(dest, seconds, stun_seconds)
+	_windup_left = -1.0
+
+
+func _unit_physics(delta: float) -> void:
+	if not active or passive or _dead or _player == null:
 		return
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
 	var to: Vector3 = _player.global_position - global_position
@@ -68,5 +85,5 @@ func _physics_process(delta: float) -> void:
 	if dist > ATTACK_RANGE + RANGE_EPSILON:
 		var step: float = minf(move_speed * delta, dist - ATTACK_RANGE)
 		global_position += to * (step / dist)
-	elif _cooldown_left <= 0.0:
+	elif _cooldown_left <= 0.0 and not _player.is_stealthed():
 		_windup_left = ATTACK_WINDUP
