@@ -1,0 +1,419 @@
+extends Node3D
+## Reflexo mode (D-051): enemy skills (skillshot line, area circle, dash) are
+## launched at the player, who dodges by walking (right click), Q or Flash (D-032).
+## Measures dodges, hits (D-025) and the reaction time from the warning to the
+## first movement command. Numbers per elo in res://data/reflexo.tres (D-010).
+## Ends at 5 minutes (D-008) or after max_hits hits. The player never dies.
+## Contract: tests/CONTRATO_modo_reflexo.md.
+## scenario_setup keys: elo, spawn ("auto" | "manual"), player_pos [x,y,z],
+## spawn_interval, max_hits (overrides), skills [{type, from, to, at}].
+
+## D-047 navigation (tests/CONTRATO_menu_resultado.md).
+signal scene_requested(next: Node)
+
+const DEFAULT_ELO: String = "bronze"
+const SPAWN_AUTO: String = "auto"
+const SPAWN_MANUAL: String = "manual"
+const STATE_RUNNING: String = "running"
+const STATE_TIME_UP: String = "time_up"
+const STATE_MAX_HITS: String = "max_hits"
+const ARENA_SIZE: Vector2 = Vector2(36.0, 36.0)
+const CAMERA_ORTHO_SIZE: float = 24.0
+const ACTION_MENU_BACK: StringName = &"menu_back"
+const MS_PER_SECOND: float = 1000.0
+## Automatic launch: skills come from this far around the player...
+const SPAWN_DISTANCE: float = 10.0
+## ...and lines keep going this far past the player.
+const LINE_OVERSHOOT: float = 6.0
+## A line may pass off-center by up to this fraction of its width (still covers the player).
+const LINE_OFFSET_FRACTION: float = 0.3
+## A circle center may be off the player by up to this fraction of its radius.
+const CIRCLE_OFFSET_FRACTION: float = 0.6
+## D-025: hit kind of each skill type.
+const HIT_KINDS: Dictionary = {
+	ReflexoSkill.TYPE_SKILLSHOT: KitingRun.HIT_PROJECTILE,
+	ReflexoSkill.TYPE_CIRCLE: KitingRun.HIT_ABILITY,
+	ReflexoSkill.TYPE_DASH: KitingRun.HIT_ABILITY,
+}
+const HUD_SECONDS_STEP: float = 1.0
+const SECONDS_PER_MINUTE: int = 60
+
+var auto_navigate: bool = true
+
+var _elo: String = DEFAULT_ELO
+var _spawn_mode: String = SPAWN_AUTO
+var _player_start: Vector3 = Vector3.ZERO
+var _override_interval: float = -1.0
+var _override_max_hits: int = -1
+## Scheduled skills {type, from, to, at} not launched yet.
+var _scheduled: Array[Dictionary] = []
+var _params: ReflexoParams
+var _elo_params: EloParams
+var _clock: MatchClock
+var _state: String = STATE_RUNNING
+var _time: float = 0.0
+var _spawn_left: float = 0.0
+var _next_id: int = 0
+var _fired: int = 0
+var _dodged: int = 0
+var _hit: int = 0
+var _reaction_sum_ms: float = 0.0
+var _reaction_count: int = 0
+var _hit_damage: float = 0.0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Shuffled bag of types for automatic launch (all three appear).
+var _type_bag: Array[String] = []
+## Skills in progress (children of Skills) and the free ones kept for reuse.
+var _active: Array[ReflexoSkill] = []
+var _pool: Array[ReflexoSkill] = []
+var _swept: PackedVector3Array = PackedVector3Array()
+var _result: Dictionary = {}
+var _result_screen: Node
+var _hud: Label
+var _hud_seconds: float = 0.0
+var _ability_hud: AbilityHud
+
+@onready var _player: Player = $Player
+@onready var _skills_root: Node3D = $Skills
+
+
+func scenario_setup(cfg: Dictionary) -> void:
+	_elo = str(cfg.get("elo", DEFAULT_ELO))
+	_spawn_mode = str(cfg.get("spawn", SPAWN_AUTO))
+	_player_start = Arena.to_vec3(cfg.get("player_pos", null), Vector3.ZERO)
+	if cfg.has("spawn_interval"):
+		_override_interval = float(cfg["spawn_interval"])
+	if cfg.has("max_hits"):
+		_override_max_hits = int(cfg["max_hits"])
+	var list: Variant = cfg.get("skills", [])
+	if list is Array:
+		for v: Variant in list:
+			if v is Dictionary:
+				_scheduled.append(v as Dictionary)
+
+
+func _ready() -> void:
+	_load_params()
+	_rng.randomize()
+	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
+	CameraCenter.attach(self, cam, _player, Vector3.ZERO)
+	_hud = Arena.build_hud(self)
+	_ability_hud = AbilityHud.build(self, _player)
+	_clock = MatchClock.new()
+	_clock.finished.connect(_on_time_up)
+	_player.position = _player_start
+	_player.configure(_elo_params)
+	_player.command_issued.connect(_on_player_command)
+	_hit_damage = _player.max_hp / float(maxi(_params.max_hits, 1))
+	_spawn_left = _params.spawn_interval
+	Log.event("reflexo", "started", {"elo": _elo, "spawn": _spawn_mode})
+	_update_hud()
+
+
+func _load_params() -> void:
+	var base: ReflexoParams = ReflexoTable.params(_elo)
+	_elo_params = Difficulty.params(_elo)
+	if base == null or _elo_params == null:
+		push_warning("reflexo: unknown elo '%s', using %s" % [_elo, DEFAULT_ELO])
+		_elo = DEFAULT_ELO
+		base = ReflexoTable.params(_elo)
+		_elo_params = Difficulty.params(_elo)
+	_params = base
+	if _override_interval > 0.0 or _override_max_hits > 0:
+		_params = base.duplicate() as ReflexoParams
+		if _override_interval > 0.0:
+			_params.spawn_interval = _override_interval
+		if _override_max_hits > 0:
+			_params.max_hits = _override_max_hits
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		# Pooled skills are out of the tree: free them with the mode.
+		for s: ReflexoSkill in _pool:
+			s.free()
+		_pool.clear()
+
+
+# --- API (tests/CONTRATO_modo_reflexo.md) ---------------------------------------
+
+func get_player() -> Player:
+	return _player
+
+
+func get_params() -> Resource:
+	return _params
+
+
+func get_active_skills() -> Array[ReflexoSkill]:
+	return _active
+
+
+func get_clock() -> MatchClock:
+	return _clock
+
+
+func get_state() -> String:
+	return _state
+
+
+func get_hud() -> AbilityHud:
+	return _ability_hud
+
+
+func get_stats() -> Dictionary:
+	return {
+		"fired": _fired,
+		"dodged": _dodged,
+		"hit": _hit,
+		"dodge_rate": _dodge_rate(),
+		"avg_reaction_ms": _avg_reaction_ms(),
+	}
+
+
+## Launches a skill now; returns its id, or -1 (unknown type / match over).
+func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
+	if _state != STATE_RUNNING or not HIT_KINDS.has(type):
+		return -1
+	var warn: float = _warn_of(type)
+	var skill_speed: float = 0.0
+	var skill_size: float = _params.circle_radius
+	match type:
+		ReflexoSkill.TYPE_SKILLSHOT:
+			skill_speed = _params.skillshot_speed
+			skill_size = _params.skillshot_width
+		ReflexoSkill.TYPE_DASH:
+			skill_speed = _params.dash_speed
+			skill_size = _params.dash_width
+	var s: ReflexoSkill
+	if _pool.is_empty():
+		s = ReflexoSkill.new()
+	else:
+		s = _pool.pop_back() as ReflexoSkill
+	var id: int = _next_id
+	_next_id += 1
+	s.launch(id, type, from, to, warn, skill_speed, skill_size, Engine.get_physics_frames())
+	_skills_root.add_child(s)
+	_active.append(s)
+	_fired += 1
+	Log.event("reflexo", "warn", {
+		"id": id, "type": type, "from": [from.x, from.z], "to": [to.x, to.z], "warn_s": warn,
+	})
+	return id
+
+
+func _warn_of(type: String) -> float:
+	match type:
+		ReflexoSkill.TYPE_SKILLSHOT:
+			return _params.skillshot_warn
+		ReflexoSkill.TYPE_DASH:
+			return _params.dash_warn
+	return _params.circle_warn
+
+
+# --- loop ------------------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	if _state != STATE_RUNNING:
+		return
+	_time += delta
+	_launch_scheduled()
+	if _spawn_mode == SPAWN_AUTO:
+		_spawn_left -= delta
+		if _spawn_left <= 0.0:
+			_spawn_left += _params.spawn_interval
+			_fire_auto()
+	_tick_skills(delta)
+	if _state != STATE_RUNNING:
+		return
+	_clock.tick(delta)
+	_hud_seconds += delta
+	if _hud_seconds >= HUD_SECONDS_STEP:
+		_hud_seconds = 0.0
+		_update_hud()
+
+
+func _launch_scheduled() -> void:
+	var i: int = _scheduled.size() - 1
+	while i >= 0:
+		var d: Dictionary = _scheduled[i]
+		if _time + ReflexoSkill.TIME_EPSILON >= float(d.get("at", 0.0)):
+			_scheduled.remove_at(i)
+			fire_skill(str(d.get("type", "")), Arena.to_vec3(d.get("from", null)), Arena.to_vec3(d.get("to", null)))
+		i -= 1
+
+
+## Automatic launch: aimed at the player from a random direction around it.
+func _fire_auto() -> void:
+	if _type_bag.is_empty():
+		for t: String in ReflexoSkill.TYPES:
+			_type_bag.append(t)
+		for i: int in range(_type_bag.size() - 1, 0, -1):
+			var j: int = _rng.randi_range(0, i)
+			var tmp: String = _type_bag[i]
+			_type_bag[i] = _type_bag[j]
+			_type_bag[j] = tmp
+	var type: String = _type_bag.pop_back()
+	var me: Vector3 = Vector3(_player.global_position.x, 0.0, _player.global_position.z)
+	var a: float = _rng.randf() * TAU
+	var dir: Vector3 = Vector3(cos(a), 0.0, sin(a))
+	var from: Vector3 = me + dir * SPAWN_DISTANCE
+	if type == ReflexoSkill.TYPE_CIRCLE:
+		var b: float = _rng.randf() * TAU
+		var off: float = _rng.randf() * _params.circle_radius * CIRCLE_OFFSET_FRACTION
+		fire_skill(type, from, me + Vector3(cos(b), 0.0, sin(b)) * off)
+		return
+	var width: float = _params.skillshot_width if type == ReflexoSkill.TYPE_SKILLSHOT else _params.dash_width
+	var side: Vector3 = Vector3(-dir.z, 0.0, dir.x) * _rng.randf_range(-1.0, 1.0) * width * LINE_OFFSET_FRACTION
+	fire_skill(type, from + side, me + side - dir * LINE_OVERSHOOT)
+
+
+## Advances every skill; resolves each exactly once (hit or dodge).
+func _tick_skills(delta: float) -> void:
+	var me: Vector3 = _player.global_position
+	var i: int = _active.size() - 1
+	while i >= 0:
+		var s: ReflexoSkill = _active[i]
+		s.advance(delta, _swept)
+		if s.is_line():
+			if _swept.size() == 2 and _ground_dist_to_segment(me, _swept[0], _swept[1]) <= s.size * 0.5 + Player.BODY_RADIUS:
+				_resolve_hit(i)
+			elif s.finished_travel():
+				_resolve_dodge(i)
+		elif not s.is_warning():
+			if _ground_dist(me, s.target) <= s.size + Player.BODY_RADIUS:
+				_resolve_hit(i)
+			else:
+				_resolve_dodge(i)
+		if _state != STATE_RUNNING:
+			return
+		i = mini(i - 1, _active.size() - 1)
+
+
+func _resolve_hit(index: int) -> void:
+	var s: ReflexoSkill = _active[index]
+	var kind: String = str(HIT_KINDS[s.type])
+	_hit += 1
+	Log.event("reflexo", "hit", {"id": s.id, "type": s.type, "kind": kind})
+	_recycle(index)
+	_player.take_hit(_hit_damage, "reflexo_" + s.type, kind)
+	_update_hud()
+	if _hit >= _params.max_hits:
+		_end(STATE_MAX_HITS)
+
+
+func _resolve_dodge(index: int) -> void:
+	var s: ReflexoSkill = _active[index]
+	var reaction: float = -1.0
+	if s.reaction_frame >= 0:
+		reaction = float(s.reaction_frame - s.warn_frame) * MS_PER_SECOND / float(Engine.physics_ticks_per_second)
+		_reaction_sum_ms += reaction
+		_reaction_count += 1
+	_dodged += 1
+	Log.event("reflexo", "dodge", {"id": s.id, "type": s.type, "reaction_ms": reaction})
+	_recycle(index)
+	_update_hud()
+
+
+func _recycle(index: int) -> void:
+	var s: ReflexoSkill = _active[index]
+	_active.remove_at(index)
+	_skills_root.remove_child(s)
+	_pool.append(s)
+
+
+## First movement command (move, Flash, Q) after each warning = its reaction.
+func _on_player_command() -> void:
+	var frame: int = Engine.get_physics_frames()
+	for s: ReflexoSkill in _active:
+		if s.reaction_frame < 0:
+			s.reaction_frame = frame
+
+
+func _on_time_up() -> void:
+	if _state == STATE_RUNNING:
+		_end(STATE_TIME_UP)
+
+
+func _end(state: String) -> void:
+	_state = state
+	while not _active.is_empty():
+		_recycle(_active.size() - 1)
+	_player.set_active(false)
+	Sfx.play("match_end")
+	Log.event("reflexo", "ended", {
+		"state": state, "dodged": _dodged, "hit": _hit, "avg_reaction_ms": _avg_reaction_ms(),
+		"seconds": _clock.elapsed, "elo": _elo,
+	})
+	_update_hud()
+	_result = MatchResult.reflexo(_elo, state, _dodged, _hit, _avg_reaction_ms(), _clock.elapsed)
+	_result_screen = Flow.show_result(self, _result, auto_navigate)
+
+
+func _dodge_rate() -> float:
+	var total: int = _dodged + _hit
+	return float(_dodged) / float(total) if total > 0 else 0.0
+
+
+func _avg_reaction_ms() -> float:
+	return _reaction_sum_ms / float(_reaction_count) if _reaction_count > 0 else -1.0
+
+
+static func _ground_dist(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Ground distance from `p` to the segment a-b.
+static func _ground_dist_to_segment(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var p2: Vector2 = Vector2(p.x, p.z)
+	var a2: Vector2 = Vector2(a.x, a.z)
+	var ab: Vector2 = Vector2(b.x, b.z) - a2
+	var len_sq: float = ab.length_squared()
+	if len_sq <= 0.0:
+		return p2.distance_to(a2)
+	var t: float = clampf((p2 - a2).dot(ab) / len_sq, 0.0, 1.0)
+	return p2.distance_to(a2 + ab * t)
+
+
+func _update_hud() -> void:
+	if _hud == null or _clock == null:
+		return
+	var left: int = ceili(_clock.remaining())
+	var avg: float = _avg_reaction_ms()
+	var reaction: String = "%d ms" % roundi(avg) if avg >= 0.0 else "-"
+	var status: String = ""
+	match _state:
+		STATE_TIME_UP:
+			status = "  -  TEMPO ESGOTADO"
+		STATE_MAX_HITS:
+			status = "  -  LIMITE DE ACERTOS"
+	_hud.text = "Reflexo  %s  |  %d:%02d  |  Desvios %d  |  Acertos %d/%d  |  Reação média %s%s" % [
+		Flow.elo_name(_elo), left / SECONDS_PER_MINUTE, left % SECONDS_PER_MINUTE,
+		_dodged, _hit, _params.max_hits, reaction, status]
+
+
+# --- D-047: menu / result navigation -------------------------------------------
+
+func get_elo() -> String:
+	return _elo
+
+
+func get_result() -> Dictionary:
+	return _result
+
+
+func get_result_screen() -> Node:
+	return _result_screen
+
+
+func back_to_menu() -> void:
+	var next: Node = Flow.build_menu()
+	scene_requested.emit(next)
+	if auto_navigate:
+		Flow.go_to(self, next)
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed(ACTION_MENU_BACK):
+		get_viewport().set_input_as_handled()
+		back_to_menu()

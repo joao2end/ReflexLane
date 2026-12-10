@@ -15,6 +15,8 @@ extends Node3D
 ## `kind`: "auto" | "projectile" | "ability" (D-025, see KitingRun.HIT_*).
 signal hit_taken(amount: float, kind: String)
 signal attack_landed(target: Unit)
+## A movement command was accepted: command_move, cast_flash or cast_q (D-051 reaction time).
+signal command_issued
 
 const BODY_RADIUS: float = 0.4
 ## Heroine model (D-041, art/blender/assets/heroina.py).
@@ -255,6 +257,7 @@ func cast_q(point: Vector3) -> void:
 	_model.play_special(ANIM_CAST_Q, kit.q_dash_seconds)
 	Log.event("combat", "ability", {"slot": "q", "dir": [_dash_dir.x, _dash_dir.z]})
 	Sfx.play("ability_q", global_position)
+	command_issued.emit()
 
 
 ## E Tide Lance: pushes `target` e_knockback_distance away from the player.
@@ -296,6 +299,7 @@ func cast_flash(point: Vector3) -> void:
 	global_position += to
 	Log.event("combat", "ability", {"slot": "d", "to": [global_position.x, global_position.z]})
 	Sfx.play("flash", global_position)
+	command_issued.emit()
 
 
 ## F Heal: + heal_amount hp (capped) and + heal_speed_bonus move speed for heal_speed_seconds.
@@ -330,6 +334,7 @@ func command_move(point: Vector3) -> void:
 	_move_target = Vector3(point.x, 0.0, point.z)
 	_moving = true
 	_pending_response = true
+	command_issued.emit()
 
 
 ## D-039/D-053 attack-move to `point`: attacks the living enemy nearest to the

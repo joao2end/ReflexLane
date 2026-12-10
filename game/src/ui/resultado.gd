@@ -14,6 +14,7 @@ const SECONDS_PER_MINUTE: int = 60
 const STATE_TITLES: Dictionary = {
 	"won": "Vitória!",
 	"time_up": "Tempo esgotado",
+	"max_hits": "Limite de acertos",
 }
 const DEFAULT_TITLE: String = "Fim da partida"
 
@@ -101,6 +102,11 @@ func _build() -> void:
 	elif mode == MatchResult.MODE_KITING:
 		_tile(tiles, "%d/%d" % [int(_result.get("phases_cleared", 0)), Rules.KITING_MAX_ENEMIES], "Fases vencidas")
 		_tile(tiles, str(int(_result.get("restarts", 0))), "Reinícios")
+	elif mode == MatchResult.MODE_REFLEXO:
+		var avg: float = float(_result.get("avg_reaction_ms", -1.0))
+		_tile(tiles, "%d%%" % roundi(float(_result.get("dodge_rate", 0.0)) * PERCENT), "Taxa de desvio")
+		_tile(tiles, "%d ms" % roundi(avg) if avg >= 0.0 else "-", "Reação média")
+		_tile(tiles, "%d / %d" % [int(_result.get("dodged", 0)), int(_result.get("hit", 0))], "Desvios / acertos")
 	_tile(tiles, _clock_text(seconds), "Tempo")
 
 	var buttons: HBoxContainer = HBoxContainer.new()
