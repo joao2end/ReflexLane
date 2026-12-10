@@ -25,6 +25,7 @@ var auto_navigate: bool = true
 
 var _result: Dictionary = {}
 var _again_button: Button
+var _next_button: Button
 
 
 func setup(result: Dictionary) -> void:
@@ -45,6 +46,23 @@ func play_again() -> void:
 	_request(next)
 
 
+## D-054: elo unlocked by this result ("" unless a won Kiting below the top).
+func get_next_elo() -> String:
+	if str(_result.get("mode", "")) != MatchResult.MODE_KITING or str(_result.get("state", "")) != "won":
+		return ""
+	return ProgressStore.next_elo(str(_result.get("elo_played", "")))
+
+
+## D-054: plays Kiting at the next elo; null (and no navigation) when there is none.
+func next_elo() -> Node:
+	var elo: String = get_next_elo()
+	if elo == "":
+		return null
+	var next: Node = Flow.build_mode(MatchResult.MODE_KITING, elo)
+	_request(next)
+	return next
+
+
 func go_to_menu() -> void:
 	_request(Flow.build_menu())
 
@@ -58,7 +76,8 @@ func _request(next: Node) -> void:
 func _ready() -> void:
 	UiStyle.full_rect(self)
 	_build()
-	_again_button.grab_focus.call_deferred()
+	var main_button: Button = _next_button if _next_button != null else _again_button
+	main_button.grab_focus.call_deferred()
 
 
 func _build() -> void:
@@ -114,6 +133,11 @@ func _build() -> void:
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override(&"separation", TILE_GAP)
+	if get_next_elo() != "":
+		_next_button = UiStyle.button("Próximo elo", UiStyle.SIZE_BODY, Palette.CRISTAL_BASE)
+		_next_button.custom_minimum_size = BUTTON_SIZE
+		_next_button.pressed.connect(_on_next_pressed)
+		buttons.add_child(_next_button)
 	_again_button = UiStyle.button("Jogar de novo", UiStyle.SIZE_BODY, Palette.PLANTA_BASE)
 	_again_button.custom_minimum_size = BUTTON_SIZE
 	_again_button.pressed.connect(play_again)
@@ -130,6 +154,10 @@ func _title(mode: String) -> String:
 	if mode == MatchResult.MODE_WAVE:
 		return WAVE_MET_TITLE if bool(_result.get("met", false)) else WAVE_NOT_MET_TITLE
 	return str(STATE_TITLES.get(str(_result.get("state", "")), DEFAULT_TITLE))
+
+
+func _on_next_pressed() -> void:
+	next_elo()
 
 
 ## Value on top, caption below (reads "4 / Reinícios").
