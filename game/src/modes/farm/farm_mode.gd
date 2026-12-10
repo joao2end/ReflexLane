@@ -261,6 +261,8 @@ func spawn_minion(team: String, pos: Vector3, kind: String = WaveMinion.KIND_NOR
 		_allies.append(m)
 	else:
 		_enemies.append(m)
+		# Contract (CONTRATO_kiting_farm): farm/minion_damaged per hit on a CS-able minion.
+		m.damaged.connect(_on_enemy_minion_damaged.bind(m))
 		if m.is_siege():
 			_objectives.on_siege_spawned()
 			_hud_dirty = true
@@ -314,6 +316,10 @@ func _spawn_wave() -> void:
 				col = 0.0
 			spawn_minion(team, base + back * (SPAWN_BEHIND + float(row) * SPAWN_ROW_SPACING) + _side * col, kind)
 		Log.event("farm", "wave_spawned", {"team": team, "wave": _waves, "size": count, "siege": siege})
+
+
+func _on_enemy_minion_damaged(amount: float, by_player: bool, m: WaveMinion) -> void:
+	Log.event("farm", "minion_damaged", {"minion": m.name, "dmg": amount, "hp": m.hp, "by_player": by_player})
 
 
 func _on_minion_died(by_player: bool, m: WaveMinion) -> void:
