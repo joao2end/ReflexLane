@@ -51,6 +51,7 @@ var _stacks: PackedInt32Array = PackedInt32Array()
 var _chosen: Array[String] = []
 
 var _layer: CanvasLayer
+var _hud: ReflexoAugmentHud
 var _overlay: Control
 var _cards: Array[Button] = []
 var _rarity_labels: Array[Label] = []
@@ -75,6 +76,13 @@ func setup(player: Player, mode_setting: String, seed_value: int, interval: floa
 	_stacks.fill(0)
 	_offer.resize(0)
 	_build_overlay()
+	if _hud == null:
+		_hud = ReflexoAugmentHud.build(self, player, self, _set)
+
+
+## Active augments panel, shield icon and choice toast (bug: choice had no visible feedback).
+func get_feedback_hud() -> ReflexoAugmentHud:
+	return _hud
 
 
 func is_choosing() -> bool:

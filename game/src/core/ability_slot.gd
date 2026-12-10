@@ -13,6 +13,13 @@ const CORNER_RADIUS: int = 6
 const KEY_MARGIN: Vector2 = Vector2(6.0, 2.0)
 const NAME_MARGIN: float = 4.0
 const OVERLAY_ALPHA: float = 0.72
+## Full cooldown shown in the top-right corner (augments change it, D-060).
+const DURATION_NODE: String = "Duration"
+const DURATION_FONT_SIZE: int = 18
+const DURATION_MARGIN: Vector2 = Vector2(6.0, 4.0)
+## Below this the duration shows one decimal ("2.1s"); from it, whole seconds ("21s").
+const DURATION_DECIMAL_LIMIT: float = 10.0
+const DURATION_EPSILON: float = 0.0001
 
 var slot_id: String = ""
 var _player: Player
@@ -22,6 +29,8 @@ var _key_label: Label
 var _name_label: Label
 var _seconds_label: Label
 var _overlay: ColorRect
+var _duration_label: Label
+var _shown_duration: float = -1.0
 
 
 ## Builds the slot for `slot` of `player`; `action` names its Input Map action, `title` the ability.
@@ -61,6 +70,15 @@ static func create(player: Player, slot: String, action: StringName, title: Stri
 	s._seconds_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s._seconds_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	s.add_child(s._seconds_label)
+	s._duration_label = _label("", DURATION_FONT_SIZE, Palette.NEUTRO_CLARO)
+	s._duration_label.name = DURATION_NODE
+	s._duration_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	s._duration_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	s._duration_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	s._duration_label.offset_right = -DURATION_MARGIN.x
+	s._duration_label.offset_top = DURATION_MARGIN.y
+	s.add_child(s._duration_label)
+	s._refresh_duration()
 	return s
 
 
@@ -113,12 +131,41 @@ func get_cooldown_ratio() -> float:
 	return clampf(_remaining() / total, 0.0, 1.0)
 
 
+## Full cooldown of the slot: "2.1s" below 10 s, "21s" from 10 s; "" without a cooldown (W).
+func get_duration_text() -> String:
+	_refresh_duration()
+	return _duration_label.text if _duration_label != null else duration_text(_duration())
+
+
+static func duration_text(seconds: float) -> String:
+	if seconds <= 0.0:
+		return ""
+	if seconds < DURATION_DECIMAL_LIMIT:
+		return "%.1fs" % seconds
+	return "%ds" % roundi(seconds)
+
+
+func _duration() -> float:
+	return _player.cooldown_duration(slot_id) if _player != null else 0.0
+
+
+## Rewrites the label only when the full cooldown changed (an augment was chosen).
+func _refresh_duration() -> void:
+	var d: float = _duration()
+	if absf(d - _shown_duration) < DURATION_EPSILON:
+		return
+	_shown_duration = d
+	if _duration_label != null:
+		_duration_label.text = duration_text(d)
+
+
 func _remaining() -> float:
 	return _player.cooldown_remaining(slot_id) if _player != null else 0.0
 
 
 func _process(_delta: float) -> void:
 	_overlay.anchor_bottom = get_cooldown_ratio()
+	_refresh_duration()
 	var r: float = _remaining()
 	var sec: int = int(ceil(r)) if r > 0.0 else 0
 	if sec != _shown_second:
