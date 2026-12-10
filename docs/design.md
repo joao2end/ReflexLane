@@ -64,7 +64,7 @@ Os parâmetros numéricos de cada elo vivem num único recurso de dados (`game/d
 
 ## Pontuação (D-009)
 
-O resultado da partida é um elo calculado a partir de **CS/min**, **HP restante** e **tempo**. A fórmula é uma função pura testada. Extremos fixados (D-028): 0 CS/min e 0 de vida = Ferro; 12 CS/min e vida cheia = Desafiante. Pesos em pesquisa.
+O resultado da partida é um elo calculado a partir de **CS/min**, **HP restante** e **tempo**. A fórmula é uma função pura testada. Extremos fixados (D-028): 0 CS/min e 0 de vida = Ferro; 12 CS/min e vida cheia = Desafiante. Fórmula (D-036): no Farm o CS/min define a faixa (Bronze 5,0; Prata 5,5; Ouro 6,3; Platina 7,0; Esmeralda 7,4; Diamante 8,0; Mestre 9,0; Grão-Mestre 10,0; Desafiante 11,0) e a vida ajusta (< 25% desce 2, < 50% desce 1, > 90% sobe 1). No Kiting: 2 faixas por fase vencida, −1 a cada 2 reinícios, +1 se vencer as 5 fases em menos de 3 min.
 
 ## Arte e animação (D-013, D-014, D-015)
 
@@ -79,5 +79,4 @@ Resumo; detalhes em [`arte.md`](arte.md). Criaturas abstratas futuristas de gosm
 
 Perguntar ao usuário antes de implementar; ao decidir, registre em `decisoes.md`.
 
-1. Pesos da fórmula de elo e como o Kiting (sem CS) é pontuado (pesquisa em andamento, D-028).
-2. Segundo feitiço (F): proposta Curar (D-032).
+1. Segundo feitiço (F): proposta Curar (D-032).
