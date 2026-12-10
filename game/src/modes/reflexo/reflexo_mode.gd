@@ -103,6 +103,7 @@ func _ready() -> void:
 	_clock.finished.connect(_on_time_up)
 	_player.position = _player_start
 	_player.configure(_elo_params)
+	_build_prewarm(_player.position)
 	_player.command_issued.connect(_on_player_command)
 	_hit_damage = _player.max_hp / float(maxi(_params.max_hits, 1))
 	_spawn_left = _params.spawn_interval
@@ -139,6 +140,22 @@ func _notification(what: int) -> void:
 
 func get_player() -> Player:
 	return _player
+
+
+## Prewarm (tests/CONTRATO_preaquecimento.md): PackedScenes and shared Materials shown
+## later in the match, held for the whole match; built in _ready.
+var _prewarm_list: Array = []
+
+
+func get_prewarm_list() -> Array:
+	return _prewarm_list
+
+
+func _build_prewarm(at: Vector3) -> void:
+	var list: Array = Prewarm.base_list()
+	Prewarm.add_all(list, ReflexoSkill.shared_materials())
+	_prewarm_list = list
+	Prewarm.attach(self, list, at)
 
 
 func get_params() -> Resource:

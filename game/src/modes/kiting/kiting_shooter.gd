@@ -44,19 +44,30 @@ func _body_height() -> float:
 	return BODY_HEIGHT * MODEL_SCALE
 
 
+## Shared tint and telegraph materials (same objects every shooter uses; mode prewarm lists).
+static func shared_materials() -> Array[Material]:
+	_ensure_shared()
+	return [_tint_material, _line_material]
+
+
+static func _ensure_shared() -> void:
+	if _tint_material != null:
+		return
+	var tint: Color = Palette.VAZIO_BASE
+	tint.a = TINT_ALPHA
+	_tint_material = Arena.material(tint, true)
+	_tint_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var line: Color = Palette.TIME_INIMIGO
+	line.a = TELEGRAPH_ALPHA
+	_line_material = Arena.material(line, true)
+	_line_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_line_mesh = BoxMesh.new()
+	_line_mesh.size = Vector3(TELEGRAPH_WIDTH, TELEGRAPH_HEIGHT, 1.0)
+
+
 func _build_visuals() -> void:
 	super._build_visuals()
-	if _tint_material == null:
-		var tint: Color = Palette.VAZIO_BASE
-		tint.a = TINT_ALPHA
-		_tint_material = Arena.material(tint, true)
-		_tint_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var line: Color = Palette.TIME_INIMIGO
-		line.a = TELEGRAPH_ALPHA
-		_line_material = Arena.material(line, true)
-		_line_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_line_mesh = BoxMesh.new()
-		_line_mesh.size = Vector3(TELEGRAPH_WIDTH, TELEGRAPH_HEIGHT, 1.0)
+	_ensure_shared()
 	_model.model.scale = Vector3.ONE * MODEL_SCALE
 	for g: Node in _model.model.find_children("*", "GeometryInstance3D", true, false):
 		(g as GeometryInstance3D).material_overlay = _tint_material

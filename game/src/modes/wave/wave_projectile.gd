@@ -40,6 +40,11 @@ func _init() -> void:
 	add_child(_sphere)
 
 
+## Shared shot material of `color` (same object every shot of that color uses).
+static func material_for(color: Color) -> StandardMaterial3D:
+	return _material(color)
+
+
 static func _material(color: Color) -> StandardMaterial3D:
 	if not _materials.has(color):
 		var m: StandardMaterial3D = Arena.material(color, true)

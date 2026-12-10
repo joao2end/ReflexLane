@@ -32,6 +32,18 @@ const ELO_NAMES: Dictionary = {
 }
 
 
+## Result screen, loaded once and kept (modes list it in get_prewarm_list(), so the
+## end of the match never loads a resource mid-play: tests/CONTRATO_preaquecimento.md).
+static var _result_packed: PackedScene
+
+
+## The resultado.tscn PackedScene (loaded on the first call, then cached).
+static func result_scene() -> PackedScene:
+	if _result_packed == null:
+		_result_packed = load(RESULT_SCENE) as PackedScene
+	return _result_packed
+
+
 ## Builds the mode scene and configures it (outside the tree). `extra` is merged
 ## into the scenario_setup config ({"elo": elo} wins). Unknown mode = null.
 static func build_mode(mode: String, elo: String, extra: Dictionary = {}) -> Node:
@@ -83,7 +95,7 @@ static func _swap(tree: SceneTree, old: Node, next: Node) -> void:
 ## Opens the result screen over a finished mode (D-047): a CanvasLayer child of
 ## `mode_root` holding resultado.tscn, which inherits the mode's auto_navigate.
 static func show_result(mode_root: Node, result: Dictionary, auto_navigate: bool) -> Node:
-	var packed: PackedScene = load(RESULT_SCENE) as PackedScene
+	var packed: PackedScene = result_scene()
 	if packed == null:
 		return null
 	var screen: Node = packed.instantiate()

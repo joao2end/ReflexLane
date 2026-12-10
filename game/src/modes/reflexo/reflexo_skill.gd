@@ -87,6 +87,13 @@ func _init() -> void:
 	_charge = _part("Charge", _box_mesh, _body_material)
 
 
+## Shared area/fill/edge/body materials (same objects every skill uses; mode prewarm lists).
+static func shared_materials() -> Array[Material]:
+	if _box_mesh == null:
+		_build_shared()
+	return [_area_material, _fill_material, _edge_material, _body_material]
+
+
 static func _build_shared() -> void:
 	_box_mesh = BoxMesh.new()
 	_box_mesh.size = Vector3.ONE

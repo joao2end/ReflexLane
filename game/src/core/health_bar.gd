@@ -26,24 +26,14 @@ var _fill_pivot: Node3D
 
 ## Builds a bar named HealthBar under `owner_unit`, `height` meters above its origin.
 static func attach(owner_unit: Node3D, height: float, color: Color) -> HealthBar:
-	if _back_mesh == null:
-		_back_mesh = QuadMesh.new()
-		_back_mesh.size = Vector2(WIDTH + BORDER * 2.0, HEIGHT + BORDER * 2.0)
-		_fill_mesh = QuadMesh.new()
-		_fill_mesh.size = Vector2(WIDTH, HEIGHT)
-		# Left edge at the pivot so scaling x shrinks toward the left.
-		_fill_mesh.center_offset = Vector3(WIDTH * 0.5, 0.0, 0.0)
-		_back_material = _overlay_material(Palette.NEUTRO_ESCURO, 0)
-	var key: String = color.to_html()
-	if not _fill_materials.has(key):
-		_fill_materials[key] = _overlay_material(color, 1)
+	var fill_mat: StandardMaterial3D = fill_material(color)
 	var bar: HealthBar = HealthBar.new()
 	bar.name = NODE_NAME
 	bar.position = Vector3(0.0, height, 0.0)
 	var back: MeshInstance3D = MeshInstance3D.new()
 	back.name = "Back"
 	back.mesh = _back_mesh
-	back.material_override = _back_material
+	back.material_override = back_material()
 	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bar.add_child(back)
 	bar._fill_pivot = Node3D.new()
@@ -53,11 +43,38 @@ static func attach(owner_unit: Node3D, height: float, color: Color) -> HealthBar
 	var fill: MeshInstance3D = MeshInstance3D.new()
 	fill.name = "Fill"
 	fill.mesh = _fill_mesh
-	fill.material_override = _fill_materials[key] as StandardMaterial3D
+	fill.material_override = fill_mat
 	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bar._fill_pivot.add_child(fill)
 	owner_unit.add_child(bar)
 	return bar
+
+
+## Shared background material (same object on every bar; mode prewarm lists).
+static func back_material() -> StandardMaterial3D:
+	_ensure_shared()
+	return _back_material
+
+
+## Shared fill material of `color` (same object on every bar of that color).
+static func fill_material(color: Color) -> StandardMaterial3D:
+	_ensure_shared()
+	var key: String = color.to_html()
+	if not _fill_materials.has(key):
+		_fill_materials[key] = _overlay_material(color, 1)
+	return _fill_materials[key] as StandardMaterial3D
+
+
+static func _ensure_shared() -> void:
+	if _back_mesh != null:
+		return
+	_back_mesh = QuadMesh.new()
+	_back_mesh.size = Vector2(WIDTH + BORDER * 2.0, HEIGHT + BORDER * 2.0)
+	_fill_mesh = QuadMesh.new()
+	_fill_mesh.size = Vector2(WIDTH, HEIGHT)
+	# Left edge at the pivot so scaling x shrinks toward the left.
+	_fill_mesh.center_offset = Vector3(WIDTH * 0.5, 0.0, 0.0)
+	_back_material = _overlay_material(Palette.NEUTRO_ESCURO, 0)
 
 
 ## Unshaded, drawn over the models (no depth test) so the bar is never hidden.

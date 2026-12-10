@@ -113,6 +113,7 @@ func _ready() -> void:
 	_ability_hud = AbilityHud.build(self, _player)
 	_player.position = ALLY_TOWER_POS + _dir * PLAYER_START_AHEAD
 	_player.configure(_elo_params)
+	_build_prewarm(_player.position)
 	_player.targets = _enemies
 	_player.attach_fx(self)
 	_build_towers()
@@ -151,6 +152,25 @@ func get_elo() -> String:
 
 func get_player() -> Player:
 	return _player
+
+
+## Prewarm (tests/CONTRATO_preaquecimento.md): PackedScenes and shared Materials shown
+## later in the match, held for the whole match; built in _ready.
+var _prewarm_list: Array = []
+
+
+func get_prewarm_list() -> Array:
+	return _prewarm_list
+
+
+func _build_prewarm(at: Vector3) -> void:
+	var list: Array = Prewarm.base_list()
+	Prewarm.add_unit(list, WaveMinion.MODEL, Palette.TIME_ALIADO, WaveMinion.BODY_RADIUS, Palette.TIME_ALIADO)
+	Prewarm.add_unit(list, WaveMinion.MODEL, Palette.TIME_INIMIGO, WaveMinion.BODY_RADIUS, Palette.TIME_INIMIGO)
+	Prewarm.add_all(list, [WaveLaner.MODEL, UnitModel.ring_material(Palette.TIME_INIMIGO, WaveLaner.BODY_RADIUS),
+		WaveProjectile.material_for(Palette.TIME_ALIADO), WaveProjectile.material_for(Palette.TIME_INIMIGO)])
+	_prewarm_list = list
+	Prewarm.attach(self, list, at)
 
 
 func get_hud() -> AbilityHud:

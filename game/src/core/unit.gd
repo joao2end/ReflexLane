@@ -158,19 +158,24 @@ func _attach_model(scene: PackedScene, team: Color) -> void:
 func _build_health_bar() -> void:
 	_bar = HealthBar.attach(self, _body_height() + BAR_OFFSET, Palette.TIME_INIMIGO)
 	# Placeholder stun indicator: a small diamond above the health bar.
-	if _stun_mesh == null:
-		_stun_mesh = BoxMesh.new()
-		_stun_mesh.size = STUN_MARK_SIZE
-		_stun_material = Arena.material(Palette.CRISTAL_BASE, true)
 	_stun_mark = MeshInstance3D.new()
 	_stun_mark.name = "StunMark"
+	_stun_mark.material_override = stun_material()
 	_stun_mark.mesh = _stun_mesh
-	_stun_mark.material_override = _stun_material
 	_stun_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_stun_mark.position = Vector3(0.0, _body_height() + BAR_OFFSET + STUN_MARK_OFFSET, 0.0)
 	_stun_mark.rotation_degrees = Vector3(45.0, 0.0, 45.0)
 	_stun_mark.visible = false
 	add_child(_stun_mark)
+
+
+## Shared material of the stun mark (the same object every unit uses; mode prewarm lists).
+static func stun_material() -> StandardMaterial3D:
+	if _stun_mesh == null:
+		_stun_mesh = BoxMesh.new()
+		_stun_mesh.size = STUN_MARK_SIZE
+		_stun_material = Arena.material(Palette.CRISTAL_BASE, true)
+	return _stun_material
 
 
 func _set_hp(value: float) -> void:
