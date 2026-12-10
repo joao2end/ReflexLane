@@ -105,7 +105,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Depois da v1: modo Combos (insec, skill+flash, passiva+skills) e modo Controle de Wave (freeze, waves para lutar/proteger/negar farm/recall).
 
 ### D-013 · Direção de arte: abstrata, futurista, elemental
-- Status: Aceita
+- Status: Aceita para o personagem jogável; inimigos e minions substituídos por D-040
 - Data: 2026-12-10
 - Área: arte
 - Decisão: Personagens originais, futuristas e abstratos, feitos de gosma, cristais e plantas; um personagem por elemento. Baixo detalhe mas forma única. Não pode parecer LoL. Personagens e minions são o destaque; efeitos discretos porém legíveis.
@@ -118,7 +118,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Personagens e minions têm animações (no mínimo idle, andar, atacar, levar dano, morrer).
 
 ### D-015 · Modelos criados do zero no Blender via Python
-- Status: Aceita
+- Status: Aceita para o personagem jogável; inimigos e minions substituídos por D-040
 - Data: 2026-12-10
 - Área: arte
 - Decisão: O Claude modela do zero no Blender (instalado no PC do usuário) através de scripts Python, exportando glTF para o projeto Godot. O addon Blender MCP pode ser usado para iterar ao vivo, mas o asset final precisa ser reproduzível a partir do script.
@@ -288,4 +288,12 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Refina D-004. A arma o attack-move; o clique esquerdo seguinte ataca o inimigo mais próximo do clique (se houver um perto do clique) ou, no chão vazio, anda até o ponto e ataca o primeiro inimigo que entrar no alcance. Clique direito depois do A cancela e vira movimento normal. Clique esquerdo sem A não ataca. Serve para kitar: A + clique, recua com clique direito, repete.
 - Porquê: o usuário quer kitar com o A, como no LoL.
 - Impacto: `game/src/core/player.gd`, `tests/controles/test_attack_move.gd`.
+
+### D-040 · Inimigos e minions com o pacote Bestiary da Quaternius
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Substitui D-013 e D-015 para inimigos e minions: eles usam os modelos do pacote "Bestiary - Dungeon Monsters Kit" da Quaternius (licença QAL: uso livre no jogo, sem redistribuir os modelos como pacote; repositório privado). Versão gratuita: Imp e Puglin, 3 variações de cor cada. O personagem jogável continua original (D-013, D-015).
+- Porquê: pedido do usuário ("os modelos que eu mandei vão ser os minions e monstros").
+- Impacto: `game/assets/`, `docs/arte.md`, cenas dos inimigos e minions. Pendentes com o usuário: animações (o pacote não tem), orçamento de polígonos (Imp 15 mil, Puglin 7,5 mil triângulos), compra da versão completa.
 
