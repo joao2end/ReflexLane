@@ -1,0 +1,168 @@
+class_name ProgressStore
+extends RefCounted
+## D-054: small local JSON save with the highest elo reached and the match
+## history (tests/CONTRATO_progressao_historico.md). Not an autoload: create an
+## instance where needed. Writes only at match end and on promotion.
+
+const DEFAULT_PATH: String = "user://progresso.json"
+const FORMAT_VERSION: int = 1
+## Oldest records are dropped past this, keeping the JSON small (D-002).
+const MAX_RECORDS: int = 500
+const KEY_VERSION: String = "version"
+const KEY_HIGHEST: String = "highest_elo"
+const KEY_HISTORY: String = "history"
+## Result keys that become record fields; the rest goes to "stats".
+const RECORD_KEYS: Array[String] = ["mode", "elo_played", "rating"]
+
+static var _default_path: String = DEFAULT_PATH
+
+var _path: String = ""
+var _highest: String = ""
+var _history: Array[Dictionary] = []
+
+
+static func set_default_path(path: String) -> void:
+	_default_path = DEFAULT_PATH if path == "" else path
+
+
+static func get_default_path() -> String:
+	return _default_path
+
+
+## Next elo in Rules.ELOS; "" for the top and for unknown elos.
+static func next_elo(elo: String) -> String:
+	var i: int = Rules.ELOS.find(elo)
+	if i < 0 or i + 1 >= Rules.ELOS.size():
+		return ""
+	return Rules.ELOS[i + 1]
+
+
+func _init(path: String = "") -> void:
+	_path = get_default_path() if path == "" else path
+	reload()
+
+
+func get_path() -> String:
+	return _path
+
+
+## Missing, empty, invalid or wrongly shaped file = empty progress.
+func reload() -> void:
+	_highest = ""
+	_history.clear()
+	if not FileAccess.file_exists(_path):
+		return
+	var text: String = FileAccess.get_file_as_string(_path)
+	if text.strip_edges() == "":
+		return
+	var json: JSON = JSON.new()
+	if json.parse(text) != OK or not (json.data is Dictionary):
+		Log.event("progress", "save_invalid", {"path": _path})
+		return
+	var data: Dictionary = json.data as Dictionary
+	var highest: String = str(data.get(KEY_HIGHEST, ""))
+	if Rules.ELOS.has(highest):
+		_highest = highest
+	var hist: Variant = data.get(KEY_HISTORY, [])
+	if not (hist is Array):
+		return
+	for rec: Variant in (hist as Array):
+		if rec is Dictionary and _is_valid(rec as Dictionary):
+			_history.append(rec as Dictionary)
+	_trim()
+
+
+func save() -> bool:
+	var f: FileAccess = FileAccess.open(_path, FileAccess.WRITE)
+	if f == null:
+		Log.event("progress", "save_failed", {"path": _path, "error": FileAccess.get_open_error()})
+		return false
+	f.store_string(JSON.stringify({
+		KEY_VERSION: FORMAT_VERSION, KEY_HIGHEST: _highest, KEY_HISTORY: _history,
+	}))
+	f.close()
+	return true
+
+
+## MatchResult dictionary -> record; appends, saves and returns it ({} if invalid).
+func append(result: Dictionary) -> Dictionary:
+	if not _is_valid(result):
+		return {}
+	var stats: Dictionary = {}
+	for key: Variant in result:
+		if not RECORD_KEYS.has(str(key)):
+			stats[key] = result[key]
+	var rec: Dictionary = {
+		"date": Time.get_datetime_string_from_system(),
+		"mode": str(result["mode"]),
+		"elo_played": str(result.get("elo_played", "")),
+		"rating": str(result["rating"]),
+		"stats": stats,
+	}
+	_history.append(rec)
+	_trim()
+	save()
+	return rec
+
+
+## Records of `mode` ("" = all), oldest first.
+func history(mode: String = "") -> Array:
+	var out: Array = []
+	for rec: Dictionary in _history:
+		if mode == "" or str(rec.get("mode", "")) == mode:
+			out.append(rec)
+	return out
+
+
+## The `n` most recent records of `mode`, newest first.
+func recent(mode: String, n: int) -> Array:
+	var out: Array = []
+	var i: int = _history.size() - 1
+	while i >= 0 and out.size() < n:
+		var rec: Dictionary = _history[i]
+		if mode == "" or str(rec.get("mode", "")) == mode:
+			out.append(rec)
+		i -= 1
+	return out
+
+
+## Rating of each record of `mode` as an index into Rules.ELOS, oldest first.
+func rating_indices(mode: String) -> Array:
+	var out: Array = []
+	for rec: Dictionary in _history:
+		if mode == "" or str(rec.get("mode", "")) == mode:
+			out.append(maxi(Rules.ELOS.find(str(rec.get("rating", ""))), 0))
+	return out
+
+
+func highest_elo() -> String:
+	return _highest
+
+
+## Raises the highest elo (never lowers it); saves and returns true when it changed.
+func unlock_elo(elo: String) -> bool:
+	var i: int = Rules.ELOS.find(elo)
+	if i < 0 or i <= Rules.ELOS.find(_highest):
+		return false
+	_highest = elo
+	save()
+	return true
+
+
+## Records a finished match (D-054): one history record and, on a won Kiting,
+## the next elo unlocked. Called once by each mode when its result is built.
+static func record_match(result: Dictionary) -> void:
+	var store: ProgressStore = ProgressStore.new()
+	store.append(result)
+	if str(result.get("mode", "")) == MatchResult.MODE_KITING and str(result.get("state", "")) == "won":
+		store.unlock_elo(next_elo(str(result.get("elo_played", ""))))
+
+
+static func _is_valid(d: Dictionary) -> bool:
+	return d.has("mode") and d.has("rating")
+
+
+func _trim() -> void:
+	var extra: int = _history.size() - MAX_RECORDS
+	if extra > 0:
+		_history = _history.slice(extra)
