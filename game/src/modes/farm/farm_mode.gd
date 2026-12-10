@@ -79,6 +79,7 @@ func _ready() -> void:
 	add_child(_dying_root)
 	_player.position = PLAYER_START
 	_player.configure(_params)
+	_build_prewarm(_player.position)
 	_player.targets = _minions
 	_player.attach_fx(self)
 	# D-059: minions do not stack, and the player bumps into them.
@@ -92,6 +93,22 @@ func _ready() -> void:
 
 func get_player() -> Player:
 	return _player
+
+
+## Prewarm (tests/CONTRATO_preaquecimento.md): PackedScenes and shared Materials shown
+## later in the match, held for the whole match; built in _ready.
+var _prewarm_list: Array = []
+
+
+func get_prewarm_list() -> Array:
+	return _prewarm_list
+
+
+func _build_prewarm(at: Vector3) -> void:
+	var list: Array = Prewarm.base_list()
+	Prewarm.add_unit(list, Minion.MODEL, Palette.TIME_INIMIGO, Minion.BODY_RADIUS, Palette.TIME_INIMIGO)
+	_prewarm_list = list
+	Prewarm.attach(self, list, at)
 
 
 func get_hud() -> AbilityHud:

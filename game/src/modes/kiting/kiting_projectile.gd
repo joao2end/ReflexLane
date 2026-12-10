@@ -33,26 +33,37 @@ var _sphere: MeshInstance3D
 var _shadow: MeshInstance3D
 
 
+## Shared sphere and shadow materials (same objects every projectile uses; mode prewarm lists).
+static func shared_materials() -> Array[Material]:
+	_ensure_shared()
+	return [_sphere_material, _shadow_material]
+
+
+static func _ensure_shared() -> void:
+	if _sphere_mesh != null:
+		return
+	_sphere_mesh = SphereMesh.new()
+	_sphere_mesh.radius = 1.0
+	_sphere_mesh.height = 2.0
+	_sphere_mesh.radial_segments = SPHERE_SEGMENTS
+	_sphere_mesh.rings = SPHERE_RINGS
+	_sphere_material = Arena.material(Palette.TIME_INIMIGO, true)
+	_sphere_material.emission_enabled = true
+	_sphere_material.emission = Palette.TIME_INIMIGO
+	_sphere_material.emission_energy_multiplier = GLOW_ENERGY
+	_shadow_mesh = CylinderMesh.new()
+	_shadow_mesh.top_radius = 1.0
+	_shadow_mesh.bottom_radius = 1.0
+	_shadow_mesh.height = SHADOW_HEIGHT
+	_shadow_mesh.radial_segments = SPHERE_SEGMENTS
+	var shade: Color = Palette.NEUTRO_ESCURO
+	shade.a = SHADOW_ALPHA
+	_shadow_material = Arena.material(shade, true)
+	_shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+
 func _init() -> void:
-	if _sphere_mesh == null:
-		_sphere_mesh = SphereMesh.new()
-		_sphere_mesh.radius = 1.0
-		_sphere_mesh.height = 2.0
-		_sphere_mesh.radial_segments = SPHERE_SEGMENTS
-		_sphere_mesh.rings = SPHERE_RINGS
-		_sphere_material = Arena.material(Palette.TIME_INIMIGO, true)
-		_sphere_material.emission_enabled = true
-		_sphere_material.emission = Palette.TIME_INIMIGO
-		_sphere_material.emission_energy_multiplier = GLOW_ENERGY
-		_shadow_mesh = CylinderMesh.new()
-		_shadow_mesh.top_radius = 1.0
-		_shadow_mesh.bottom_radius = 1.0
-		_shadow_mesh.height = SHADOW_HEIGHT
-		_shadow_mesh.radial_segments = SPHERE_SEGMENTS
-		var shade: Color = Palette.NEUTRO_ESCURO
-		shade.a = SHADOW_ALPHA
-		_shadow_material = Arena.material(shade, true)
-		_shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ensure_shared()
 	name = "Projectile"
 	_sphere = MeshInstance3D.new()
 	_sphere.name = "Sphere"
