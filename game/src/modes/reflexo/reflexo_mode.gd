@@ -6,7 +6,8 @@ extends Node3D
 ## Ends at 5 minutes (D-008) or after max_hits hits. The player never dies.
 ## Contract: tests/CONTRATO_modo_reflexo.md.
 ## scenario_setup keys: elo, spawn ("auto" | "manual"), player_pos [x,y,z],
-## spawn_interval, max_hits (overrides), skills [{type, from, to, at}].
+## spawn_interval, max_hits (overrides), skills [{type, from, to, at}],
+## seed (arena = ReflexoArenas.pick(seed)), arena (id; wins over the seed; D-061).
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
@@ -37,6 +38,8 @@ const HIT_KINDS: Dictionary = {
 }
 const HUD_SECONDS_STEP: float = 1.0
 const SECONDS_PER_MINUTE: int = 60
+## D-061/D-062: node holding the terrain of the match arena.
+const ARENA_NODE: String = "Arena3D"
 
 var auto_navigate: bool = true
 
@@ -72,6 +75,8 @@ var _result_screen: Node
 var _hud: Label
 var _hud_seconds: float = 0.0
 var _ability_hud: AbilityHud
+var _arena_id: String = ""
+var _arena_seed: int = -1
 
 @onready var _player: Player = $Player
 @onready var _skills_root: Node3D = $Skills
@@ -85,6 +90,8 @@ func scenario_setup(cfg: Dictionary) -> void:
 		_override_interval = float(cfg["spawn_interval"])
 	if cfg.has("max_hits"):
 		_override_max_hits = int(cfg["max_hits"])
+	_arena_id = str(cfg.get("arena", ""))
+	_arena_seed = int(cfg.get("seed", -1))
 	var list: Variant = cfg.get("skills", [])
 	if list is Array:
 		for v: Variant in list:
@@ -96,6 +103,7 @@ func _ready() -> void:
 	_load_params()
 	_rng.randomize()
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
+	_build_arena()
 	CameraCenter.attach(self, cam, _player, Vector3.ZERO)
 	_hud = Arena.build_hud(self)
 	_ability_hud = AbilityHud.build(self, _player)
@@ -154,8 +162,32 @@ func get_prewarm_list() -> Array:
 func _build_prewarm(at: Vector3) -> void:
 	var list: Array = Prewarm.base_list()
 	Prewarm.add_all(list, ReflexoSkill.shared_materials())
+	Prewarm.add_all(list, TerrainPiece.shared_materials())
 	_prewarm_list = list
 	Prewarm.attach(self, list, at)
+
+
+## D-061: futuristic arena of the match (forced id > seed > --arena= > random).
+func _build_arena() -> void:
+	var ground: Node3D = get_node_or_null(^"Ground") as Node3D
+	if ground != null:
+		ground.visible = false
+	if _arena_id != "" and not ReflexoArenas.is_valid(_arena_id):
+		push_warning("reflexo: unknown arena '%s'" % _arena_id)
+		_arena_id = ""
+	if _arena_id == "" and _arena_seed >= 0:
+		_arena_id = ReflexoArenas.pick(_arena_seed)
+	if _arena_id == "":
+		_arena_id = ReflexoArenas.from_args(OS.get_cmdline_user_args())
+	if not ReflexoArenas.is_valid(_arena_id):
+		_arena_id = ReflexoArenas.pick(_rng.randi())
+	var layout: Dictionary = TerrainBuilder.load_layout(ReflexoArenas.layout_path(_arena_id))
+	TerrainBuilder.build(self, layout, ReflexoArenas.library()).name = ARENA_NODE
+	Log.event("reflexo", "arena", {"id": _arena_id})
+
+
+func get_arena_id() -> String:
+	return _arena_id
 
 
 func get_params() -> Resource:

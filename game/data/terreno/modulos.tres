@@ -1,0 +1,229 @@
+[gd_resource type="Resource" script_class="TerrainLibrary" load_steps=47 format=3]
+
+[ext_resource type="Script" path="res://src/core/terrain_library.gd" id="lib"]
+[ext_resource type="Script" path="res://src/core/terrain_module.gd" id="mod"]
+[ext_resource type="PackedScene" path="res://assets/terreno/piso_painel.tscn" id="s0"]
+[ext_resource type="PackedScene" path="res://assets/terreno/piso_liso.tscn" id="s1"]
+[ext_resource type="PackedScene" path="res://assets/terreno/piso_neon.tscn" id="s2"]
+[ext_resource type="PackedScene" path="res://assets/terreno/piso_fundo.tscn" id="s3"]
+[ext_resource type="PackedScene" path="res://assets/terreno/borda_neon.tscn" id="s4"]
+[ext_resource type="PackedScene" path="res://assets/terreno/borda_canto.tscn" id="s5"]
+[ext_resource type="PackedScene" path="res://assets/terreno/borda_trilho.tscn" id="s6"]
+[ext_resource type="PackedScene" path="res://assets/terreno/parede_corredor.tscn" id="s7"]
+[ext_resource type="PackedScene" path="res://assets/terreno/parede_bloco.tscn" id="s8"]
+[ext_resource type="PackedScene" path="res://assets/terreno/estrutura_arco.tscn" id="s9"]
+[ext_resource type="PackedScene" path="res://assets/terreno/deco_hangar.tscn" id="s10"]
+[ext_resource type="PackedScene" path="res://assets/terreno/deco_barris.tscn" id="s11"]
+[ext_resource type="PackedScene" path="res://assets/terreno/deco_gerador.tscn" id="s12"]
+[ext_resource type="PackedScene" path="res://assets/terreno/deco_antena.tscn" id="s13"]
+[ext_resource type="PackedScene" path="res://assets/terreno/deco_cano.tscn" id="s14"]
+[ext_resource type="PackedScene" path="res://assets/terreno/luz_pilar.tscn" id="s15"]
+[ext_resource type="PackedScene" path="res://assets/terreno/luz_poste.tscn" id="s16"]
+[ext_resource type="PackedScene" path="res://assets/terreno/natureza_grama.tscn" id="s17"]
+[ext_resource type="PackedScene" path="res://assets/terreno/natureza_caminho.tscn" id="s18"]
+[ext_resource type="PackedScene" path="res://assets/terreno/natureza_arvore.tscn" id="s19"]
+[ext_resource type="PackedScene" path="res://assets/terreno/natureza_pedra.tscn" id="s20"]
+[ext_resource type="PackedScene" path="res://assets/terreno/natureza_cerca.tscn" id="s21"]
+
+[sub_resource type="Resource" id="m0"]
+script = ExtResource("mod")
+id = "piso_painel"
+scene = ExtResource("s0")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("piso")
+walkable = true
+cast_shadow = false
+
+[sub_resource type="Resource" id="m1"]
+script = ExtResource("mod")
+id = "piso_liso"
+scene = ExtResource("s1")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("piso")
+walkable = true
+cast_shadow = false
+
+[sub_resource type="Resource" id="m2"]
+script = ExtResource("mod")
+id = "piso_neon"
+scene = ExtResource("s2")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("piso", "borda")
+walkable = true
+cast_shadow = false
+
+[sub_resource type="Resource" id="m3"]
+script = ExtResource("mod")
+id = "piso_fundo"
+scene = ExtResource("s3")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("piso")
+walkable = true
+cast_shadow = false
+
+[sub_resource type="Resource" id="m4"]
+script = ExtResource("mod")
+id = "borda_neon"
+scene = ExtResource("s4")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("piso", "borda")
+walkable = true
+cast_shadow = false
+
+[sub_resource type="Resource" id="m5"]
+script = ExtResource("mod")
+id = "borda_canto"
+scene = ExtResource("s5")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("piso", "borda")
+walkable = true
+cast_shadow = false
+
+[sub_resource type="Resource" id="m6"]
+script = ExtResource("mod")
+id = "borda_trilho"
+scene = ExtResource("s6")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("borda", "decoracao")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m7"]
+script = ExtResource("mod")
+id = "parede_corredor"
+scene = ExtResource("s7")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("parede")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m8"]
+script = ExtResource("mod")
+id = "parede_bloco"
+scene = ExtResource("s8")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("parede", "decoracao")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m9"]
+script = ExtResource("mod")
+id = "estrutura_arco"
+scene = ExtResource("s9")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("parede", "decoracao")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m10"]
+script = ExtResource("mod")
+id = "deco_hangar"
+scene = ExtResource("s10")
+footprint = Vector2i(2, 2)
+tags = PackedStringArray("parede", "decoracao")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m11"]
+script = ExtResource("mod")
+id = "deco_barris"
+scene = ExtResource("s11")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("decoracao")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m12"]
+script = ExtResource("mod")
+id = "deco_gerador"
+scene = ExtResource("s12")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("decoracao")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m13"]
+script = ExtResource("mod")
+id = "deco_antena"
+scene = ExtResource("s13")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("decoracao")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m14"]
+script = ExtResource("mod")
+id = "deco_cano"
+scene = ExtResource("s14")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("decoracao")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m15"]
+script = ExtResource("mod")
+id = "luz_pilar"
+scene = ExtResource("s15")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("luz", "decoracao")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m16"]
+script = ExtResource("mod")
+id = "luz_poste"
+scene = ExtResource("s16")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("luz", "decoracao")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m17"]
+script = ExtResource("mod")
+id = "natureza_grama"
+scene = ExtResource("s17")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("natureza", "piso")
+walkable = true
+cast_shadow = false
+
+[sub_resource type="Resource" id="m18"]
+script = ExtResource("mod")
+id = "natureza_caminho"
+scene = ExtResource("s18")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("natureza", "piso")
+walkable = true
+cast_shadow = false
+
+[sub_resource type="Resource" id="m19"]
+script = ExtResource("mod")
+id = "natureza_arvore"
+scene = ExtResource("s19")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("natureza", "decoracao")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m20"]
+script = ExtResource("mod")
+id = "natureza_pedra"
+scene = ExtResource("s20")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("natureza", "decoracao")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m21"]
+script = ExtResource("mod")
+id = "natureza_cerca"
+scene = ExtResource("s21")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("natureza", "parede", "borda")
+walkable = false
+cast_shadow = true
+
+[resource]
+script = ExtResource("lib")
+cell_size = 2.0
+modules = Array[ExtResource("mod")]([SubResource("m0"), SubResource("m1"), SubResource("m2"), SubResource("m3"), SubResource("m4"), SubResource("m5"), SubResource("m6"), SubResource("m7"), SubResource("m8"), SubResource("m9"), SubResource("m10"), SubResource("m11"), SubResource("m12"), SubResource("m13"), SubResource("m14"), SubResource("m15"), SubResource("m16"), SubResource("m17"), SubResource("m18"), SubResource("m19"), SubResource("m20"), SubResource("m21")])

@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/core/terrain_piece.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/terreno/kenney/space-kit/platform_side.glb" id="2"]
+
+[node name="borda_neon" type="Node3D"]
+script = ExtResource("1")
+recolor = {"metal": &"painel", "metalDark": &"linha", "metalRed": &"neon_violeta", "_defaultMat": &"linha"}
+
+[node name="Modelo" parent="." instance=ExtResource("2")]
+transform = Transform3D(2, 0, 0, 0, 0.5, 0, 0, 0, 2, -4, -0.025, -3)
