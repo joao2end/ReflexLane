@@ -1,0 +1,17 @@
+{
+  "name": "Kiting: setup com [x,y,z] cria corpo a corpo e {pos, type: ranged} cria atirador",
+  "decisions": ["D-024", "D-030"],
+  "status": "active",
+  "scene": "res://src/modes/kiting/kiting_mode.tscn",
+  "seed": 1,
+  "setup": {"elo": "bronze", "phase": 1, "player_pos": [0, 0, 0], "enemies_passive": true,
+            "enemies": [[8, 0, 0], {"pos": [-8, 0, 0], "type": "ranged"}]},
+  "max_seconds": 2.0,
+  "steps": [
+    {"t": 0.1, "expect": {"node": "Enemies", "call": "get_child_count", "op": "==", "value": 2}},
+    {"t": 0.1, "expect": {"node": "Enemies/Enemy0", "prop": "enemy_type", "op": "==", "value": "melee"}},
+    {"t": 0.1, "expect": {"node": "Enemies/Enemy1", "prop": "enemy_type", "op": "==", "value": "ranged"}},
+    {"t": 0.1, "expect": {"node": "Enemies/Enemy1", "prop": "position", "op": "approx", "value": [-8, 0, 0], "tol": 0.05}},
+    {"t": 1.5, "expect": {"node": "Projectiles", "call": "get_child_count", "op": "==", "value": 0, "msg": "passivo nao dispara"}}
+  ]
+}
