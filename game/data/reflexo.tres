@@ -25,6 +25,10 @@ leque_speed = 14.0
 leque_width = 0.6
 leque_count = 3
 leque_spread_deg = 30.0
+orbe_warn = 0.9
+orbe_speed = 4.0
+orbe_radius = 1.6
+orbe_knockback = 1.5
 max_hits = 10
 
 [sub_resource type="Resource" id="Reflexo_bronze"]
@@ -49,6 +53,10 @@ leque_speed = 15.0
 leque_width = 0.6
 leque_count = 3
 leque_spread_deg = 30.0
+orbe_warn = 0.85
+orbe_speed = 4.2
+orbe_radius = 1.6
+orbe_knockback = 1.5
 max_hits = 10
 
 [sub_resource type="Resource" id="Reflexo_prata"]
@@ -73,6 +81,10 @@ leque_speed = 16.0
 leque_width = 0.55
 leque_count = 3
 leque_spread_deg = 32.0
+orbe_warn = 0.8
+orbe_speed = 4.4
+orbe_radius = 1.7
+orbe_knockback = 1.4
 max_hits = 9
 
 [sub_resource type="Resource" id="Reflexo_ouro"]
@@ -97,6 +109,10 @@ leque_speed = 17.0
 leque_width = 0.55
 leque_count = 4
 leque_spread_deg = 42.0
+orbe_warn = 0.75
+orbe_speed = 4.6
+orbe_radius = 1.8
+orbe_knockback = 1.4
 max_hits = 9
 
 [sub_resource type="Resource" id="Reflexo_platina"]
@@ -121,6 +137,10 @@ leque_speed = 18.0
 leque_width = 0.5
 leque_count = 4
 leque_spread_deg = 42.0
+orbe_warn = 0.7
+orbe_speed = 4.8
+orbe_radius = 1.8
+orbe_knockback = 1.2
 max_hits = 8
 
 [sub_resource type="Resource" id="Reflexo_esmeralda"]
@@ -145,6 +165,10 @@ leque_speed = 19.0
 leque_width = 0.5
 leque_count = 4
 leque_spread_deg = 45.0
+orbe_warn = 0.65
+orbe_speed = 5.0
+orbe_radius = 1.85
+orbe_knockback = 1.0
 max_hits = 8
 
 [sub_resource type="Resource" id="Reflexo_diamante"]
@@ -169,6 +193,10 @@ leque_speed = 20.0
 leque_width = 0.5
 leque_count = 5
 leque_spread_deg = 52.0
+orbe_warn = 0.6
+orbe_speed = 5.3
+orbe_radius = 1.9
+orbe_knockback = 0.0
 max_hits = 7
 
 [sub_resource type="Resource" id="Reflexo_mestre"]
@@ -193,6 +221,10 @@ leque_speed = 21.0
 leque_width = 0.45
 leque_count = 5
 leque_spread_deg = 52.0
+orbe_warn = 0.55
+orbe_speed = 5.6
+orbe_radius = 1.9
+orbe_knockback = 0.0
 max_hits = 7
 
 [sub_resource type="Resource" id="Reflexo_grao_mestre"]
@@ -217,6 +249,10 @@ leque_speed = 22.0
 leque_width = 0.45
 leque_count = 5
 leque_spread_deg = 56.0
+orbe_warn = 0.5
+orbe_speed = 5.9
+orbe_radius = 1.95
+orbe_knockback = 0.0
 max_hits = 6
 
 [sub_resource type="Resource" id="Reflexo_desafiante"]
@@ -241,6 +277,10 @@ leque_speed = 24.0
 leque_width = 0.45
 leque_count = 5
 leque_spread_deg = 56.0
+orbe_warn = 0.48
+orbe_speed = 6.2
+orbe_radius = 2.0
+orbe_knockback = 0.0
 max_hits = 6
 
 [resource]

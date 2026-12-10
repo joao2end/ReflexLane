@@ -5,7 +5,9 @@ extends Node3D
 ## then the projectile / charge travels (circle: detonates). D-064 "bolha": a
 ## translucent slow bubble waits at `from` during its warning, then drifts to `to`. D-064 "leque":
 ## N thin bolts fanned out from `from` around the direction to `to`, one telegraph line each,
-## resolved as ONE hazard (the mode checks every bolt's swept segment). Pure state + visuals:
+## resolved as ONE hazard (the mode checks every bolt's swept segment). D-064 "orbe": a wide,
+## slow translucent void-violet orb waits at `from` over a wide ground corridor, then rolls
+## to `to` (the mode pushes the player on a hit). Pure state + visuals:
 ## the mode advances it, checks hits against the player and pools the nodes
 ## (no allocation per skill after the first ones, D-002).
 
@@ -14,7 +16,8 @@ const TYPE_CIRCLE: String = "circle"
 const TYPE_DASH: String = "dash"
 const TYPE_BOLHA: String = "bolha"
 const TYPE_LEQUE: String = "leque"
-const TYPES: PackedStringArray = [TYPE_SKILLSHOT, TYPE_CIRCLE, TYPE_DASH, TYPE_BOLHA, TYPE_LEQUE]
+const TYPE_ORBE: String = "orbe"
+const TYPES: PackedStringArray = [TYPE_SKILLSHOT, TYPE_CIRCLE, TYPE_DASH, TYPE_BOLHA, TYPE_LEQUE, TYPE_ORBE]
 ## Leque: most bolts one fan holds (parts are built once per pooled node).
 const LEQUE_MAX_BOLTS: int = 5
 
@@ -52,6 +55,20 @@ const BOLT_RADIUS_FACTOR: float = 0.35
 const BOLT_LENGTH_FACTOR: float = 5.0
 ## Leque telegraph: thin bright center line on each bolt lane (m wide).
 const BOLT_CORE_WIDTH: float = 0.06
+## Orbe: heavy translucent void-violet sphere (never enemy red), center this many radii up,
+## with a brighter inner core; its ground corridor is tinted like the orb.
+const ORB_HEIGHT_FACTOR: float = 1.0
+const ORB_ALPHA: float = 0.62
+const ORB_GLOW_ENERGY: float = 1.6
+## The orb shell is the void violet lightened toward white (reads over the violet corridor).
+const ORB_LIGHTEN: float = 0.35
+const ORB_CORE_FACTOR: float = 0.45
+const ORB_CORE_ALPHA: float = 0.8
+const ORB_CORE_GLOW_ENERGY: float = 2.2
+const ORB_PATH_AREA_ALPHA: float = 0.1
+const ORB_PATH_FILL_ALPHA: float = 0.16
+const ORB_SEGMENTS: int = 32
+const ORB_RINGS: int = 16
 ## Seconds the end of the warning counts as reached (float accumulation).
 const TIME_EPSILON: float = 0.0001
 
@@ -68,6 +85,12 @@ static var _bubble_material: StandardMaterial3D
 static var _bubble_area_material: StandardMaterial3D
 static var _bubble_fill_material: StandardMaterial3D
 static var _bubble_edge_material: StandardMaterial3D
+static var _orb_mesh: SphereMesh
+static var _orb_material: StandardMaterial3D
+static var _orb_core_material: StandardMaterial3D
+static var _orb_area_material: StandardMaterial3D
+static var _orb_fill_material: StandardMaterial3D
+static var _orb_edge_material: StandardMaterial3D
 
 var id: int = -1
 var type: String = TYPE_SKILLSHOT
@@ -97,6 +120,8 @@ var _ring: MeshInstance3D
 var _projectile: MeshInstance3D
 var _charge: MeshInstance3D
 var _bubble: MeshInstance3D
+var _orb: MeshInstance3D
+var _orb_core: MeshInstance3D
 ## Leque: bolts in this fan, angle of each from the center direction (rad), one pivot per bolt
 ## (rotated by its angle) holding its lane, fill, core line and dart.
 var bolt_count: int = 0
@@ -123,6 +148,8 @@ func _init() -> void:
 	_projectile = _part("Projectile", _sphere_mesh, _body_material)
 	_charge = _part("Charge", _box_mesh, _body_material)
 	_bubble = _part("Bubble", _bubble_mesh, _bubble_material)
+	_orb = _part("Orb", _orb_mesh, _orb_material)
+	_orb_core = _part("OrbCore", _orb_mesh, _orb_core_material)
 	_bolt_angles.resize(LEQUE_MAX_BOLTS)
 	_bolt_dirs.resize(LEQUE_MAX_BOLTS)
 	for i: int in LEQUE_MAX_BOLTS:
@@ -141,7 +168,8 @@ static func shared_materials() -> Array[Material]:
 	if _box_mesh == null:
 		_build_shared()
 	return [_area_material, _fill_material, _edge_material, _body_material, _bubble_material,
-		_bubble_area_material, _bubble_fill_material, _bubble_edge_material]
+		_bubble_area_material, _bubble_fill_material, _bubble_edge_material, _orb_material,
+		_orb_core_material, _orb_area_material, _orb_fill_material, _orb_edge_material]
 
 
 static func _build_shared() -> void:
@@ -184,6 +212,29 @@ static func _build_shared() -> void:
 	_bubble_material.emission_enabled = true
 	_bubble_material.emission = Palette.AGUA_BASE
 	_bubble_material.emission_energy_multiplier = BUBBLE_GLOW_ENERGY
+	_orb_mesh = SphereMesh.new()
+	_orb_mesh.radius = 1.0
+	_orb_mesh.height = 2.0
+	_orb_mesh.radial_segments = ORB_SEGMENTS
+	_orb_mesh.rings = ORB_RINGS
+	_orb_material = _glowing(Palette.VAZIO_BASE.lerp(Color.WHITE, ORB_LIGHTEN), ORB_ALPHA, Palette.VAZIO_BASE, ORB_GLOW_ENERGY)
+	_orb_core_material = _glowing(Palette.CRISTAL_ACENTO, ORB_CORE_ALPHA, Palette.VAZIO_ACENTO,
+		ORB_CORE_GLOW_ENERGY)
+	_orb_area_material = _translucent(Palette.VAZIO_BASE, ORB_PATH_AREA_ALPHA)
+	_orb_fill_material = _translucent(Palette.VAZIO_BASE, ORB_PATH_FILL_ALPHA)
+	_orb_edge_material = _translucent(Palette.VAZIO_ACENTO, EDGE_ALPHA)
+
+
+## Translucent body material with its own glow (bubble/orb style).
+static func _glowing(color: Color, alpha: float, glow: Color, energy: float) -> StandardMaterial3D:
+	var c: Color = color
+	c.a = alpha
+	var m: StandardMaterial3D = Arena.material(c, true)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.emission_enabled = true
+	m.emission = glow
+	m.emission_energy_multiplier = energy
+	return m
 
 
 static func _translucent(color: Color, alpha: float) -> StandardMaterial3D:
@@ -235,11 +286,25 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 	_projectile.visible = false
 	_charge.visible = false
 	var bubble: bool = type == TYPE_BOLHA
+	var orb: bool = type == TYPE_ORBE
 	_bubble.visible = bubble
-	_area_line.material_override = _bubble_area_material if bubble else _area_material
-	_fill_line.material_override = _bubble_fill_material if bubble else _fill_material
-	_edge_left.material_override = _bubble_edge_material if bubble else _edge_material
-	_edge_right.material_override = _bubble_edge_material if bubble else _edge_material
+	_orb.visible = orb
+	_orb_core.visible = orb
+	var area: StandardMaterial3D = _area_material
+	var fill_mat: StandardMaterial3D = _fill_material
+	var edge: StandardMaterial3D = _edge_material
+	if bubble:
+		area = _bubble_area_material
+		fill_mat = _bubble_fill_material
+		edge = _bubble_edge_material
+	elif orb:
+		area = _orb_area_material
+		fill_mat = _orb_fill_material
+		edge = _orb_edge_material
+	_area_line.material_override = area
+	_fill_line.material_override = fill_mat
+	_edge_left.material_override = edge
+	_edge_right.material_override = edge
 	if line:
 		var d: Vector3 = target - origin
 		_length = d.length()
@@ -263,17 +328,19 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 		_ring.scale = Vector3(size, LAYER_THICKNESS, size)
 	if type == TYPE_BOLHA:
 		_place_bubble()
+	elif type == TYPE_ORBE:
+		_place_orb()
 	_update_fill()
 
 
-## Travelers (skillshot, dash, bolha) move along from -> to; the circle detonates in place.
+## Travelers (skillshot, dash, bolha, leque, orbe) move along from -> to; the circle detonates in place.
 func is_line() -> bool:
 	return type != TYPE_CIRCLE
 
 
 ## Distance from the hazard center (line axis / circle or bubble center) that touches.
 func contact_radius() -> float:
-	return size if type == TYPE_CIRCLE or type == TYPE_BOLHA else size * 0.5
+	return size if type == TYPE_CIRCLE or type == TYPE_BOLHA or type == TYPE_ORBE else size * 0.5
 
 
 ## Width of the telegraphed path on the ground.
@@ -299,6 +366,11 @@ func advance(delta: float, swept: PackedVector3Array) -> void:
 	swept.append(origin + _dir * _traveled)
 	if type == TYPE_BOLHA:
 		_place_bubble()
+		return
+	if type == TYPE_ORBE:
+		## In flight the full fill would swallow the orb: only the faint corridor stays.
+		_fill_line.visible = false
+		_place_orb()
 		return
 	if type == TYPE_LEQUE:
 		swept.clear()
@@ -348,6 +420,21 @@ func _setup_bolts(spread: float) -> void:
 func _place_bubble() -> void:
 	_bubble.scale = Vector3(size, size, size)
 	_bubble.position = Vector3(0.0, size * BUBBLE_HEIGHT_FACTOR, _traveled)
+
+
+## The orb rolls on the path at the traveled distance (0 during the warning).
+func _place_orb() -> void:
+	var y: float = size * ORB_HEIGHT_FACTOR
+	_orb.scale = Vector3(size, size, size)
+	_orb.position = Vector3(0.0, y, _traveled)
+	var core: float = size * ORB_CORE_FACTOR
+	_orb_core.scale = Vector3(core, core, core)
+	_orb_core.position = Vector3(0.0, y, _traveled)
+
+
+## Ground direction of travel from `origin` to `target` (line skills).
+func travel_dir() -> Vector3:
+	return _dir
 
 
 ## True once the line front reached the end (line skills only).
