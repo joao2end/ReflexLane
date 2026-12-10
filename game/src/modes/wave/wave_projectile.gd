@@ -5,7 +5,7 @@ extends Node3D
 ## KitingProjectile: the mode moves it (advance), applies the hit and recycles
 ## the node (no allocation per shot after the first ones).
 
-const RADIUS: float = 0.28
+const RADIUS: float = 0.35
 const SPHERE_SEGMENTS: int = 12
 const SPHERE_RINGS: int = 6
 const GLOW_ENERGY: float = 2.5

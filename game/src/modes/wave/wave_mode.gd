@@ -14,13 +14,13 @@ const DEFAULT_ELO: String = "bronze"
 const TEAM_ALLY: String = WaveMinion.TEAM_ALLY
 const TEAM_ENEMY: String = WaveMinion.TEAM_ENEMY
 ## Lane along x: allied tower on the left (x < 0), enemy tower on the right.
-const ALLY_TOWER_POS: Vector3 = Vector3(-16.0, 0.0, 0.0)
-const ENEMY_TOWER_POS: Vector3 = Vector3(16.0, 0.0, 0.0)
+const ALLY_TOWER_POS: Vector3 = Vector3(-14.0, 0.0, 0.0)
+const ENEMY_TOWER_POS: Vector3 = Vector3(14.0, 0.0, 0.0)
 const LANE_CENTER: Vector3 = Vector3(0.0, 0.0, 0.0)
-const GROUND_SIZE: Vector2 = Vector2(60.0, 22.0)
-const LANE_SIZE: Vector2 = Vector2(52.0, 5.0)
+const GROUND_SIZE: Vector2 = Vector2(90.0, 90.0)
+const LANE_SIZE: Vector2 = Vector2(80.0, 5.0)
 const LANE_HEIGHT: float = 0.01
-const CAMERA_ORTHO_SIZE: float = 24.0
+const CAMERA_ORTHO_SIZE: float = 25.0
 ## Waves come out from behind their tower, in two columns.
 const SPAWN_BEHIND: float = 1.5
 const SPAWN_ROW_SPACING: float = 1.1
@@ -31,6 +31,8 @@ const PLAYER_START_AHEAD: float = 2.5
 ## Laner (deny) starts this far in front of the enemy tower.
 const LANER_START_AHEAD: float = 7.0
 const ACTION_MENU_BACK: StringName = &"menu_back"
+## Minions (with AI) push each other apart so a wave reads as a group (m).
+const MINION_SPACING: float = 0.75
 ## Objective HUD.
 const OBJ_PANEL_TOP: float = 16.0
 const OBJ_PANEL_WIDTH: float = 720.0
@@ -247,6 +249,10 @@ func _physics_process(delta: float) -> void:
 		if target != null:
 			_fire(t, target)
 	_tick_projectiles(delta)
+	if _minions_ai:
+		_separate(_allies, _allies)
+		_separate(_enemies, _enemies)
+		_separate(_allies, _enemies)
 	if _player.hp <= 0.0:
 		_player.reset_to(ALLY_TOWER_POS + _dir * PLAYER_START_AHEAD)
 		Log.event("wave", "player_down", {})
@@ -275,6 +281,23 @@ func _fill_snapshot() -> Dictionary:
 	_snap["enemy"] = _snap_enemy
 	_snap["laner"] = _laner.global_position if _laner != null else null
 	return _snap
+
+
+## Pushes overlapping minions apart on the ground (both move half the overlap).
+func _separate(a: Array[Unit], b: Array[Unit]) -> void:
+	var same: bool = is_same(a, b)
+	for i: int in a.size():
+		var u: Unit = a[i]
+		for j: int in range(i + 1 if same else 0, b.size()):
+			var v: Unit = b[j]
+			var d: Vector3 = v.global_position - u.global_position
+			d.y = 0.0
+			var len: float = d.length()
+			if len >= MINION_SPACING:
+				continue
+			var push: Vector3 = (d / len if len > 0.0001 else _side) * ((MINION_SPACING - len) * 0.5)
+			u.global_position -= push
+			v.global_position += push
 
 
 func _spawn_wave() -> void:

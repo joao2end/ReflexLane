@@ -15,7 +15,7 @@ extends Resource
 @export var tower_attack_interval: float = 1.0
 @export var tower_damage_minion: float = 90.0
 @export var tower_damage_player: float = 60.0
-@export var tower_projectile_speed: float = 16.0
+@export var tower_projectile_speed: float = 10.0
 
 @export_group("Minions")
 @export var minion_max_hp: float = 240.0
