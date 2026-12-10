@@ -21,6 +21,10 @@ const WAVE_MET_TITLE: String = "Objetivo cumprido!"
 const WAVE_NOT_MET_TITLE: String = "Tempo esgotado"
 const WAVE_MET_TEXT: String = "Cumprido"
 const WAVE_NOT_MET_TEXT: String = "Não cumprido"
+## D-060: chosen Reflexo augments, as chips under the tiles.
+const AUGMENTS_CAPTION: String = "Aprimoramentos escolhidos"
+const CHIP_GAP: int = 12
+const CHIP_PAD: Vector2 = Vector2(16.0, 6.0)
 
 var auto_navigate: bool = true
 
@@ -143,6 +147,8 @@ func _build() -> void:
 		_tile(tiles, "%d ms" % roundi(avg) if avg >= 0.0 else "-", "Reação média")
 		_tile(tiles, "%d / %d" % [int(_result.get("dodged", 0)), int(_result.get("hit", 0))], "Desvios / acertos")
 	_tile(tiles, _clock_text(seconds), "Tempo")
+	if mode == MatchResult.MODE_REFLEXO:
+		_augment_chips(col, muted)
 
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -172,6 +178,46 @@ func _title(mode: String) -> String:
 
 func _on_next_pressed() -> void:
 	next_elo()
+
+
+## D-060: one chip per chosen augment (stacked ones once, "Nome x2"), rarity border.
+func _augment_chips(parent: Container, muted: Color) -> void:
+	var ids: Variant = _result.get("augments", [])
+	if not ids is Array or (ids as Array).is_empty():
+		return
+	var order: Array[String] = []
+	var counts: Dictionary = {}
+	for v: Variant in ids as Array:
+		var id: String = str(v)
+		if not counts.has(id):
+			order.append(id)
+			counts[id] = 0
+		counts[id] = int(counts[id]) + 1
+	var data: AugmentSet = AugmentSet.load_default()
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_child(UiStyle.label(AUGMENTS_CAPTION, UiStyle.SIZE_SMALL, muted))
+	var flow: HFlowContainer = HFlowContainer.new()
+	flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	flow.add_theme_constant_override(&"h_separation", CHIP_GAP)
+	flow.add_theme_constant_override(&"v_separation", CHIP_GAP)
+	box.add_child(flow)
+	for id: String in order:
+		var aug: Augment = data.find(id) if data != null else null
+		var text: String = aug.name if aug != null else id
+		var n: int = int(counts[id])
+		if n > 1:
+			text = "%s x%d" % [text, n]
+		var chip: PanelContainer = PanelContainer.new()
+		var style: StyleBoxFlat = UiStyle.box(Palette.NEUTRO_ESCURO,
+			UiStyle.rarity_color(aug.rarity if aug != null else ""))
+		style.content_margin_left = CHIP_PAD.x
+		style.content_margin_right = CHIP_PAD.x
+		style.content_margin_top = CHIP_PAD.y
+		style.content_margin_bottom = CHIP_PAD.y
+		chip.add_theme_stylebox_override(&"panel", style)
+		chip.add_child(UiStyle.label(text, UiStyle.SIZE_SMALL, Palette.AGUA_ACENTO))
+		flow.add_child(chip)
+	parent.add_child(box)
 
 
 ## Value on top, caption below (reads "4 / Reinícios").

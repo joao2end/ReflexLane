@@ -6,7 +6,9 @@ extends Node3D
 ## Ends at 5 minutes (D-008) or after max_hits hits. The player never dies.
 ## Contract: tests/CONTRATO_modo_reflexo.md.
 ## scenario_setup keys: elo, spawn ("auto" | "manual"), player_pos [x,y,z],
-## spawn_interval, max_hits (overrides), skills [{type, from, to, at}].
+## spawn_interval, max_hits (overrides), skills [{type, from, to, at}];
+## D-060 augments ("auto" | "manual" | "off"), seed (offer draw), augment_interval
+## (tests/CONTRATO_aprimoramentos.md, offers in ReflexoAugments).
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
@@ -72,6 +74,14 @@ var _result_screen: Node
 var _hud: Label
 var _hud_seconds: float = 0.0
 var _ability_hud: AbilityHud
+## D-060 augment offers (ReflexoAugments child) and their setup keys.
+var _augments: ReflexoAugments
+var _augment_setting: String = ReflexoAugments.SETTING_AUTO
+var _augment_seed: int = -1
+var _augment_interval: float = -1.0
+var _blocked: int = 0
+## Physics frame the open offer started (its frames do not count as reaction, D-060).
+var _offer_frame: int = 0
 
 @onready var _player: Player = $Player
 @onready var _skills_root: Node3D = $Skills
@@ -90,6 +100,11 @@ func scenario_setup(cfg: Dictionary) -> void:
 		for v: Variant in list:
 			if v is Dictionary:
 				_scheduled.append(v as Dictionary)
+	_augment_setting = str(cfg.get("augments", ReflexoAugments.SETTING_AUTO))
+	if cfg.has("seed"):
+		_augment_seed = int(cfg["seed"])
+	if cfg.has("augment_interval"):
+		_augment_interval = float(cfg["augment_interval"])
 
 
 func _ready() -> void:
@@ -109,6 +124,19 @@ func _ready() -> void:
 	_spawn_left = _params.spawn_interval
 	Log.event("reflexo", "started", {"elo": _elo, "spawn": _spawn_mode})
 	_update_hud()
+	_setup_augments()
+
+
+## D-060: offers node; with "auto" the first offer opens right away.
+func _setup_augments() -> void:
+	_augments = ReflexoAugments.new()
+	_augments.name = ReflexoAugments.NODE_NAME
+	add_child(_augments)
+	_augments.setup(_player, _augment_setting, _augment_seed, _augment_interval)
+	_augments.offer_opened.connect(_on_offer_opened)
+	_augments.augment_chosen.connect(_on_augment_chosen)
+	if _augment_setting == ReflexoAugments.SETTING_AUTO:
+		open_augment_offer()
 
 
 func _load_params() -> void:
@@ -185,14 +213,59 @@ func get_stats() -> Dictionary:
 		"hit": _hit,
 		"dodge_rate": _dodge_rate(),
 		"avg_reaction_ms": _avg_reaction_ms(),
+		"blocked": _blocked,
 	}
+
+
+# --- D-060 augments (tests/CONTRATO_aprimoramentos.md) ----------------------------
+
+func is_choosing_augment() -> bool:
+	return _augments != null and _augments.is_choosing()
+
+
+func get_augment_offer() -> Array:
+	return _augments.get_offer() if _augments != null else []
+
+
+func choose_augment(index: int) -> bool:
+	return _augments != null and _augments.choose(index)
+
+
+func open_augment_offer() -> bool:
+	if _augments == null or _state != STATE_RUNNING:
+		return false
+	return _augments.open(_clock.elapsed)
+
+
+func get_chosen_augments() -> Array:
+	return _augments.get_chosen() if _augments != null else []
+
+
+func get_augment_stacks(id: String) -> int:
+	return _augments.get_stacks(id) if _augments != null else 0
+
+
+func get_augment_overlay() -> Control:
+	return _augments.get_overlay() if _augments != null else null
+
+
+func _on_offer_opened() -> void:
+	_offer_frame = Engine.get_physics_frames()
+
+
+## The frames spent choosing do not count as reaction time of pending warnings.
+func _on_augment_chosen(_id: String, _index: int) -> void:
+	var paused: int = Engine.get_physics_frames() - _offer_frame
+	for s: ReflexoSkill in _active:
+		if s.reaction_frame < 0:
+			s.warn_frame += paused
 
 
 ## Launches a skill now; returns its id, or -1 (unknown type / match over).
 func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 	if _state != STATE_RUNNING or not HIT_KINDS.has(type):
 		return -1
-	var warn: float = _warn_of(type)
+	var warn: float = _warn_of(type) + _player.get_stat("warn_bonus_seconds")
 	var skill_speed: float = 0.0
 	var skill_size: float = _params.circle_radius
 	match type:
@@ -232,7 +305,7 @@ func _warn_of(type: String) -> float:
 # --- loop ------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	if _state != STATE_RUNNING:
+	if _state != STATE_RUNNING or is_choosing_augment():
 		return
 	_time += delta
 	_launch_scheduled()
@@ -245,6 +318,8 @@ func _physics_process(delta: float) -> void:
 	if _state != STATE_RUNNING:
 		return
 	_clock.tick(delta)
+	if _state == STATE_RUNNING and _augments.offer_due(_clock.elapsed):
+		open_augment_offer()
 	_hud_seconds += delta
 	if _hud_seconds >= HUD_SECONDS_STEP:
 		_hud_seconds = 0.0
@@ -289,17 +364,18 @@ func _fire_auto() -> void:
 ## Advances every skill; resolves each exactly once (hit or dodge).
 func _tick_skills(delta: float) -> void:
 	var me: Vector3 = _player.global_position
+	var body: float = _player.get_stat("body_radius")
 	var i: int = _active.size() - 1
 	while i >= 0:
 		var s: ReflexoSkill = _active[i]
 		s.advance(delta, _swept)
 		if s.is_line():
-			if _swept.size() == 2 and _ground_dist_to_segment(me, _swept[0], _swept[1]) <= s.size * 0.5 + Player.BODY_RADIUS:
+			if _swept.size() == 2 and _ground_dist_to_segment(me, _swept[0], _swept[1]) <= s.size * 0.5 + body:
 				_resolve_hit(i)
 			elif s.finished_travel():
 				_resolve_dodge(i)
 		elif not s.is_warning():
-			if _ground_dist(me, s.target) <= s.size + Player.BODY_RADIUS:
+			if _ground_dist(me, s.target) <= s.size + body:
 				_resolve_hit(i)
 			else:
 				_resolve_dodge(i)
@@ -311,6 +387,9 @@ func _tick_skills(delta: float) -> void:
 func _resolve_hit(index: int) -> void:
 	var s: ReflexoSkill = _active[index]
 	var kind: String = str(HIT_KINDS[s.type])
+	if _player.get_shield_charges() > 0:
+		_resolve_block(index, kind)
+		return
 	_hit += 1
 	Log.event("reflexo", "hit", {"id": s.id, "type": s.type, "kind": kind})
 	_recycle(index)
@@ -318,6 +397,16 @@ func _resolve_hit(index: int) -> void:
 	_update_hud()
 	if _hit >= _params.max_hits:
 		_end(STATE_MAX_HITS)
+
+
+## D-060: a shield charge absorbs the hit (not a hit, not a dodge, no max_hits).
+func _resolve_block(index: int, kind: String) -> void:
+	var s: ReflexoSkill = _active[index]
+	_blocked += 1
+	Log.event("reflexo", "blocked", {"id": s.id, "type": s.type})
+	_recycle(index)
+	_player.take_hit(_hit_damage, "reflexo_" + s.type, kind)
+	_update_hud()
 
 
 func _resolve_dodge(index: int) -> void:
@@ -366,6 +455,7 @@ func _end(state: String) -> void:
 	_update_hud()
 	_result = MatchResult.reflexo(_elo, state, _dodged, _hit, _avg_reaction_ms(), _clock.elapsed)
 	ProgressStore.record_match(_result)
+	_result["augments"] = get_chosen_augments()
 	_result_screen = Flow.show_result(self, _result, auto_navigate)
 
 

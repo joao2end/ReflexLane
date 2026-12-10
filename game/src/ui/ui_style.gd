@@ -68,5 +68,15 @@ static func button(text: String, size: int, accent: Color, toggle: bool = false)
 	return b
 
 
+## D-060: accent color of an augment rarity (Augment.RARITY_*).
+static func rarity_color(rarity: String) -> Color:
+	match rarity:
+		Augment.RARITY_RARE:
+			return Palette.CRISTAL_ACENTO
+		Augment.RARITY_EPIC:
+			return Palette.CRISTAL_BASE
+	return Palette.AGUA_BASE
+
+
 static func full_rect(c: Control) -> void:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
