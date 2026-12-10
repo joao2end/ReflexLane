@@ -38,6 +38,9 @@ var _hit_left: float = 0.0
 var _special_left: float = 0.0
 var _special: StringName = &""
 var _dead: bool = false
+## Per mesh (same order as _meshes), per surface: the stealth variant material.
+var _ghost: Array[Array] = []
+var _ghost_materials: Array[Material] = []
 
 
 ## Instances `scene` under `owner` (child "Model") with a `team` colored ring of `ring_radius`.
@@ -119,10 +122,70 @@ func is_dead() -> bool:
 	return _dead
 
 
-## See-through look while stealthed (0 = opaque).
-func set_transparency(t: float) -> void:
+## Builds the see-through variants of every surface material (alpha `alpha`) once,
+## so stealth only swaps surface overrides (no GeometryInstance3D.transparency, which
+## changes the render pipeline and compiles shaders on first use). Returns them.
+func build_ghost_materials(alpha: float) -> Array[Material]:
+	_ghost.clear()
+	_ghost_materials.clear()
+	var by_source: Dictionary = {}
 	for g: GeometryInstance3D in _meshes:
-		g.transparency = t
+		var mi: MeshInstance3D = g as MeshInstance3D
+		var row: Array[Material] = []
+		if mi != null and mi.mesh != null:
+			for s: int in mi.mesh.get_surface_count():
+				var src: Material = mi.get_active_material(s)
+				if not by_source.has(src):
+					var ghost: Material = _ghost_variant(src, alpha)
+					by_source[src] = ghost
+					_ghost_materials.append(ghost)
+				row.append(by_source[src] as Material)
+		_ghost.append(row)
+	return _ghost_materials
+
+
+func ghost_materials() -> Array[Material]:
+	return _ghost_materials
+
+
+## Swaps the model to the ghost materials (true) or back to its own (false).
+func set_ghost(on: bool) -> void:
+	if _ghost.size() != _meshes.size():
+		return
+	for i: int in _meshes.size():
+		var mi: MeshInstance3D = _meshes[i] as MeshInstance3D
+		if mi == null:
+			continue
+		var row: Array[Material] = _ghost[i]
+		for s: int in row.size():
+			mi.set_surface_override_material(s, row[s] if on else null)
+
+
+## Applies the ghost materials to another instance of the same scene (prewarm copy).
+func apply_ghost_to(root: Node) -> void:
+	var i: int = 0
+	for n: Node in root.find_children("*", "GeometryInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		if mi != null and i < _ghost.size():
+			var row: Array[Material] = _ghost[i]
+			for s: int in mini(row.size(), mi.mesh.get_surface_count() if mi.mesh != null else 0):
+				mi.set_surface_override_material(s, row[s])
+		i += 1
+
+
+static func _ghost_variant(src: Material, alpha: float) -> Material:
+	var base: BaseMaterial3D = src as BaseMaterial3D
+	var out: BaseMaterial3D
+	if base != null:
+		out = base.duplicate() as BaseMaterial3D
+	else:
+		out = StandardMaterial3D.new()
+		out.albedo_color = Palette.TIME_ALIADO
+	out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var c: Color = out.albedo_color
+	c.a = alpha
+	out.albedo_color = c
+	return out
 
 
 func current() -> StringName:

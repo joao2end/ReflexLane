@@ -6,6 +6,11 @@ extends Resource
 ## Ability names are original (D-013): Q Slick Glide, W Undertow (passive),
 ## E Tide Lance, R Flood Hour; D Flash, F Heal.
 
+@export_group("Projectiles")
+## Basic attack shot speed (m/s, homing; damage on arrival). Faster than she walks.
+@export var attack_projectile_speed: float = 20.0
+## E (Tide Lance) bolt speed (m/s); the knockback starts on arrival.
+@export var e_projectile_speed: float = 18.0
 @export_group("Q - Slick Glide")
 @export var q_dash_distance: float = 2.5
 @export var q_dash_seconds: float = 0.25
