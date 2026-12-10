@@ -49,7 +49,7 @@ func after_each() -> void:
 # --- arquivo temporario / store ----------------------------------------------
 
 func tmp_path() -> String:
-	var p: String = "user://test_progresso_%d_%d.json" % [Time.get_ticks_usec(), randi()]
+	var p: String = unique_user_path("test_progresso", "json")
 	_tmp_paths.append(p)
 	return p
 
