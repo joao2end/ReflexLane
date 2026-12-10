@@ -5,7 +5,9 @@ extends "res://tests/_support/contract_test.gd"
 
 ## Isolamento do save (D-054): estes testes nunca leem nem gravam o user://progresso.json real.
 const _PROGRESS_STORE: String = "res://src/core/progress_store.gd"
+const _KEY_BINDINGS: String = "res://src/core/key_bindings.gd"
 var _tmp_progress: String = ""
+var _tmp_keys: String = ""
 
 
 func before_each() -> void:
@@ -14,6 +16,11 @@ func before_each() -> void:
 		var s: GDScript = load(_PROGRESS_STORE) as GDScript
 		if s != null:
 			s.call(&"set_default_path", _tmp_progress)
+	_tmp_keys = "user://test_controles_ui_%d.cfg" % randi()
+	if ResourceLoader.exists(_KEY_BINDINGS):
+		var k: GDScript = load(_KEY_BINDINGS) as GDScript
+		if k != null:
+			k.call(&"set_default_path", _tmp_keys)
 
 
 func after_each() -> void:
@@ -21,6 +28,12 @@ func after_each() -> void:
 		var s: GDScript = load(_PROGRESS_STORE) as GDScript
 		if s != null:
 			s.call(&"set_default_path", "")
+	if ResourceLoader.exists(_KEY_BINDINGS):
+		var k: GDScript = load(_KEY_BINDINGS) as GDScript
+		if k != null:
+			k.call(&"set_default_path", "")
+	if _tmp_keys != "" and FileAccess.file_exists(_tmp_keys):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_tmp_keys))
 	if _tmp_progress != "" and FileAccess.file_exists(_tmp_progress):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(_tmp_progress))
 

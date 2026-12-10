@@ -269,4 +269,5 @@ func _input(event: InputEvent) -> void:
 
 func _show_result(result: Dictionary) -> void:
 	_result = result
+	ProgressStore.record_match(result)
 	_result_screen = Flow.show_result(self, result, auto_navigate)

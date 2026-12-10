@@ -6,6 +6,7 @@ extends RefCounted
 
 const MENU_SCENE: String = "res://src/ui/menu.tscn"
 const RESULT_SCENE: String = "res://src/ui/resultado.tscn"
+const HISTORY_SCENE: String = "res://src/ui/historico.tscn"
 ## Canvas layer of the result overlay (above the HUD).
 const RESULT_LAYER: int = 10
 const MODE_SCENES: Dictionary = {
