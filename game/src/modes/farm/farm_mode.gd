@@ -10,7 +10,6 @@ const DEFAULT_ELO: String = "bronze"
 const DEFAULT_FIRST_WAVE_DELAY: float = 2.0
 const WAVE_INTERVAL: float = 30.0
 const WAVE_SIZE: int = 6
-const MINION_MAX_HP: float = 240.0
 const MINION_SPEED: float = 3.0
 ## Lane runs along x; minions spawn at SPAWN_X and queue up from FRONT_X.
 const SPAWN_X: float = 14.0
@@ -22,8 +21,7 @@ const ALLY_COUNT: int = 3
 const ALLY_X: float = 0.0
 const ALLY_Z_SPACING: float = 1.2
 const ALLY_REACH_X: float = 4.5
-const ALLY_HIT_DAMAGE: float = 20.0
-const ALLY_ATTACK_INTERVAL: float = 1.2
+## Minion hp and ally damage/interval come from EloParams.farm_* (D-055).
 const ALLY_RADIUS: float = 0.35
 const ALLY_HEIGHT: float = 0.9
 const PLAYER_START: Vector3 = Vector3(-4.0, 0.0, 0.0)
@@ -147,7 +145,7 @@ func _build_allies() -> void:
 		a.position = Vector3(ALLY_X, ALLY_HEIGHT * 0.5, (float(i) - float(ALLY_COUNT - 1) * 0.5) * ALLY_Z_SPACING)
 		root.add_child(a)
 		# Staggered so the wave takes hits one by one (progressive damage).
-		_ally_cd[i] = ALLY_ATTACK_INTERVAL * float(i) / float(ALLY_COUNT)
+		_ally_cd[i] = _params.farm_ally_attack_interval * float(i) / float(ALLY_COUNT)
 
 
 func _front_target() -> Unit:
@@ -165,8 +163,8 @@ func _tick_allies(delta: float) -> void:
 		_ally_cd[i] = maxf(_ally_cd[i] - delta, 0.0)
 		if _ally_cd[i] > 0.0:
 			continue
-		_ally_cd[i] = ALLY_ATTACK_INTERVAL
-		target.take_damage(ALLY_HIT_DAMAGE, false)
+		_ally_cd[i] = _params.farm_ally_attack_interval
+		target.take_damage(_params.farm_ally_damage, false)
 		if target.is_dead():
 			target = _front_target()
 			if target == null:
@@ -178,7 +176,7 @@ func _spawn_wave() -> void:
 	for i: int in WAVE_SIZE:
 		var m: Minion = Minion.new()
 		m.name = "Minion_w%d_%d" % [_waves, i]
-		m.max_hp = MINION_MAX_HP
+		m.max_hp = _params.farm_minion_max_hp
 		m.move_speed = MINION_SPEED
 		var z: float = LANE_Z_SPREAD if i % 2 == 0 else -LANE_Z_SPREAD
 		m.position = Vector3(SPAWN_X + float(i) * SLOT_SPACING, 0.0, z)
