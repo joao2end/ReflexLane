@@ -1,14 +1,14 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-064 perigos escapaveis + bolha",
-    "locked_at":  "2026-12-10T19:58:51",
+    "item":  "painel: checa ancoragem no headless",
+    "locked_at":  "2026-12-10T20:04:30",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "DD1F4CE4896A85EEDF4DF85DD3DA5BE09E8B42E207E251593315F1183EC1AB52",
                   "game/tests/_support/perigos_reflexo.gd":  "FA346413A78845319B911031F7AC8C238A6A68C683E3345AC1869BEFB0694F7F",
                   "game/tests/_support/progress_test.gd":  "ECC0598F1D9412928D0C7DC11CAA3252430DA1BD13CC3E218A531D78F7FC06ED",
                   "game/tests/arte/test_modelos_quaternius.gd":  "18FBFF906558069B31609C513DF882E492FFDB7DEE157779E6F971B3F02D3567",
                   "game/tests/balanceamento/test_balanceamento.gd":  "B6364B66AD457F58275F2B9E766C1F3286DF62BB8C5BB0AD24AEEB93ED417B75",
-                  "game/tests/bugs/test_bug_aprimoramentos_sem_efeito.gd":  "D75D233E670ECEC7AE351B104111073778B813B76C8AB214E68510DA33B7DDFC",
+                  "game/tests/bugs/test_bug_aprimoramentos_sem_efeito.gd":  "F926DC60703335291341F4DEEA1C8A6D6CD0C213FF74870EDF7B2E49A8E35C26",
                   "game/tests/bugs/test_bugs_usuario_1.gd":  "3E0B0CE14DB2C3086AB092CE421906FF75C33B5554D3E8B5E79C74970710717E",
                   "game/tests/combos/test_modo_combos.gd":  "F095D461F8A166C8BFE66D1C1CEA98E0A743337B284F2CAC5EAA8F4BC0827D35",
                   "game/tests/combos/test_modo_combos_nota.gd":  "2E6DDE2FEA3B7A49088EF292FDB234969A0B3B25FCD3225053229CD3C05821A0",
