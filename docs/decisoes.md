@@ -62,7 +62,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: A v1 tem apenas os modos Kiting e Farm.
 
 ### D-006 · Sucesso no Kiting
-- Status: Aceita
+- Status: Aceita (refinada por D-023, D-024, D-025)
 - Data: 2026-12-10
 - Área: modo-kiting
 - Decisão: Kiting bem-sucedido = não tomar nenhum acerto enquanto se move e ataca. O número de inimigos aumenta a cada fase, até no máximo 5.
@@ -93,7 +93,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: O jogador escolhe um elo antes da partida e a dificuldade é fixa para aquele elo. Bronze: inimigos fracos. Desafiante: jogador mais fraco e inimigos mais fortes.
 
 ### D-011 · Marcadores de alcance somem com o elo
-- Status: Aceita
+- Status: Aceita (refinada por D-026)
 - Data: 2026-12-10
 - Área: dificuldade
 - Decisão: Indicadores de alcance de ataque e de habilidades ficam visíveis em elos baixos e desaparecem em elos altos.
@@ -146,7 +146,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Impacto: `.claude/agents/`, skill `rl-build`, `scripts/tests-lock.ps1`, `scripts/tests-guard.ps1`, `playbook/qa.md`.
 
 ### D-019 · Paleta de cores inicial
-- Status: Proposta
+- Status: Aceita (aprovada pelo usuário em 2026-12-10)
 - Data: 2026-12-10
 - Área: arte
 - Decisão: Paleta em `art/palette.json` (água/ciano, cristal/âmbar, planta/verde, vazio/roxo, aliado azul, inimigo vermelho, arena azul-escuro). Fonte única para Blender e Godot.
@@ -174,3 +174,86 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Testes, lint, cenários e comparação de imagens rodam com `--headless`. O que precisa renderizar de verdade (screenshots, performance, cenários com `-Watch`) roda numa área de trabalho do Windows separada e invisível (`Invoke-Hidden` em `scripts/_env.ps1`): sem janela, sem item na barra de tarefas, sem roubar o foco. Janela visível só com `-Visible` ou `run.ps1`, e só quando o usuário pedir.
 - Porquê: a janela do Godot abrindo a cada checagem atrapalhava o fluxo de trabalho do usuário.
 - Impacto: `scripts/_env.ps1`, `shot.ps1`, `perf.ps1`, `scenario.ps1`. Medições de perf na área invisível servem para detectar regressão; o número absoluto de FPS na tela real pode ser medido com `perf.ps1 -Visible` quando o usuário quiser.
+
+### D-023 · Acerto no Kiting reinicia a fase
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modo-kiting
+- Decisão: Refina D-006. Tomar um acerto não encerra a partida: a fase atual recomeça (inimigos e posições voltam ao início da fase). A partida só termina ao vencer a última fase ou ao fim dos 5 minutos (D-008).
+- Impacto: `KitingRun` (estado da fase), `tests/kiting/`.
+
+### D-024 · Fases do Kiting: fase n tem n inimigos
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modo-kiting
+- Decisão: Refina D-006. A fase 1 tem 1 inimigo, a fase 2 tem 2, até a fase 5 com 5. Vencer a fase 5 vence o modo.
+
+### D-025 · O que conta como acerto no Kiting
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modo-kiting
+- Decisão: Refina D-006. Qualquer dano inimigo conta como acerto: ataque básico, projétil e habilidade.
+
+### D-026 · Marcadores de alcance até Diamante
+- Status: Aceita
+- Data: 2026-12-10
+- Área: dificuldade
+- Decisão: Refina D-011. Marcadores de alcance visíveis de Ferro a Diamante; escondidos em Mestre, Grão-Mestre e Desafiante.
+
+### D-027 · Waves do Farm
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modo-farm
+- Decisão: Uma wave de 6 minions a cada 30 segundos.
+
+### D-028 · Extremos da pontuação
+- Status: Aceita
+- Data: 2026-12-10
+- Área: pontuação
+- Decisão: Refina D-009. 0 CS/min com 0 de vida resulta em Ferro; 12 CS/min com vida cheia resulta em Desafiante. Os pesos da fórmula serão propostos a partir de pesquisa de referências de CS/min por elo (pedido do usuário) e só valem depois do "sim".
+
+### D-029 · Valores por elo definidos por testes de balanceamento
+- Status: Aceita
+- Data: 2026-12-10
+- Área: dificuldade
+- Decisão: Os números de cada elo (velocidade de ataque, alcance, dano, velocidade dos inimigos) são ajustados por testes/simulações automatizadas de balanceamento (ex.: bot de kiting com tempo de reação por elo), não por chute.
+- Porquê: pedido do usuário ("faça testes para balancear os valores").
+- Impacto: `game/data/elos.tres`, novos testes de balanceamento.
+
+### D-030 · Elenco da v1
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: 1 personagem jogável, 2 tipos de inimigo e minions.
+
+### D-031 · Kit do personagem jogável: mecânicas da Vayne
+- Status: Aceita
+- Data: 2026-12-10
+- Área: controles
+- Decisão: As habilidades do jogável copiam as mecânicas da Vayne do LoL: Q = rolamento curto que fortalece o próximo ataque básico; W (passiva) = a cada 3 acertos seguidos no mesmo alvo, dano verdadeiro extra; E = disparo que empurra o alvo e atordoa se ele bater numa parede; R = bônus de dano de ataque por um tempo, e o Q deixa invisível por um instante. Nomes, aparência e efeitos são originais (D-013): só a mecânica é copiada.
+- Porquê: pedido do usuário.
+
+### D-032 · Feitiços D e F
+- Status: Proposta
+- Data: 2026-12-10
+- Área: controles
+- Decisão: D = Flash (teleporte curto na direção do cursor); F = Curar (cura instantânea pequena e bônus de velocidade de movimento curto). Proposta do Claude; aguarda o "sim" do usuário.
+
+### D-033 · Tecla S para parar e espaço para centralizar a câmera
+- Status: Aceita
+- Data: 2026-12-10
+- Área: controles
+- Decisão: S para o personagem (cancela movimento e ataque). Espaço (segurado) centraliza a câmera no personagem.
+- Impacto: Input Map, `game/data/rules.gd`, `tests/guardrails/test_decisoes.gd`.
+
+### D-034 · Som na v1
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: A v1 tem som (ataques, acertos, last hit, início/fim de fase).
+
+### D-035 · Elementos e materiais
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Água = gosma; terra e luz = cristal; natureza = planta; vazio = mistura de gosma com cristal.
