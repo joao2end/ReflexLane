@@ -51,6 +51,7 @@ Cada item tem critério de pronto verificável. Marque `[x]` só depois de passa
 - [ ] 2 inimigos e 1 minion com animações
 - [ ] Efeitos de ataque discretos e legíveis
 - [ ] Som da v1 (D-034): ataques, acertos, last hit, início/fim de fase
+- [ ] Barras de vida viradas para a câmera (hoje aparecem como risco inclinado)
 - [ ] Revisão visual no Godot e perf ainda dentro do orçamento
 
 ## M6 · Polimento v1

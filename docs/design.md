@@ -25,7 +25,7 @@ Reflex Lane é um treinador de mecânicas de MOBA para uso pessoal. Ele isola ha
 | Clique direito | Mover até o ponto / atacar o alvo clicado |
 | A + clique esquerdo | Attack-move (ataca o inimigo mais próximo do cursor) |
 | Q, W, E, R | Habilidades |
-| D, F | Flash e Curar (proposta D-032) |
+| D, F | Flash e Curar (D-032) |
 | S | Parar (D-033) |
 | Espaço (segurado) | Centraliza a câmera no personagem (D-033) |
 
@@ -40,7 +40,7 @@ Os bindings ficam no Input Map do projeto, nunca hardcoded.
 - **Sucesso**: não tomar nenhum acerto enquanto se move e ataca (stutter-step / orb-walk).
 - **Acerto** = qualquer dano inimigo: ataque básico, projétil ou habilidade (D-025).
 - **Fases**: a fase n tem n inimigos, de 1 a 5 (D-024).
-- Tomou acerto: a fase recomeça (D-023).
+- Tomou acerto: a fase recomeça do estado inicial, inclusive posição e vida do personagem (D-023, D-037).
 - Fim: venceu a fase 5 ou 5 minutos.
 
 ### Farm (D-007, D-027)
@@ -79,4 +79,4 @@ Resumo; detalhes em [`arte.md`](arte.md). Criaturas abstratas futuristas de gosm
 
 Perguntar ao usuário antes de implementar; ao decidir, registre em `decisoes.md`.
 
-1. Segundo feitiço (F): proposta Curar (D-032).
+Nenhuma no momento.

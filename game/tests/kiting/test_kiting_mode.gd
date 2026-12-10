@@ -79,6 +79,26 @@ func test_d023_ficar_parado_leva_acerto_e_a_fase_recomeca() -> void:
 	assert_eq(_enemies(m).size(), 1, "a fase recomeca com o mesmo numero de inimigos")
 
 
+func test_d037_reinicio_volta_o_personagem_ao_estado_inicial() -> void:
+	var m: Node = _mode()
+	if m == null:
+		return
+	await wait_physics_frames(2)
+	var p: Node3D = _player(m)
+	var run: Object = m.call(&"get_run") as Object
+	if p == null or run == null or not need_method(p, "command_move") or not need_prop(p, "hp") or not need_prop(p, "max_hp"):
+		return
+	var start: Vector3 = p.global_position
+	p.call(&"command_move", start + Vector3(2.5, 0.0, 0.0))
+	await wait_until(func() -> bool: return int(run.get("hits_taken")) >= 1, 10.0)
+	assert_gte(int(run.get("hits_taken")), 1, "o jogador deveria levar um acerto")
+	await wait_physics_frames(2)
+	assert_almost_eq(p.global_position.distance_to(start), 0.0, 0.3, "D-037: o personagem volta a posicao inicial da fase")
+	assert_almost_eq(num(p, "hp"), num(p, "max_hp"), 0.001, "D-037: o personagem volta com a vida cheia")
+	await wait_physics_frames(30)
+	assert_almost_eq(p.global_position.distance_to(start), 0.0, 0.3, "D-037: o comando de mover pendente deveria ser cancelado")
+
+
 func test_matar_inimigos_da_fase_avanca_para_2_inimigos() -> void:
 	var m: Node = _mode()
 	if m == null:

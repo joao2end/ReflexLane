@@ -176,7 +176,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Impacto: `scripts/_env.ps1`, `shot.ps1`, `perf.ps1`, `scenario.ps1`. Medições de perf na área invisível servem para detectar regressão; o número absoluto de FPS na tela real pode ser medido com `perf.ps1 -Visible` quando o usuário quiser.
 
 ### D-023 · Acerto no Kiting reinicia a fase
-- Status: Aceita
+- Status: Aceita (refinada por D-037)
 - Data: 2026-12-10
 - Área: modo-kiting
 - Decisão: Refina D-006. Tomar um acerto não encerra a partida: a fase atual recomeça (inimigos e posições voltam ao início da fase). A partida só termina ao vencer a última fase ou ao fim dos 5 minutos (D-008).
@@ -234,10 +234,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário.
 
 ### D-032 · Feitiços D e F
-- Status: Proposta
+- Status: Aceita (aprovada pelo usuário em 2026-12-10)
 - Data: 2026-12-10
 - Área: controles
-- Decisão: D = Flash (teleporte curto na direção do cursor); F = Curar (cura instantânea pequena e bônus de velocidade de movimento curto). Proposta do Claude; aguarda o "sim" do usuário.
+- Decisão: D = Flash (teleporte curto na direção do cursor); F = Curar (cura instantânea pequena e bônus de velocidade de movimento curto). Proposta do Claude, aprovada pelo usuário.
 
 ### D-033 · Tecla S para parar e espaço para centralizar a câmera
 - Status: Aceita
@@ -265,4 +265,12 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Não existe um padrão oficial da Riot; os dados públicos mais completos (Am I Tilted via Gameboost, NA, ADC) dão em média ~5,5 CS/min em Ferro, 6,3 em Prata, 7,0 em Ouro e 7,4 em Esmeralda, e guias citam 9–10 CS/min como meta de Desafiante/pro. Como o treino não tem distrações de partida real, a régua fica um pouco acima. **Farm**: faixa base pelo CS/min (Ferro < 5,0 ≤ Bronze < 5,5 ≤ Prata < 6,3 ≤ Ouro < 7,0 ≤ Platina < 7,4 ≤ Esmeralda < 8,0 ≤ Diamante < 9,0 ≤ Mestre < 10,0 ≤ Grão-Mestre < 11,0 ≤ Desafiante); depois a vida restante ajusta: abaixo de 25% desce 2 faixas, abaixo de 50% desce 1, acima de 90% sobe 1 (limitado à escada). Tempo: só conta para CS/min (partida curta não ganha bônus). Respeita D-028. **Kiting** (sem CS): faixa = 2 por fase vencida (0–10), menos 1 para cada 2 reinícios de fase, mais 1 se venceu as 5 fases em menos de 3 minutos; limitado de Ferro a Desafiante.
 - Porquê: usuário pediu para pesquisar um padrão existente.
 - Impacto: `game/src/core/elo_score.gd`, `tests/core/test_elo_score.gd` (tabela de casos depois do "sim").
+
+### D-037 · Reinício de fase volta tudo ao estado inicial
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modo-kiting
+- Decisão: Refina D-023. Ao reiniciar a fase, tudo volta ao estado de início da fase: inimigos (posição e vida) e também o personagem (posição, vida, alvo e comandos pendentes).
+- Porquê: resposta do usuário ("volta ao estado original de início").
+- Impacto: `kiting_mode.gd`, `player.gd`, `tests/kiting/test_kiting_mode.gd`.
 

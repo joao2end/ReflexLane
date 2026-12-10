@@ -1,9 +1,10 @@
 {
   "name": "Kiting: clique direito move o jogador ate o ponto clicado",
   "decisions": ["D-004", "D-003"],
+  "_nota": "inimigo longe para nao reiniciar a fase (D-037) antes da checagem",
   "status": "active",
   "scene": "res://src/modes/kiting/kiting_mode.tscn",
-  "setup": {"elo": "bronze"},
+  "setup": {"elo": "bronze", "enemies": [[-12, 0, -12]]},
   "seed": 1,
   "max_seconds": 3.0,
   "steps": [
