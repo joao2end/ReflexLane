@@ -25,8 +25,12 @@ var _overrode_default: bool = false
 
 
 ## Nao usa o isolamento global de contract_test.gd: estes testes controlam o caminho do save.
+## Comeca cada teste com o caminho padrao real (cada teste troca por um arquivo temporario antes de gravar).
 func before_each() -> void:
-	pass
+	if ResourceLoader.exists(STORE):
+		var s: GDScript = load(STORE) as GDScript
+		if s != null:
+			s.call(&"set_default_path", "")
 
 
 func after_each() -> void:

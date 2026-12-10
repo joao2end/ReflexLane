@@ -22,6 +22,7 @@ const RATIO_EPS: float = 0.01
 func after_each() -> void:
 	# Nunca deixar o espaco "preso" entre testes.
 	_space(false)
+	super()
 
 
 func _kiting(player_pos: Array, enemies: Array) -> Node:

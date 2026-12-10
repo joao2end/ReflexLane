@@ -114,6 +114,7 @@ func _ready() -> void:
 	_player.position = ALLY_TOWER_POS + _dir * PLAYER_START_AHEAD
 	_player.configure(_elo_params)
 	_player.targets = _enemies
+	_player.attach_fx(self)
 	_build_towers()
 	if _objective == "deny":
 		_build_laner()

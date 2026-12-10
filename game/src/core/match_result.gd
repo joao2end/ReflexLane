@@ -6,6 +6,7 @@ extends RefCounted
 const MODE_FARM: String = "farm"
 const MODE_KITING: String = "kiting"
 const MODE_WAVE: String = "wave"
+const MODE_REFLEXO: String = "reflexo"
 const SECONDS_PER_MINUTE: float = 60.0
 
 
@@ -44,4 +45,21 @@ static func wave(elo_played: String, objective: String, met: bool, seconds: floa
 		"met": met,
 		"seconds": seconds,
 		"rating": EloScore.rate_wave(1 if met else 0, 1, seconds),
+	}
+
+
+## D-051: dodge rate is 0 with no skill resolved.
+static func reflexo(elo_played: String, state: String, dodged: int, hit: int, avg_reaction_ms: float,
+		seconds: float) -> Dictionary:
+	var total: int = dodged + hit
+	return {
+		"mode": MODE_REFLEXO,
+		"elo_played": elo_played,
+		"seconds": seconds,
+		"state": state,
+		"dodged": dodged,
+		"hit": hit,
+		"dodge_rate": float(dodged) / float(total) if total > 0 else 0.0,
+		"avg_reaction_ms": avg_reaction_ms,
+		"rating": EloScore.rate_reflexo(dodged, hit, avg_reaction_ms),
 	}

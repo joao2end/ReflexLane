@@ -79,9 +79,9 @@ func before_each() -> void:
 	_iso_set(_ISO_KEYS, _ISO_KEYS_FILE)
 
 
+## O caminho isolado continua valendo depois do teste: um modo pode terminar a partida num
+## frame depois do teste (antes do autofree) e nao pode gravar no save real.
 func after_each() -> void:
-	_iso_set(_ISO_PROGRESS, "")
-	_iso_set(_ISO_KEYS, "")
 	for f: String in [_ISO_PROGRESS_FILE, _ISO_KEYS_FILE]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
