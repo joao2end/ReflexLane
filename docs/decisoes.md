@@ -282,7 +282,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Impacto: `game/src/core/player.gd`, `game/data/kit_jogavel.tres`.
 
 ### D-039 · Attack-move com A, como no LoL
-- Status: Aceita
+- Status: Aceita (refinada por D-053)
 - Data: 2026-12-10
 - Área: controles
 - Decisão: Refina D-004. A arma o attack-move; o clique esquerdo seguinte ataca o inimigo mais próximo do clique (se houver um perto do clique) ou, no chão vazio, anda até o ponto e ataca o primeiro inimigo que entrar no alcance. Clique direito depois do A cancela e vira movimento normal. Clique esquerdo sem A não ataca. Serve para kitar: A + clique, recua com clique direito, repete.
@@ -384,4 +384,12 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Data: 2026-12-10
 - Área: processo
 - Decisão: O usuário autorizou baixar os templates de exportação do Godot 4.7.2 (~1 GB) para gerar o .exe do Windows.
+
+### D-053 · A + clique ataca o inimigo mais próximo do clique, a qualquer distância
+- Status: Aceita
+- Data: 2026-12-10
+- Área: controles
+- Decisão: Refina D-039. Com o A armado, o clique esquerdo não precisa ser em cima do inimigo: o jogo calcula o inimigo vivo mais próximo do ponto clicado (sem raio limite) e ataca ele. Só sem nenhum inimigo vivo o personagem anda até o ponto.
+- Porquê: correção do usuário.
+- Impacto: `player.gd` (attack-move), `tests/controles/test_attack_move.gd`.
 

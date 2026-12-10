@@ -1,8 +1,7 @@
 extends "res://tests/_support/contract_test.gd"
-## D-004 + D-039: attack-move do LoL com a tecla A.
-##   A arma o attack-move; o clique esquerdo seguinte:
-##     - perto de um inimigo (ATTACK_MOVE_PICK_RADIUS) -> ataca o inimigo mais proximo do clique;
-##     - no chao vazio -> anda ate o ponto e ataca o primeiro inimigo que entrar no alcance.
+## D-004 + D-039 + D-053: attack-move do LoL com a tecla A.
+##   A arma o attack-move; o clique esquerdo seguinte ataca o inimigo mais proximo do ponto
+##   clicado, a qualquer distancia (D-053). Sem nenhum inimigo vivo, anda ate o ponto.
 ##   Clique direito depois do A cancela (vira movimento normal). Clique esquerdo sem A nao ataca.
 ## Input real: tecla A fisica e cliques do mouse convertidos pela camera ativa.
 
@@ -109,21 +108,39 @@ func test_a_no_chao_anda_e_ataca_quem_entra_no_alcance() -> void:
 	assert_gte(hits.size(), 1, "no caminho, o inimigo entrou no alcance e deveria ser atacado")
 
 
-func test_a_no_chao_sem_inimigos_so_anda() -> void:
-	var m: Node = _mode([[-12, 0, -12]])
+func test_d053_clique_longe_de_todos_ataca_o_mais_proximo_do_clique() -> void:
+	var m: Node = _mode([[2, 0, 0], [0, 0, 8]])
+	if m == null:
+		return
+	var a: Node3D = _enemy(m, 0)
+	var b: Node3D = _enemy(m, 1)
+	if a == null or b == null:
+		return
+	var ha: Array[float] = _record(a)
+	var hb: Array[float] = _record(b)
+	await wait_physics_frames(3)
+	await _key_a()
+	# (0,0,4.5): 3.5 m de B e ~4.9 m de A, longe dos dois
+	await _click(m, Vector3(0, 0, 4.5), MOUSE_BUTTON_LEFT)
+	await wait_until(func() -> bool: return hb.size() >= 1, 8.0)
+	assert_gte(hb.size(), 1, "D-053: ataca o inimigo mais proximo do clique, mesmo longe")
+	assert_eq(ha.size(), 0)
+
+
+func test_a_sem_nenhum_inimigo_so_anda() -> void:
+	var m: Node = spawn_mode("res://src/modes/farm/farm_mode.tscn", {"elo": "ouro", "first_wave_delay": 60.0})
 	if m == null:
 		return
 	var p: Node3D = m.call(&"get_player") as Node3D
-	var e: Node3D = _enemy(m, 0)
-	if p == null or e == null:
+	if p == null:
 		return
-	var hits: Array[float] = _record(e)
 	await wait_physics_frames(3)
+	var start: Vector3 = p.global_position
+	var target: Vector3 = start + Vector3(3, 0, 0)
 	await _key_a()
-	await _click(m, Vector3(3, 0, 0), MOUSE_BUTTON_LEFT)
+	await _click(m, target, MOUSE_BUTTON_LEFT)
 	await wait_seconds(3.0)
-	assert_almost_eq(p.global_position.distance_to(Vector3(3, 0, 0)), 0.0, 0.5, "anda ate o ponto")
-	assert_eq(hits.size(), 0)
+	assert_almost_eq(p.global_position.distance_to(target), 0.0, 0.5, "sem inimigos, A + clique anda ate o ponto")
 
 
 func test_clique_esquerdo_sem_a_nao_ataca() -> void:
