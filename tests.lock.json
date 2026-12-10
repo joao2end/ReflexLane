@@ -1,0 +1,30 @@
+{
+    "locked_by":  "rl-testador",
+    "item":  "M2/M3 kiting + farm v1 (fix camera test)",
+    "locked_at":  "2026-12-10T15:46:03",
+    "files":  {
+                  "game/tests/_support/contract_test.gd":  "F81A7F043A6BEBBF0F5378A9687927CD8B8C7593B9C3F46394FB107BAEFF4191",
+                  "game/tests/CONTRATO_kiting_farm.md":  "B692BACC7907957C2F554313AC5CE77F09BE596F06EC9E878EF1F9FA6F4C9CCF",
+                  "game/tests/core/test_cs_counter.gd":  "178593B1722591F535E10BA6CE9496AAE453EDF919E6C35968C0DD8F722ED6F8",
+                  "game/tests/core/test_difficulty.gd":  "5B3AD83249C21751F1A747F6339FBC4677F785823BFCE5D3AAC55D0A7D99EC51",
+                  "game/tests/core/test_elo_score.gd":  "EBB88EA8B7EE4590BD46A0BAAC62513578CBB7FA53F8E99C210308B964250315",
+                  "game/tests/core/test_match_clock.gd":  "0BD66EB502887B6EE8426EB823C91459FA8821E71CA5ECF822283BF60234CD0A",
+                  "game/tests/farm/test_farm_mode.gd":  "4571573A11102913E10A4575EDE3755A1B14225759495C60E00FB10A5BE4BC1A",
+                  "game/tests/farm/test_minion.gd":  "C02AF9D14182AA346736498BE295EE343CD74A1ADCACBCB49906BD089CDE65C3",
+                  "game/tests/guardrails/test_assets.gd":  "514B2D98944ABC00E02DA6F70F6B51AD83C58F73D776085F3F0DD36DFD35A76D",
+                  "game/tests/guardrails/test_decisoes.gd":  "EB261886A2879B5A4D79BB877A54D02C161CCB457B50587098C9FB72D04DFB89",
+                  "game/tests/guardrails/test_palette.gd":  "66DF105EEFD5DE973F29CFD3F4096CDA447FAB2D122ECAC35AA150E5AE3363EA",
+                  "game/tests/kiting/test_kiting_mode.gd":  "C5DEF71D16AF75E3EC289E43A2A0118A3B8BC0E620E95D1646F2433D76E336D2",
+                  "game/tests/kiting/test_kiting_run.gd":  "38BE8FED0BE389D0236804E99B2B176A0A068DA7DA73A0977D32ADC3B7E0113B",
+                  "game/tests/scenarios/farm/mover_clique_direito.json":  "4664FCD69D98F45576E45DF9B653EF66333F1197910B976BE631FB5B16E13F84",
+                  "game/tests/scenarios/farm/wave_dano_progressivo.json":  "11ACAD9AC23AB5CF0A30FF3BB046AD28B12F8E01BB4061C783D4CA7F41971A86",
+                  "game/tests/scenarios/harness/smoke_basico.json":  "96A6791CC83AA71DF8663888DCF68585F0974A77870BB92183989BFCF054EA6F",
+                  "game/tests/scenarios/kiting/fase1_kite_perfeito_bronze.json":  "A60F010E32E4992354A47765270ACB128DD4888378CB1B1F4D4C9B9A8550F657",
+                  "game/tests/scenarios/kiting/mover_clique_direito.json":  "8C88D184CCA0FF0F91CD6788330443B765B66A3D4A8CD3FFB3FA5C052A96079C",
+                  "game/tests/scenarios/kiting/parado_toma_acerto.json":  "A94114B69C022ABB8ED42660C28EA1E3068532AD1B1377C5019FDDBCE294D68D",
+                  "game/tests/scenarios/README.md":  "0A0EB6ACCE483555A9C88C3D50AB353F1ABCD2F5E1BA30C43D2CA3A696694888",
+                  "game/tests/scenarios/test_scenarios.gd":  "61BC75F046E206F2C91BDDA7F007C70F4C926E672F84026F432A22A4907E0870",
+                  "golden/calibracao_idle.png":  "9C43FE2823C9B13E884791B795C10F8C36402EBA32D6DB8BF9A540AA50FDD834",
+                  "golden/smoke.png":  "E62F56C6F2024EE5EEC4DD7FA0F449F86B75DDB4AAE8526175125A6E65081AC8"
+              }
+}

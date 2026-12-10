@@ -1,0 +1,112 @@
+extends "res://tests/_support/contract_test.gd"
+## Integracao da cena do modo Kiting (D-003, D-006, D-010, D-011).
+
+const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
+
+
+func _mode(elo: String = "bronze") -> Node:
+	var m: Node = spawn_mode(SCENE, {"elo": elo})
+	if m == null:
+		return null
+	for meth: String in ["get_player", "get_enemies", "get_run"]:
+		if not need_method(m, meth):
+			return null
+	return m
+
+
+func _player(m: Node) -> Node3D:
+	return m.call(&"get_player") as Node3D
+
+
+func _enemies(m: Node) -> Array:
+	return m.call(&"get_enemies") as Array
+
+
+func test_cena_tem_camera_isometrica() -> void:
+	var m: Node = _mode()
+	if m == null:
+		return
+	await wait_physics_frames(2)
+	var cam: Camera3D = m.get_viewport().get_camera_3d()
+	assert_not_null(cam, "D-003: falta camera 3D")
+	if cam != null:
+		# Camera looks along -Z: forward = -basis.z, so "down" = -forward.y = basis.z.y.
+		var down: float = cam.global_basis.z.y
+		assert_between(down, 0.3, 0.95, "D-003: camera deveria olhar inclinada para baixo")
+
+
+func test_fase_1_comeca_com_1_inimigo() -> void:
+	var m: Node = _mode()
+	if m == null:
+		return
+	await wait_physics_frames(5)
+	assert_eq(_enemies(m).size(), 1)
+
+
+func test_inimigo_persegue_jogador_parado() -> void:
+	var m: Node = _mode()
+	if m == null:
+		return
+	await wait_physics_frames(5)
+	var p: Node3D = _player(m)
+	var es: Array = _enemies(m)
+	if p == null or es.is_empty():
+		fail_test("sem jogador ou inimigo")
+		return
+	var e: Node3D = es[0] as Node3D
+	var d0: float = e.global_position.distance_to(p.global_position)
+	await wait_seconds(1.0)
+	var d1: float = e.global_position.distance_to(p.global_position)
+	assert_lt(d1, d0, "o inimigo deveria se aproximar do jogador")
+
+
+func test_ficar_parado_leva_acerto_e_falha() -> void:
+	var m: Node = _mode()
+	if m == null:
+		return
+	var run: Object = m.call(&"get_run") as Object
+	if run == null:
+		fail_test("get_run() devolveu null")
+		return
+	Log.clear_buffer()
+	await wait_until(func() -> bool: return int(run.get("hits_taken")) >= 1, 10.0)
+	assert_gte(int(run.get("hits_taken")), 1, "parado, o jogador deveria levar um acerto")
+	assert_eq(str(run.get("state")), "failed")
+	assert_gte(Log.find("combat", "hit_taken").size(), 1, "falta log combat/hit_taken")
+
+
+func test_matar_inimigos_da_fase_avanca_para_2_inimigos() -> void:
+	var m: Node = _mode()
+	if m == null:
+		return
+	await wait_physics_frames(5)
+	var run: Object = m.call(&"get_run") as Object
+	for e: Variant in _enemies(m):
+		var n: Node = e as Node
+		if need_method(n, "take_damage"):
+			n.call(&"take_damage", 1.0e6, true)
+	await wait_until(func() -> bool: return int(run.get("phase")) == 2 and _enemies(m).size() == 2, 3.0)
+	assert_eq(int(run.get("phase")), 2)
+	assert_eq(_enemies(m).size(), 2)
+
+
+func test_d011_marcador_de_alcance_visivel_em_bronze() -> void:
+	var m: Node = _mode("bronze")
+	if m == null:
+		return
+	await wait_physics_frames(2)
+	var mk: Node3D = _player(m).get_node_or_null("RangeMarker") as Node3D
+	assert_not_null(mk, "contrato: falta Player/RangeMarker")
+	if mk != null:
+		assert_true(mk.is_visible_in_tree())
+
+
+func test_d011_marcador_de_alcance_escondido_em_desafiante() -> void:
+	var m: Node = _mode("desafiante")
+	if m == null:
+		return
+	await wait_physics_frames(2)
+	var mk: Node3D = _player(m).get_node_or_null("RangeMarker") as Node3D
+	assert_not_null(mk, "contrato: falta Player/RangeMarker")
+	if mk != null:
+		assert_false(mk.is_visible_in_tree())

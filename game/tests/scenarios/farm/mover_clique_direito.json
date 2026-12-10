@@ -1,0 +1,13 @@
+{
+  "name": "Farm: clique direito move o jogador ate o ponto clicado",
+  "decisions": ["D-004"],
+  "status": "active",
+  "scene": "res://src/modes/farm/farm_mode.tscn",
+  "setup": {"elo": "bronze", "first_wave_delay": 30.0},
+  "seed": 1,
+  "max_seconds": 3.0,
+  "steps": [
+    {"t": 0.2, "do": "click", "button": "right", "world": [-2, 0, 2]},
+    {"t": 2.5, "expect": {"node": "Player", "prop": "global_position", "op": "approx", "value": [-2, 0, 2], "tol": 0.6}}
+  ]
+}

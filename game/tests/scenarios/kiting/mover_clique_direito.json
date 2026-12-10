@@ -1,0 +1,13 @@
+{
+  "name": "Kiting: clique direito move o jogador ate o ponto clicado",
+  "decisions": ["D-004", "D-003"],
+  "status": "active",
+  "scene": "res://src/modes/kiting/kiting_mode.tscn",
+  "setup": {"elo": "bronze"},
+  "seed": 1,
+  "max_seconds": 3.0,
+  "steps": [
+    {"t": 0.2, "do": "click", "button": "right", "world": [3, 0, 3]},
+    {"t": 2.5, "expect": {"node": "Player", "prop": "global_position", "op": "approx", "value": [3, 0, 3], "tol": 0.6, "msg": "o jogador deveria ter andado ate o clique"}}
+  ]
+}
