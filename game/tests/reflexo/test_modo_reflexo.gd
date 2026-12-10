@@ -6,6 +6,7 @@ extends "res://tests/_support/contract_test.gd"
 ## dados, nunca fixam balanceamento. Fim aos 5 min (D-008) ou apos max_hits.
 ## Contrato completo: tests/CONTRATO_modo_reflexo.md.
 
+const Rastro = preload("res://tests/_support/rastro_jogador.gd")
 const SCENE: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const DATA: String = "res://data/reflexo.tres"
 const ELOS_DATA: String = "res://data/elos.tres"
@@ -623,14 +624,17 @@ func test_auto_mira_no_jogador_e_varia_os_tipos() -> void:
 	var m: Node = await _mode({"elo": elo, "spawn": "auto", "spawn_interval": 0.2, "max_hits": 100000})
 	if m == null:
 		return
+	## D-064: o orbe empurra o jogador; a mira e medida contra a posicao dele em cada aviso.
+	var rastro: Rastro = Rastro.new(get_tree(), m.call(&"get_player") as Node3D, Vector2.ZERO)
 	await wait_physics_frames(int(8.0 * _tps()))
+	rastro.stop()
 	var warns: Array[Dictionary] = _events("warn")
 	assert_true(warns.size() >= 20, "spawn_interval sobrescrito: muitas habilidades (%d)" % warns.size())
 	var seen: Dictionary = {}
 	var dirs: Dictionary = {}
-	var me: Vector2 = Vector2.ZERO  ## jogador parado na origem
 	for e: Dictionary in warns:
 		var d: Dictionary = e.get("data", {}) as Dictionary
+		var me: Vector2 = rastro.at(int(e.get("frame", -1)))  ## jogador (parado) no aviso
 		var type: String = str(d.get("type"))
 		seen[type] = true
 		var from: Vector2 = _v(d.get("from"))

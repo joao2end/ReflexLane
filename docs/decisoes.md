@@ -482,7 +482,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário (Farm estava simplificado demais).
 
 ### D-066 · Aprimoramentos mais fortes e mais frequentes
-- Status: Aceita
+- Status: Cadência substituída por D-068 (força dos efeitos substituída por D-067)
 - Data: 2026-12-10
 - Área: modos-futuros
 - Decisão: Refina D-060. No Reflexo, a oferta de aprimoramentos vem no início, a cada 30 s e também a cada 10 desvios; os efeitos ficam maiores (ex.: +15% de velocidade, -30% de recarga, +1,5 m no Flash), para serem perceptíveis mesmo em partidas curtas de elo alto.
@@ -494,4 +494,11 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: modos-futuros
 - Decisão: Refina D-060/D-066. As cartas passam a ser melhorias diretas de atributo, em três categorias com ícone próprio: Velocidade de movimento (+15% / +25% / +35% conforme a raridade), Recarga das habilidades (−20% / −30% / −40% em Q, E, R, D e F) e Vida (+1 / +2 / +3 acertos de vida máxima no Reflexo, recuperando o mesmo tanto). O título da carta é o próprio efeito com o número (ex.: "+25% Velocidade de movimento"); ao escolher, a tela mostra o valor antes → depois (ex.: "5,0 → 6,25 m/s"). As cartas especiais anteriores (escudo, aviso maior, corpo menor, distância de Flash/Q) saem do sorteio por enquanto.
 - Porquê: pedido do usuário ("as melhorias precisam ser mais claras: velocidade de movimento, tempo de recarga e vida").
+
+### D-068 · Reflexo em turnos de 30 segundos
+- Status: Aceita
+- Data: 2026-12-10
+- Área: modos-futuros
+- Decisão: Substitui a cadência da D-066. A partida do Reflexo é dividida em turnos de 30 s, com o número do turno e uma contagem regressiva na tela. As cartas de aprimoramento aparecem no fim de cada 1 minuto de jogo, ou seja, a cada 2 turnos (com o jogo pausado); não há mais oferta no início da partida nem a cada 10 desvios. Uma partida de 5 minutos tem 10 turnos e até 4 ofertas (aos 1, 2, 3 e 4 minutos).
+- Porquê: pedido do usuário ("as cartas estão vindo muito rápido; preciso de um turno de 30 segundos"; "a carta aparece no final de cada 1 minuto").
 

@@ -148,6 +148,10 @@ var _shield_charges: int = 0
 ## D-064: temporary slow (Reflexo bubble). Renews, never stacks: one factor, one timer.
 var _slow_factor: float = 1.0
 var _slow_left: float = 0.0
+## D-064: short external push (Reflexo orb knockback): ground velocity and seconds left.
+## Not a player command; the pending move resumes after it.
+var _push_velocity: Vector3 = Vector3.ZERO
+var _push_left: float = 0.0
 ## D-060: the mode paused the match (augment choice): no movement, cooldowns or input.
 var _frozen: bool = false
 
@@ -264,6 +268,7 @@ func reset_kit() -> void:
 	_haste_left = 0.0
 	_slow_left = 0.0
 	_slow_factor = 1.0
+	_push_left = 0.0
 	_set_stealth(0.0)
 	if _fx != null:
 		_fx.clear()
@@ -326,6 +331,22 @@ func apply_slow(factor: float, seconds: float) -> void:
 
 func is_slowed() -> bool:
 	return _slow_left > 0.0
+
+
+## D-064: pushes the player by `offset` (ground) over `seconds` (0 = at once). It is not a
+## player command (no command_issued) and a new push replaces the one in progress.
+func push(offset: Vector3, seconds: float) -> void:
+	var flat: Vector3 = Vector3(offset.x, 0.0, offset.z)
+	if seconds <= 0.0:
+		global_position += flat
+		_push_left = 0.0
+		return
+	_push_velocity = flat / seconds
+	_push_left = seconds
+
+
+func is_pushed() -> bool:
+	return _push_left > 0.0
 
 
 func is_dashing() -> bool:
@@ -803,6 +824,11 @@ func _player_physics(delta: float) -> void:
 		PerfProbe.mark_response(ACTION_MOVE)
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
 	_tick_kit(delta)
+	if _push_left > 0.0:
+		var push_step: float = minf(delta, _push_left)
+		global_position += _push_velocity * push_step
+		_push_left -= push_step
+		return
 	if _dash_left > 0.0:
 		var step: float = minf(_dash_speed * delta, _dash_left)
 		global_position += _dash_dir * step

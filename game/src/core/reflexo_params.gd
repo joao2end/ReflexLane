@@ -38,6 +38,14 @@ extends Resource
 @export var leque_width: float = 0.55
 @export var leque_count: int = 4
 @export var leque_spread_deg: float = 42.0
+@export_group("Orbe")
+## D-064 heavy orb: warning (still at `from`, wide corridor on the ground), speed (m/s,
+## slow), radius (m, wide) and how far a hit pushes the player along its travel (m;
+## 0 = no push, used from diamante up where launches are dense).
+@export var orbe_warn: float = 0.75
+@export var orbe_speed: float = 4.6
+@export var orbe_radius: float = 1.8
+@export var orbe_knockback: float = 1.4
 @export_group("Match")
 ## Hits that end the match.
 @export var max_hits: int = 8

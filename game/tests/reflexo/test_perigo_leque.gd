@@ -11,6 +11,7 @@ extends "res://tests/_support/contract_test.gd"
 ## Contrato: tests/CONTRATO_perigos_reflexo.md (secao Leque).
 
 const Perigos = preload("res://tests/_support/perigos_reflexo.gd")
+const Rastro = preload("res://tests/_support/rastro_jogador.gd")
 const SCENE: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const TYPE: String = "leque"
 const FIELDS: PackedStringArray = ["leque_warn", "leque_speed", "leque_width", "leque_count", "leque_spread_deg"]
@@ -554,9 +555,14 @@ func _auto_warns(seed_value: int, frames: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if m == null:
 		return out
+	## D-064: o orbe empurra o jogador; cada aviso leva a posicao dele no aviso ("player").
+	var rastro: Rastro = Rastro.new(get_tree(), m.call(&"get_player") as Node3D, Vector2.ZERO)
 	await wait_physics_frames(frames)
+	rastro.stop()
 	for e: Dictionary in Log.find("reflexo", "warn"):
-		out.append(e.get("data", {}) as Dictionary)
+		var d: Dictionary = (e.get("data", {}) as Dictionary).duplicate()
+		d["player"] = rastro.at(int(e.get("frame", -1)))
+		out.append(d)
 	remove_child(m)
 	m.free()
 	return out
@@ -585,9 +591,10 @@ func test_auto_inclui_o_leque_sempre_e_mira_no_jogador() -> void:
 		leques += 1
 		var from: Vector2 = _v(w.get("from"))
 		var to: Vector2 = _v(w.get("to"))
-		assert_true(_dist_point_segment(Vector2.ZERO, from, to) <= _p("diamante", "leque_width") * 0.5 + 0.01,
+		var me: Vector2 = w.get("player", Vector2.ZERO) as Vector2
+		assert_true(_dist_point_segment(me, from, to) <= _p("diamante", "leque_width") * 0.5 + 0.01,
 			"leque automatico: a direcao central passa pelo jogador")
-		assert_true(from.length() >= d - 0.01, "leque automatico sai a pelo menos SPAWN_DISTANCE (%.2f)" % from.length())
+		assert_true(from.distance_to(me) >= d - 0.01, "leque automatico sai a pelo menos SPAWN_DISTANCE (%.2f)" % from.distance_to(me))
 		assert_eq(int(w.get("count", -1)), roundi(_p("diamante", "leque_count")), "warn.count = leque_count")
 	assert_gt(leques, 0)
 
