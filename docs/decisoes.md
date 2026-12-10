@@ -397,7 +397,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Status: Aceita
 - Data: 2026-12-10
 - Área: dificuldade
-- Decisão: Completar com sucesso todas as fases de um elo (no Kiting, vencer a fase 5) promove o jogador ao elo seguinte (Ferro → Bronze → Prata → Ouro → … → Desafiante), que passa a ter a dificuldade daquele elo (D-010). A tela de resultado oferece "Próximo elo" e o menu lembra o maior elo desbloqueado, que fica salvo entre sessões (junto com o histórico de elo). O menu continua permitindo escolher qualquer elo já desbloqueado. A nota de desempenho (D-036) continua sendo mostrada como avaliação da partida.
+- Decisão: Completar com sucesso todas as fases de um elo (no Kiting, vencer a fase 5) promove o jogador ao elo seguinte (Ferro → Bronze → Prata → Ouro → … → Desafiante), que passa a ter a dificuldade daquele elo (D-010). A tela de resultado oferece "Próximo elo" (e é o botão principal quando houve sucesso), e o menu já abre no maior elo alcançado, que fica salvo entre sessões (junto com o histórico de elo). O menu continua permitindo escolher qualquer elo, para treino livre (D-010, D-047). A nota de desempenho (D-036) continua sendo mostrada como avaliação da partida.
 - Porquê: pedido do usuário.
 - Impacto: tela de resultado, menu, save local (`user://progresso.json`), testes de progressão.
 
