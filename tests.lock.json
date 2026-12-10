@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-056 Q reseta ataque",
-    "locked_at":  "2026-12-10T18:31:56",
+    "item":  "normaliza fim de linha dos cenarios",
+    "locked_at":  "2026-12-10T18:33:40",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "44935E22269DD362586435DB9172E2DA4E6DD26F1F738574A3F2F9D21D3F12E2",
                   "game/tests/_support/progress_test.gd":  "ECC0598F1D9412928D0C7DC11CAA3252430DA1BD13CC3E218A531D78F7FC06ED",
@@ -52,8 +52,8 @@
                   "game/tests/progressao/test_progressao.gd":  "7102BAD01DB847D7EEA5AA9EBBF17DDAE486B859178B803C21A3BD6C9BA5E553",
                   "game/tests/reflexo/test_modo_reflexo.gd":  "F693789374BB22B941A184B598486884C34CBC79DC7D95172B0448D2034BEDB7",
                   "game/tests/reflexo/test_modo_reflexo_score.gd":  "4E2D7C2E433D2D1F8A0B91A0B1CC5A298141CC7840464A2E05883D5EE9307042",
-                  "game/tests/scenarios/farm/mover_clique_direito.json":  "4664FCD69D98F45576E45DF9B653EF66333F1197910B976BE631FB5B16E13F84",
-                  "game/tests/scenarios/farm/wave_dano_progressivo.json":  "11ACAD9AC23AB5CF0A30FF3BB046AD28B12F8E01BB4061C783D4CA7F41971A86",
+                  "game/tests/scenarios/farm/mover_clique_direito.json":  "4BD88BD602A686BE418050A7D0E5C1F92FD31B4A9FDD7EE14EA78C9C200F8DA5",
+                  "game/tests/scenarios/farm/wave_dano_progressivo.json":  "01865EA5E1DC4C1541C569B6A513F6392F98FFAE84D50C92905443CBFA8568F2",
                   "game/tests/scenarios/harness/smoke_basico.json":  "96A6791CC83AA71DF8663888DCF68585F0974A77870BB92183989BFCF054EA6F",
                   "game/tests/scenarios/kiting/atirador_parado_toma_projetil.json":  "53D5FE46EBB2352A624C4E6128127928FCB5500585F0DD1117B4A0F50C9E2389",
                   "game/tests/scenarios/kiting/fase_mista_corpo_a_corpo_e_atirador.json":  "6BEC9A545B0953509217C21C4D76452710DCB67CF4CAB0AB37D8743929EA21F0",
