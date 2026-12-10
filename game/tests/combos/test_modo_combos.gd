@@ -20,7 +20,7 @@ const MENU: String = "res://src/ui/menu.tscn"
 const WALL_LAYER: int = 2
 const IDS: PackedStringArray = ["e_flash", "q_w", "r_q_ataque"]
 const MODE_METHODS: PackedStringArray = [
-	"get_player", "get_target", "get_walls", "get_exercise", "get_window", "get_elo",
+	"get_player", "get_target", "get_walls", "get_exercise", "get_window_seconds", "get_elo",
 	"get_attempts", "get_successes", "get_avg_seconds", "get_attempt_state", "get_clock",
 	"get_result", "get_result_screen", "back_to_menu",
 ]
@@ -136,7 +136,7 @@ func _state(m: Node) -> String:
 
 
 func _window(m: Node) -> float:
-	return float(m.call(&"get_window"))
+	return float(m.call(&"get_window_seconds"))
 
 
 func _wait_attempts(m: Node, n: int, timeout: float) -> void:

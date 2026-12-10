@@ -41,7 +41,7 @@ Raiz com:
   - `player_pos: [x,y,z]`, `target_pos: [x,y,z]`: posições de início de cada tentativa (padrão do implementador).
   - `walls: Array`: quando presente e vazio, o modo **não cria paredes** (os testes criam as suas: `StaticBody3D` na camada de colisão 2, filho da raiz do modo). Sem a chave, o exercício `e_flash` cria pelo menos uma parede (camada 2) numa posição em que o alvo está no alcance do E (`e_range`) a partir de `player_pos` e o E direto, sem Flash, **não** atordoa.
   - `attempts: int`: sobrescreve `attempts_per_session` (testes usam 1–2).
-- `get_elo() -> String`, `get_exercise() -> String`, `get_window() -> float` (= `window_seconds` do exercício nos dados).
+- `get_elo() -> String`, `get_exercise() -> String`, `get_window_seconds() -> float` (não `get_window`, que já existe em Node) (= `window_seconds` do exercício nos dados).
 - `get_player() -> Player` (o `player.tscn` de sempre; os testes usam `cast_q/cast_e/cast_r/cast_flash/command_attack`).
 - `get_target() -> Node3D`: o alvo (um `Unit`: `is_stunned()`, sinal `damaged`, `take_damage`). **Passivo**: não anda nem ataca. Os testes põem `max_hp`/`hp` em 1e6; o alvo não pode morrer por causa de um combo.
 - `get_walls() -> Array`: as paredes que o modo criou (vazio com `walls: []`).
