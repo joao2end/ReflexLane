@@ -438,3 +438,17 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário (sobreposição prejudicava a visualização e o foco).
 - Impacto: `tests/kiting/test_separacao_inimigos.gd`, modos e unidades.
 
+### D-060 · Aprimoramentos no modo Reflexo
+- Status: Aceita (proposta do gerente para os detalhes; ajustável)
+- Data: 2026-12-10
+- Área: modos-futuros
+- Decisão: Inspirado nos aprimoramentos do ARAM (desordem), com nomes e efeitos originais. No início da partida e a cada 60 s, o jogo pausa e oferece 3 aprimoramentos sorteados de um conjunto de ~12; o jogador escolhe um (clique ou teclas 1/2/3). Os efeitos acumulam e melhoram atributos e habilidades da heroína focados em desviar (ex.: velocidade de movimento, recarga do Flash, distância do Q, escudo que absorve um acerto, aviso das habilidades um pouco mais longo, Q com recarga menor, Curar que também acelera, tamanho do corpo menor). O tempo pausado não conta para a partida nem para a reação. A nota (D-051) continua a mesma; o resultado mostra os aprimoramentos escolhidos.
+- Porquê: pedido do usuário.
+
+### D-061 · Cenário futurista no modo Reflexo
+- Status: Aceita (proposta do gerente para o estilo; ajustável)
+- Data: 2026-12-10
+- Área: arte
+- Decisão: O modo Reflexo ganha uma arena futurista (piso em placas com linhas de neon, bordas holográficas, pilares e luzes de destaque) gerada por script do Blender (como D-015), dentro do orçamento de performance (D-002) e com a paleta (D-019); um arquivo de cenário por arena, com pelo menos 2 variações sorteadas por partida.
+- Porquê: pedido do usuário.
+
