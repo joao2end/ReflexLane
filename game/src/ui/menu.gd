@@ -6,6 +6,8 @@ signal scene_requested(next: Node)
 
 const DEFAULT_MODE: String = "kiting"
 const DEFAULT_ELO: String = "bronze"
+const CONTROLS_SCENE: String = "res://src/ui/controles.tscn"
+const CONTROLS_BUTTON_SIZE: Vector2 = Vector2(320.0, 60.0)
 const MODE_DESCRIPTIONS: Dictionary = {
 	"kiting": "Fuja e ataque sem ser atingido: 5 fases",
 	"farm": "Dê o último golpe nos minions por 5 minutos",
@@ -28,6 +30,7 @@ var _play_button: Button
 
 
 func _ready() -> void:
+	KeyBindings.new().apply()  # M6: saved controls apply from the main scene on
 	UiStyle.full_rect(self)
 	var highest: String = ProgressStore.new().highest_elo()
 	if highest != "":
@@ -70,6 +73,16 @@ func start() -> Node:
 ## Opens the match history screen (D-054).
 func open_history() -> Node:
 	var packed: PackedScene = load(Flow.HISTORY_SCENE) as PackedScene
+	var next: Node = packed.instantiate() if packed != null else null
+	scene_requested.emit(next)
+	if auto_navigate:
+		Flow.go_to(self, next)
+	return next
+
+
+## M6: opens the controls screen (remap keys).
+func open_controls() -> Node:
+	var packed: PackedScene = load(CONTROLS_SCENE) as PackedScene
 	var next: Node = packed.instantiate() if packed != null else null
 	scene_requested.emit(next)
 	if auto_navigate:
@@ -142,10 +155,18 @@ func _build() -> void:
 		_play_button.add_theme_color_override(c, Palette.NEUTRO_ESCURO)
 	_play_button.pressed.connect(_on_play_pressed)
 	col.add_child(_play_button)
+	var extras: HBoxContainer = HBoxContainer.new()
+	extras.alignment = BoxContainer.ALIGNMENT_CENTER
+	extras.add_theme_constant_override(&"separation", ROW_GAP)
 	var history_button: Button = UiStyle.button("Histórico", UiStyle.SIZE_BODY, Palette.AGUA_BASE)
-	history_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	history_button.custom_minimum_size = CONTROLS_BUTTON_SIZE
 	history_button.pressed.connect(_on_history_pressed)
-	col.add_child(history_button)
+	extras.add_child(history_button)
+	var controls: Button = UiStyle.button("Controles", UiStyle.SIZE_BODY, Palette.AGUA_BASE)
+	controls.custom_minimum_size = CONTROLS_BUTTON_SIZE
+	controls.pressed.connect(_on_controls_pressed)
+	extras.add_child(controls)
+	col.add_child(extras)
 
 	col.add_child(UiStyle.label("Setas: navegar   ·   Enter: escolher   ·   Esc na partida: voltar ao menu",
 		UiStyle.SIZE_SMALL, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
@@ -157,6 +178,10 @@ func _on_play_pressed() -> void:
 
 func _on_history_pressed() -> void:
 	open_history()
+
+
+func _on_controls_pressed() -> void:
+	open_controls()
 
 
 ## Shows the current choice on the toggle buttons.
