@@ -29,6 +29,15 @@ extends Resource
 @export var bolha_radius: float = 1.1
 @export var bolha_slow_factor: float = 0.55
 @export var bolha_slow_seconds: float = 1.8
+@export_group("Leque")
+## D-064 fan of bolts: warning (N lines on the ground), bolt speed (m/s), bolt width (m),
+## number of bolts (3 to 5) and total opening (degrees). Thin and fast; the body fits
+## between two bolts at SPAWN_DISTANCE (tests/CONTRATO_perigos_reflexo.md).
+@export var leque_warn: float = 0.7
+@export var leque_speed: float = 17.0
+@export var leque_width: float = 0.55
+@export var leque_count: int = 4
+@export var leque_spread_deg: float = 42.0
 @export_group("Match")
 ## Hits that end the match.
 @export var max_hits: int = 8
