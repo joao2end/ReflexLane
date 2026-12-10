@@ -23,6 +23,14 @@ const KITING_RESTARTS_PER_BAND: int = 2
 const KITING_FAST_WIN_SECONDS: float = 180.0
 const KITING_FAST_WIN_BONUS: int = 1
 
+## D-049 Combos (proposal, pending the user's ok like D-036): band = floor(hit_rate *
+## COMBO_HIT_BANDS), minus 1 band per COMBO_SECONDS_PER_BAND of average execution
+## time above COMBO_FAST_SECONDS (at most COMBO_MAX_TIME_PENALTY bands); no hit = ferro.
+const COMBO_HIT_BANDS: float = 9.0
+const COMBO_FAST_SECONDS: float = 1.0
+const COMBO_SECONDS_PER_BAND: float = 1.0
+const COMBO_MAX_TIME_PENALTY: int = 3
+
 
 static func rate(cs_per_min: float, hp_ratio: float, _seconds: float) -> String:
 	var band: int = 0
@@ -43,6 +51,16 @@ static func rate_kiting(phases_cleared: int, restarts: int, seconds: float) -> S
 	var band: int = KITING_BANDS_PER_PHASE * phases - maxi(restarts, 0) / KITING_RESTARTS_PER_BAND
 	if phases == Rules.KITING_MAX_ENEMIES and seconds < KITING_FAST_WIN_SECONDS:
 		band += KITING_FAST_WIN_BONUS
+	return _elo_at(band)
+
+
+static func rate_combos(hit_rate: float, avg_seconds: float) -> String:
+	var h: float = clampf(hit_rate, 0.0, 1.0)
+	if h <= 0.0:
+		return _elo_at(0)
+	var band: int = floori(h * COMBO_HIT_BANDS)
+	var slow: float = maxf(maxf(avg_seconds, 0.0) - COMBO_FAST_SECONDS, 0.0)
+	band -= mini(floori(slow / COMBO_SECONDS_PER_BAND), COMBO_MAX_TIME_PENALTY)
 	return _elo_at(band)
 
 

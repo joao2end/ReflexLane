@@ -15,6 +15,10 @@ extends Node3D
 ## `kind`: "auto" | "projectile" | "ability" (D-025, see KitingRun.HIT_*).
 signal hit_taken(amount: float, kind: String)
 signal attack_landed(target: Unit)
+## A kit ability actually went off (not on cooldown / out of range): "q", "e", "r", "d" or "f".
+signal ability_cast(slot: String)
+## The E push was applied to `target`; `wall` = it is heading into a wall (stun on arrival).
+signal knockback_applied(target: Unit, wall: bool)
 
 const BODY_RADIUS: float = 0.4
 ## Heroine model (D-041, art/blender/assets/heroina.py).
@@ -97,6 +101,8 @@ var _r_left: float = 0.0
 var _stealth_left: float = 0.0
 var _haste_left: float = 0.0
 var _e_pending: Unit = null
+## Push direction of the pending E, fixed when it is cast (a Flash after the cast does not redirect it).
+var _e_dir: Vector3 = Vector3.ZERO
 var _wall_query: PhysicsRayQueryParameters3D
 var _model: UnitModel
 var _bar: HealthBar
@@ -255,6 +261,7 @@ func cast_q(point: Vector3) -> void:
 	_model.play_special(ANIM_CAST_Q, kit.q_dash_seconds)
 	Log.event("combat", "ability", {"slot": "q", "dir": [_dash_dir.x, _dash_dir.z]})
 	Sfx.play("ability_q", global_position)
+	ability_cast.emit("q")
 
 
 ## E Tide Lance: pushes `target` e_knockback_distance away from the player.
@@ -267,8 +274,10 @@ func cast_e(target: Node3D) -> void:
 		return
 	_cooldowns[SLOT_E] = kit.e_cooldown
 	_e_pending = u
+	_e_dir = _ground_dir_to(u.global_position)
 	Log.event("combat", "ability", {"slot": "e", "target": str(u.name)})
 	Sfx.play("ability_e", u.global_position)
+	ability_cast.emit("e")
 
 
 ## R Flood Hour: + r_bonus_ad attack damage for r_duration.
@@ -279,6 +288,7 @@ func cast_r() -> void:
 	_r_left = kit.r_duration
 	Log.event("combat", "ability", {"slot": "r"})
 	Sfx.play("ability_r", global_position)
+	ability_cast.emit("r")
 
 
 ## D Flash: instant blink to `point`, capped at flash_distance.
@@ -296,6 +306,7 @@ func cast_flash(point: Vector3) -> void:
 	global_position += to
 	Log.event("combat", "ability", {"slot": "d", "to": [global_position.x, global_position.z]})
 	Sfx.play("flash", global_position)
+	ability_cast.emit("d")
 
 
 ## F Heal: + heal_amount hp (capped) and + heal_speed_bonus move speed for heal_speed_seconds.
@@ -307,6 +318,7 @@ func cast_heal() -> void:
 	_haste_left = kit.heal_speed_seconds
 	Log.event("combat", "ability", {"slot": "f", "hp": hp})
 	Sfx.play("heal", global_position)
+	ability_cast.emit("f")
 
 
 ## Ignores enemy hits for `seconds` (e.g. right after a phase restart).
@@ -538,11 +550,10 @@ func _tick_kit(delta: float) -> void:
 			_apply_knockback(u)
 
 
-## E: pushes `u` away from the player; a wall (layer WALL_LAYER) in the way stops it and stuns.
+## E: pushes `u` away from where the player stood when casting it; a wall (layer
+## WALL_LAYER) in the way stops it and stuns.
 func _apply_knockback(u: Unit) -> void:
-	var dir: Vector3 = _ground_dir_to(u.global_position)
-	if _ground_distance(u.global_position) <= ARRIVE_EPSILON:
-		dir = _facing
+	var dir: Vector3 = _e_dir
 	var start: Vector3 = u.global_position
 	var dest: Vector3 = start + dir * kit.e_knockback_distance
 	var stun_seconds: float = 0.0
@@ -557,6 +568,7 @@ func _apply_knockback(u: Unit) -> void:
 		stun_seconds = kit.e_stun_seconds
 	u.knock_back(dest, kit.e_knockback_seconds, stun_seconds)
 	Log.event("combat", "knockback", {"target": str(u.name), "wall": stun_seconds > 0.0})
+	knockback_applied.emit(u, stun_seconds > 0.0)
 
 
 static func _ground_distance_between(a: Vector3, b: Vector3) -> float:

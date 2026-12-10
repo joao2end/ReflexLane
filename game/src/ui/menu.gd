@@ -9,7 +9,10 @@ const DEFAULT_ELO: String = "bronze"
 const MODE_DESCRIPTIONS: Dictionary = {
 	"kiting": "Fuja e ataque sem ser atingido: 5 fases",
 	"farm": "Dê o último golpe nos minions por 5 minutos",
+	"combos": "Execute o combo dentro da janela de tempo",
 }
+const MODE_COMBOS: String = "combos"
+const EXERCISE_BUTTON_SIZE: Vector2 = Vector2(300.0, 60.0)
 const ELO_COLUMNS: int = 5
 const MODE_BUTTON_SIZE: Vector2 = Vector2(460.0, 76.0)
 const ELO_BUTTON_SIZE: Vector2 = Vector2(220.0, 60.0)
@@ -24,6 +27,10 @@ var _elo: String = DEFAULT_ELO
 var _mode_buttons: Dictionary = {}
 var _elo_buttons: Dictionary = {}
 var _play_button: Button
+## D-049: exercise of the Combos mode ("" = the default, first in combos.tres).
+var _exercise: String = ""
+var _exercise_buttons: Dictionary = {}
+var _exercise_box: VBoxContainer
 
 
 func _ready() -> void:
@@ -55,8 +62,20 @@ func get_elo() -> String:
 	return _elo
 
 
+func select_exercise(id: String) -> void:
+	_exercise = id
+	_refresh()
+
+
+func get_exercise() -> String:
+	return _exercise
+
+
 func start() -> Node:
-	var next: Node = Flow.build_mode(_mode, _elo)
+	var extra: Dictionary = {}
+	if _mode == MODE_COMBOS and _exercise != "":
+		extra["exercise"] = _exercise
+	var next: Node = Flow.build_mode(_mode, _elo, extra)
 	scene_requested.emit(next)
 	if auto_navigate:
 		Flow.go_to(self, next)
@@ -103,6 +122,7 @@ func _build() -> void:
 		modes.add_child(box)
 		_mode_buttons[mode] = b
 	col.add_child(modes)
+	_build_exercises(col)
 
 	col.add_child(UiStyle.label("Elo", UiStyle.SIZE_HEADING))
 	var grid: GridContainer = GridContainer.new()
@@ -133,6 +153,29 @@ func _build() -> void:
 		UiStyle.SIZE_SMALL, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
 
 
+## D-049: one toggle per exercise of combos.tres, shown only with Combos selected.
+func _build_exercises(col: VBoxContainer) -> void:
+	var table: ComboTable = ComboTable.load_table()
+	if table == null or table.exercises.is_empty():
+		return
+	_exercise = table.exercises[0].id
+	_exercise_box = VBoxContainer.new()
+	_exercise_box.add_child(UiStyle.label("Exercício", UiStyle.SIZE_HEADING))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override(&"separation", ROW_GAP)
+	var group: ButtonGroup = ButtonGroup.new()
+	for ex: ComboExercise in table.exercises:
+		var b: Button = UiStyle.button(ex.display_name, UiStyle.SIZE_BODY, Palette.VAZIO_BASE, true)
+		b.button_group = group
+		b.custom_minimum_size = EXERCISE_BUTTON_SIZE
+		b.pressed.connect(select_exercise.bind(ex.id))
+		row.add_child(b)
+		_exercise_buttons[ex.id] = b
+	_exercise_box.add_child(row)
+	col.add_child(_exercise_box)
+
+
 func _on_play_pressed() -> void:
 	start()
 
@@ -143,3 +186,7 @@ func _refresh() -> void:
 		(_mode_buttons[mode] as Button).set_pressed_no_signal(mode == _mode)
 	for elo: String in _elo_buttons:
 		(_elo_buttons[elo] as Button).set_pressed_no_signal(elo == _elo)
+	for id: String in _exercise_buttons:
+		(_exercise_buttons[id] as Button).set_pressed_no_signal(id == _exercise)
+	if _exercise_box != null:
+		_exercise_box.visible = _mode == MODE_COMBOS

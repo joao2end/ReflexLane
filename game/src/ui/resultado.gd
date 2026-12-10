@@ -36,7 +36,10 @@ func get_rating() -> String:
 
 
 func play_again() -> void:
-	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")))
+	var extra: Dictionary = {}
+	if _result.has("exercise"):
+		extra["exercise"] = str(_result.get("exercise"))
+	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")), extra)
 	_request(next)
 
 
@@ -101,6 +104,10 @@ func _build() -> void:
 	elif mode == MatchResult.MODE_KITING:
 		_tile(tiles, "%d/%d" % [int(_result.get("phases_cleared", 0)), Rules.KITING_MAX_ENEMIES], "Fases vencidas")
 		_tile(tiles, str(int(_result.get("restarts", 0))), "Reinícios")
+	elif mode == MatchResult.MODE_COMBOS:
+		_tile(tiles, ComboTable.display_name_of(str(_result.get("exercise", ""))), "Exercício")
+		_tile(tiles, "%d/%d" % [int(_result.get("successes", 0)), int(_result.get("attempts", 0))], "Acertos")
+		_tile(tiles, "%s s" % ("%.1f" % float(_result.get("avg_seconds", 0.0))).replace(".", ","), "Tempo médio")
 	_tile(tiles, _clock_text(seconds), "Tempo")
 
 	var buttons: HBoxContainer = HBoxContainer.new()
