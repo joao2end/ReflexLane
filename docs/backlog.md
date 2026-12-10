@@ -21,13 +21,17 @@ Cada item tem critério de pronto verificável. Marque `[x]` só depois de passa
 - [ ] Personagem: clique direito move (navegação), parar, rotação
 - [ ] Auto-ataque com alcance, wind-up, projétil; attack-move (A)
 - [ ] Marcador de alcance ligável por elo (D-011)
+- [ ] S para parar e espaço centraliza a câmera (D-033)
+- [ ] Kit do jogável com mecânicas da Vayne (D-031): Q rolamento + ataque fortalecido, W 3 acertos = dano verdadeiro, E empurrão que atordoa na parede, R bônus de dano + invisibilidade no Q
+- [ ] Feitiços D/F: Flash + segundo feitiço (D-032, proposta: Curar)
 - [ ] Instrumentação de latência (`PerfProbe.mark_input/mark_response`) no comando de movimento
 - Pronto quando: teste de integração move o personagem por comando simulado e perf passa com 25 agentes.
 
 ## M2 · Modo Kiting
 - [ ] Inimigo perseguidor com ataque telegrafado
 - [ ] Detecção de acerto e regra de falha (D-006)
-- [ ] Fases 1–5 inimigos
+- [ ] Fases 1–5 inimigos (D-024); acerto reinicia a fase (D-023)
+- [ ] 2 tipos de inimigo (D-030), um com projétil; qualquer dano conta como acerto (D-025)
 - [ ] Bot de replay: sequência de comandos que kita perfeitamente em Bronze (teste automatizado)
 - [ ] Tela de resultado com elo (D-009)
 
@@ -39,12 +43,14 @@ Cada item tem critério de pronto verificável. Marque `[x]` só depois de passa
 
 ## M4 · Dificuldade e pontuação
 - [ ] Recurso de dados por elo (D-010) e seleção de elo no menu
-- [ ] Fórmula de elo como função pura com testes de tabela
+- [ ] Fórmula de elo como função pura com testes de tabela (D-036)
+- [ ] Balanceamento por simulação (D-029): bot com tempo de reação por elo ajusta os valores de `elos.tres`
 
 ## M5 · Arte
 - [ ] Personagem jogável (modelo + 5 animações mínimas)
 - [ ] 2 inimigos e 1 minion com animações
 - [ ] Efeitos de ataque discretos e legíveis
+- [ ] Som da v1 (D-034): ataques, acertos, last hit, início/fim de fase
 - [ ] Revisão visual no Godot e perf ainda dentro do orçamento
 
 ## M6 · Polimento v1
