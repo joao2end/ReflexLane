@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="WaveParams" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/modes/wave/wave_params.gd" id="1_wave"]
+
+[resource]
+script = ExtResource("1_wave")
+wave_size = 6
+wave_interval = 30.0
+first_wave_delay = 2.0
+tower_range = 6.0
+tower_attack_interval = 1.0
+tower_damage_minion = 90.0
+tower_damage_player = 60.0
+tower_projectile_speed = 10.0
+minion_max_hp = 240.0
+minion_speed = 3.0
+minion_damage = 12.0
+minion_attack_interval = 1.2
+minion_attack_range = 1.3
+minion_aggro_range = 4.0
+minion_tower_stop = 2.5
+laner_speed = 3.5
+laner_damage = 45.0
+laner_attack_interval = 1.0
+laner_attack_range = 1.6
+freeze_hold_seconds = 6.0
+fight_hold_seconds = 5.0
+protect_hold_seconds = 6.0
+deny_hold_seconds = 8.0
+recall_hold_seconds = 3.0
+freeze_zone_depth = 3.0
+fight_zone_half_width = 4.0
+fight_min_advantage = 2
+protect_radius = 3.0
+deny_radius = 2.5
+recall_min_minions = 4

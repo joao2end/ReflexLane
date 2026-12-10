@@ -5,6 +5,7 @@ extends RefCounted
 
 const MODE_FARM: String = "farm"
 const MODE_KITING: String = "kiting"
+const MODE_WAVE: String = "wave"
 const MODE_COMBOS: String = "combos"
 const MODE_REFLEXO: String = "reflexo"
 const SECONDS_PER_MINUTE: float = 60.0
@@ -34,6 +35,17 @@ static func kiting(elo_played: String, state: String, phases_cleared: int, resta
 		"phases_cleared": phases_cleared,
 		"restarts": restarts,
 		"rating": EloScore.rate_kiting(phases_cleared, restarts, seconds),
+	}
+
+
+static func wave(elo_played: String, objective: String, met: bool, seconds: float) -> Dictionary:
+	return {
+		"mode": MODE_WAVE,
+		"elo_played": elo_played,
+		"objective": objective,
+		"met": met,
+		"seconds": seconds,
+		"rating": EloScore.rate_wave(1 if met else 0, 1, seconds),
 	}
 
 

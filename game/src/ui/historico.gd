@@ -175,4 +175,7 @@ static func _detail(stats: Variant) -> String:
 		return "  ·  %d CS" % int(d["cs"])
 	if d.has("successes") and d.has("attempts"):
 		return "  ·  %d/%d combos" % [int(d["successes"]), int(d["attempts"])]
+	if d.has("objective") and d.has("met"):
+		return "  ·  %s %s" % [WaveObjectives.display_name(str(d["objective"])),
+			"cumprido" if bool(d["met"]) else "não cumprido"]
 	return ""
