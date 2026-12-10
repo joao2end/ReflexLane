@@ -339,7 +339,7 @@ func test_torre_do_wave_toca_tower_shot() -> void:
 
 func test_aviso_do_reflexo_toca_skill_warn() -> void:
 	Log.clear_buffer()
-	var m: Node = _spawn_nav(REFLEXO, {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0]})
+	var m: Node = _spawn_nav(REFLEXO, {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0], "augments": "off"})
 	if m == null or not need_method(m, "fire_skill"):
 		return
 	await wait_physics_frames(2)
