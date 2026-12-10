@@ -408,3 +408,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Refina D-029. Os valores de `elos.tres` são ajustados até um robô com o tempo de reação típico de cada elo (Ferro 450 ms, Bronze 400, Prata 350, Ouro 300, Platina 260, Esmeralda 230, Diamante 200, Mestre 180, Grão-Mestre 160, Desafiante 140; precisão 0,9) vencer o próprio elo entre 40% e 80% das vezes, vencer menos dois elos acima, e um robô perfeito vencer em todos. No Farm, o CS/min do robô típico fica na faixa do seu elo (D-036); para isso o Farm passa a ter parâmetros por elo (vida dos minions e dano dos aliados) em `elos.tres` (D-010). Escolha do gerente; ajustável.
 - Impacto: `game/src/sim/`, `game/data/elos.tres`, `tests/balanceamento/`.
 
+### D-056 · Q (Deslize) reseta o tempo do ataque básico
+- Status: Aceita
+- Data: 2026-12-10
+- Área: controles
+- Decisão: Refina D-031/D-038. Usar o Q zera a recarga do ataque básico (como o Rolamento da Vayne): o ataque fortalecido sai assim que o deslize termina, se o alvo estiver no alcance. A recarga do próprio Q e das outras habilidades não muda.
+- Porquê: pedido do usuário ("ao usar o Q, o tempo de recarga do auto-ataque é zerado").
+
