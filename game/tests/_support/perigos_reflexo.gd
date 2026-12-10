@@ -35,6 +35,9 @@ const RULES: Dictionary = {
 	## lado, para a brecha vizinha (ou para fora do leque, se for o da ponta): a regra da
 	## brecha (LEQUE_GAP_FACTOR, abaixo) garante que o corpo cabe ali sem encostar no outro.
 	"leque": {"warn": "leque_warn", "size": "leque_width", "size_factor": 0.5, "speed": "leque_speed"},
+	## Orbe Pesado: largo e lento; pior caso = caminho centrado no jogador. Anda de lado
+	## orbe_radius + corpo antes de a frente chegar (mesma formula de quem viaja).
+	"orbe": {"warn": "orbe_warn", "size": "orbe_radius", "size_factor": 1.0, "speed": "orbe_speed"},
 }
 ## Leque: na distancia do jogador (SPAWN_DISTANCE da origem), a brecha livre entre dois
 ## disparos vizinhos (2 * R * sin(passo/2) - largura, passo = spread / (N - 1)) tem que ser

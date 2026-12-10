@@ -652,6 +652,10 @@ func test_auto_mira_no_jogador_e_varia_os_tipos() -> void:
 				## D-064: leque de disparos; a direcao central mira no jogador.
 				assert_true(_dist_point_segment(me, from, to) <= _p(elo, "leque_width") * 0.5 + 0.01,
 					"leque automatico mira no jogador no aviso")
+			"orbe":
+				## D-064: orbe pesado, largo; o caminho passa pelo jogador.
+				assert_true(_dist_point_segment(me, from, to) <= _p(elo, "orbe_radius") + 0.01,
+					"orbe automatico passa pelo jogador no aviso")
 			_:
 				fail_test("tipo desconhecido no lancamento automatico: %s" % type)
 	for type: String in TYPES:

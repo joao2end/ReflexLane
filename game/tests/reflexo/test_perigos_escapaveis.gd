@@ -88,6 +88,12 @@ func test_leque_escapavel_andando_com_reacao_do_elo() -> void:
 	_check_type("leque")
 
 
+func test_orbe_escapavel_andando_com_reacao_do_elo() -> void:
+	## D-064, perigo 3: orbe largo e lento; anda de lado orbe_radius + corpo antes do contato.
+	assert_true(Perigos.registered_types().has("orbe"), "ReflexoSkill.TYPES inclui \"orbe\"")
+	_check_type("orbe")
+
+
 func test_todo_tipo_registrado_escapavel_andando() -> void:
 	for t: String in Perigos.registered_types():
 		if Perigos.RULES.has(t):
