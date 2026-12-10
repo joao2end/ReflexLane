@@ -1,14 +1,16 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "M6 remapear teclas e export",
-    "locked_at":  "2026-12-10T18:08:19",
+    "item":  "D-055 balanceamento",
+    "locked_at":  "2026-12-10T18:09:30",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "F81A7F043A6BEBBF0F5378A9687927CD8B8C7593B9C3F46394FB107BAEFF4191",
                   "game/tests/_support/progress_test.gd":  "64F0B8D7EAD3C2D83575E7FD7DB30F8688516A60B4DA1518195B5F54CCBEFD64",
                   "game/tests/arte/test_modelos_quaternius.gd":  "18FBFF906558069B31609C513DF882E492FFDB7DEE157779E6F971B3F02D3567",
+                  "game/tests/balanceamento/test_balanceamento.gd":  "B6364B66AD457F58275F2B9E766C1F3286DF62BB8C5BB0AD24AEEB93ED417B75",
                   "game/tests/bugs/test_bugs_usuario_1.gd":  "3E0B0CE14DB2C3086AB092CE421906FF75C33B5554D3E8B5E79C74970710717E",
                   "game/tests/combos/test_modo_combos.gd":  "DCEAE67E3A4BFB693155BB580FFFAA9905C86E7CD1103C569EEDB5FF7AA4704E",
                   "game/tests/combos/test_modo_combos_nota.gd":  "2E6DDE2FEA3B7A49088EF292FDB234969A0B3B25FCD3225053229CD3C05821A0",
+                  "game/tests/CONTRATO_balanceamento.md":  "581F8547F7CB10A0E60B11D2F8EDD5E790EFBFBBE8BB3A4E3F84FD5547FB396F",
                   "game/tests/CONTRATO_barras_indicador.md":  "DFC32A7D8C4988865DC3998ECA689CA564A39E019B0C4580D569E661162700FE",
                   "game/tests/CONTRATO_bugs_usuario_1.md":  "D2E323B7E9FB73E0D2C77C023D1B689C4451F9504B4D1BF251C53D823260F30D",
                   "game/tests/CONTRATO_controles_remap.md":  "C6191C6E7CEAD711254120533222B1FCF315BA35DC955D7A74218615C4C83C3E",
