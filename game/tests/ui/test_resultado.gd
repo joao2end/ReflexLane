@@ -2,6 +2,28 @@ extends "res://tests/_support/contract_test.gd"
 ## Tela de resultado com elo (D-009, D-036, D-008; backlog M2).
 ## Contrato: tests/CONTRATO_menu_resultado.md.
 
+
+## Isolamento do save (D-054): estes testes nunca leem nem gravam o user://progresso.json real.
+const _PROGRESS_STORE: String = "res://src/core/progress_store.gd"
+var _tmp_progress: String = ""
+
+
+func before_each() -> void:
+	_tmp_progress = "user://test_progresso_ui_%d.json" % randi()
+	if ResourceLoader.exists(_PROGRESS_STORE):
+		var s: GDScript = load(_PROGRESS_STORE) as GDScript
+		if s != null:
+			s.call(&"set_default_path", _tmp_progress)
+
+
+func after_each() -> void:
+	if ResourceLoader.exists(_PROGRESS_STORE):
+		var s: GDScript = load(_PROGRESS_STORE) as GDScript
+		if s != null:
+			s.call(&"set_default_path", "")
+	if _tmp_progress != "" and FileAccess.file_exists(_tmp_progress):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_tmp_progress))
+
 const RESULT: String = "res://src/ui/resultado.tscn"
 const MATCH_RESULT: String = "res://src/core/match_result.gd"
 const MENU: String = "res://src/ui/menu.tscn"

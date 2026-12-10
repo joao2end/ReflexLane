@@ -3,6 +3,28 @@ extends "res://tests/_support/contract_test.gd"
 ## Contrato: tests/CONTRATO_menu_resultado.md. Navegacao sempre com
 ## auto_navigate = false: o teste recebe a proxima tela pelo sinal scene_requested.
 
+
+## Isolamento do save (D-054): estes testes nunca leem nem gravam o user://progresso.json real.
+const _PROGRESS_STORE: String = "res://src/core/progress_store.gd"
+var _tmp_progress: String = ""
+
+
+func before_each() -> void:
+	_tmp_progress = "user://test_progresso_ui_%d.json" % randi()
+	if ResourceLoader.exists(_PROGRESS_STORE):
+		var s: GDScript = load(_PROGRESS_STORE) as GDScript
+		if s != null:
+			s.call(&"set_default_path", _tmp_progress)
+
+
+func after_each() -> void:
+	if ResourceLoader.exists(_PROGRESS_STORE):
+		var s: GDScript = load(_PROGRESS_STORE) as GDScript
+		if s != null:
+			s.call(&"set_default_path", "")
+	if _tmp_progress != "" and FileAccess.file_exists(_tmp_progress):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_tmp_progress))
+
 const MENU: String = "res://src/ui/menu.tscn"
 const FLOW: String = "res://src/ui/flow.gd"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"

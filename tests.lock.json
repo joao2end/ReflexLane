@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-054 progressao e historico",
-    "locked_at":  "2026-12-10T18:02:41",
+    "item":  "isolamento do save nos testes de UI",
+    "locked_at":  "2026-12-10T18:04:45",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "F81A7F043A6BEBBF0F5378A9687927CD8B8C7593B9C3F46394FB107BAEFF4191",
                   "game/tests/_support/progress_test.gd":  "64F0B8D7EAD3C2D83575E7FD7DB30F8688516A60B4DA1518195B5F54CCBEFD64",
@@ -52,8 +52,8 @@
                   "game/tests/scenarios/README.md":  "0A0EB6ACCE483555A9C88C3D50AB353F1ABCD2F5E1BA30C43D2CA3A696694888",
                   "game/tests/scenarios/test_scenarios.gd":  "61BC75F046E206F2C91BDDA7F007C70F4C926E672F84026F432A22A4907E0870",
                   "game/tests/som/test_sfx.gd":  "798349FD81CA001066959E602E22392814A4672CE9991BFCA376D9C53E7A190C",
-                  "game/tests/ui/test_menu.gd":  "DABF9E56BC6A75158ADACA32763569B3D70BA33907B18358A375DE7DF7A0D358",
-                  "game/tests/ui/test_resultado.gd":  "718B43F6B5237FBB18E58F2BA2EDD915C2023DF31D78D5611A3408DCE7C4D1B4",
+                  "game/tests/ui/test_menu.gd":  "BA3B0CDCB17615DD947CB3304A3EF318FDC6FADDCA9FDFE8A80EA25425568FD7",
+                  "game/tests/ui/test_resultado.gd":  "52F2E906EA1A978C4D4518690EFA68E7A361DB4029E5171986C489F5D913E8F4",
                   "game/tests/wave/test_modo_wave.gd":  "A794122663DCC77BE76EE3FFEFF523F7221D1717DA68A49C7C836CAB0153AB49",
                   "game/tests/wave/test_modo_wave_objetivos.gd":  "C9E8DBC6B351055CD048FA1C657C9F92312239614DBFB85EF2F3D92A0CB2D695",
                   "golden/calibracao_idle.png":  "9C43FE2823C9B13E884791B795C10F8C36402EBA32D6DB8BF9A540AA50FDD834",
