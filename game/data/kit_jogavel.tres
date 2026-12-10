@@ -4,6 +4,8 @@
 
 [resource]
 script = ExtResource("1_kit")
+attack_projectile_speed = 20.0
+e_projectile_speed = 18.0
 q_dash_distance = 2.5
 q_dash_seconds = 0.25
 q_bonus_damage = 25.0

@@ -15,6 +15,13 @@ signal scene_requested(next: Node)
 
 const DEFAULT_ELO: String = "bronze"
 const ENEMY_SPAWN_RADIUS: float = 8.0
+## Bug 1: a new phase's enemies spawn at least the player's attack range (+ margin)
+## away from her. Tried in order: ring radii around the arena center, each at
+## SPAWN_ROTATIONS rotations of the ring; the first radius whose best rotation keeps
+## that distance wins (else the best of all).
+const SPAWN_RADII: PackedFloat32Array = [8.0, 11.0, 5.0, 12.5]
+const SPAWN_ROTATIONS: int = 24
+const SPAWN_MARGIN: float = 1.0
 ## Pause between clearing a phase and spawning the next one.
 const PHASE_BREAK_SECONDS: float = 1.0
 ## Grace after a phase restart so the player is not hit again instantly.
@@ -95,6 +102,7 @@ func _ready() -> void:
 	_player.configure(_params)
 	_player.targets = _enemies
 	_player.hit_taken.connect(_on_player_hit)
+	_player.attach_fx(self)
 	Log.event("kiting", "started", {"elo": _elo, "phase": _run.phase})
 	_spawn_phase()
 
@@ -148,12 +156,12 @@ func _spawn_phase() -> void:
 		types = _custom_enemy_types
 	_phase_enemy_positions.clear()
 	_phase_enemy_types.clear()
+	var ring: Vector2 = _spawn_ring(n, _player.position)
 	for i: int in n:
 		if i < _custom_enemy_positions.size():
 			_phase_enemy_positions.append(_custom_enemy_positions[i])
 		else:
-			var a: float = TAU * float(i) / float(n)
-			_phase_enemy_positions.append(Vector3(cos(a), 0.0, sin(a)) * ENEMY_SPAWN_RADIUS)
+			_phase_enemy_positions.append(_ring_point(ring, i, n))
 		_phase_enemy_types.append(types[i] if i < types.size() else KitingRun.ENEMY_MELEE)
 	_custom_enemy_positions.clear()
 	_custom_enemy_types.clear()
@@ -162,6 +170,33 @@ func _spawn_phase() -> void:
 	Log.event("kiting", "phase_started", {"phase": _run.phase, "enemies": n})
 	Sfx.play("phase_start")
 	_update_hud()
+
+
+## Bug 1: [radius, rotation] of the spawn ring whose nearest point is at least
+## attack range + SPAWN_MARGIN from `player_pos` (rotation 0 radius 8 when the
+## player is in the middle, the original layout).
+func _spawn_ring(n: int, player_pos: Vector3) -> Vector2:
+	var need: float = _player.attack_range + SPAWN_MARGIN
+	var best: Vector2 = Vector2(ENEMY_SPAWN_RADIUS, 0.0)
+	var best_d: float = -1.0
+	for r: float in SPAWN_RADII:
+		for k: int in SPAWN_ROTATIONS:
+			var rot: float = TAU / float(n) * float(k) / float(SPAWN_ROTATIONS)
+			var d: float = INF
+			for i: int in n:
+				var p: Vector3 = _ring_point(Vector2(r, rot), i, n)
+				d = minf(d, Vector2(p.x - player_pos.x, p.z - player_pos.z).length())
+			if d > best_d + 0.001:
+				best_d = d
+				best = Vector2(r, rot)
+		if best_d >= need:
+			return best
+	return best
+
+
+static func _ring_point(ring: Vector2, i: int, n: int) -> Vector3:
+	var a: float = ring.y + TAU * float(i) / float(n)
+	return Vector3(cos(a), 0.0, sin(a)) * ring.x
 
 
 func _place_enemies() -> void:

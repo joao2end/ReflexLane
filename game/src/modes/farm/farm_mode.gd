@@ -80,6 +80,7 @@ func _ready() -> void:
 	_player.position = PLAYER_START
 	_player.configure(_params)
 	_player.targets = _minions
+	_player.attach_fx(self)
 	_clock.finished.connect(_on_match_finished)
 	_build_allies()
 	_wave_timer = _first_wave_delay
