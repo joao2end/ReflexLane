@@ -37,7 +37,7 @@ func after_each() -> void:
 	if _overrode_default and ResourceLoader.exists(STORE):
 		var s: GDScript = load(STORE) as GDScript
 		if s != null and _has_static(s, "set_default_path"):
-			s.call(&"set_default_path", "")
+			s.call(&"set_default_path", _iso_progress_file)
 	_overrode_default = false
 	for p: String in _tmp_paths:
 		var abs_path: String = ProjectSettings.globalize_path(p)
