@@ -44,4 +44,6 @@ if ($code -ne 0 -or -not (Test-Path $exe)) {
 }
 $size = [math]::Round((Get-Item $exe).Length / 1MB, 1)
 Write-Host "EXPORT OK: $exe ($size MB) [ReflexLane.exe, pck embedded]" -ForegroundColor Green
+# Keep the Start Menu / Desktop / taskbar shortcut pointing at the newest build.
+& "$PSScriptRoot\install.ps1"
 exit 0

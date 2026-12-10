@@ -446,9 +446,17 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário.
 
 ### D-061 · Cenário futurista no modo Reflexo
-- Status: Aceita (proposta do gerente para o estilo; ajustável)
+- Status: Aceita; forma de construir substituída por D-062
 - Data: 2026-12-10
 - Área: arte
 - Decisão: O modo Reflexo ganha uma arena futurista (piso em placas com linhas de neon, bordas holográficas, pilares e luzes de destaque) gerada por script do Blender (como D-015), dentro do orçamento de performance (D-002) e com a paleta (D-019); um arquivo de cenário por arena, com pelo menos 2 variações sorteadas por partida.
 - Porquê: pedido do usuário.
+
+### D-062 · Terreno modular com assets CC0 da internet
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Cenários são montados de forma dinâmica a partir de módulos de terreno (piso, bordas, paredes, decoração, luzes) vindos de kits 3D CC0 da Kenney (Space Kit, Tower Defense Kit, Nature Kit, Platformer Kit), no visual isométrico cartoon/low-poly do jogo. Uma biblioteca de módulos (dados), um formato de layout (grade de módulos com rotação) e um construtor que monta o layout com instâncias em lote (MultiMesh) para manter a performance (D-002). As arenas futuristas do Reflexo (D-061) são layouts desse sistema; o mesmo sistema serve para novos cenários.
+- Porquê: pedido do usuário.
+- Impacto: `art/vendor/kenney3d/`, `data/terreno/`, `src/core/terrain_builder.gd`, testes de arenas.
 
