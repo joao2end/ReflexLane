@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "normaliza fim de linha dos cenarios",
-    "locked_at":  "2026-12-10T18:33:40",
+    "item":  "D-058 cobertura de som",
+    "locked_at":  "2026-12-10T18:42:19",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "44935E22269DD362586435DB9172E2DA4E6DD26F1F738574A3F2F9D21D3F12E2",
                   "game/tests/_support/progress_test.gd":  "ECC0598F1D9412928D0C7DC11CAA3252430DA1BD13CC3E218A531D78F7FC06ED",
@@ -23,7 +23,7 @@
                   "game/tests/CONTRATO_modo_wave.md":  "A30237CCD979CABD8F9366DE53BFFCAC8DE673B012C40759AF2BB7447EA7480E",
                   "game/tests/CONTRATO_progressao_historico.md":  "B29FF8063B80E476293A8E6DCD021CC580E1769564CCBE09E04ADA6E8753A22D",
                   "game/tests/CONTRATO_q_reseta_ataque.md":  "0E62444CF57742EA218B3ABEDBF3B626FF8C5050924E8C129B423B20204AEADF",
-                  "game/tests/CONTRATO_som.md":  "C42B816994548231507A46F0D1D9B71DA98A79E08A04D8BD849DA4BFAD2B03A3",
+                  "game/tests/CONTRATO_som.md":  "FB928D51F6E3CA31C2762ACF77FD9C33F170BBCDDDFA8D2C05660BB7039FC934",
                   "game/tests/CONTRATO_ui_escala.md":  "182EA0F8F9248619575F0674BD96FCF0B8F5A1BEE1AFA29B331C9147FA7C63C2",
                   "game/tests/controles/test_attack_move.gd":  "F833E11F80299303CA145C1583AFDA1433792FA2968D3FEC320FBEF4A0B78BA2",
                   "game/tests/core/test_cs_counter.gd":  "178593B1722591F535E10BA6CE9496AAE453EDF919E6C35968C0DD8F722ED6F8",
@@ -63,6 +63,7 @@
                   "game/tests/scenarios/README.md":  "0A0EB6ACCE483555A9C88C3D50AB353F1ABCD2F5E1BA30C43D2CA3A696694888",
                   "game/tests/scenarios/test_scenarios.gd":  "61BC75F046E206F2C91BDDA7F007C70F4C926E672F84026F432A22A4907E0870",
                   "game/tests/som/test_sfx.gd":  "798349FD81CA001066959E602E22392814A4672CE9991BFCA376D9C53E7A190C",
+                  "game/tests/som/test_sfx_cobertura.gd":  "DB548457E566E0B9FB5F2A92DF1590224A5B5E845B298CE4B862E41A5E52D0BD",
                   "game/tests/ui/test_controles_remap.gd":  "4341C740C66127E2228615A67863F89EE1D55DD504725795FDDFE6E73D6755BC",
                   "game/tests/ui/test_menu.gd":  "9F1DCFAB481966896E9FB5066AD2F851B62DB253CD7A4E7C2E8FB921339DA9C5",
                   "game/tests/ui/test_resultado.gd":  "52EE4FFDD8E3A13C57B0839927B7F93D9E1CA2448B6EFFA3FAF689211408D625",
