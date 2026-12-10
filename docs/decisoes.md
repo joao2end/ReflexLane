@@ -344,3 +344,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Os sons da v1 são gerados por um script versionado no repositório (síntese simples, sem download), salvos em `game/assets/sons/` com créditos em `CREDITOS.md`. Pool fixo de até 32 vozes. Detalhes no contrato `game/tests/CONTRATO_som.md`. O usuário pode trocar por sons CC0 baixados depois, com o "sim" dele.
 - Porquê: D-034 pede som na v1; gerar evita baixar arquivos sem autorização (regra do CLAUDE.md). Escolha do gerente; reversível.
 
+### D-047 · Menu principal, tela de resultado e Esc
+- Status: Aceita
+- Data: 2026-12-10
+- Área: controles
+- Decisão: O jogo abre num menu (cena principal) onde se escolhe o modo (padrão Kiting) e o elo (padrão Bronze) e se aperta "Jogar". No fim da partida aparece a tela de resultado por cima do modo, com o elo obtido (D-036) e os números usados, e os botões "Jogar de novo" e "Menu". Esc dentro de um modo volta ao menu. Detalhes em `game/tests/CONTRATO_menu_resultado.md`.
+- Porquê: itens do backlog (seleção de elo, tela de resultado); defaults escolhidos pelo gerente, reversíveis.
+
