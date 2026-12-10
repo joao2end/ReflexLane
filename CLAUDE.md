@@ -18,6 +18,10 @@ Sempre que o usuário decidir ou aprovar algo de design (mecânica, número, con
 
 Toda funcionalidade nova ou correção de bug passa pela skill **`rl-build`**: o subagente `rl-testador` escreve e trava os testes (que precisam falhar antes), o `rl-implementador` faz passar sem tocar nos testes, e o `rl-verificador` confere tudo de forma independente. Não escreva código de jogo sem teste vermelho travado. Os guardrails completos (mecânica, estética, performance) estão em `playbook/qa.md`.
 
+## Fluxo multi-agente (D-045)
+
+O Claude da conversa é o **gerente de integração**: mantém a fila no `docs/backlog.md`, registra decisões, distribui tarefas, trava os testes (`tests-lock.ps1`) e junta no `main` uma tarefa por vez, só depois de testes, guard, lint, perf e screenshot passarem. Testadores e implementadores são agentes separados, cada um no seu branch/worktree; eles não fazem commit no `main` nem push. Tarefas que tocam os mesmos arquivos não rodam em paralelo.
+
 ## Mapa
 
 | Caminho | O que é |

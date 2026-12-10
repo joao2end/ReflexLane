@@ -329,3 +329,11 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário.
 - Impacto: HUD dos modos, `tests/hud/test_hud_habilidades.gd`.
 
+### D-045 · Fluxo multi-agente com um gerente de integração
+- Status: Aceita
+- Data: 2026-12-10
+- Área: processo
+- Decisão: Refina D-018. Um agente gerente (o Claude da conversa) controla todo o fluxo que entra no jogo: fila de tarefas (`docs/backlog.md`), decisões, ordem de integração, trava dos testes e verificação final. Para cada tarefa, um agente testador escreve os testes num branch próprio; o gerente revisa, junta e trava; um agente implementador separado faz passar, num branch/worktree próprio; o gerente verifica (testes, guard, lint, perf, screenshot) e junta no `main` em sequência, uma tarefa por vez. Tarefas que mexem nos mesmos arquivos não rodam em paralelo.
+- Porquê: pedido do usuário ("um agente gerencia todo o fluxo; os outros implementam as tarefas pendentes").
+- Impacto: `CLAUDE.md`, `.claude/agents/`.
+
