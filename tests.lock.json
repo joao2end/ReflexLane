@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "interface em escala",
-    "locked_at":  "2026-12-10T18:27:41",
+    "item":  "D-056 Q reseta ataque",
+    "locked_at":  "2026-12-10T18:31:56",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "44935E22269DD362586435DB9172E2DA4E6DD26F1F738574A3F2F9D21D3F12E2",
                   "game/tests/_support/progress_test.gd":  "ECC0598F1D9412928D0C7DC11CAA3252430DA1BD13CC3E218A531D78F7FC06ED",
@@ -22,6 +22,7 @@
                   "game/tests/CONTRATO_modo_reflexo.md":  "14B2522AFAF4C18485A7AFDAB3B2363B3AF9B7EA78FB29C02733EE41529C66A2",
                   "game/tests/CONTRATO_modo_wave.md":  "A30237CCD979CABD8F9366DE53BFFCAC8DE673B012C40759AF2BB7447EA7480E",
                   "game/tests/CONTRATO_progressao_historico.md":  "B29FF8063B80E476293A8E6DCD021CC580E1769564CCBE09E04ADA6E8753A22D",
+                  "game/tests/CONTRATO_q_reseta_ataque.md":  "0E62444CF57742EA218B3ABEDBF3B626FF8C5050924E8C129B423B20204AEADF",
                   "game/tests/CONTRATO_som.md":  "C42B816994548231507A46F0D1D9B71DA98A79E08A04D8BD849DA4BFAD2B03A3",
                   "game/tests/CONTRATO_ui_escala.md":  "182EA0F8F9248619575F0674BD96FCF0B8F5A1BEE1AFA29B331C9147FA7C63C2",
                   "game/tests/controles/test_attack_move.gd":  "F833E11F80299303CA145C1583AFDA1433792FA2968D3FEC320FBEF4A0B78BA2",
@@ -41,6 +42,7 @@
                   "game/tests/hud/test_hud_habilidades.gd":  "54BEE4AECF31B2D205BA9EE22DC66103CF4C150AC8BEFAFCB1F7D95D8898077E",
                   "game/tests/hud/test_indicador_attack_move.gd":  "14E0D0D9A60A788A3D3A8B35A0A8763DECBBD91894FCCD4FC28C0E63E085AEB8",
                   "game/tests/kit/test_kit_jogavel.gd":  "29A819259E54CD724F319787D6948F1725CA78DAD3BE2A1013A4B20BD39594C9",
+                  "game/tests/kit/test_q_reseta_ataque.gd":  "C6C69F0F3E99A18F4D0B79EA555A0E84644D771538DDCE9E7AD5A1D8B83D6656",
                   "game/tests/kiting/test_inimigo_atirador.gd":  "00F69E9E90CC68DCD28EFEECCE4FBC87F4419CB3257D304A1D839CE393FBB120",
                   "game/tests/kiting/test_kiting_mode.gd":  "0C57D26B00D4A953F99A94F5EFFBE38E787D19DB60DFF57F2C63ADC585F7CFB8",
                   "game/tests/kiting/test_kiting_run.gd":  "4138C7219AD07243E3A51C9A420C35F45DDF976AEEEF4CFF6ECD58F4EC1F15DA",
