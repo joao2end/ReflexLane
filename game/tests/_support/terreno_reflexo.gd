@@ -101,6 +101,15 @@ func g(field: String) -> float:
 	return num(t, field) if t != null else NAN
 
 
+## Como `g`, mas devolve NAN sem falhar o teste se o dado nao existir (dados da D-100 ainda por
+## implementar: so o teste de dados da D-100 cobra a falta).
+func g_opt(field: String) -> float:
+	var t: Resource = table()
+	if t == null or not (field in t):
+		return NAN
+	return float(t.get(field))
+
+
 func g_res(field: String) -> Resource:
 	var t: Resource = table()
 	if t == null or not need_prop(t, field):
@@ -166,7 +175,7 @@ func takeoff_vy(road: float, hero: float = 0.0) -> float:
 	var v: float = g("ramp_height") / g("ramp_length") * (road + hero)
 	## D-100: teto da velocidade vertical (dado jump_vy_max). Sem o dado ainda, sem teto (o teste
 	## de dados `test_d100_dados_do_teto_do_salto` mostra a falta).
-	var cap: float = g("jump_vy_max")
+	var cap: float = g_opt("jump_vy_max")
 	return v if is_nan(cap) else minf(v, cap)
 
 

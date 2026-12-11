@@ -588,10 +588,13 @@ const APEX_MAX_LIMIT: float = 3.5
 ## coerente com o de altura (ramp_height + jump_vy_max^2 / 2g <= jump_apex_max), e jump_apex
 ## (pico minimo parado) cabe dentro do teto.
 func test_d100_dados_do_teto_do_salto() -> void:
-	var vmax: float = g("jump_vy_max")
-	var amax: float = g("jump_apex_max")
+	var vmax: float = g_opt("jump_vy_max")
+	var amax: float = g_opt("jump_apex_max")
 	var gg: float = g("jump_gravity")
-	if is_nan(vmax) or is_nan(amax) or is_nan(gg):
+	if is_nan(vmax) or is_nan(amax):
+		fail_test("dados sem jump_vy_max / jump_apex_max (D-100)")
+		return
+	if is_nan(gg):
 		return
 	assert_gt(vmax, 0.0, "jump_vy_max > 0")
 	assert_lte(amax, APEX_MAX_LIMIT, "jump_apex_max <= %.1f m" % APEX_MAX_LIMIT)
@@ -604,8 +607,8 @@ func test_d100_dados_do_teto_do_salto() -> void:
 ## contra a estrada na velocidade MAXIMA dela o pico nunca passa de jump_apex_max (e a velocidade
 ## vertical de jump_vy_max). O helper `takeoff_vy` ja aplica o teto.
 func test_d100_todo_elo_parado_alcanca_e_andando_nao_passa_do_teto() -> void:
-	var vmax: float = g("jump_vy_max")
-	var amax: float = g("jump_apex_max")
+	var vmax: float = g_opt("jump_vy_max")
+	var amax: float = g_opt("jump_apex_max")
 	if is_nan(g("jump_gravity")):
 		return
 	if is_nan(vmax) or is_nan(amax):
@@ -632,8 +635,8 @@ func test_d100_todo_elo_parado_alcanca_e_andando_nao_passa_do_teto() -> void:
 ## velocidade. Subida na rampa <= jump_vy_max, decolagem continua (razao 0,75..1,25), pico
 ## <= jump_apex_max e igual ao da fisica com o teto.
 func test_d100_andando_contra_a_estrada_a_toda_velocidade_respeita_o_teto() -> void:
-	var vmax: float = g("jump_vy_max")
-	var amax: float = g("jump_apex_max")
+	var vmax: float = g_opt("jump_vy_max")
+	var amax: float = g_opt("jump_apex_max")
 	if is_nan(g("jump_gravity")):
 		return
 	if is_nan(vmax) or is_nan(amax):
@@ -670,7 +673,7 @@ func test_d100_andando_contra_a_estrada_a_toda_velocidade_respeita_o_teto() -> v
 
 ## Parada (estrada fixa 3 m/s) a decolagem nao muda com o teto: sobe inclinacao x estrada.
 func test_d100_decolagem_parada_nao_e_cortada() -> void:
-	var vmax: float = g("jump_vy_max")
+	var vmax: float = g_opt("jump_vy_max")
 	if is_nan(vmax):
 		fail_test("dado jump_vy_max ausente (D-100)")
 		return

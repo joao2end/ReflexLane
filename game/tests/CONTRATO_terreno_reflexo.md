@@ -383,3 +383,22 @@ Os testes da D-091 eram fracos, nao errados (o `dy` maximo e "1o quadro no ar `>
 ### Duvidas para o gerente/usuario
 
 - **Estrada lenta depois de um acerto**: com gravidade fixa, a estrada a `hit_slow_factor` (0,6) lanca mais devagar e o salto e mais curto; passar um buraco (2 m) parada no ferro lento exigiria `g` ~0,9 m/s^2 (flutuante demais). Hoje nenhum teste exige passar o bloqueio com a estrada lenta. Saidas possiveis: nao mandar padrao de rampa durante a lentidao, ou aceitar que parada depois de um acerto o salto nao alcanca (andando alcanca).
+
+### D-100: teto de altura do salto (decisao do gerente)
+
+D-100 (Aceita, refina a D-097): com a rampa a 45 graus e a heroina andando a 5 m/s o salto chegava a ~9 m. Subindo a rampa andando contra a estrada, a velocidade ao longo da rampa e limitada para que a velocidade vertical de decolagem nao passe de um teto em dados; pico entre a altura da rampa + folga sobre a barreira e no maximo ~3,5 m. Fisica continua (vy na decolagem = vy da subida) e gravidade fixa.
+
+Dados novos (globais, `terreno_reflexo.tres`; fora de `GLOBAL_FIELDS`, so o teste de dados cobra a falta):
+- `jump_vy_max` (m/s, > 0): teto da velocidade vertical (na rampa e na decolagem).
+- `jump_apex_max` (m, `jump_apex <= jump_apex_max <= 3,5`): teto do pico; `ramp_height + jump_vy_max^2 / (2 jump_gravity) <= jump_apex_max`.
+
+Apoio: `takeoff_vy(estrada, heroina) = min(ramp_height / ramp_length x (estrada + heroina), jump_vy_max)` (sem o dado, sem teto); `air_s` e `air_peak` usam esse `takeoff_vy`. `g_opt(campo)` le um dado sem falhar o teste.
+
+Testes (`test_terreno_reflexo_salto_fisico.gd`):
+- `test_d100_dados_do_teto_do_salto`: os dois dados existem e cumprem as relacoes acima.
+- `test_d100_todo_elo_parado_alcanca_e_andando_nao_passa_do_teto`: todo elo, parada na velocidade inicial: decolagem nao cortada pelo teto, pico `>= jump_apex` e passa a barreira com folga (pico parado inalterado); andando contra a estrada na velocidade maxima do elo: vy `<= jump_vy_max`, pico `<= jump_apex_max` e ainda passa a barreira.
+- `test_d100_andando_contra_a_estrada_a_toda_velocidade_respeita_o_teto`: no jogo (ouro, estrada em `road_speed_max`, heroina andando a toda): vy na rampa e no 1o quadro no ar `<= jump_vy_max` (+5%), razao 0,75..1,25 (a subida na rampa tambem e limitada, senao a decolagem e descontinua), pico `<= jump_apex_max` e igual a `air_peak` +-0,05.
+- `test_d100_decolagem_parada_nao_e_cortada`: parada a 3 m/s a subida (inclinacao x estrada) fica `<= jump_vy_max` (decolagem parada igual a D-097).
+
+Correcao de teste (rampa com barreira atras, folga 0): com `gap = 0` o corpo (raio 0,4) cobre a pegada da barreira nos ultimos quadros ainda na rampa, ja acima dela (a ~0,3 m do topo). A checagem "sobre a barreira" ignora quadros no chao com `y >= barrier_height` (esta acima, nao por baixo); a intencao fica: nunca empurrada/presa, decola no topo, passa a barreira com folga no ar, pousa alem, sem acerto.
+
