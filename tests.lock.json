@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-079 terreno reflexo",
-    "locked_at":  "2026-12-11T06:45:30",
+    "item":  "D-078 nevoa suave",
+    "locked_at":  "2026-12-11T06:45:52",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "1C0AA5A53717F3424A78CFC68BA80A634E8F705CC699291E63EF621B65925864",
                   "game/tests/_support/contract_test.gd":  "7CBA986870793ACC59E24AD3F46BA4D8AA7585DE438B0C94D00D4B337229CFB6",
@@ -34,7 +34,7 @@
                   "game/tests/CONTRATO_menu_resultado.md":  "69CA44A6CA492728E448A7B1A2F901334401239261573490CBC5852C20C657D0",
                   "game/tests/CONTRATO_modo_reflexo.md":  "14B2522AFAF4C18485A7AFDAB3B2363B3AF9B7EA78FB29C02733EE41529C66A2",
                   "game/tests/CONTRATO_motion_blur_velocidade.md":  "E6F954868551079A841CFBB2F79823081620C62F6E2F145EF4950F9E3CC10C33",
-                  "game/tests/CONTRATO_nevoa_guerra.md":  "D884E9C0118CF2F66AFDDA7CE6D0CA5283D17926DBA4EEC47677CCA0F1B288B0",
+                  "game/tests/CONTRATO_nevoa_guerra.md":  "B71ED9471CB0A859197E7492A53CD225122EB793FA0C8BF287C45B2224AF4154",
                   "game/tests/CONTRATO_perigos_reflexo.md":  "4982BB14ABA26ABF4B32CAA3073014A8C155D829276C547840902EF8335735D3",
                   "game/tests/CONTRATO_preaquecimento.md":  "37A592CEF3AA0870416B157230D8A344CF84C70161337EEC6C04934FA362609D",
                   "game/tests/CONTRATO_progressao_historico.md":  "05C382E6021B7EB24D550454DC4B74A618FF70594738C9A83C87483B784CA853",
@@ -67,7 +67,7 @@
                   "game/tests/kiting/test_kiting_mode.gd":  "0C57D26B00D4A953F99A94F5EFFBE38E787D19DB60DFF57F2C63ADC585F7CFB8",
                   "game/tests/kiting/test_kiting_run.gd":  "4138C7219AD07243E3A51C9A420C35F45DDF976AEEEF4CFF6ECD58F4EC1F15DA",
                   "game/tests/kiting/test_mapa_kiting.gd":  "625B66894B9A84EFA5AD25C6928D91F3C9414834EEEADC7584C539D360C749E4",
-                  "game/tests/kiting/test_nevoa_guerra.gd":  "A2B7B377F9C33393C22F3414761C9522F385801115DEAF84ECA9082C2142FEFB",
+                  "game/tests/kiting/test_nevoa_guerra.gd":  "A4EE100EEEA35D005909D49E227B986B4B1E3AEE3D59D74A42A348D2CA4503F2",
                   "game/tests/kiting/test_separacao_inimigos.gd":  "63696CD60F41259E3CE5684B80BC162CC1A2CB313A2E63C2AE0CF423BE857672",
                   "game/tests/perf/perf_animacoes.gd":  "AB4FDC1D9DEC4797E2887E2086F0AC15B8C12F09F73E6AC9D2A228A8DDE8AED6",
                   "game/tests/perf/perf_animacoes.tscn":  "1608832AE719EE8977B311FEEF4AAC2BC85B48C2704AF895361ED4B7C6E5AB02",
