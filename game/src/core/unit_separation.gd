@@ -41,6 +41,8 @@ var extra_radii: PackedFloat32Array = PackedFloat32Array()
 ## Arena bounds on the ground (center x/z, half size); INF = no bounds.
 var bounds_center: Vector2 = Vector2.ZERO
 var bounds_half: Vector2 = Vector2(INF, INF)
+## D-074: walkable map (optional): the push never moves a body onto an unwalkable point.
+var terrain: TerrainMap = null
 
 var _nodes: Array[Node3D] = []
 var _pos: PackedVector2Array = PackedVector2Array()
@@ -100,6 +102,8 @@ func step() -> void:
 	for i: int in _count:
 		var p: Vector2 = _pos[i]
 		if p != _orig[i]:
+			if terrain != null and not terrain.is_walkable(p.x, p.y) and terrain.is_walkable(_orig[i].x, _orig[i].y):
+				continue
 			var n: Node3D = _nodes[i]
 			n.global_position = Vector3(p.x, n.global_position.y, p.y)
 

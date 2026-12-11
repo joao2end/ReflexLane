@@ -16,3 +16,6 @@ extends Resource
 @export var walkable: bool = false
 ## Casts shadows from the sun (off for flat floors: nothing to shade, half the draws).
 @export var cast_shadow: bool = false
+## Ramps (tag rampa): height gained across the cell, from the cell "y" at its low edge to
+## "y" + rise at its high edge. The high edge is local +X (rot 0), turned with the cell rot.
+@export var rise: float = 0.0

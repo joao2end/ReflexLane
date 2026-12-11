@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="TerrainLibrary" load_steps=51 format=3]
+[gd_resource type="Resource" script_class="TerrainLibrary" load_steps=57 format=3]
 
 [ext_resource type="Script" path="res://src/core/terrain_library.gd" id="lib"]
 [ext_resource type="Script" path="res://src/core/terrain_module.gd" id="mod"]
@@ -26,6 +26,9 @@
 [ext_resource type="PackedScene" path="res://assets/terreno/natureza_arvore.tscn" id="s21"]
 [ext_resource type="PackedScene" path="res://assets/terreno/natureza_pedra.tscn" id="s22"]
 [ext_resource type="PackedScene" path="res://assets/terreno/natureza_cerca.tscn" id="s23"]
+[ext_resource type="PackedScene" path="res://assets/terreno/obstaculo_baixo.tscn" id="s24"]
+[ext_resource type="PackedScene" path="res://assets/terreno/plataforma_bloco.tscn" id="s25"]
+[ext_resource type="PackedScene" path="res://assets/terreno/rampa_neon.tscn" id="s26"]
 
 [sub_resource type="Resource" id="m0"]
 script = ExtResource("mod")
@@ -243,7 +246,35 @@ tags = PackedStringArray("natureza", "parede", "borda")
 walkable = false
 cast_shadow = true
 
+[sub_resource type="Resource" id="m24"]
+script = ExtResource("mod")
+id = "obstaculo_baixo"
+scene = ExtResource("s24")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("parede", "obstaculo")
+walkable = false
+cast_shadow = true
+
+[sub_resource type="Resource" id="m25"]
+script = ExtResource("mod")
+id = "plataforma_bloco"
+scene = ExtResource("s25")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("piso", "plataforma")
+walkable = true
+cast_shadow = true
+
+[sub_resource type="Resource" id="m26"]
+script = ExtResource("mod")
+id = "rampa_neon"
+scene = ExtResource("s26")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("rampa")
+walkable = true
+cast_shadow = false
+rise = 1.0
+
 [resource]
 script = ExtResource("lib")
 cell_size = 2.0
-modules = Array[ExtResource("mod")]([SubResource("m0"), SubResource("m1"), SubResource("m2"), SubResource("m3"), SubResource("m4"), SubResource("m5"), SubResource("m6"), SubResource("m7"), SubResource("m8"), SubResource("m9"), SubResource("m10"), SubResource("m11"), SubResource("m12"), SubResource("m13"), SubResource("m14"), SubResource("m15"), SubResource("m16"), SubResource("m17"), SubResource("m18"), SubResource("m19"), SubResource("m20"), SubResource("m21"), SubResource("m22"), SubResource("m23")])
+modules = Array[ExtResource("mod")]([SubResource("m0"), SubResource("m1"), SubResource("m2"), SubResource("m3"), SubResource("m4"), SubResource("m5"), SubResource("m6"), SubResource("m7"), SubResource("m8"), SubResource("m9"), SubResource("m10"), SubResource("m11"), SubResource("m12"), SubResource("m13"), SubResource("m14"), SubResource("m15"), SubResource("m16"), SubResource("m17"), SubResource("m18"), SubResource("m19"), SubResource("m20"), SubResource("m21"), SubResource("m22"), SubResource("m23"), SubResource("m24"), SubResource("m25"), SubResource("m26")])

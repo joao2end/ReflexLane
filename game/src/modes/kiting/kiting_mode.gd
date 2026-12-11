@@ -29,6 +29,14 @@ const RESTART_GRACE_SECONDS: float = 1.0
 const ARENA_SIZE: Vector2 = Vector2(30.0, 30.0)
 const CAMERA_ORTHO_SIZE: float = 24.0
 const ACTION_MENU_BACK: StringName = &"menu_back"
+## D-070/D-074: the futuristic explorable map, built once from data (terrain library +
+## layout, TerrainBuilder/MultiMesh) under ARENA_NODE; TerrainMap gives the walkable
+## ground, heights, paths and wall collisions (layer Player.WALL_LAYER, for the E).
+const LAYOUT_PATH: String = "res://data/terreno/layouts/kiting_futurista.json"
+const LIBRARY_PATH: String = "res://data/terreno/modulos.tres"
+const ARENA_NODE: String = "Arena3D"
+## The camera focus stays this far (m) inside the map edges (D-074).
+const CAMERA_EDGE_MARGIN: float = 8.0
 
 var auto_navigate: bool = true
 var _result: Dictionary = {}
@@ -61,6 +69,7 @@ var _dying_root: Node3D
 ## Living enemies taken off the field by a phase restart, placed again by the restart
 ## instead of building new models (D-002: no instancing hitch on every hit).
 var _spare: Array[KitingEnemy] = []
+var _map: TerrainMap
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
@@ -92,7 +101,8 @@ func _ready() -> void:
 		_elo = DEFAULT_ELO
 		_params = Difficulty.params(_elo)
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
-	CameraCenter.attach(self, cam, _player, Vector3.ZERO)
+	_build_map()
+	_player.terrain = _map
 	_hud = Arena.build_hud(self)
 	_ability_hud = AbilityHud.build(self, _player)
 	_dying_root = Node3D.new()
@@ -101,7 +111,10 @@ func _ready() -> void:
 	_run = KitingRun.new(_elo, _start_phase)
 	_run.ended.connect(_on_run_ended)
 	_run.phase_restarted.connect(_on_phase_restarted)
-	_player.position = _player_start
+	_player.position = _on_ground(_player_start)
+	# D-074: fixed view over the central clearing (the old arena), follows her beyond it.
+	CameraFollow.attach(self, cam, _player, Vector3.ZERO, Rect2(-ARENA_SIZE * 0.5, ARENA_SIZE),
+		_map.bounds, CAMERA_EDGE_MARGIN)
 	_player.configure(_params)
 	_build_prewarm(_player.position)
 	_player.targets = _enemies
@@ -110,12 +123,45 @@ func _ready() -> void:
 	# D-059: nobody stands on top of anybody (runs after every unit moved).
 	var sep: UnitSeparation = UnitSeparation.attach(self, _player, [_enemies])
 	sep.set_bounds(Vector3.ZERO, ARENA_SIZE)
+	sep.terrain = _map
 	Log.event("kiting", "started", {"elo": _elo, "phase": _run.phase})
 	_spawn_phase()
 
 
 func get_player() -> Player:
 	return _player
+
+
+## D-074 map queries (tests/CONTRATO_mapa_kiting.md): playable rect (x, z).
+func get_map_bounds() -> Rect2:
+	return _map.bounds
+
+
+## The center of a unit may stand at (x, z).
+func is_walkable(x: float, z: float) -> bool:
+	return _map.is_walkable(x, z)
+
+
+## Top of the walkable ground at (x, z): 0 on the floor, higher on platforms and ramps.
+func get_ground_height(x: float, z: float) -> float:
+	return _map.get_ground_height(x, z)
+
+
+## Terrain (Arena3D, drawn from the layout), its walkable map and wall collisions; the
+## placeholder ground plane hides under it.
+func _build_map() -> void:
+	var ground: Node3D = get_node_or_null(^"Ground") as Node3D
+	if ground != null:
+		ground.visible = false
+	var layout: Dictionary = TerrainBuilder.load_layout(LAYOUT_PATH)
+	var library: TerrainLibrary = load(LIBRARY_PATH) as TerrainLibrary
+	TerrainBuilder.build(self, layout, library).name = ARENA_NODE
+	_map = TerrainMap.for_layout(layout, library)
+	_map.build_collision(self, Player.WALL_LAYER)
+
+
+func _on_ground(p: Vector3) -> Vector3:
+	return Vector3(p.x, _map.get_ground_height(p.x, p.z), p.z)
 
 
 ## Prewarm (tests/CONTRATO_preaquecimento.md): PackedScenes and shared Materials shown
@@ -132,6 +178,7 @@ func _build_prewarm(at: Vector3) -> void:
 	Prewarm.add_unit(list, KitingEnemy.MODEL, Palette.TIME_INIMIGO, KitingEnemy.BODY_RADIUS, Palette.TIME_INIMIGO)
 	Prewarm.add_all(list, KitingShooter.shared_materials())
 	Prewarm.add_all(list, KitingProjectile.shared_materials())
+	Prewarm.add_all(list, TerrainPiece.shared_materials())
 	_prewarm_list = list
 	Prewarm.attach(self, list, at)
 
@@ -243,7 +290,8 @@ func _place_enemies() -> void:
 			e.died.connect(_on_enemy_died.bind(e))
 		e.name = "Enemy%d" % i
 		e.passive = _enemies_passive
-		e.position = _phase_enemy_positions[i]
+		e.terrain = _map
+		e.position = _on_ground(_phase_enemy_positions[i])
 		if reused:
 			e.reset_state()
 		_enemies_root.add_child(e)
