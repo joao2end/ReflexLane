@@ -66,3 +66,13 @@ Substitui D-046 (sons gerados). Testes novos em `tests/som/test_sfx_cobertura.gd
 ## Volume
 - `SfxBank.volume_db` fica entre -20 e 0 dB.
 - Opcional: `SfxBank.volumes: Dictionary[String, float]`, ajuste em dB por evento (somado a `volume_db`). Se existir, só tem eventos conhecidos e cada `volume_db + volumes[evento]` fica entre -20 e 0 dB. Sem o dicionário, vale só `volume_db`.
+
+---
+
+# D-080: trilha gerada e heroína afinada
+
+Contrato completo em `tests/CONTRATO_musica.md`. O que muda para o `Sfx` (testes novos em `tests/som/test_heroina_afinada.gd` e `tests/som/test_musica.gd`; `test_sfx.gd` e `test_sfx_cobertura.gd` continuam valendo sem mudança, nada deles contradiz a D-080):
+- Todas as vozes do pool tocam no barramento `SFX` (o `default_bus_layout.tres` tem `Master`, `Music`, `SFX`).
+- `tuned_events()`: os sons da heroína (`hero_shot`, `player_attack`, `ability_q`, `q_dash`, `ability_w`, `ability_e`, `ability_r`, `flash`, `heal`) tocam com `pitch_scale = 2^(s/12)`, `s` numa nota da escala de `musica.tres`; o log `sfx/<evento>` ganha `semitones` e `pitch_scale`. Os outros eventos ficam em `pitch_scale` 1.
+- Volume efetivo de cada som da heroína ≤ `musica.volume_db - 6` e ≤ volume efetivo de `enemy_shot` - 3 (continua ≥ -20 dB, regra da D-058).
+- Nada é quantizado no `Sfx`: o som toca e loga na própria chamada de `play()` (mesmo frame do comando).
