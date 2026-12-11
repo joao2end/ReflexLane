@@ -1,8 +1,11 @@
 class_name FogOfWar
 extends Node3D
-## D-075 (Kiting only, D-077): fog of war. Outside the heroine's sight the map is covered
-## by a dark fog, and enemies / enemy projectiles there are not drawn (they keep moving
-## and attacking: only `visible` changes). Contract: tests/CONTRATO_nevoa_guerra.md.
+## D-075 / D-078: fog of war (Kiting and Reflexo). Outside the heroine's sight the map
+## sits in a penumbra (darkened and desaturated, never black, FogParams in
+## res://data/nevoa.tres) reached through a wide gradual edge; in the Kiting, enemies /
+## enemy projectiles there are not drawn (they keep moving and attacking: only `visible`
+## changes). In the Reflexo nothing is hidden and the hazard warnings draw above the fog
+## (WARNING_RENDER_PRIORITY). Contract: tests/CONTRATO_nevoa_guerra.md.
 ##
 ## Sight rule: a ground point is visible when it is within vision_radius (EloParams) of
 ## the heroine and the ground segment to it crosses no blocked TerrainMap cell (wall,
@@ -21,8 +24,10 @@ const TEXEL_M: float = 1.0
 const MAX_TEXTURE: int = 128
 ## Sight directions cast per update.
 const RAYS: int = 160
-## Half width (m) of the soft edge around the vision radius.
-const EDGE: float = 1.0
+## D-078: the fog plane draws in the transparent pass at this priority; the Reflexo hazard
+## warnings use WARNING_RENDER_PRIORITY (higher: drawn after the fog, never dimmed).
+const RENDER_PRIORITY: int = 100
+const WARNING_RENDER_PRIORITY: int = 110
 ## The first REACH m of a wall facing the heroine stay clear (its face reads), then the
 ## shadow behind it darkens over SHADOW_SOFT m.
 const SHADOW_REACH: float = 0.6
@@ -39,6 +44,10 @@ const SHADER: Shader = preload("res://src/core/fog_of_war.gdshader")
 var vision_radius: float = 12.0
 ## Texture updates so far (automatic or refresh()).
 var update_count: int = 0
+
+var _look: FogParams
+## Half width (m) of the edge ramp around the vision radius (FogParams.edge_width / 2).
+var _edge: float = 3.5
 
 var _player: Node3D
 ## Arrays of Node3D hidden outside the sight (shared with the mode, mutated in place).
@@ -74,6 +83,8 @@ static func attach(parent: Node, map: TerrainMap, radius: float, player: Node3D,
 	f.vision_radius = radius
 	f._player = player
 	f._lists = hide_lists
+	f._look = FogParams.get_default()
+	f._edge = maxf(f._look.edge_width * 0.5, 0.01)
 	f._build(map)
 	parent.add_child(f)
 	return f
@@ -174,8 +185,13 @@ func _build_mesh() -> void:
 	mat.shader = SHADER
 	mat.set_shader_parameter(&"fog_tex", _texture)
 	mat.set_shader_parameter(&"fog_rect", Vector4(_bounds.position.x, _bounds.position.y, _bounds.size.x, _bounds.size.y))
-	# Drawn after the other transparent things (VFX in the fog get fogged too).
-	mat.render_priority = Material.RENDER_PRIORITY_MAX
+	mat.set_shader_parameter(&"max_alpha", _look.max_opacity)
+	mat.set_shader_parameter(&"blur_texels", _look.blur_texels)
+	mat.set_shader_parameter(&"desaturation", _look.desaturation)
+	mat.set_shader_parameter(&"fog_tint", _look.tint)
+	# Drawn after the ordinary transparent things (VFX in the fog get fogged too) and
+	# before the hazard warnings (WARNING_RENDER_PRIORITY).
+	mat.render_priority = RENDER_PRIORITY
 	_mesh = MeshInstance3D.new()
 	_mesh.name = "FogOverlay"
 	_mesh.mesh = plane
@@ -190,18 +206,19 @@ func _build_mesh() -> void:
 
 ## Sight distance along every ray (capped just past the soft edge).
 func _cast_rays() -> void:
-	var reach: float = vision_radius + EDGE
+	var reach: float = vision_radius + _edge
 	for k: int in RAYS:
 		var d: Vector2 = _ray_dir[k]
 		_rays[k] = _sight(_hero.x, _hero.y, d.x, d.y, reach)
 
 
-## Density of the texels around the heroine; everything else dark.
+## Density of the texels around the heroine (D-078: a smooth ramp edge_width m wide,
+## centred on the radius); everything else full penumbra.
 func _fill_density() -> void:
 	_buffer.fill(255)
-	var reach: float = vision_radius + EDGE
+	var reach: float = vision_radius + _edge
 	var reach2: float = reach * reach
-	var inner: float = vision_radius - EDGE
+	var inner: float = vision_radius - _edge
 	var ox: float = _bounds.position.x
 	var oz: float = _bounds.position.y
 	var i0: int = maxi(floori((_hero.x - reach - ox) / _texel.x), 0)

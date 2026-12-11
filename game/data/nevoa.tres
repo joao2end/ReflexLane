@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="FogParams" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/fog_params.gd" id="1_params"]
+
+[resource]
+script = ExtResource("1_params")
+edge_width = 7.0
+blur_texels = 4.0
+max_opacity = 0.55
+desaturation = 0.6
+tint = Color(0.1, 0.13, 0.22, 1)
