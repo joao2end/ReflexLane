@@ -86,6 +86,31 @@ func before_each() -> void:
 	Log.clear_buffer()
 
 
+## Os modos deste arquivo tocam sons (Sfx) e deixam recursos sendo liberados aos poucos:
+## espera em tempo real (o audio nao segue o --fixed-fps) ate a contagem de Objects ficar
+## estavel por SETTLE_STABLE_MS, para nada ser liberado no meio dos testes de alocacao que
+## rodam depois (tests/perf/*_sem_alocacao.gd contam Objects).
+const SETTLE_MIN_MS: int = 3000
+const SETTLE_STABLE_MS: int = 1500
+const SETTLE_MAX_MS: int = 15000
+
+
+func after_all() -> void:
+	Log.clear_buffer()
+	var t0: int = Time.get_ticks_msec()
+	var last: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var stable_since: int = t0
+	while Time.get_ticks_msec() - t0 < SETTLE_MAX_MS:
+		await get_tree().process_frame
+		var now: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+		var t: int = Time.get_ticks_msec()
+		if now != last:
+			last = now
+			stable_since = t
+		if t - t0 >= SETTLE_MIN_MS and t - stable_since >= SETTLE_STABLE_MS:
+			break
+
+
 # === helpers ======================================================================
 
 func _step(n: int) -> void:
