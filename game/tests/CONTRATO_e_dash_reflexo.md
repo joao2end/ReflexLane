@@ -1,8 +1,8 @@
-# Contrato: E do Reflexo vira dash que atravessa obstaculos (D-092)
+# Contrato: E do Reflexo vira dash que atravessa obstaculos (D-092, refinado pela D-099)
 
 Escrito pelo agente **testador** antes do codigo (D-018). O implementador nao edita estes testes; se um teste contradiz `docs/decisoes.md` ou e impossivel, avisa o gerente.
 
-Decisoes: **D-092** (so no Reflexo, E = dash para o cursor, distancia e tempo fixos, ignora barreiras/paredes/solidos, buraco no meio nao conta e no fim conta, nao sai da estrada, termina logo depois de um solido, recarga propria em dados, barra e carta de Recarga valem; Kiting continua a Lanca da Mare), D-031 (Lanca da Mare), D-067 (carta de Recarga), D-085/D-090 (estrada, buraco, barreira, trilhos), D-021 (log), D-034/D-087 (som).
+Decisoes: **D-099** (dash rapido ease-out, reembolso por desvio por pouco, pose e rastro), **D-092** (so no Reflexo, E = dash para o cursor, distancia e tempo fixos, ignora barreiras/paredes/solidos, buraco no meio nao conta e no fim conta, nao sai da estrada, termina logo depois de um solido, recarga propria em dados, barra e carta de Recarga valem; Kiting continua a Lanca da Mare), D-031 (Lanca da Mare), D-067 (carta de Recarga), D-085/D-090 (estrada, buraco, barreira, trilhos), D-021 (log), D-034/D-087 (som).
 
 ## Testes
 
@@ -54,6 +54,26 @@ O dash **sai no ar**: anda a distancia cheia no chao (nao vezes `air_control`), 
 Todos os 17 de `test_e_dash_reflexo.gd` estao vermelhos hoje porque faltam os campos `e_dash_*` no kit (e no Kiting tambem `e_dash_enabled`/`cast_e_dash`); os pedacos de guarda do Kiting (E sem alvo nao anda nem gasta, `cooldown_duration("e") = e_cooldown`) ja passam. `test_recarga_vale_para_q_e_r_d_f` e `test_guarda_recarga_menor_em_todos_os_slots_e_nos_casts_reais` ficam vermelhos so no slot `e` (falta `e_dash_cooldown`).
 
 Conferencia do testador (prototipo descartado, nao commitado): um dash ingenuo (igual ao Q, sem tratar o terreno) passa 12 dos 17 e falha exatamente: atravessa a barreira (empurrado para s = -1,70), termina depois do solido (parou em -4,20), buraco no meio (contou queda), trilho e arena (passou para 21 m).
+
+## D-099: refinamento (testes atualizados, ainda sem codigo)
+
+Dados (`kit_jogavel.tres`, `KitParams`):
+
+| Campo | Faixa testada | Proposta |
+| --- | --- | --- |
+| `e_dash_distance` | 3,5..5 | 4,25 |
+| `e_dash_seconds` | 0,12..0,25 | 0,18 |
+| `e_dash_cooldown` | 3..6 | 4 |
+| `e_dash_graze_refund` (novo, s) | 0,5..1,5 | 1,0 |
+| `e_dash_graze_distance` (novo, m) | 0,5..1,5 | 1,0 |
+
+Movimento: **ease-out**. O passo por quadro nunca cresce (tolerancia 0,1 mm), o primeiro passo e >= 1,5x o passo medio (`distancia / quadros`) e o ultimo passo do dash e < 50% do primeiro. Comeca no mesmo quadro de fisica do comando (passo > 0 no 1o quadro depois de `cast_e_dash`), a distancia total e exata (1 cm; so a ponta final e lenta, entao chega a 1 cm entre `n-2` e `n+1` quadros) e termina parada (< 1 mm). Cancela a ordem de mover em andamento (`command_move` antes do dash nao retoma depois).
+
+Reembolso (em `reflexo_mode.gd`, na resolucao do desvio): quando um perigo resolve como desvio (nao acerto) e a distancia do **centro** da heroina a **borda da area** do perigo (circulo: `|centro - alvo| - raio`; linhas/outros: distancia ao eixo menos meia largura) e <= `body + e_dash_graze_distance`, a recarga restante do E cai `e_dash_graze_refund` (min 0, nunca negativa) e loga `combat/e_refund` com `seconds` (reembolso aplicado) e `id` (do perigo). Desvio mais longe nao reembolsa nem loga. Testado so com o circulo (borda a `body + 0,3` m = por pouco; a `body + 3` m = longe). Sem recarga ativa, nada a devolver (sem exigencia de log).
+
+Visual/animacao: `UnitModel.play_dash(seconds)` (novo); durante o dash `UnitModel.current() == &"dash"`, depois deixa de ser. `HeroFx.is_dash_trail_visible() -> bool`: verdadeiro durante o dash e falso sem dash e depois dele (alguns segundos depois); o rastro e de um pool criado de antemao (o numero de nos do modo nao muda ao dar o dash). Som: continua 1 `Sfx.play` por dash (ja testado).
+
+Testes novos/alterados em `test_e_dash_reflexo.gd`: `test_dados_do_dash_no_kit` (faixas novas), `test_dash_anda_a_distancia_fixa_no_tempo_dos_dados` (passo uniforme trocado por distancia exata, chegada `n-2..n+1` e parada), `test_dash_e_ease_out_e_comeca_no_mesmo_quadro`, `test_dash_cancela_a_ordem_de_movimento`, `test_modelo_toca_a_pose_de_dash_so_durante_o_dash`, `test_rastro_do_dash_aparece_so_durante_e_e_em_pool`, `test_desvio_por_pouco_devolve_recarga_e_loga`, `test_desvio_longe_nao_devolve_recarga`, `test_reembolso_nao_deixa_a_recarga_abaixo_de_zero`. Barreira, buraco, trilhos, arena, no ar, barra, carta de Recarga e Kiting seguem como na D-092. Obs.: `test_no_ar_o_dash_sai_e_mantem_o_arco` ja estava vermelho antes (falta `jump_gravity` em `terreno_reflexo.tres`, D-097 ainda nao integrada).
 
 ## Duvidas para o gerente/usuario
 

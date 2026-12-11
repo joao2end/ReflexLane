@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-098 nevoa horizonte",
-    "locked_at":  "2026-12-11T12:41:16",
+    "item":  "D-099 dash rapido",
+    "locked_at":  "2026-12-11T12:49:34",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "1C0AA5A53717F3424A78CFC68BA80A634E8F705CC699291E63EF621B65925864",
                   "game/tests/_support/audio_wav.gd":  "4EE7DD10F252A7778801320DDAC30101FE12C73BDA55B0E85834CBC6821AFDAD",
@@ -33,7 +33,7 @@
                   "game/tests/CONTRATO_coletaveis_kiting.md":  "8DDB161597A75097AA45843AB0BE84EA6399C2C575FFCA635CCC1521F40557A5",
                   "game/tests/CONTRATO_controles_remap.md":  "A9F2823AAFA412854598D6EC8CC72D123A916E61D325535E8406A83A1692F52E",
                   "game/tests/CONTRATO_duracao_kiting.md":  "BA2953F038F1B3730B8BEB08529A5398017F4C0503C6B1DB2ECEC0EBC40A62E9",
-                  "game/tests/CONTRATO_e_dash_reflexo.md":  "350CAC46AC353CCF6B2835F7D8EC43E1739E03965C44E18134602E47C8985D00",
+                  "game/tests/CONTRATO_e_dash_reflexo.md":  "05A2952D5FFF233B6FD88E9CDFE095F63B4202DB059E27C28D94860674BA1AE9",
                   "game/tests/CONTRATO_iluminacao_cinematica.md":  "AF9557783643FB5DE61EE9BE75D33C77D6EB2D565EF2FCD0EA58E8B3547132C2",
                   "game/tests/CONTRATO_iluminacao_efeitos.md":  "8CCCE793BB735F54EC0FC09E098D6CB73436B3452DA54EB64676811DE36A8A5B",
                   "game/tests/CONTRATO_inimigo_atirador.md":  "C25C587D27963A800D97D78BE46CF232DCE382FE84A456B17BE0DE0F8267663F",
@@ -75,7 +75,7 @@
                   "game/tests/hud/test_hud_habilidades.gd":  "1BED9DCF8ACDBFB52F335BAF31A7AAAAFB2A562A7C64355AD1059A38CA8D7D94",
                   "game/tests/hud/test_indicador_attack_move.gd":  "48F0236E74E9B99E1A04AD0DDEC1A7DEC81841B262A5E1883CAE2C6E2E97EE01",
                   "game/tests/hud/test_reflexo_sem_alcance.gd":  "9772905A6BE492BBE0EEF4CB74F376F2EEAB541040148572260CC69CA41AFB9A",
-                  "game/tests/kit/test_e_dash_reflexo.gd":  "8BD63A9EA19FC7F8EE4F9F393C8DE14B807D7A5D195BE7CB4552ED996A3BC420",
+                  "game/tests/kit/test_e_dash_reflexo.gd":  "A4D0E9C8DB7D84B088CED550486B3CC8DCAE504E6276A7D6D6E8A5CDBA54733C",
                   "game/tests/kit/test_kit_jogavel.gd":  "21541362D2CA664B49A5097F0BB725FA030AA96FCD8F20478E5E4DECAE3AA7C1",
                   "game/tests/kit/test_q_reseta_ataque.gd":  "C6C69F0F3E99A18F4D0B79EA555A0E84644D771538DDCE9E7AD5A1D8B83D6656",
                   "game/tests/kit/test_w_correnteza.gd":  "3F66B937AAAEE8D6FDD65608FD28F06DA873748CEBDCD0144F04DE387B2A614B",

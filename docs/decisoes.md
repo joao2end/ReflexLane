@@ -712,3 +712,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: render
 - Decisão: Refina a D-078 no Reflexo com a estrada ligada: a penumbra não esconde nada dentro da estrada até a linha de surgimento; ela fica só além dela, no horizonte, como um degradê de distância. Obstáculos, lançadores e perigos são vistos vindo de longe durante toda a trajetória. Sem estrada (e no Kiting) a névoa segue como na D-078.
 - Porquê: feedback do usuário ("os objetos aparecem do nada; a penumbra está ocultando os objetos e deixando ver só quando chega perto; preciso que a penumbra fique lá no horizonte").
+
+### D-099 · E do Reflexo com sensação de dash rápido (referência: E do Lucian)
+- Status: Aceita
+- Data: 2026-12-11
+- Área: kit
+- Decisão: Refina a D-092, usando a mecânica do E do Lucian (LoL) só como referência (nome, arte e efeitos continuam originais, D-013). A Investida passa a ser um avanço curto e muito responsivo na direção do cursor: ≈4,25 m em ≈0,18 s com aceleração forte no início e freada suave no fim (ease-out), sai no mesmo quadro do comando, interrompe o movimento atual, e a heroína termina parada e pronta para agir. Recarga base menor (≈4 s), e cada perigo desviado "por pouco" (o perigo resolve como desvio com a heroína a menos de ≈1 m da área/linha) reduz a recarga em ≈1 s. Ganha animação própria de impulso (corpo inclinado para frente), rastro leve de imagens/fitas e o som de escova já existente. Continua atravessando obstáculos e sem sair da estrada.
+- Porquê: pedido do usuário ("o E no modo reflexo deveria dar um salto para frente como o E do Lucian; pode ser o do Lucian mesmo"). Números e a redução de recarga são proposta do gerente.
