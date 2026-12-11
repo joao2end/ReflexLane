@@ -29,3 +29,6 @@ extends Resource
 @export_group("UI")
 ## D-011: attack range markers visible in low elos, hidden in high elos.
 @export var show_range_markers: bool = true
+@export_group("Vision")
+## D-075: Kiting fog of war, the heroine sees this far (m), walls and obstacles blocking.
+@export var vision_radius: float = 12.0
