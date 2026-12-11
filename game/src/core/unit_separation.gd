@@ -30,12 +30,12 @@ const MASS_HERO: float = 1.0
 const MASS_UNIT: float = 2.0
 const MASS_HELD: float = 8.0
 
-## When false the step does nothing (e.g. Wave with the minion AI off).
+## When false the step does nothing.
 var enabled: bool = true
 var hero: Player
 ## Shared arrays of the mode (Array[Unit], read only): living units.
 var groups: Array = []
-## Bodies that are not Unit (e.g. the Wave laner) and their radii.
+## Bodies that are not Unit and their radii.
 var extras: Array[Node3D] = []
 var extra_radii: PackedFloat32Array = PackedFloat32Array()
 ## Arena bounds on the ground (center x/z, half size); INF = no bounds.

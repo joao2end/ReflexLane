@@ -1,13 +1,12 @@
 class_name BalanceRunner
 extends RefCounted
-## D-029/D-055: plays the Kiting and Farm modes with a bot, synchronously and at the
-## game's fixed physics step, to measure win rate / CS per minute per elo
+## D-029/D-055/D-077: plays the Kiting mode with a bot, synchronously and at the
+## game's fixed physics step, to measure win rate per elo
 ## (tests/CONTRATO_balanceamento.md). Tool code: never runs in the normal game.
 ## The modes read their own numbers (Difficulty.params via scenario_setup "elo");
 ## this runner never touches game/data/elos.tres.
 
 const KITING_SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
-const FARM_SCENE: String = "res://src/modes/farm/farm_mode.tscn"
 const MS_PER_SECOND: float = 1000.0
 ## Typical reaction (ms) of a player of each elo (D-055, CONTRATO_balanceamento.md),
 ## written in seconds.
@@ -22,12 +21,8 @@ const PERFECT_REACTION_MS: float = 0.0
 const PERFECT_ACCURACY: float = 1.0
 ## Elo steps above the own elo used by the "+2" column.
 const HARDER_STEPS: int = 2
-## Farm seeds used by table_text at most (the balance test uses 3).
-const TABLE_FARM_SEEDS: int = 3
 ## Perfect bot seeds used by table_text at most (the balance test uses 2).
 const TABLE_PERFECT_SEEDS: int = 2
-## D-027: 6 minions every 30 s = at most 12 CS/min.
-const FARM_MAX_CS_PER_MIN: float = 12.0
 ## Simulated matches save here, never over the player's real save (D-054).
 const SIM_SAVE_PATH: String = "user://sim_balance_progresso.json"
 ## Extra steps allowed past the 5 minutes before the runner gives up (safety).
@@ -67,36 +62,12 @@ func run_kiting(parent: Node, elo: String, reaction_ms: float, accuracy: float, 
 	return out
 
 
-func run_farm(parent: Node, elo: String, reaction_ms: float, accuracy: float, seed: int) -> Dictionary:
-	var mode: Node = _start(FARM_SCENE, parent, elo)
-	var bot: FarmBot = FarmBot.new(reaction_ms, accuracy, seed)
-	bot.attach(mode)
-	var clock: MatchClock = mode.call(&"get_clock") as MatchClock
-	var delta: float = _delta()
-	var max_steps: int = _max_steps()
-	var steps: int = 0
-	while not clock.is_over() and steps < max_steps:
-		bot.step(delta)
-		_physics_step(mode, delta)
-		steps += 1
-	var cs: int = int(mode.call(&"get_cs"))
-	var seconds: float = clock.elapsed
-	var out: Dictionary = {
-		"cs": cs,
-		"cs_per_min": float(cs) / (seconds / 60.0) if seconds > 0.0 else 0.0,
-		"seconds": seconds,
-		"steps": steps,
-	}
-	_finish(mode, parent)
-	return out
-
-
-## Win rate of the typical bot in its own elo and two above, the perfect bot, and
-## the Farm CS/min, one line per requested elo.
+## Win rate of the typical bot in its own elo and two above and of the perfect bot,
+## one line per requested elo.
 func table_text(parent: Node, seeds: int, elos: PackedStringArray = Rules.ELOS) -> String:
 	var n: int = maxi(seeds, 1)
 	var lines: PackedStringArray = []
-	lines.append("elo | reacao_ms | vitoria_propria | vitoria_+2 | vitoria_perfeito | cs_min | meta_cs_min")
+	lines.append("elo | reacao_ms | vitoria_propria | vitoria_+2 | vitoria_perfeito")
 	for elo: String in elos:
 		var i: int = Rules.ELOS.find(elo)
 		if i < 0:
@@ -107,24 +78,9 @@ func table_text(parent: Node, seeds: int, elos: PackedStringArray = Rules.ELOS) 
 		if i + HARDER_STEPS < Rules.ELOS.size():
 			up_txt = "%d%%" % roundi(_rate(parent, Rules.ELOS[i + HARDER_STEPS], ms, TYPICAL_ACCURACY, n) * 100.0)
 		var perfect: float = _rate(parent, elo, PERFECT_REACTION_MS, PERFECT_ACCURACY, mini(n, TABLE_PERFECT_SEEDS))
-		var farm_n: int = mini(n, TABLE_FARM_SEEDS)
-		var cpm: float = 0.0
-		for s: int in farm_n:
-			cpm += float(run_farm(parent, elo, ms, TYPICAL_ACCURACY, 1 + s)["cs_per_min"])
-		cpm /= float(farm_n)
-		var band: Vector2 = cs_band(i)
-		lines.append("%s | %d | %d%% | %s | %d%% | %.2f | [%.1f, %.1f)" % [
-			elo, int(ms), roundi(own * 100.0), up_txt, roundi(perfect * 100.0), cpm, band.x, band.y])
+		lines.append("%s | %d | %d%% | %s | %d%%" % [
+			elo, int(ms), roundi(own * 100.0), up_txt, roundi(perfect * 100.0)])
 	return "\n".join(lines)
-
-
-## [min, max) CS/min of the typical bot of the elo with index `i` (D-036).
-static func cs_band(i: int) -> Vector2:
-	var t: PackedFloat64Array = EloScore.CS_THRESHOLDS
-	var lo: float = 0.0 if i == 0 else t[i - 1]
-	var up: int = i + HARDER_STEPS - 1
-	var hi: float = t[up] if up < t.size() else FARM_MAX_CS_PER_MIN
-	return Vector2(lo, hi)
 
 
 func _rate(parent: Node, elo: String, reaction_ms: float, accuracy: float, seeds: int) -> float:

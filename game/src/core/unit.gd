@@ -1,6 +1,6 @@
 class_name Unit
 extends Node3D
-## Base for anything the player can attack (kiting enemies, farm minions).
+## Base for anything the player can attack (kiting enemies).
 ## Set max_hp before add_child; hp starts at max_hp on _ready.
 ## Also owns crowd control from the player's kit (D-031): knockback slide and
 ## stun. While either is active the unit neither moves nor attacks: subclasses
