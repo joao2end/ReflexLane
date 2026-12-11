@@ -1,6 +1,7 @@
 extends Control
 ## D-063: graphics options screen. One CheckButton per option of GraphicsSettings
-## (sun shadows, sky, depth of field, motion blur); toggling saves and applies at once
+## (sun shadows, sky, depth of field, motion blur, D-076 glow and volumetric fog);
+## toggling saves and applies at once
 ## to any open mode. "Voltar" / Esc go back to the menu (D-047).
 ## Contract in tests/CONTRATO_iluminacao_efeitos.md.
 
@@ -12,12 +13,16 @@ const OPTION_NAMES: Dictionary = {
 	GraphicsSettings.SKY: "Céu",
 	GraphicsSettings.DOF: "Desfoque de profundidade",
 	GraphicsSettings.MOTION_BLUR: "Motion blur",
+	GraphicsSettings.GLOW: "Brilho do neon (glow)",
+	GraphicsSettings.VOLUMETRIC_FOG: "Névoa volumétrica",
 }
 const OPTION_HINTS: Dictionary = {
 	GraphicsSettings.SUN_SHADOWS: "Sombras suaves das unidades e do cenário",
 	GraphicsSettings.SKY: "Céu procedural iluminando a cena",
 	GraphicsSettings.DOF: "Borra só o fundo distante; a área de jogo fica nítida",
 	GraphicsSettings.MOTION_BLUR: "Rastro leve no que se move rápido",
+	GraphicsSettings.GLOW: "O neon do cenário brilha; o chão não",
+	GraphicsSettings.VOLUMETRIC_FOG: "Névoa leve com raios de sol; a área de jogo fica visível",
 }
 const HINT: String = "Mudanças valem na hora e ficam salvas   ·   Esc: voltar ao menu"
 const TOGGLE_SIZE: Vector2 = Vector2(560.0, 64.0)

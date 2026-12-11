@@ -1,7 +1,7 @@
 class_name GraphicsSettings
 extends RefCounted
-## D-063: graphics options (sun shadows, sky, depth of field, motion blur), all on by
-## default. Saved as a ConfigFile: section [graficos], option = bool. The modes and the
+## D-063: graphics options (sun shadows, sky, depth of field, motion blur) plus the D-076
+## expensive effects (neon glow, volumetric fog), all on by default. Saved as a ConfigFile: section [graficos], option = bool. The modes and the
 ## Opcoes screen share one instance (shared()); its `changed` signal applies a change
 ## to the open mode right away (SceneEnvironment). Contract:
 ## tests/CONTRATO_iluminacao_efeitos.md.
@@ -14,7 +14,9 @@ const SUN_SHADOWS: String = "sun_shadows"
 const SKY: String = "sky"
 const DOF: String = "dof"
 const MOTION_BLUR: String = "motion_blur"
-const KEYS: Array[String] = [SUN_SHADOWS, SKY, DOF, MOTION_BLUR]
+const GLOW: String = "glow"
+const VOLUMETRIC_FOG: String = "volumetric_fog"
+const KEYS: Array[String] = [SUN_SHADOWS, SKY, DOF, MOTION_BLUR, GLOW, VOLUMETRIC_FOG]
 const TRUE_TEXT: String = "true"
 const FALSE_TEXT: String = "false"
 
