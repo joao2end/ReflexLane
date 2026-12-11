@@ -487,7 +487,7 @@ func test_auto_inclui_a_bolha_sempre_e_mira_no_jogador() -> void:
 	for t: String in ALL_TYPES:
 		assert_true(types.has(t), "ReflexoSkill.TYPES inclui %s" % t)
 	var n: int = maxi(types.size(), 1)
-	var warns: Array[Dictionary] = await _auto_warns(-1, int(4.0 * _tps()))
+	var warns: Array[Dictionary] = await _auto_warns(-1, int((1.5 + 0.2 * 3.0 * float(ReflexoSkill.TYPES.size())) * _tps()))
 	assert_true(warns.size() >= 3 * n, "muitos lancamentos (%d)" % warns.size())
 	if warns.size() < 3 * n:
 		return

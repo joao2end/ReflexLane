@@ -572,7 +572,7 @@ func test_auto_inclui_o_leque_sempre_e_mira_no_jogador() -> void:
 	var types: PackedStringArray = Perigos.registered_types()
 	var n: int = types.size()
 	assert_true(types.has(TYPE), "ReflexoSkill.TYPES inclui \"leque\"")
-	var warns: Array[Dictionary] = await _auto_warns(-1, int(4.0 * _tps()))
+	var warns: Array[Dictionary] = await _auto_warns(-1, int((1.5 + 0.2 * 3.0 * float(ReflexoSkill.TYPES.size())) * _tps()))
 	assert_true(warns.size() >= 3 * n, "muitos lancamentos (%d)" % warns.size())
 	if warns.size() < 3 * n or n == 0:
 		return
