@@ -1,0 +1,1283 @@
+extends "res://tests/_support/contract_test.gd"
+## D-093: armas e aprimoramentos coletaveis no mapa do Kiting. Itens em pontos fixos fora
+## da clareira central (dados em res://data/coletaveis_kiting.tres); passar por cima (dentro
+## do raio) coleta; o item some e reaparece depois de respawn_seconds. Armas: uma por vez,
+## pegar outra troca, a padrao volta ao reiniciar a fase. Aprimoramentos: 20 s, pegar de novo
+## renova (sem acumular). Itens na nevoa so aparecem dentro da visao (D-075/D-078). O
+## BalanceRunner joga sem itens (bots nao coletam); o Reflexo nao tem itens.
+## Contrato completo: tests/CONTRATO_coletaveis_kiting.md.
+
+const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
+const REFLEXO_SCENE: String = "res://src/modes/reflexo/reflexo_mode.tscn"
+const DATA: String = "res://data/coletaveis_kiting.tres"
+const SET_SCRIPT: String = "res://src/core/pickup_set.gd"
+const ITEM_SCRIPT: String = "res://src/core/pickup_item.gd"
+const PICKUPS_SCRIPT: String = "res://src/modes/kiting/kiting_pickups.gd"
+const BALANCE_RUNNER: String = "res://src/sim/balance_runner.gd"
+const KITING_BOT: String = "res://src/sim/kiting_bot.gd"
+const AUGMENTS: String = "res://data/aprimoramentos.tres"
+const SOUNDS: String = "res://data/sons.tres"
+const PICKUPS_NODE: String = "Pickups"
+const ARENA_NODE: String = "Arena3D"
+const DEFAULT_WEAPON: String = "padrao"
+const LOG_CAT: String = "pickup"
+
+const KIND_WEAPON: String = "arma"
+const KIND_BUFF: String = "aprimoramento"
+const ARCO: String = "arco_longo"
+const BESTA: String = "besta_rapida"
+const CANHAO: String = "canhao_mare"
+const VELOCIDADE: String = "velocidade"
+const RECARGA: String = "recarga"
+const ATAQUE: String = "ataque"
+const WEAPON_IDS: PackedStringArray = [ARCO, BESTA, CANHAO]
+const BUFF_IDS: PackedStringArray = [VELOCIDADE, RECARGA, ATAQUE]
+
+## D-093: numeros das armas. [range_mult, attack_speed_mult, damage_mult]
+const WEAPON_NUMBERS: Dictionary = {
+	ARCO: [1.4, 0.85, 1.0],
+	BESTA: [1.0, 1.5, 0.7],
+	CANHAO: [1.0, 0.8, 1.4],
+}
+## Canhao: projetil mais lento (fator da velocidade) e area pequena (raio, m).
+const CANNON_SPEED_MIN: float = 0.4
+const CANNON_SPEED_MAX: float = 0.8
+const CANNON_AOE_MIN: float = 1.5
+const CANNON_AOE_MAX: float = 3.0
+## D-093: aprimoramentos. id -> [buff_stat, buff_mult]
+const BUFF_NUMBERS: Dictionary = {
+	VELOCIDADE: ["move_speed", 1.25],
+	RECARGA: ["cooldown_mult", 0.7],
+	ATAQUE: ["attack_speed", 1.3],
+}
+const BUFF_SECONDS: float = 20.0
+const RESPAWN_MIN: float = 15.0
+const RESPAWN_MAX: float = 60.0
+const RADIUS_MIN: float = 0.8
+const RADIUS_MAX: float = 2.0
+const EPS: float = 0.001
+
+## Pontos: fora da clareira central (|x|, |z| <= 15, CONTRATO_mapa_kiting.md), dentro do
+## mapa com folga, andaveis com folga em volta, afastados entre si e espalhados.
+const CLEARING: float = 15.0
+const BOUNDS_MARGIN: float = 1.0
+const CLEARANCE: float = 0.5
+const CLEARANCE_DIRS: int = 8
+const MIN_SPACING: float = 4.0
+const MIN_QUADRANTS: int = 3
+const MAX_SPAWNS: int = 24
+
+const FRAME: float = 1.0 / 60.0
+const SLOTS: PackedStringArray = ["q", "w", "e", "r", "d", "f"]
+## Sem alocacao por frame (mesma regra de tests/kiting/test_nevoa_guerra.gd).
+const PER_FRAME_PREFIXES: PackedStringArray = [
+	"_process", "_physics_process", "tick", "_tick", "update", "_update", "refresh", "_refresh",
+]
+const FORBIDDEN: String = "\\.new\\(|\\.duplicate\\(|\\.instantiate\\(|(?<!pre)load\\(|\\bArray\\(|Packed\\w+Array\\(|\\.append\\(|\\.push_back\\(|\\.push_front\\(|\\.insert\\(|\\.resize\\(|=\\s*\\[\\s*\\]|=\\s*\\{\\s*\\}|Image\\.create|\\.get_image\\(|\\.duplicate"
+const PICKUPS_API: PackedStringArray = ["get_count", "get_item_id", "get_point", "is_available",
+	"get_respawn_left", "get_visual"]
+const PLAYER_API: PackedStringArray = ["equip_weapon", "get_weapon_id", "start_buff",
+	"get_buff_time_left", "get_attack_range", "get_attack_interval", "get_attack_projectile_speed",
+	"get_attack_aoe_radius", "attack_damage", "current_move_speed", "cooldown_duration"]
+
+
+func before_each() -> void:
+	super()
+	Log.clear_buffer()
+
+
+## Os modos deste arquivo tocam sons (Sfx) e deixam recursos sendo liberados aos poucos:
+## espera em tempo real (o audio nao segue o --fixed-fps) ate a contagem de Objects ficar
+## estavel por SETTLE_STABLE_MS, para nada ser liberado no meio dos testes de alocacao que
+## rodam depois (tests/perf/*_sem_alocacao.gd contam Objects).
+const SETTLE_MIN_MS: int = 3000
+const SETTLE_STABLE_MS: int = 1500
+const SETTLE_MAX_MS: int = 15000
+
+
+func after_all() -> void:
+	Log.clear_buffer()
+	var t0: int = Time.get_ticks_msec()
+	var last: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var stable_since: int = t0
+	while Time.get_ticks_msec() - t0 < SETTLE_MAX_MS:
+		await get_tree().process_frame
+		var now: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+		var t: int = Time.get_ticks_msec()
+		if now != last:
+			last = now
+			stable_since = t
+		if t - t0 >= SETTLE_MIN_MS and t - stable_since >= SETTLE_STABLE_MS:
+			break
+
+
+# === helpers ======================================================================
+
+func _step(n: int) -> void:
+	for i: int in n:
+		await get_tree().physics_frame
+
+
+func _data() -> Resource:
+	if not ResourceLoader.exists(DATA):
+		fail_test("contrato D-093: falta o recurso %s" % DATA)
+		return null
+	var d: Resource = load(DATA)
+	if d == null:
+		fail_test("contrato D-093: %s nao carregou" % DATA)
+		return null
+	for prop: String in ["items", "spawns", "respawn_seconds", "pickup_radius", "buff_seconds",
+			"default_weapon_name"]:
+		if not need_prop(d, prop):
+			return null
+	return d
+
+
+func _items(d: Resource) -> Array:
+	return d.get("items") as Array
+
+
+func _spawns(d: Resource) -> Array:
+	return d.get("spawns") as Array
+
+
+func _item(d: Resource, id: String) -> Resource:
+	if d == null:
+		return null
+	for v: Variant in _items(d):
+		var it: Resource = v as Resource
+		if it != null and str(it.get("id")) == id:
+			return it
+	fail_test("contrato D-093: %s nao tem o item '%s'" % [DATA, id])
+	return null
+
+
+func _mode(cfg: Dictionary = {}) -> Node:
+	var full: Dictionary = {"elo": "bronze", "player_pos": [0, 0, 0], "enemies": [[-12, 0, -12]],
+		"enemies_passive": true}
+	full.merge(cfg, true)
+	var m: Node = spawn_mode(SCENE, full)
+	if m == null:
+		return null
+	if "auto_navigate" in m:
+		m.set("auto_navigate", false)
+	for meth: String in ["get_pickups", "get_player", "get_fog", "get_enemies", "get_map_bounds",
+			"is_walkable", "get_ground_height", "get_hud"]:
+		if not need_method(m, meth):
+			return null
+	await _step(3)
+	return m
+
+
+func _pickups(m: Node) -> Node:
+	if m == null:
+		return null
+	var pk: Node = m.call(&"get_pickups") as Node
+	if pk == null:
+		fail_test("contrato D-093: get_pickups() devolveu null com os itens ligados")
+		return null
+	for meth: String in PICKUPS_API:
+		if not need_method(pk, meth):
+			return null
+	return pk
+
+
+func _player(m: Node) -> Node3D:
+	if m == null:
+		return null
+	var p: Node3D = m.call(&"get_player") as Node3D
+	for meth: String in PLAYER_API:
+		if not need_method(p, meth):
+			return null
+	return p
+
+
+func _index_of(pk: Node, id: String) -> int:
+	for i: int in int(pk.call(&"get_count")):
+		if str(pk.call(&"get_item_id", i)) == id:
+			return i
+	fail_test("contrato D-093: nenhum ponto do mapa tem o item '%s'" % id)
+	return -1
+
+
+func _point(pk: Node, i: int) -> Vector3:
+	return pk.call(&"get_point", i) as Vector3
+
+
+## Poe a heroina parada em (x, z), na altura do chao.
+func _place(m: Node, p: Node3D, x: float, z: float) -> void:
+	p.call(&"stop")
+	p.global_position = Vector3(x, float(m.call(&"get_ground_height", x, z)), z)
+	p.reset_physics_interpolation()
+
+
+static func _ground_dist(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Coloca a heroina em cima do item i e espera ate 3 frames pela coleta.
+func _collect(m: Node, pk: Node, p: Node3D, i: int) -> bool:
+	var q: Vector3 = _point(pk, i)
+	_place(m, p, q.x, q.z)
+	for k: int in 3:
+		await get_tree().physics_frame
+		if not bool(pk.call(&"is_available", i)):
+			return true
+	return false
+
+
+## Um ponto andavel a `dist` m de `q` (16 direcoes), ou null.
+func _walkable_around(m: Node, q: Vector3, dist: float) -> Variant:
+	for k: int in 16:
+		var a: float = TAU * float(k) / 16.0
+		var x: float = q.x + cos(a) * dist
+		var z: float = q.z + sin(a) * dist
+		if bool(m.call(&"is_walkable", x, z)):
+			return Vector3(x, 0.0, z)
+	return null
+
+
+## Leva a heroina a um ponto andavel a 3-5 m do item i de onde a nevoa o ve. Devolve true.
+func _stand_in_sight(m: Node, p: Node3D, fog: Node, q: Vector3, radius: float) -> bool:
+	for dist: float in [3.0, 4.0, 5.0, radius + 1.0]:
+		if dist <= radius + 0.3:
+			continue
+		for k: int in 16:
+			var a: float = TAU * float(k) / 16.0
+			var x: float = q.x + cos(a) * dist
+			var z: float = q.z + sin(a) * dist
+			if not bool(m.call(&"is_walkable", x, z)):
+				continue
+			_place(m, p, x, z)
+			fog.call(&"refresh")
+			if bool(fog.call(&"is_point_visible", q.x, q.z)):
+				return true
+	return false
+
+
+func _enemy(m: Node, i: int) -> Node3D:
+	var list: Array = m.call(&"get_enemies") as Array
+	if i >= list.size():
+		fail_test("esperava pelo menos %d inimigos" % (i + 1))
+		return null
+	return list[i] as Node3D
+
+
+static func _functions(source: String) -> Dictionary:
+	var out: Dictionary = {}
+	var re: RegEx = RegEx.create_from_string("^(\\s*)(static\\s+)?func\\s+(\\w+)")
+	var lines: PackedStringArray = source.split("\n")
+	var i: int = 0
+	while i < lines.size():
+		var mt: RegExMatch = re.search(lines[i])
+		if mt == null:
+			i += 1
+			continue
+		var indent: int = mt.get_string(1).length()
+		var fname: String = mt.get_string(3)
+		var body: PackedStringArray = PackedStringArray()
+		var j: int = i + 1
+		while j < lines.size():
+			var l: String = lines[j]
+			var stripped: String = l.strip_edges()
+			if stripped != "" and not stripped.begins_with("#"):
+				var ind: int = l.length() - l.lstrip("\t ").length()
+				if ind <= indent:
+					break
+			var hash_at: int = l.find("#")
+			body.append(l.substr(0, hash_at) if hash_at >= 0 else l)
+			j += 1
+		out[fname] = "\n".join(body)
+		i = j
+	return out
+
+
+static func _per_frame(fname: String) -> bool:
+	for pre: String in PER_FRAME_PREFIXES:
+		if fname.begins_with(pre):
+			return true
+	return false
+
+
+## Material emissivo de um GeometryInstance3D (override, superficie ou material do mesh).
+static func _emissive_material(g: GeometryInstance3D) -> Material:
+	var mats: Array[Material] = []
+	if g.material_override != null:
+		mats.append(g.material_override)
+	var mi: MeshInstance3D = g as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		for s: int in mi.mesh.get_surface_count():
+			var sm: Material = mi.get_surface_override_material(s)
+			if sm == null:
+				sm = mi.mesh.surface_get_material(s)
+			if sm != null:
+				mats.append(sm)
+	for mat: Material in mats:
+		var std: BaseMaterial3D = mat as BaseMaterial3D
+		if std != null and std.emission_enabled:
+			return mat
+		if mat is ShaderMaterial:
+			return mat
+	return null
+
+
+static func _geometry(n: Node) -> Array[GeometryInstance3D]:
+	var out: Array[GeometryInstance3D] = []
+	if n is GeometryInstance3D:
+		out.append(n as GeometryInstance3D)
+	for c: Node in n.find_children("*", "GeometryInstance3D", true, false):
+		out.append(c as GeometryInstance3D)
+	return out
+
+
+## "Assinatura" do visual: mesh e cor do primeiro desenho emissivo.
+static func _signature(visual: Node) -> Array:
+	for g: GeometryInstance3D in _geometry(visual):
+		var mat: Material = _emissive_material(g)
+		if mat == null:
+			continue
+		var mesh: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else null
+		var color: Color = Color.BLACK
+		var std: BaseMaterial3D = mat as BaseMaterial3D
+		if std != null:
+			color = std.emission
+		var size: Vector3 = mesh.get_aabb().size if mesh != null else Vector3.ZERO
+		var cls: String = mesh.get_class() if mesh != null else ""
+		return [cls, size, color, mat]
+	return []
+
+
+static func _icon_content(n: Node) -> Variant:
+	if n is TextureRect:
+		return (n as TextureRect).texture
+	if n is Label:
+		return (n as Label).text
+	return null
+
+
+static func _numbers_in(text: String) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	var re: RegEx = RegEx.create_from_string("\\d+")
+	for mt: RegExMatch in re.search_all(text):
+		out.append(int(mt.get_string()))
+	return out
+
+
+static func _visible_in_tree(n: Node) -> bool:
+	var c: Node = n
+	while c != null:
+		if c is CanvasItem and not (c as CanvasItem).visible:
+			return false
+		if c is CanvasLayer and not (c as CanvasLayer).visible:
+			return false
+		c = c.get_parent()
+	return true
+
+
+# === dados ========================================================================
+
+func test_dados_existem_com_raio_respawn_e_duracao() -> void:
+	need_script(SET_SCRIPT)
+	need_script(ITEM_SCRIPT)
+	var d: Resource = _data()
+	if d == null:
+		return
+	var respawn: float = float(d.get("respawn_seconds"))
+	var radius: float = float(d.get("pickup_radius"))
+	assert_between(respawn, RESPAWN_MIN, RESPAWN_MAX, "respawn_seconds (s) em [%s, %s]" % [RESPAWN_MIN, RESPAWN_MAX])
+	assert_between(radius, RADIUS_MIN, RADIUS_MAX, "pickup_radius (m) em [%s, %s]" % [RADIUS_MIN, RADIUS_MAX])
+	assert_almost_eq(float(d.get("buff_seconds")), BUFF_SECONDS, EPS, "D-093: aprimoramentos duram 20 s")
+	assert_ne(str(d.get("default_weapon_name")).strip_edges(), "", "a arma padrao tem nome (HUD)")
+	assert_true(d.has_method("get_item"), "PickupSet.get_item(id)")
+	var ids: PackedStringArray = PackedStringArray()
+	for v: Variant in _items(d):
+		ids.append(str((v as Resource).get("id")))
+	ids.sort()
+	var want: PackedStringArray = PackedStringArray(WEAPON_IDS + BUFF_IDS)
+	want.sort()
+	assert_eq(ids, want, "D-093: exatamente as 3 armas e os 3 aprimoramentos")
+
+
+func test_dados_armas_da_d093() -> void:
+	var d: Resource = _data()
+	if d == null:
+		return
+	for id: String in WEAPON_IDS:
+		var it: Resource = _item(d, id)
+		if it == null:
+			continue
+		for prop: String in ["kind", "range_mult", "attack_speed_mult", "damage_mult",
+				"projectile_speed_mult", "aoe_radius"]:
+			if not need_prop(it, prop):
+				return
+		var nums: Array = WEAPON_NUMBERS[id]
+		assert_eq(str(it.get("kind")), KIND_WEAPON, "%s e arma" % id)
+		assert_almost_eq(float(it.get("range_mult")), float(nums[0]), EPS, "%s: alcance" % id)
+		assert_almost_eq(float(it.get("attack_speed_mult")), float(nums[1]), EPS, "%s: velocidade de ataque" % id)
+		assert_almost_eq(float(it.get("damage_mult")), float(nums[2]), EPS, "%s: dano" % id)
+		if id == CANHAO:
+			assert_between(float(it.get("projectile_speed_mult")), CANNON_SPEED_MIN, CANNON_SPEED_MAX,
+					"canhao: projetil mais lento")
+			assert_between(float(it.get("aoe_radius")), CANNON_AOE_MIN, CANNON_AOE_MAX, "canhao: area pequena (m)")
+		else:
+			assert_almost_eq(float(it.get("projectile_speed_mult")), 1.0, EPS, "%s: projetil normal" % id)
+			assert_almost_eq(float(it.get("aoe_radius")), 0.0, EPS, "%s: sem area" % id)
+
+
+func test_dados_aprimoramentos_da_d093() -> void:
+	var d: Resource = _data()
+	if d == null:
+		return
+	for id: String in BUFF_IDS:
+		var it: Resource = _item(d, id)
+		if it == null:
+			continue
+		if not need_prop(it, "kind") or not need_prop(it, "buff_stat") or not need_prop(it, "buff_mult"):
+			return
+		var nums: Array = BUFF_NUMBERS[id]
+		assert_eq(str(it.get("kind")), KIND_BUFF, "%s e aprimoramento" % id)
+		assert_eq(str(it.get("buff_stat")), str(nums[0]), "%s: atributo" % id)
+		assert_almost_eq(float(it.get("buff_mult")), float(nums[1]), EPS, "%s: multiplicador" % id)
+
+
+func test_cada_item_tem_nome_icone_cor_e_som() -> void:
+	var d: Resource = _data()
+	if d == null:
+		return
+	var bank: Resource = load(SOUNDS)
+	var sounds: Dictionary = bank.get("sounds") as Dictionary
+	var names: Dictionary = {}
+	var weapon_sounds: Dictionary = {}
+	var buff_sounds: Dictionary = {}
+	for v: Variant in _items(d):
+		var it: Resource = v as Resource
+		var id: String = str(it.get("id"))
+		for prop: String in ["name", "icon", "color", "sound"]:
+			if not need_prop(it, prop):
+				return
+		var nm: String = str(it.get("name")).strip_edges()
+		assert_ne(nm, "", "%s: nome" % id)
+		assert_false(names.has(nm), "%s: nome repetido '%s'" % [id, nm])
+		names[nm] = true
+		var icon: Variant = it.get("icon")
+		assert_true((icon is Texture2D) or (icon is String and str(icon) != ""), "%s: icone (Texture2D ou texto)" % id)
+		assert_true(it.get("color") is Color, "%s: cor" % id)
+		var snd: String = str(it.get("sound"))
+		assert_true(sounds.has(snd), "%s: som '%s' existe em %s" % [id, snd, SOUNDS])
+		if str(it.get("kind")) == KIND_WEAPON:
+			weapon_sounds[snd] = true
+		else:
+			buff_sounds[snd] = true
+	assert_ne(str(d.get("default_weapon_name")).strip_edges(), "", "nome da arma padrao")
+	assert_false(names.has(str(d.get("default_weapon_name")).strip_edges()), "arma padrao com nome proprio")
+	for snd: String in weapon_sounds:
+		assert_false(buff_sounds.has(snd), "armas e aprimoramentos soam diferente ('%s' nos dois)" % snd)
+
+
+func test_pontos_fixos_andaveis_fora_da_clareira_e_espalhados() -> void:
+	var d: Resource = _data()
+	if d == null:
+		return
+	var m: Node = await _mode({"pickups": false})
+	if m == null:
+		return
+	var b: Rect2 = m.call(&"get_map_bounds")
+	var radius: float = float(d.get("pickup_radius"))
+	var list: Array = _spawns(d)
+	assert_between(list.size(), WEAPON_IDS.size() + BUFF_IDS.size(), MAX_SPAWNS, "numero de pontos")
+	var seen: Dictionary = {}
+	var quadrants: Dictionary = {}
+	var pts: Array[Vector2] = []
+	for v: Variant in list:
+		var s: Dictionary = v as Dictionary
+		assert_true(s.has("item") and s.has("x") and s.has("z"), "ponto {item, x, z}: %s" % s)
+		var id: String = str(s.get("item", ""))
+		var x: float = float(s.get("x", 0.0))
+		var z: float = float(s.get("z", 0.0))
+		assert_true((WEAPON_IDS + BUFF_IDS).has(id), "ponto com item desconhecido '%s'" % id)
+		seen[id] = true
+		assert_true(maxf(absf(x), absf(z)) >= CLEARING + radius, "(%s, %s) fora da clareira central" % [x, z])
+		assert_true(b.grow(-BOUNDS_MARGIN).has_point(Vector2(x, z)), "(%s, %s) dentro do mapa com folga" % [x, z])
+		assert_true(bool(m.call(&"is_walkable", x, z)), "(%s, %s) andavel" % [x, z])
+		for k: int in CLEARANCE_DIRS:
+			var a: float = TAU * float(k) / float(CLEARANCE_DIRS)
+			assert_true(bool(m.call(&"is_walkable", x + cos(a) * CLEARANCE, z + sin(a) * CLEARANCE)),
+					"(%s, %s) nao encosta em obstaculo (folga %s m)" % [x, z, CLEARANCE])
+		for q: Vector2 in pts:
+			assert_true(q.distance_to(Vector2(x, z)) >= MIN_SPACING, "pontos (%s) e (%s, %s) muito perto" % [q, x, z])
+		pts.append(Vector2(x, z))
+		quadrants[Vector2i(int(signf(x)), int(signf(z)))] = true
+	for id: String in WEAPON_IDS + BUFF_IDS:
+		assert_true(seen.has(id), "algum ponto tem o item '%s'" % id)
+	assert_gte(quadrants.size(), MIN_QUADRANTS, "itens espalhados pelo mapa (quadrantes)")
+
+
+func test_modo_monta_os_itens_dos_dados() -> void:
+	need_script(PICKUPS_SCRIPT)
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var pk: Node = _pickups(m)
+	if pk == null or d == null:
+		return
+	assert_eq(pk.name, StringName(PICKUPS_NODE), "no dos itens chama Pickups")
+	assert_eq(pk.get_parent(), m, "Pickups e filho direto do modo (fora do Arena3D)")
+	var list: Array = _spawns(d)
+	assert_eq(int(pk.call(&"get_count")), list.size(), "um item por ponto dos dados")
+	for i: int in mini(list.size(), int(pk.call(&"get_count"))):
+		var s: Dictionary = list[i] as Dictionary
+		assert_eq(str(pk.call(&"get_item_id", i)), str(s.get("item", "")), "item do ponto %d" % i)
+		var q: Vector3 = _point(pk, i)
+		assert_almost_eq(_ground_dist(q, Vector3(float(s.get("x", 0.0)), 0.0, float(s.get("z", 0.0)))), 0.0, 0.01,
+				"ponto %d na posicao dos dados" % i)
+		assert_almost_eq(q.y, float(m.call(&"get_ground_height", q.x, q.z)), 0.05, "ponto %d no chao" % i)
+		assert_true(bool(pk.call(&"is_available", i)), "item %d disponivel no inicio" % i)
+		var vis: Node3D = pk.call(&"get_visual", i) as Node3D
+		assert_not_null(vis, "get_visual(%d)" % i)
+		if vis != null:
+			assert_true(pk.is_ancestor_of(vis), "visual do item %d fica sob Pickups" % i)
+	var arena: Node = m.find_child(ARENA_NODE, false, false)
+	if arena != null:
+		assert_false(arena.is_ancestor_of(pk), "itens fora do Arena3D (geometria do mapa = layout)")
+	var p: Node3D = _player(m)
+	if p != null:
+		assert_eq(str(p.call(&"get_weapon_id")), DEFAULT_WEAPON, "comeca com a arma padrao")
+
+
+func test_heroina_alcanca_e_coleta_cada_ponto() -> void:
+	var m: Node = await _mode({"pickup_respawn_seconds": 600.0})
+	var pk: Node = _pickups(m)
+	var p: Node3D = _player(m)
+	if pk == null or p == null:
+		return
+	p.call(&"grant_invulnerability", 3600.0)
+	var speed: float = num(p, "move_speed")
+	for i: int in int(pk.call(&"get_count")):
+		if not bool(pk.call(&"is_available", i)):
+			continue  # ja coletado no caminho de outro
+		_place(m, p, 0.0, 0.0)
+		var q: Vector3 = _point(pk, i)
+		var limit: int = int(ceil(((3.0 * _ground_dist(q, Vector3.ZERO) + 12.0) / speed + 3.0) * 60.0))
+		p.call(&"command_move", q)
+		var ok: bool = false
+		for f: int in limit:
+			await get_tree().physics_frame
+			if not bool(pk.call(&"is_available", i)):
+				ok = true
+				break
+		assert_true(ok, "a heroina chega e coleta o item %d (%s) em %s" % [i, pk.call(&"get_item_id", i), q])
+
+
+# === coleta, respawn, troca, duracao ===============================================
+
+func test_passar_por_cima_coleta_so_dentro_do_raio() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var pk: Node = _pickups(m)
+	var p: Node3D = _player(m)
+	if pk == null or p == null or d == null:
+		return
+	var radius: float = float(d.get("pickup_radius"))
+	var i: int = _index_of(pk, VELOCIDADE)
+	if i < 0:
+		return
+	var q: Vector3 = _point(pk, i)
+	var out: Variant = _walkable_around(m, q, radius + 0.3)
+	assert_not_null(out, "ponto andavel a raio + 0,3 m do item")
+	if out == null:
+		return
+	var o: Vector3 = out as Vector3
+	_place(m, p, o.x, o.z)
+	await _step(5)
+	assert_true(bool(pk.call(&"is_available", i)), "fora do raio (%s m) nao coleta" % (radius + 0.3))
+	var inside: Vector3 = q + (o - q).normalized() * (radius - 0.2)
+	_place(m, p, inside.x, inside.z)
+	await _step(2)
+	assert_false(bool(pk.call(&"is_available", i)), "dentro do raio (%s m) coleta em ate 2 frames" % (radius - 0.2))
+	assert_gt(float(p.call(&"get_buff_time_left", VELOCIDADE)), 0.0, "coletar aplica o item")
+
+
+func test_item_coletado_some_e_reaparece_depois_do_tempo() -> void:
+	var m: Node = await _mode({"pickup_respawn_seconds": 1.5})
+	var pk: Node = _pickups(m)
+	var p: Node3D = _player(m)
+	if pk == null or p == null:
+		return
+	var i: int = _index_of(pk, ATAQUE)
+	if i < 0:
+		return
+	assert_true(await _collect(m, pk, p, i), "coletou")
+	var vis: Node3D = pk.call(&"get_visual", i) as Node3D
+	assert_false(vis.is_visible_in_tree(), "item coletado some")
+	assert_almost_eq(float(pk.call(&"get_respawn_left", i)), 1.5, 3.0 * FRAME, "respawn_left comeca no tempo do reaparecimento")
+	_place(m, p, 0.0, 0.0)
+	await _step(60)  # 1,0 s
+	assert_false(bool(pk.call(&"is_available", i)), "ainda nao reapareceu com 1,0 s")
+	assert_almost_eq(float(pk.call(&"get_respawn_left", i)), 0.5, 4.0 * FRAME, "respawn_left desce com o tempo")
+	await _step(32)  # 1,5 s + 2 frames
+	assert_true(bool(pk.call(&"is_available", i)), "reapareceu depois de 1,5 s")
+	assert_almost_eq(float(pk.call(&"get_respawn_left", i)), 0.0, EPS, "respawn_left 0 quando disponivel")
+	var ev: Array[Dictionary] = Log.find(LOG_CAT, "respawned")
+	assert_eq(ev.size(), 1, "log pickup/respawned uma vez")
+	if ev.size() == 1:
+		assert_eq(int((ev[0]["data"] as Dictionary).get("index", -1)), i, "respawned.index")
+		assert_eq(str((ev[0]["data"] as Dictionary).get("id", "")), ATAQUE, "respawned.id")
+
+
+func test_respawn_padrao_usa_os_dados() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var pk: Node = _pickups(m)
+	var p: Node3D = _player(m)
+	if pk == null or p == null or d == null:
+		return
+	var i: int = _index_of(pk, RECARGA)
+	if i < 0:
+		return
+	assert_true(await _collect(m, pk, p, i), "coletou")
+	assert_almost_eq(float(pk.call(&"get_respawn_left", i)), float(d.get("respawn_seconds")), 3.0 * FRAME,
+			"sem override o reaparecimento vem de respawn_seconds")
+
+
+func test_arma_troca_ao_pegar_outra_e_loga() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var pk: Node = _pickups(m)
+	var p: Node3D = _player(m)
+	if pk == null or p == null or d == null:
+		return
+	var a: int = _index_of(pk, ARCO)
+	var b: int = _index_of(pk, BESTA)
+	if a < 0 or b < 0:
+		return
+	assert_true(await _collect(m, pk, p, a), "coletou o arco")
+	assert_eq(str(p.call(&"get_weapon_id")), ARCO, "equipou o Arco Longo")
+	assert_true(await _collect(m, pk, p, b), "coletou a besta")
+	assert_eq(str(p.call(&"get_weapon_id")), BESTA, "uma arma por vez: a besta substitui o arco")
+	var base_range: float = num(p, "attack_range")
+	assert_almost_eq(float(p.call(&"get_attack_range")), base_range, EPS, "o bonus do arco saiu com a troca")
+	var ev: Array[Dictionary] = Log.find(LOG_CAT, "weapon_change")
+	assert_eq(ev.size(), 2, "log pickup/weapon_change a cada troca")
+	if ev.size() == 2:
+		assert_eq(str((ev[0]["data"] as Dictionary).get("from", "")), DEFAULT_WEAPON, "1a troca: from")
+		assert_eq(str((ev[0]["data"] as Dictionary).get("to", "")), ARCO, "1a troca: to")
+		assert_eq(str((ev[1]["data"] as Dictionary).get("from", "")), ARCO, "2a troca: from")
+		assert_eq(str((ev[1]["data"] as Dictionary).get("to", "")), BESTA, "2a troca: to")
+	var col: Array[Dictionary] = Log.find(LOG_CAT, "collected")
+	assert_eq(col.size(), 2, "log pickup/collected por coleta")
+	if col.size() >= 1:
+		var c0: Dictionary = col[0]["data"] as Dictionary
+		assert_eq(str(c0.get("id", "")), ARCO, "collected.id")
+		assert_eq(str(c0.get("kind", "")), KIND_WEAPON, "collected.kind")
+		assert_eq(int(c0.get("index", -1)), a, "collected.index")
+	# Pegar a arma que ja esta na mao nao e troca.
+	p.call(&"equip_weapon", _item(d, BESTA))
+	await _step(1)
+	assert_eq(Log.find(LOG_CAT, "weapon_change").size(), 2, "mesma arma de novo nao loga troca")
+
+
+func test_reinicio_de_fase_volta_a_arma_padrao_e_encerra_aprimoramentos() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var pk: Node = _pickups(m)
+	var p: Node3D = _player(m)
+	if pk == null or p == null or d == null:
+		return
+	var a: int = _index_of(pk, CANHAO)
+	if a < 0:
+		return
+	assert_true(await _collect(m, pk, p, a), "coletou o canhao")
+	p.call(&"start_buff", _item(d, VELOCIDADE), BUFF_SECONDS)
+	p.call(&"start_buff", _item(d, ATAQUE), BUFF_SECONDS)
+	await _step(1)
+	assert_eq(str(p.call(&"get_weapon_id")), CANHAO)
+	p.call(&"take_hit", 1.0, "teste", "auto")
+	await _step(2)
+	var run: Object = m.call(&"get_run") as Object
+	assert_gte(int(run.get("phase_restarts")), 1, "o acerto reiniciou a fase (D-023)")
+	assert_eq(str(p.call(&"get_weapon_id")), DEFAULT_WEAPON, "D-093: a arma padrao volta ao reiniciar a fase")
+	assert_almost_eq(float(p.call(&"get_buff_time_left", VELOCIDADE)), 0.0, EPS, "D-037: aprimoramento acaba no reinicio")
+	assert_almost_eq(float(p.call(&"get_buff_time_left", ATAQUE)), 0.0, EPS, "D-037: aprimoramento acaba no reinicio")
+	assert_almost_eq(float(p.call(&"attack_damage")), num(p, "base_attack_damage"), EPS, "dano base de novo")
+	assert_almost_eq(float(p.call(&"get_attack_interval")), num(p, "attack_cooldown"), EPS, "intervalo base de novo")
+	assert_almost_eq(float(p.call(&"current_move_speed")), num(p, "move_speed"), EPS, "velocidade base de novo")
+
+
+func test_aprimoramento_dura_20s_e_pegar_de_novo_renova_sem_acumular() -> void:
+	var m: Node = await _mode({"pickup_respawn_seconds": 0.5})
+	var pk: Node = _pickups(m)
+	var p: Node3D = _player(m)
+	if pk == null or p == null:
+		return
+	var i: int = _index_of(pk, VELOCIDADE)
+	if i < 0:
+		return
+	assert_true(await _collect(m, pk, p, i), "coletou")
+	assert_almost_eq(float(p.call(&"get_buff_time_left", VELOCIDADE)), BUFF_SECONDS, 3.0 * FRAME, "dura buff_seconds")
+	var base: float = num(p, "move_speed")
+	assert_almost_eq(float(p.call(&"current_move_speed")), base * 1.25, EPS, "+25% de velocidade")
+	# Parada em cima: reaparece em 0,5 s e e coletado de novo (renova).
+	await _step(20)
+	var before: float = float(p.call(&"get_buff_time_left", VELOCIDADE))
+	assert_lt(before, BUFF_SECONDS - 0.2, "o tempo esta descendo")
+	await _step(20)
+	assert_almost_eq(float(p.call(&"get_buff_time_left", VELOCIDADE)), BUFF_SECONDS, 15.0 * FRAME,
+			"pegar de novo renova para buff_seconds (nao soma)")
+	assert_almost_eq(float(p.call(&"current_move_speed")), base * 1.25, EPS, "nao acumula: continua +25%")
+	assert_eq(Log.find(LOG_CAT, "buff_start").size(), 2, "log pickup/buff_start a cada coleta")
+	assert_eq(Log.find(LOG_CAT, "buff_end").size(), 0, "renovar nao encerra")
+	var bs: Dictionary = Log.find(LOG_CAT, "buff_start")[0]["data"] as Dictionary
+	assert_eq(str(bs.get("id", "")), VELOCIDADE, "buff_start.id")
+	assert_almost_eq(float(bs.get("seconds", 0.0)), BUFF_SECONDS, EPS, "buff_start.seconds")
+
+
+func test_aprimoramento_termina_e_loga_buff_end() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var p: Node3D = _player(m)
+	if p == null or d == null:
+		return
+	var base: float = num(p, "move_speed")
+	p.call(&"start_buff", _item(d, VELOCIDADE), 0.5)
+	await _step(1)
+	assert_gt(float(p.call(&"current_move_speed")), base * 1.2, "ativo")
+	await _step(32)
+	assert_almost_eq(float(p.call(&"get_buff_time_left", VELOCIDADE)), 0.0, EPS, "acabou")
+	assert_almost_eq(float(p.call(&"current_move_speed")), base, EPS, "velocidade volta ao normal")
+	var ev: Array[Dictionary] = Log.find(LOG_CAT, "buff_end")
+	assert_eq(ev.size(), 1, "log pickup/buff_end uma vez")
+	if ev.size() == 1:
+		assert_eq(str((ev[0]["data"] as Dictionary).get("id", "")), VELOCIDADE, "buff_end.id")
+
+
+func test_coleta_toca_o_som_do_item() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var pk: Node = _pickups(m)
+	var p: Node3D = _player(m)
+	if pk == null or p == null or d == null:
+		return
+	for id: String in [BESTA, RECARGA]:
+		var i: int = _index_of(pk, id)
+		if i < 0:
+			continue
+		var snd: String = str(_item(d, id).get("sound"))
+		var n0: int = Log.find("sfx", snd).size()
+		assert_true(await _collect(m, pk, p, i), "coletou %s" % id)
+		assert_eq(Log.find("sfx", snd).size(), n0 + 1, "%s toca o som '%s' uma vez" % [id, snd])
+
+
+func test_deterministico() -> void:
+	var runs: Array = []
+	for r: int in 2:
+		Log.clear_buffer()
+		var m: Node = await _mode({"pickup_respawn_seconds": 0.75})
+		var pk: Node = _pickups(m)
+		var p: Node3D = _player(m)
+		if pk == null or p == null:
+			return
+		var pts: Array = []
+		for i: int in int(pk.call(&"get_count")):
+			pts.append([str(pk.call(&"get_item_id", i)), _point(pk, i)])
+		assert_true(await _collect(m, pk, p, 0), "coletou")
+		_place(m, p, 0.0, 0.0)
+		var frames: int = 0
+		while not bool(pk.call(&"is_available", 0)) and frames < 200:
+			await get_tree().physics_frame
+			frames += 1
+		runs.append([pts, frames])
+		m.queue_free()
+		await _step(1)
+	assert_eq(runs[0][0], runs[1][0], "mesmos itens nos mesmos pontos")
+	assert_eq(int(runs[0][1]), int(runs[1][1]), "reaparece no mesmo frame")
+
+
+# === contas dos atributos ========================================================
+
+func test_formulas_de_cada_arma() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var p: Node3D = _player(m)
+	if p == null or d == null:
+		return
+	var rng: float = num(p, "attack_range")
+	var cd: float = num(p, "attack_cooldown")
+	var dmg: float = num(p, "base_attack_damage")
+	var kit: Resource = p.get("kit") as Resource
+	var pspeed: float = float(kit.get("attack_projectile_speed"))
+	assert_almost_eq(float(p.call(&"get_attack_range")), rng, EPS, "padrao: alcance base")
+	assert_almost_eq(float(p.call(&"get_attack_interval")), cd, EPS, "padrao: intervalo base")
+	assert_almost_eq(float(p.call(&"attack_damage")), dmg, EPS, "padrao: dano base")
+	assert_almost_eq(float(p.call(&"get_attack_projectile_speed")), pspeed, EPS, "padrao: projetil do kit")
+	assert_almost_eq(float(p.call(&"get_attack_aoe_radius")), 0.0, EPS, "padrao: sem area")
+	for id: String in WEAPON_IDS:
+		var it: Resource = _item(d, id)
+		p.call(&"equip_weapon", it)
+		var nums: Array = WEAPON_NUMBERS[id]
+		assert_eq(str(p.call(&"get_weapon_id")), id)
+		assert_almost_eq(float(p.call(&"get_attack_range")), rng * float(nums[0]), EPS, "%s: alcance" % id)
+		assert_almost_eq(float(p.call(&"get_attack_interval")), cd / float(nums[1]), EPS, "%s: intervalo = base / vel. de ataque" % id)
+		assert_almost_eq(float(p.call(&"attack_damage")), dmg * float(nums[2]), EPS, "%s: dano" % id)
+		assert_almost_eq(float(p.call(&"get_attack_projectile_speed")), pspeed * float(it.get("projectile_speed_mult")), EPS,
+				"%s: velocidade do projetil" % id)
+		assert_almost_eq(float(p.call(&"get_attack_aoe_radius")), float(it.get("aoe_radius")), EPS, "%s: area" % id)
+	p.call(&"equip_weapon", null)
+	assert_eq(str(p.call(&"get_weapon_id")), DEFAULT_WEAPON, "equip_weapon(null) volta a padrao")
+	assert_almost_eq(float(p.call(&"get_attack_range")), rng, EPS, "padrao de novo")
+	assert_almost_eq(num(p, "attack_range"), rng, EPS, "attack_range continua o valor base do elo")
+	assert_almost_eq(num(p, "attack_cooldown"), cd, EPS, "attack_cooldown continua o valor base do elo")
+
+
+func test_formulas_dos_aprimoramentos_e_combinacoes() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var p: Node3D = _player(m)
+	if p == null or d == null:
+		return
+	var cd: float = num(p, "attack_cooldown")
+	var speed: float = num(p, "move_speed")
+	var base_cd: Dictionary = {}
+	for s: String in SLOTS:
+		base_cd[s] = float(p.call(&"cooldown_duration", s))
+	p.call(&"start_buff", _item(d, VELOCIDADE), BUFF_SECONDS)
+	assert_almost_eq(float(p.call(&"current_move_speed")), speed * 1.25, EPS, "velocidade +25%")
+	p.call(&"start_buff", _item(d, ATAQUE), BUFF_SECONDS)
+	assert_almost_eq(float(p.call(&"get_attack_interval")), cd / 1.3, EPS, "ataque +30% de velocidade de ataque")
+	p.call(&"start_buff", _item(d, RECARGA), BUFF_SECONDS)
+	for s: String in SLOTS:
+		assert_almost_eq(float(p.call(&"cooldown_duration", s)), float(base_cd[s]) * 0.7, EPS, "recarga -30%% em %s" % s)
+	# Arma + aprimoramento de ataque: multiplicam.
+	p.call(&"equip_weapon", _item(d, BESTA))
+	assert_almost_eq(float(p.call(&"get_attack_interval")), cd / (1.5 * 1.3), EPS, "besta x ataque")
+	p.call(&"equip_weapon", _item(d, ARCO))
+	assert_almost_eq(float(p.call(&"get_attack_interval")), cd / (0.85 * 1.3), EPS, "arco x ataque")
+	p.call(&"equip_weapon", _item(d, CANHAO))
+	assert_almost_eq(float(p.call(&"get_attack_interval")), cd / (0.8 * 1.3), EPS, "canhao x ataque")
+	# Recarga x cartas (cooldown_mult, D-067): multiplicativo.
+	var aug: Resource = null
+	for v: Variant in (load(AUGMENTS) as Resource).get("augments") as Array:
+		if str((v as Resource).get("id")) == "recarga_comum":
+			aug = v as Resource
+	assert_not_null(aug, "carta recarga_comum")
+	if aug != null:
+		p.call(&"apply_augment", aug)
+		for s: String in SLOTS:
+			assert_almost_eq(float(p.call(&"cooldown_duration", s)), float(base_cd[s]) * 0.8 * 0.7, EPS,
+					"recarga x carta -20%% em %s" % s)
+	# Velocidade x W (D-069): multiplica tambem.
+	var kit: Resource = p.get("kit") as Resource
+	p.call(&"cast_w")
+	await _step(1)
+	assert_almost_eq(float(p.call(&"current_move_speed")), speed * (1.0 + float(kit.get("w_speed_bonus"))) * 1.25, EPS,
+			"velocidade x W")
+
+
+func test_arco_longo_ataca_de_mais_longe() -> void:
+	var d: Resource = _data()
+	for armed: bool in [false, true]:
+		var m: Node = await _mode({"enemies": [[6.9, 0, 0]]})
+		var p: Node3D = _player(m)
+		if p == null or d == null:
+			return
+		var base_range: float = num(p, "attack_range")
+		var e: Node3D = _enemy(m, 0)
+		var dist: float = _ground_dist(e.global_position, p.global_position)
+		assert_between(dist, base_range * 1.1, base_range * 1.35, "inimigo alem do alcance base, dentro do arco")
+		if armed:
+			p.call(&"equip_weapon", _item(d, ARCO))
+		var start: Vector3 = p.global_position
+		p.call(&"command_attack", e)
+		await _step(3)
+		if armed:
+			assert_gt(float(p.call(&"attack_cooldown_remaining")), 0.0, "arco: atira sem andar")
+			assert_lt(_ground_dist(p.global_position, start), 0.05, "arco: nao precisou se aproximar")
+		else:
+			assert_almost_eq(float(p.call(&"attack_cooldown_remaining")), 0.0, EPS, "padrao: ainda fora do alcance")
+			assert_gt(_ground_dist(p.global_position, start), 0.1, "padrao: anda ate o alcance")
+		m.queue_free()
+		await _step(1)
+
+
+func test_intervalo_real_entre_ataques_segue_a_arma_e_o_aprimoramento() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode({"enemies": [[3, 0, 0]]})
+	var p: Node3D = _player(m)
+	if p == null or d == null:
+		return
+	p.call(&"equip_weapon", _item(d, BESTA))
+	p.call(&"start_buff", _item(d, ATAQUE), BUFF_SECONDS)
+	var want: float = num(p, "attack_cooldown") / (1.5 * 1.3)
+	assert_almost_eq(float(p.call(&"get_attack_interval")), want, EPS)
+	p.call(&"command_attack", _enemy(m, 0))
+	var f: int = 0
+	while float(p.call(&"attack_cooldown_remaining")) <= 0.0 and f < 30:
+		await get_tree().physics_frame
+		f += 1
+	assert_almost_eq(float(p.call(&"attack_cooldown_remaining")), want, FRAME + EPS, "o ataque poe o intervalo da arma x aprimoramento")
+	# Frames ate o proximo disparo (o tempo volta a subir).
+	var prev: float = float(p.call(&"attack_cooldown_remaining"))
+	var frames: int = 0
+	while frames < 120:
+		await get_tree().physics_frame
+		frames += 1
+		var now: float = float(p.call(&"attack_cooldown_remaining"))
+		if now > prev + EPS:
+			break
+		prev = now
+	assert_almost_eq(float(frames) * FRAME, want, 2.0 * FRAME, "tempo real entre dois ataques")
+
+
+func test_dano_real_do_ataque_segue_a_arma() -> void:
+	var d: Resource = _data()
+	for id: String in [BESTA, CANHAO]:
+		var m: Node = await _mode({"enemies": [[3, 0, 0]]})
+		var p: Node3D = _player(m)
+		if p == null or d == null:
+			return
+		p.call(&"equip_weapon", _item(d, id))
+		var e: Node3D = _enemy(m, 0)
+		var hp0: float = num(e, "hp")
+		p.call(&"command_attack", e)
+		var f: int = 0
+		while num(e, "hp") >= hp0 and f < 120:
+			await get_tree().physics_frame
+			f += 1
+		var want: float = num(p, "base_attack_damage") * float((WEAPON_NUMBERS[id] as Array)[2])
+		assert_almost_eq(hp0 - num(e, "hp"), want, 0.01, "%s: dano real do 1o acerto" % id)
+		m.queue_free()
+		await _step(1)
+
+
+func test_velocidade_real_com_aprimoramento() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var p: Node3D = _player(m)
+	if p == null or d == null:
+		return
+	p.call(&"start_buff", _item(d, VELOCIDADE), BUFF_SECONDS)
+	var start: Vector3 = p.global_position
+	p.call(&"command_move", start + Vector3(8.0, 0.0, 0.0))
+	await _step(2)
+	var a: Vector3 = p.global_position
+	await _step(30)
+	var moved: float = _ground_dist(p.global_position, a)
+	assert_almost_eq(moved, num(p, "move_speed") * 1.25 * 30.0 * FRAME, 0.05, "anda +25% mais rapido de verdade")
+
+
+func test_recarga_real_com_aprimoramento() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var p: Node3D = _player(m)
+	if p == null or d == null:
+		return
+	var kit: Resource = p.get("kit") as Resource
+	p.call(&"start_buff", _item(d, RECARGA), BUFF_SECONDS)
+	p.call(&"cast_w")
+	p.call(&"cast_q", p.global_position + Vector3(2.0, 0.0, 0.0))
+	assert_almost_eq(float(p.call(&"cooldown_remaining", "w")), float(kit.get("w_cooldown")) * 0.7, EPS, "W: recarga -30%")
+	assert_almost_eq(float(p.call(&"cooldown_remaining", "q")), float(kit.get("q_cooldown")) * 0.7, EPS, "Q: recarga -30%")
+
+
+func test_canhao_projetil_mais_lento() -> void:
+	var d: Resource = _data()
+	var frames: Dictionary = {}
+	var mult: float = 1.0
+	for id: String in ["", CANHAO]:
+		var m: Node = await _mode({"enemies": [[5, 0, 0]]})
+		var p: Node3D = _player(m)
+		if p == null or d == null:
+			return
+		if id != "":
+			p.call(&"equip_weapon", _item(d, id))
+			mult = float(_item(d, id).get("projectile_speed_mult"))
+		var e: Node3D = _enemy(m, 0)
+		var hp0: float = num(e, "hp")
+		p.call(&"command_attack", e)
+		var f: int = 0
+		while num(e, "hp") >= hp0 and f < 240:
+			await get_tree().physics_frame
+			f += 1
+		frames[id] = f
+		m.queue_free()
+		await _step(1)
+	var kit_speed: float = float((load("res://data/kit_jogavel.tres") as Resource).get("attack_projectile_speed"))
+	var extra: float = (5.0 / (kit_speed * mult) - 5.0 / kit_speed) * 60.0
+	assert_gte(float(frames[CANHAO]), float(frames[""]) + extra * 0.6,
+			"canhao: o projetil leva mais tempo ate o alvo (%s vs %s frames)" % [frames[CANHAO], frames[""]])
+
+
+func test_canhao_dano_em_area_so_no_raio() -> void:
+	var d: Resource = _data()
+	if d == null:
+		return
+	var aoe: float = float(_item(d, CANHAO).get("aoe_radius"))
+	if aoe <= 0.0:
+		fail_test("canhao sem aoe_radius")
+		return
+	var far: float = aoe + 1.0
+	for id: String in [CANHAO, "", ARCO, BESTA]:
+		var m: Node = await _mode({"enemies": [[4, 0, 0], [4, 0, 1.1], [4, 0, -far]]})
+		var p: Node3D = _player(m)
+		if p == null:
+			return
+		if id != "":
+			p.call(&"equip_weapon", _item(d, id))
+		var a: Node3D = _enemy(m, 0)
+		var b: Node3D = _enemy(m, 1)
+		var c: Node3D = _enemy(m, 2)
+		assert_lt(_ground_dist(a.global_position, b.global_position), aoe, "B dentro da area de A")
+		assert_gt(_ground_dist(a.global_position, c.global_position), aoe, "C fora da area de A")
+		var hp_a: float = num(a, "hp")
+		var hp_b: float = num(b, "hp")
+		var hp_c: float = num(c, "hp")
+		var dmg: float = float(p.call(&"attack_damage"))
+		p.call(&"command_attack", a)
+		var f: int = 0
+		while num(a, "hp") >= hp_a and f < 240:
+			await get_tree().physics_frame
+			f += 1
+		await _step(2)
+		var tag: String = id if id != "" else DEFAULT_WEAPON
+		assert_almost_eq(hp_a - num(a, "hp"), dmg, 0.01, "%s: alvo leva o dano" % tag)
+		if id == CANHAO:
+			assert_almost_eq(hp_b - num(b, "hp"), dmg, 0.01, "canhao: vizinho dentro do raio leva o mesmo dano")
+		else:
+			assert_almost_eq(num(b, "hp"), hp_b, EPS, "%s: sem dano em area" % tag)
+		assert_almost_eq(num(c, "hp"), hp_c, EPS, "%s: fora do raio nao leva dano" % tag)
+		m.queue_free()
+		await _step(1)
+
+
+# === visual, nevoa, HUD ============================================================
+
+func test_itens_na_nevoa_so_aparecem_dentro_da_visao() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var pk: Node = _pickups(m)
+	var p: Node3D = _player(m)
+	if pk == null or p == null or d == null:
+		return
+	var fog: Node = m.call(&"get_fog") as Node
+	fog.call(&"refresh")
+	await _step(6)
+	var hidden: int = 0
+	for i: int in int(pk.call(&"get_count")):
+		var q: Vector3 = _point(pk, i)
+		var vis: Node3D = pk.call(&"get_visual", i) as Node3D
+		if not bool(fog.call(&"is_point_visible", q.x, q.z)):
+			hidden += 1
+			assert_false(vis.is_visible_in_tree(), "item %d fora da visao nao e desenhado" % i)
+	assert_gt(hidden, 0, "algum item comeca fora da visao")
+	var i0: int = _index_of(pk, BESTA)
+	if i0 < 0:
+		return
+	var q0: Vector3 = _point(pk, i0)
+	assert_true(_stand_in_sight(m, p, fog, q0, float(d.get("pickup_radius"))), "achou um ponto de onde ver o item")
+	await _step(6)
+	assert_true(bool(pk.call(&"is_available", i0)), "nao coletou de longe")
+	assert_true((pk.call(&"get_visual", i0) as Node3D).is_visible_in_tree(), "item dentro da visao aparece")
+	# Coletado dentro da visao: continua escondido ate reaparecer.
+	assert_true(await _collect(m, pk, p, i0), "coletou")
+	fog.call(&"refresh")
+	await _step(6)
+	assert_false((pk.call(&"get_visual", i0) as Node3D).is_visible_in_tree(), "coletado nao aparece mesmo na visao")
+
+
+func test_cada_item_tem_visual_emissivo_distinto_e_animado() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode({"pickup_respawn_seconds": 0.2})
+	var pk: Node = _pickups(m)
+	var p: Node3D = _player(m)
+	if pk == null or p == null or d == null:
+		return
+	var fog: Node = m.call(&"get_fog") as Node
+	var sigs: Dictionary = {}
+	for id: String in WEAPON_IDS + BUFF_IDS:
+		var i: int = _index_of(pk, id)
+		if i < 0:
+			continue
+		var vis: Node3D = pk.call(&"get_visual", i) as Node3D
+		var sig: Array = _signature(vis)
+		assert_false(sig.is_empty(), "%s: tem desenho emissivo (StandardMaterial3D com emissao ou ShaderMaterial)" % id)
+		if sig.is_empty():
+			continue
+		sigs[id] = sig
+		# Animado: dentro da visao, gira ou flutua.
+		var q: Vector3 = _point(pk, i)
+		if not _stand_in_sight(m, p, fog, q, float(d.get("pickup_radius"))):
+			fail_test("%s: nao achou ponto de onde ver o item" % id)
+			continue
+		await _step(2)
+		var geo: Array[GeometryInstance3D] = _geometry(vis)
+		var before: Array[Transform3D] = []
+		for g: GeometryInstance3D in geo:
+			before.append(g.global_transform)
+		await _step(20)
+		var moved: bool = false
+		for k: int in geo.size():
+			var t: Transform3D = geo[k].global_transform
+			if t.origin.distance_to(before[k].origin) > 0.005 or not t.basis.is_equal_approx(before[k].basis):
+				moved = true
+		assert_true(moved, "%s: o visual gira/flutua" % id)
+	var ids: Array = sigs.keys()
+	for a: int in ids.size():
+		for b: int in range(a + 1, ids.size()):
+			var sa: Array = sigs[ids[a]]
+			var sb: Array = sigs[ids[b]]
+			var same_mesh: bool = sa[0] == sb[0] and (sa[1] as Vector3).is_equal_approx(sb[1] as Vector3)
+			var ca: Color = sa[2]
+			var cb: Color = sb[2]
+			var color_diff: float = Vector3(ca.r - cb.r, ca.g - cb.g, ca.b - cb.b).length()
+			assert_true(not same_mesh or color_diff >= 0.15,
+					"%s e %s precisam ser diferentes (forma ou cor emissiva)" % [ids[a], ids[b]])
+
+
+func test_hud_mostra_arma_e_tempo_dos_aprimoramentos() -> void:
+	var d: Resource = _data()
+	var m: Node = await _mode()
+	var p: Node3D = _player(m)
+	if p == null or d == null:
+		return
+	var label: Label = m.find_child("WeaponLabel", true, false) as Label
+	var icon: Node = m.find_child("WeaponIcon", true, false)
+	var timers: Node = m.find_child("BuffTimers", true, false)
+	assert_not_null(label, "Label WeaponLabel no HUD do modo")
+	assert_not_null(icon, "WeaponIcon (TextureRect ou Label) no HUD do modo")
+	assert_not_null(timers, "BuffTimers (Control) no HUD do modo")
+	if label == null or icon == null or timers == null:
+		return
+	assert_true(_visible_in_tree(label), "nome da arma visivel")
+	assert_true(_visible_in_tree(icon), "icone da arma visivel")
+	assert_true(label.text.contains(str(d.get("default_weapon_name"))), "mostra a arma padrao")
+	var icons: Array = [_icon_content(icon)]
+	assert_not_null(icons[0], "icone com textura ou texto")
+	for id: String in WEAPON_IDS:
+		p.call(&"equip_weapon", _item(d, id))
+		await _step(2)
+		var nm: String = str(_item(d, id).get("name"))
+		assert_true(label.text.contains(nm), "WeaponLabel mostra '%s' (tem '%s')" % [nm, label.text])
+		var c: Variant = _icon_content(icon)
+		assert_false(icons.has(c), "%s: icone proprio" % id)
+		icons.append(c)
+	p.call(&"start_buff", _item(d, VELOCIDADE), 5.0)
+	p.call(&"start_buff", _item(d, ATAQUE), 12.0)
+	await _step(2)
+	for pair: Array in [[VELOCIDADE, 5], [ATAQUE, 12]]:
+		var nm: String = str(_item(d, str(pair[0])).get("name"))
+		var found: bool = false
+		for n: Node in timers.find_children("*", "Label", true, false):
+			var l: Label = n as Label
+			if _visible_in_tree(l) and l.text.contains(nm):
+				var nums: PackedInt32Array = _numbers_in(l.text.replace(nm, ""))
+				found = nums.has(int(pair[1])) or nums.has(int(pair[1]) - 1)
+		assert_true(found, "BuffTimers mostra '%s' com os segundos restantes (%d)" % [nm, int(pair[1])])
+	await _step(62)
+	var vn: String = str(_item(d, VELOCIDADE).get("name"))
+	var tick: bool = false
+	for n: Node in timers.find_children("*", "Label", true, false):
+		var l: Label = n as Label
+		if _visible_in_tree(l) and l.text.contains(vn):
+			var nums: PackedInt32Array = _numbers_in(l.text.replace(vn, ""))
+			tick = nums.has(4) or nums.has(3)
+	assert_true(tick, "contagem desce (5 -> 4 depois de 1 s)")
+	await _step(4 * 60 + 10)
+	for n: Node in timers.find_children("*", "Label", true, false):
+		var l: Label = n as Label
+		assert_false(_visible_in_tree(l) and l.text.contains(vn), "aprimoramento acabado sai do HUD")
+
+
+# === performance ==================================================================
+
+func test_itens_em_pool_sem_criar_nos() -> void:
+	var m: Node = await _mode({"pickup_respawn_seconds": 0.3})
+	var pk: Node = _pickups(m)
+	var p: Node3D = _player(m)
+	if pk == null or p == null:
+		return
+	var ids0: Dictionary = {}
+	for n: Node in pk.find_children("*", "", true, false):
+		ids0[n.get_instance_id()] = true
+	var i: int = _index_of(pk, ATAQUE)
+	if i < 0:
+		return
+	for k: int in 2:
+		assert_true(await _collect(m, pk, p, i), "coletou (%d)" % k)
+		_place(m, p, 0.0, 0.0)
+		await _step(25)
+		assert_true(bool(pk.call(&"is_available", i)), "reapareceu (%d)" % k)
+	var ids1: Dictionary = {}
+	for n: Node in pk.find_children("*", "", true, false):
+		ids1[n.get_instance_id()] = true
+	assert_eq(ids1.size(), ids0.size(), "coletar/reaparecer nao cria nem apaga nos")
+	for id: int in ids0:
+		assert_true(ids1.has(id), "os mesmos nos (pool): nada recriado")
+
+
+func test_atualizacao_dos_itens_nao_aloca_por_frame() -> void:
+	var s: GDScript = need_script(PICKUPS_SCRIPT)
+	if s == null:
+		return
+	var funcs: Dictionary = _functions(s.source_code)
+	var bad: RegEx = RegEx.create_from_string(FORBIDDEN)
+	var problems: PackedStringArray = PackedStringArray()
+	var has_tick: bool = false
+	for fname: String in funcs:
+		if not _per_frame(fname):
+			continue
+		has_tick = true
+		for hit: RegExMatch in bad.search_all(str(funcs[fname])):
+			problems.append("%s(): '%s'" % [fname, hit.get_string()])
+	assert_true(has_tick, "os itens se atualizam por _physics_process/_process/tick/update")
+	assert_eq(problems.size(), 0, "alocacao nas funcoes por frame dos itens:\n  %s" % "\n  ".join(problems))
+
+
+# === balanceamento e Reflexo ======================================================
+
+func test_sem_itens_com_pickups_false() -> void:
+	var m: Node = await _mode({"pickups": false})
+	if m == null:
+		return
+	assert_null(m.call(&"get_pickups"), "pickups=false: get_pickups() devolve null")
+	assert_null(m.find_child(PICKUPS_NODE, true, false), "pickups=false: nada montado")
+	await _step(10)
+	assert_eq(Log.find(LOG_CAT).size(), 0, "pickups=false: nenhum evento de item")
+
+
+func test_balance_runner_desliga_os_itens() -> void:
+	var s: GDScript = need_script(BALANCE_RUNNER)
+	if s == null:
+		return
+	var runner: Object = s.new()
+	var mode: Node = runner.call(&"_start", "res://src/modes/kiting/kiting_mode.tscn", self, "bronze") as Node
+	if mode == null:
+		fail_test("BalanceRunner._start nao devolveu o modo")
+		return
+	var ok_method: bool = need_method(mode, "get_pickups")
+	if ok_method:
+		assert_null(mode.call(&"get_pickups"), "D-093: o BalanceRunner joga sem itens")
+	assert_null(mode.find_child(PICKUPS_NODE, true, false), "D-093: nenhum item montado na simulacao")
+	runner.call(&"_finish", mode, self)
+
+
+func test_bot_nao_conhece_os_itens() -> void:
+	var s: GDScript = need_script(KITING_BOT)
+	if s == null:
+		return
+	var src: String = s.source_code.to_lower()
+	assert_false(src.contains("pickup"), "D-093: o bot nao coleta itens")
+	assert_false(src.contains("coletave"), "D-093: o bot nao coleta itens")
+	assert_false(src.contains("weapon"), "D-093: o bot nao usa armas")
+
+
+func test_reflexo_nao_tem_itens() -> void:
+	need_script(PICKUPS_SCRIPT)
+	var m: Node = spawn_mode(REFLEXO_SCENE, {"elo": "ouro", "spawn": "manual", "max_hits": 999, "augments": "off"})
+	if m == null:
+		return
+	if "auto_navigate" in m:
+		m.set("auto_navigate", false)
+	await _step(30)
+	assert_null(m.find_child(PICKUPS_NODE, true, false), "D-093: o Reflexo nao tem itens")
+	assert_eq(Log.find(LOG_CAT).size(), 0, "D-093: nenhum evento de item no Reflexo")
+	var p: Node = m.call(&"get_player") as Node if m.has_method("get_player") else null
+	if p != null and need_method(p, "get_weapon_id"):
+		assert_eq(str(p.call(&"get_weapon_id")), DEFAULT_WEAPON, "Reflexo: arma padrao")

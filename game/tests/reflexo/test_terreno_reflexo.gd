@@ -115,7 +115,8 @@ func test_salto_passa_por_cima_de_um_bloqueio() -> void:
 	for elo: String in Rules.ELOS:
 		if not data_ok(elo):
 			return
-		var under: float = road_speed_of(elo) * g("jump_seconds")
+		## D-097: tempo no ar da fisica, parada, estrada na velocidade inicial (pior caso)
+		var under: float = road_speed_of(elo) * air_s(road_speed_of(elo))
 		var need: float = maxf(g("hole_size"), g("barrier_depth")) + 2.0 * body() + 0.5
 		assert_gte(under, need, "%s: no ar passam %.2f m de estrada, precisa %.2f m" % [elo, under, need])
 
@@ -160,7 +161,8 @@ func test_dados_rampa_grande_e_ingreme_e_salto() -> void:
 	assert_gte(h / run, 0.47 - EPS, "rampa: inclinacao >= 25 graus (altura/comprimento %.2f)" % (h / run))
 	assert_gte(rad_to_deg(atan(h / run)), 25.0 - 0.1, "rampa: angulo >= 25 graus")
 	assert_between(g("ramp_width"), 3.0, 8.0, "rampa: largura 3..8 m (%.2f)" % g("ramp_width"))
-	assert_between(g("jump_seconds"), 0.4, 1.5, "salto: 0,4..1,5 s no ar")
+	## D-097: gravidade fixa (substitui jump_seconds); tempo no ar sai da fisica.
+	assert_between(g("jump_gravity"), 2.0, 20.0, "salto: gravidade fixa 2..20 m/s^2")
 	assert_gte(g("jump_apex"), h, "salto: o pico fica no minimo na altura da rampa")
 	assert_lte(g("jump_apex"), 4.0, "salto: pico <= 4 m")
 	assert_between(g("air_control"), 0.2, 0.8, "salto: controle no ar 0,2..0,8")

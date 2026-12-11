@@ -7,15 +7,17 @@ const MODE_KITING: String = "kiting"
 const MODE_REFLEXO: String = "reflexo"
 
 
-static func kiting(elo_played: String, state: String, phases_cleared: int, restarts: int, seconds: float) -> Dictionary:
+static func kiting(elo_played: String, state: String, phases_cleared: int, restarts: int, seconds: float,
+		duration_s: float = EloScore.KITING_BASE_SECONDS) -> Dictionary:
 	return {
 		"mode": MODE_KITING,
 		"elo_played": elo_played,
 		"seconds": seconds,
+		"duration_s": duration_s,
 		"state": state,
 		"phases_cleared": phases_cleared,
 		"restarts": restarts,
-		"rating": EloScore.rate_kiting(phases_cleared, restarts, seconds),
+		"rating": EloScore.rate_kiting(phases_cleared, restarts, seconds, duration_s),
 	}
 
 

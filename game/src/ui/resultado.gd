@@ -43,7 +43,7 @@ func get_rating() -> String:
 
 func play_again() -> void:
 	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")),
-		Flow.play_extra(str(_result.get("mode", ""))))
+		Flow.play_extra(str(_result.get("mode", "")), float(_result.get("duration_s", 0.0))))
 	_request(next)
 
 
@@ -59,7 +59,8 @@ func next_elo() -> Node:
 	var elo: String = get_next_elo()
 	if elo == "":
 		return null
-	var next: Node = Flow.build_mode(MatchResult.MODE_KITING, elo)
+	var next: Node = Flow.build_mode(MatchResult.MODE_KITING, elo,
+		Flow.play_extra(MatchResult.MODE_KITING, float(_result.get("duration_s", 0.0))))
 	_request(next)
 	return next
 
@@ -120,6 +121,7 @@ func _build() -> void:
 	if mode == MatchResult.MODE_KITING:
 		_tile(tiles, "%d/%d" % [int(_result.get("phases_cleared", 0)), Rules.KITING_MAX_ENEMIES], "Fases vencidas")
 		_tile(tiles, str(int(_result.get("restarts", 0))), "Reinícios")
+		_tile(tiles, "%d min" % roundi(float(_result.get("duration_s", EloScore.KITING_BASE_SECONDS)) / SECONDS_PER_MINUTE), "Duração")
 	elif mode == MatchResult.MODE_REFLEXO:
 		var avg: float = float(_result.get("avg_reaction_ms", -1.0))
 		_tile(tiles, "%d%%" % roundi(float(_result.get("dodge_rate", 0.0)) * PERCENT), "Taxa de desvio")

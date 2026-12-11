@@ -35,8 +35,9 @@ var state: String = STATE_RUNNING
 var clock: MatchClock = MatchClock.new()
 
 
-func _init(p_elo: String = "bronze", start_phase: int = 1) -> void:
+func _init(p_elo: String = "bronze", start_phase: int = 1, duration_s: float = Rules.MAX_MATCH_SECONDS) -> void:
 	elo = p_elo
+	clock.duration = duration_s
 	phase = clampi(start_phase, 1, LAST_PHASE)
 
 

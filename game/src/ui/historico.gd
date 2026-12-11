@@ -171,5 +171,6 @@ static func _detail(stats: Variant) -> String:
 		return ""
 	var d: Dictionary = stats as Dictionary
 	if d.has("phases_cleared"):
-		return "  ·  %d/%d fases" % [int(d["phases_cleared"]), Rules.KITING_MAX_ENEMIES]
+		var minutes: int = roundi(float(d.get("duration_s", EloScore.KITING_BASE_SECONDS)) / 60.0)
+		return "  ·  %d min  ·  %d/%d fases" % [minutes, int(d["phases_cleared"]), Rules.KITING_MAX_ENEMIES]
 	return ""
