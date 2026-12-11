@@ -1,0 +1,423 @@
+extends "res://tests/_support/contract_test.gd"
+## D-101 (Kiting): camada de decoracao do mapa. Natureza do Ultimate Nature (D-084, modelos do
+## pipeline res://assets/natureza/) misturada a props futuristas da biblioteca de terreno,
+## FORA da area de jogo e em ilhas/canteiros nao andaveis; nada dentro de ponto andavel, nada
+## tapando a visao da camera, sem colisao propria; variacao de escala e giro; montada uma vez a
+## partir de dados (res://data/terreno/decoracao/kiting_futurista.json) pelo DecorationBuilder,
+## com MultiMesh (poucos nos), deterministica, dentro do orcamento (D-002) e legivel (D-019).
+## A decoracao e cenario estatico: a nevoa (D-075/D-078) cobre ela como cobre o terreno.
+## Contrato: tests/CONTRATO_cenario_detalhes.md.
+
+const Deco = preload("res://tests/_support/decoracao.gd")
+
+const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
+const LIBRARY: String = "res://data/terreno/modulos.tres"
+const LAYOUT: String = "res://data/terreno/layouts/kiting_futurista.json"
+const DATA: String = "res://data/terreno/decoracao/kiting_futurista.json"
+const DATA_ID: String = "kiting_futurista"
+const BUILDER: String = "res://src/core/decoration_builder.gd"
+const GENERATOR: String = "art/terreno/gerar_decoracao_kiting.py"
+const NODE: String = "Decoracao3D"
+const ARENA_NODE: String = "Arena3D"
+const MAP_SCRIPT: String = "res://src/core/terrain_map.gd"
+const LAYOUT_BUILDER: String = "res://src/core/terrain_builder.gd"
+const MODE_API: PackedStringArray = ["get_map_bounds", "is_walkable", "get_player", "get_enemies"]
+
+## Quantidades (D-101: "mais detalhes").
+const MIN_NATURE: int = 60
+const MIN_NATURE_MODELS: int = 8
+const REQUIRED_KINDS: PackedStringArray = ["arvore", "arbusto", "pedra", "grama", "flor"]
+const MIN_PROPS: int = 8
+## Instancias perto do mapa (a ate NEAR_EDGE m fora dos limites, ou dentro): aparecem no jogo.
+const MIN_NEAR: int = 20
+const NEAR_EDGE: float = 10.0
+## Variacao: escala max/min entre as instancias de natureza, giros distintos (arredondados).
+const MIN_SCALE_SPREAD: float = 1.3
+const MIN_YAWS: int = 8
+const YAW_ROUND: float = 5.0
+## Em pe (sem tombar): eixo Y da instancia x cima.
+const MIN_UPRIGHT: float = 0.98
+## Altura da origem da instancia (m): no chao de fora, em cima de obstaculo baixo, nunca voando.
+const MIN_Y: float = -0.2
+const MAX_Y: float = 2.5
+## Amostragem da pegada XZ (m).
+const FOOT_STEP: float = 0.25
+## Visao (mesma camera do teste do mapa: pitch -55, yaw 45, raio de 8 m a 1 m do chao).
+const CAM_PITCH_DEG: float = -55.0
+const CAM_YAW_DEG: float = 45.0
+const VIS_H: float = 1.0
+const VIS_RAY: float = 8.0
+const VIS_EVERY: int = 2
+const GRID: float = 1.0
+const MAX_OCCLUDED: float = 0.01
+const BIN: float = 4.0
+## Orcamento (D-002).
+const MAX_NODES: int = 64
+const MAX_MMI: int = 40
+const MAX_MESH_INSTANCES: int = 2
+const MAX_DRAWS: int = 48
+const MAX_TRIS: int = 150000
+const MAX_LIGHTS: int = 4
+const FRAMES: int = 60
+## Legibilidade perto da area de jogo (limites do mapa + READ_MARGIN m).
+const READ_MARGIN: float = 6.0
+const MAX_LUMA: float = 0.8
+const MAX_SAT: float = 0.85
+const MIN_RED_GAP: float = 0.1
+const MAX_EMISSION: float = 1.5
+
+var _cache: Dictionary = {}
+
+
+func _mode() -> Node:
+	var m: Node = spawn_mode(SCENE, {"elo": "bronze", "player_pos": [0, 0, 0], "enemies": [[-10, 0, -10]],
+		"enemies_passive": true})
+	if m == null:
+		return null
+	if "auto_navigate" in m:
+		m.set("auto_navigate", false)
+	for meth: String in MODE_API:
+		if not need_method(m, meth):
+			return null
+	await wait_physics_frames(3)
+	return m
+
+
+func _deco(m: Node) -> Node3D:
+	if m == null:
+		return null
+	var n: Node = m.get_node_or_null(NODE)
+	if n == null or not (n is Node3D):
+		fail_test("contrato: o modo Kiting nao tem o filho Node3D %s (decoracao D-101, montada dos dados)" % NODE)
+		return null
+	return n as Node3D
+
+
+func _library() -> Resource:
+	return load(LIBRARY) if ResourceLoader.exists(LIBRARY) else null
+
+
+## Ids de props futuristas: modulos da biblioteca com tag decoracao/luz e sem natureza.
+func _prop_ids() -> Dictionary:
+	var out: Dictionary = {}
+	var lib: Resource = _library()
+	if lib == null:
+		return out
+	for mod: Resource in lib.get("modules"):
+		if mod == null:
+			continue
+		var tags: PackedStringArray = mod.get("tags")
+		if (tags.has("decoracao") or tags.has("luz")) and not tags.has("natureza"):
+			out[str(mod.get("id"))] = true
+	return out
+
+
+## Mapa andavel do layout (o mesmo TerrainMap do modo, em cache por layout).
+func _map() -> RefCounted:
+	var tm: GDScript = need_script(MAP_SCRIPT)
+	var tb: GDScript = need_script(LAYOUT_BUILDER)
+	if tm == null or tb == null:
+		return null
+	return tm.call(&"for_layout", tb.call(&"load_layout", LAYOUT), _library()) as RefCounted
+
+
+## Dados de uma partida montada (so dados, sem nos: o modo e liberado no fim de cada teste):
+## limites, grade andavel, instancias e triangulos da decoracao, mapa andavel.
+func _geo() -> Dictionary:
+	if not _cache.is_empty():
+		if not bool(_cache["ok"]):
+			fail_test("contrato: decoracao indisponivel (ver o primeiro teste que falhou)")
+		return _cache
+	_cache = {"ok": false}
+	var m: Node = await _mode()
+	var d: Node3D = _deco(m)
+	var map: RefCounted = _map()
+	if d == null or map == null:
+		return _cache
+	var b: Variant = m.call(&"get_map_bounds")
+	if not (b is Rect2):
+		fail_test("contrato: get_map_bounds() deveria devolver Rect2")
+		return _cache
+	var walk: Dictionary = {}
+	var rect: Rect2 = b
+	for i: int in int(rect.size.x / GRID):
+		for j: int in int(rect.size.y / GRID):
+			var x: float = rect.position.x + (float(i) + 0.5) * GRID
+			var z: float = rect.position.y + (float(j) + 0.5) * GRID
+			walk[Vector2i(i, j)] = bool(m.call(&"is_walkable", x, z))
+	var tris: Array[Dictionary] = Deco.triangles(d)
+	_cache = {"ok": true, "bounds": rect, "walk": walk, "map": map,
+		"inst": Deco.instances(d), "tris": tris, "bins": Deco.bins(tris, BIN)}
+	return _cache
+
+
+func _nature(insts: Array) -> Array[Dictionary]:
+	var nm: Dictionary = Deco.nature_models()
+	var out: Array[Dictionary] = []
+	for i: Dictionary in insts:
+		if nm.has(str(i["m"])):
+			out.append(i)
+	return out
+
+
+# --- dados ----------------------------------------------------------------------------------------
+
+func test_dados_da_decoracao_existem_e_sao_gerados_por_script() -> void:
+	if not FileAccess.file_exists(DATA):
+		fail_test("contrato: falta %s (posicoes da decoracao do Kiting, D-101)" % DATA)
+		return
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	if not (d is Dictionary):
+		fail_test("%s invalido" % DATA)
+		return
+	var data: Dictionary = d
+	assert_eq(str(data.get("id", "")), DATA_ID)
+	assert_eq(str(data.get("layout", "")), DATA_ID, "a decoracao e do layout kiting_futurista")
+	var items: Variant = data.get("items", [])
+	assert_true(items is Array and (items as Array).size() >= MIN_NATURE + MIN_PROPS, "items: >= %d" % (MIN_NATURE + MIN_PROPS))
+	var nm: Dictionary = Deco.nature_models()
+	var props: Dictionary = _prop_ids()
+	var bad: PackedStringArray = []
+	if items is Array:
+		for v: Variant in items:
+			var it: Dictionary = v if v is Dictionary else {}
+			var mid: String = str(it.get("m", ""))
+			if not nm.has(mid) and not props.has(mid):
+				bad.append(mid)
+			for f: String in ["x", "z", "rot", "scale"]:
+				if not it.has(f):
+					bad.append("%s sem %s" % [mid, f])
+	assert_eq(bad.size(), 0, "itens com modelo desconhecido ou campo faltando (m, x, z, rot, scale): %s" % ", ".join(bad.slice(0, 8)))
+	var gen: String = Deco.repo_path(GENERATOR)
+	assert_true(FileAccess.file_exists(gen), "dados, nao numeros soltos: o gerador %s escreve %s" % [GENERATOR, DATA])
+	if FileAccess.file_exists(gen):
+		assert_true(FileAccess.get_file_as_string(gen).contains("kiting_futurista.json"), "o gerador escreve kiting_futurista.json")
+
+
+func test_decoracao_vem_dos_dados_pelo_builder() -> void:
+	var g: Dictionary = await _geo()
+	if not bool(g["ok"]):
+		return
+	var b: GDScript = need_script(BUILDER)
+	var lib: Resource = _library()
+	if b == null or lib == null or not need_method(b, "build") or not FileAccess.file_exists(DATA):
+		return
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	var parent: Node3D = Node3D.new()
+	add_child_autofree(parent)
+	var ref: Node3D = b.call(&"build", parent, data, lib) as Node3D
+	var ref_tris: Array[Dictionary] = Deco.triangles(ref)
+	var mine: Array[Dictionary] = g["tris"]
+	assert_eq(mine.size(), ref_tris.size(), "%s tem exatamente a geometria de DecorationBuilder.build(%s)" % [NODE, DATA])
+	assert_almost_eq(Deco.sum(mine).distance_to(Deco.sum(ref_tris)), 0.0, 1.0, "mesmas posicoes")
+	# O terreno (Arena3D) continua sendo so o layout: a decoracao fica fora dele.
+	var m: Node = await _mode()
+	var deco: Node3D = _deco(m)
+	var arena: Node = m.get_node_or_null(ARENA_NODE) if m != null else null
+	assert_not_null(arena, "Arena3D continua existindo")
+	if arena != null and deco != null:
+		assert_false(arena.is_ancestor_of(deco), "%s nao fica dentro de Arena3D" % NODE)
+
+
+func test_quantidade_e_variedade_da_natureza_e_dos_props() -> void:
+	var g: Dictionary = await _geo()
+	if not bool(g["ok"]):
+		return
+	var insts: Array = g["inst"]
+	var nat: Array[Dictionary] = _nature(insts)
+	var nm: Dictionary = Deco.nature_models()
+	var props: Dictionary = _prop_ids()
+	assert_gte(nat.size(), MIN_NATURE, "D-101: >= %d instancias de natureza (Ultimate Nature) no Kiting" % MIN_NATURE)
+	var models: Dictionary = {}
+	var kinds: Dictionary = {}
+	for i: Dictionary in nat:
+		models[i["m"]] = true
+		kinds[str((nm[i["m"]] as Dictionary).get("kind", ""))] = true
+	assert_gte(models.size(), MIN_NATURE_MODELS, "variedade: >= %d modelos de natureza (usados: %s)" % [MIN_NATURE_MODELS, models.keys()])
+	for k: String in REQUIRED_KINDS:
+		assert_true(kinds.has(k), "D-101: o Kiting mostra %s (tipos usados: %s)" % [k, kinds.keys()])
+	var nprops: int = 0
+	for i: Dictionary in insts:
+		if props.has(str(i["m"])):
+			nprops += 1
+	assert_gte(nprops, MIN_PROPS, "D-101: >= %d props futuristas extras na decoracao" % MIN_PROPS)
+	var b: Rect2 = g["bounds"]
+	var near: int = 0
+	for i: Dictionary in insts:
+		var o: Vector3 = (i["xf"] as Transform3D).origin
+		if b.grow(NEAR_EDGE).has_point(Vector2(o.x, o.z)):
+			near += 1
+	assert_gte(near, MIN_NEAR, "decoracao que aparece no jogo: >= %d instancias a ate %.0f m do mapa" % [MIN_NEAR, NEAR_EDGE])
+
+
+func test_variacao_de_escala_e_giro_e_em_pe_no_chao() -> void:
+	var g: Dictionary = await _geo()
+	if not bool(g["ok"]):
+		return
+	var nat: Array[Dictionary] = _nature(g["inst"])
+	if nat.is_empty():
+		fail_test("sem natureza na decoracao")
+		return
+	var smin: float = INF
+	var smax: float = 0.0
+	var yaws: Dictionary = {}
+	var problems: PackedStringArray = []
+	for i: Dictionary in nat:
+		var xf: Transform3D = i["xf"]
+		var s: float = Deco.scale_of(xf)
+		smin = minf(smin, s)
+		smax = maxf(smax, s)
+		yaws[int(round(Deco.yaw_of(xf) / YAW_ROUND)) % int(360.0 / YAW_ROUND)] = true
+		if xf.basis.y.normalized().dot(Vector3.UP) < MIN_UPRIGHT and problems.size() < 5:
+			problems.append("%s tombado em %s" % [i["m"], xf.origin])
+		if (xf.origin.y < MIN_Y or xf.origin.y > MAX_Y) and problems.size() < 5:
+			problems.append("%s fora do chao (y = %.2f) em %s" % [i["m"], xf.origin.y, xf.origin])
+	assert_gte(smax / maxf(smin, 0.0001), MIN_SCALE_SPREAD, "variacao de escala (%.2f..%.2f)" % [smin, smax])
+	assert_gte(yaws.size(), MIN_YAWS, "variacao de giro: >= %d giros distintos (nao so 0/90/180/270)" % MIN_YAWS)
+	assert_eq(problems.size(), 0, "\n".join(problems))
+
+
+func test_nada_em_ponto_andavel() -> void:
+	# D-101: fora da area de jogo ou em ilhas/canteiros nao andaveis; a pegada XZ de cada
+	# instancia (caixa da malha transformada) nao cobre nenhum ponto andavel do mapa.
+	var g: Dictionary = await _geo()
+	if not bool(g["ok"]):
+		return
+	var map: RefCounted = g["map"]
+	var b: Rect2 = g["bounds"]
+	var bad: PackedStringArray = []
+	var n: int = 0
+	for i: Dictionary in g["inst"]:
+		var r: Rect2 = Deco.xz_rect(Deco.corners(i))
+		if not r.intersects(b):
+			continue
+		n += 1
+		var hit: bool = false
+		var x: float = r.position.x + FOOT_STEP * 0.5
+		while x < r.end.x and not hit:
+			var z: float = r.position.y + FOOT_STEP * 0.5
+			while z < r.end.y and not hit:
+				if b.has_point(Vector2(x, z)) and bool(map.call(&"is_walkable", x, z)):
+					hit = true
+					if bad.size() < 6:
+						bad.append("%s em %s cobre o ponto andavel (%.2f, %.2f)" % [i["m"], (i["xf"] as Transform3D).origin, x, z])
+				z += FOOT_STEP
+			x += FOOT_STEP
+	assert_eq(bad.size(), 0, "decoracao em cima de chao andavel:\n" + "\n".join(bad))
+	gut.p("instancias dentro/encostadas no mapa verificadas: %d" % n)
+
+
+func test_sem_colisao_propria() -> void:
+	# Bloqueio dentro do mapa vem so das celulas do layout (camada 2); a decoracao nao tem corpo.
+	var d: Node3D = _deco(await _mode())
+	if d == null:
+		return
+	var bodies: Array[Node] = d.find_children("*", "CollisionObject3D", true, false)
+	assert_eq(bodies.size(), 0, "%s nao tem CollisionObject3D (tem %d)" % [NODE, bodies.size()])
+
+
+func test_decoracao_nao_tapa_a_visao_da_camera() -> void:
+	var g: Dictionary = await _geo()
+	if not bool(g["ok"]):
+		return
+	var dir: Vector3 = Basis.from_euler(Vector3(deg_to_rad(CAM_PITCH_DEG), deg_to_rad(CAM_YAW_DEG), 0.0)).z.normalized()
+	var b: Rect2 = g["bounds"]
+	var walk: Dictionary = g["walk"]
+	var total: int = 0
+	var blocked: int = 0
+	var example: String = ""
+	var k: int = 0
+	for key: Vector2i in walk:
+		if not bool(walk[key]):
+			continue
+		k += 1
+		if k % VIS_EVERY != 0:
+			continue
+		total += 1
+		var from: Vector3 = Vector3(b.position.x + (float(key.x) + 0.5) * GRID, VIS_H, b.position.y + (float(key.y) + 0.5) * GRID)
+		from.y += float((g["map"] as RefCounted).call(&"get_ground_height", from.x, from.z))
+		if Deco.segment_blocked(g["tris"], g["bins"], BIN, from, from + dir * VIS_RAY):
+			blocked += 1
+			if example == "":
+				example = str(from)
+	assert_gt(total, 0)
+	assert_lte(float(blocked) / float(maxi(total, 1)), MAX_OCCLUDED,
+		"D-101: decoracao esconde %d de %d pontos andaveis da camera (ex.: %s); coisas altas so longe dos lados +X/+Z" % [blocked, total, example])
+
+
+func test_decoracao_dentro_do_orcamento() -> void:
+	var d: Node3D = _deco(await _mode())
+	if d == null:
+		return
+	var nodes: int = d.find_children("*", "", true, false).size()
+	assert_lte(nodes, MAX_NODES, "%s com %d nos (> %d): uma MultiMesh por modelo" % [NODE, nodes, MAX_NODES])
+	var mmis: int = d.find_children("*", "MultiMeshInstance3D", true, false).size()
+	assert_gt(mmis, 0, "decoracao montada com MultiMeshInstance3D")
+	assert_lte(mmis, MAX_MMI, "%d MultiMeshInstance3D (> %d)" % [mmis, MAX_MMI])
+	assert_lte(d.find_children("*", "MeshInstance3D", true, false).size(), MAX_MESH_INSTANCES,
+		"instancias repetidas viram MultiMesh, nao MeshInstance3D")
+	var draws: int = Deco.draws(d)
+	assert_lte(draws, MAX_DRAWS, "%d draw calls estimados (sombra conta em dobro) > %d" % [draws, MAX_DRAWS])
+	var tris: int = Deco.triangle_count(d)
+	assert_lte(tris, MAX_TRIS, "%d triangulos de decoracao > %d" % [tris, MAX_TRIS])
+	var lights: Array[Node] = d.find_children("*", "Light3D", true, false)
+	assert_lte(lights.size(), MAX_LIGHTS, "%d luzes na decoracao (> %d)" % [lights.size(), MAX_LIGHTS])
+	for l: Node in lights:
+		assert_false((l as Light3D).shadow_enabled, "luz %s com sombra" % l.name)
+
+
+func test_montada_uma_vez_e_deterministica() -> void:
+	var g: Dictionary = await _geo()
+	if not bool(g["ok"]):
+		return
+	var m: Node = await _mode()
+	var d: Node3D = _deco(m)
+	if d == null:
+		return
+	var tris: Array[Dictionary] = Deco.triangles(d)
+	assert_eq(tris.size(), (g["tris"] as Array).size(), "mesma decoracao em duas partidas")
+	assert_almost_eq(Deco.sum(tris).distance_to(Deco.sum(g["tris"])), 0.0, 1.0, "mesmas posicoes em duas partidas")
+	var before: Dictionary = {}
+	for n: Node in d.find_children("*", "", true, false):
+		before[n.get_instance_id()] = true
+	var bufs: Array = Deco.buffers(d)
+	var id: int = d.get_instance_id()
+	var p: Node3D = m.call(&"get_player") as Node3D
+	p.call(&"command_move", Vector3(6, 0, 4))
+	await wait_physics_frames(FRAMES / 2)
+	p.call(&"take_hit", 1.0, "teste")  # reinicia a fase (D-023)
+	await wait_physics_frames(FRAMES / 2)
+	var now: Node = m.get_node_or_null(NODE)
+	assert_true(now != null and now.get_instance_id() == id, "%s foi recriado" % NODE)
+	var after: Array[Node] = d.find_children("*", "", true, false)
+	assert_eq(after.size(), before.size(), "nos da decoracao mudaram durante a partida")
+	for n: Node in after:
+		assert_true(before.has(n.get_instance_id()), "no novo na decoracao: %s" % n.name)
+		assert_false(n.is_processing() or n.is_physics_processing(), "%s processa por frame (decoracao e estatica)" % n.name)
+	assert_false(d.is_processing() or d.is_physics_processing(), "%s processa por frame" % NODE)
+	assert_eq(Deco.buffers(d), bufs, "buffers de MultiMesh reescritos durante a partida")
+
+
+func test_decoracao_legivel_perto_da_area_de_jogo() -> void:
+	# D-101/D-019: fundo calmo; perto do mapa nada claro/saturado demais, nada vermelho, sem neon forte.
+	var g: Dictionary = await _geo()
+	if not bool(g["ok"]):
+		return
+	var area: Rect2 = (g["bounds"] as Rect2).grow(READ_MARGIN)
+	var seen: Dictionary = {}
+	var problems: PackedStringArray = []
+	for t: Dictionary in g["tris"]:
+		var c: Vector3 = Deco.center(t)
+		if not area.has_point(Vector2(c.x, c.z)):
+			continue
+		var key: String = str(t["mat"].get_instance_id() if t["mat"] != null else 0)
+		if t["mat"] is BaseMaterial3D:
+			key += Deco.effective_color(t).to_html(false)
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var p: String = Deco.readability_problem(t, "decoracao", MAX_LUMA, MAX_SAT, MIN_RED_GAP, MAX_EMISSION)
+		if p != "" and problems.size() < 12:
+			problems.append(p)
+	assert_gt(seen.size(), 0, "nenhum material de decoracao perto do mapa")
+	assert_eq(problems.size(), 0, "\n".join(problems))
