@@ -1,6 +1,7 @@
 extends Node3D
 ## Reflexo mode (D-051): enemy skills (skillshot line, area circle, dash; D-064 slow
-## bubble "bolha", fan of bolts "leque", heavy orb "orbe", expanding ring "anel") are
+## bubble "bolha", fan of bolts "leque", heavy orb "orbe", expanding ring "anel", cone
+## sweep "cone") are
 ## launched at the player, who dodges by walking (right click), Q or Flash (D-032).
 ## Measures dodges, hits (D-025) and the reaction time from the warning to the
 ## first movement command. Numbers per elo in res://data/reflexo.tres (D-010).
@@ -46,7 +47,18 @@ const HIT_KINDS: Dictionary = {
 	ReflexoSkill.TYPE_LEQUE: KitingRun.HIT_PROJECTILE,
 	ReflexoSkill.TYPE_ORBE: KitingRun.HIT_PROJECTILE,
 	ReflexoSkill.TYPE_ANEL: KitingRun.HIT_ABILITY,
+	ReflexoSkill.TYPE_CONE: KitingRun.HIT_ABILITY,
 }
+## D-064 cone: on an automatic launch the wedge vertex sits this far from the player, its
+## axis pointing at the player (tests/CONTRATO_perigos_reflexo.md, escape rule).
+const CONE_ORIGIN_DISTANCE: float = 2.5
+## The automatic cone axis may be off the player by up to this fraction of the half opening.
+const CONE_AIM_FRACTION: float = 0.5
+## D-064: the cone strike reuses the Q dash whoosh (Kenney cloth swish).
+const SFX_CONE_STRIKE: String = "q_dash"
+## The struck wedge flashes for this long after the strike (pooled, shared meshes).
+const CONE_FLASH_SECONDS: float = 0.18
+const CONE_FLASH_HEIGHT: float = 0.06
 ## D-064: an automatic ring is centered off the player by up to this fraction of its final
 ## radius (the player is always inside it at the warning).
 const RING_OFFSET_FRACTION: float = 0.6
@@ -102,6 +114,9 @@ var _type_bag: Array[String] = []
 var _active: Array[ReflexoSkill] = []
 var _pool: Array[ReflexoSkill] = []
 var _swept: PackedVector3Array = PackedVector3Array()
+## D-064 cone strike flashes (reused) and the seconds each one still shows.
+var _cone_flashes: Array[MeshInstance3D] = []
+var _cone_flash_left: PackedFloat32Array = PackedFloat32Array()
 var _result: Dictionary = {}
 var _result_screen: Node
 var _hud: Label
@@ -171,6 +186,8 @@ func _ready() -> void:
 	_player.position = _player_start
 	_player.configure(_elo_params)
 	_build_prewarm(_player.position)
+	## D-064 cone: the wedge meshes of this elo are built now, never mid-match.
+	ReflexoSkill.cone_meshes(_params.cone_angle_deg, _params.cone_range)
 	_player.command_issued.connect(_on_player_command)
 	_hit_damage = _player.max_hp / float(maxi(_params.max_hits, 1))
 	_spawn_left = _params.spawn_interval
@@ -464,6 +481,8 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 		ReflexoSkill.TYPE_ANEL:
 			skill_speed = _params.anel_max_radius / _params.anel_expand_seconds
 			skill_size = _params.anel_max_radius
+		ReflexoSkill.TYPE_CONE:
+			skill_size = _params.cone_range
 	var s: ReflexoSkill
 	if _pool.is_empty():
 		s = ReflexoSkill.new()
@@ -472,7 +491,7 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 	var id: int = _next_id
 	_next_id += 1
 	s.launch(id, type, from, to, warn, skill_speed, skill_size, Engine.get_physics_frames(),
-		_params.leque_count, _params.leque_spread_deg, _params.anel_width)
+		_params.leque_count, _params.leque_spread_deg, _params.anel_width, _params.cone_angle_deg)
 	_skills_root.add_child(s)
 	_active.append(s)
 	_fired += 1
@@ -483,6 +502,9 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 		warn_data["count"] = s.bolt_count
 	elif type == ReflexoSkill.TYPE_ANEL:
 		warn_data["radius"] = skill_size
+	elif type == ReflexoSkill.TYPE_CONE:
+		warn_data["angle_deg"] = _params.cone_angle_deg
+		warn_data["range"] = skill_size
 	Log.event("reflexo", "warn", warn_data)
 	Sfx.play("skill_warn", from)
 	if type == ReflexoSkill.TYPE_LEQUE:
@@ -504,6 +526,8 @@ func _warn_of(type: String) -> float:
 			return _params.orbe_warn
 		ReflexoSkill.TYPE_ANEL:
 			return _params.anel_warn
+		ReflexoSkill.TYPE_CONE:
+			return _params.cone_warn
 	return _params.circle_warn
 
 
@@ -520,6 +544,7 @@ func _physics_process(delta: float) -> void:
 			_spawn_left += _params.spawn_interval
 			_fire_auto()
 	_tick_skills(delta)
+	_tick_cone_flashes(delta)
 	if _state != STATE_RUNNING:
 		return
 	_clock.tick(delta)
@@ -566,6 +591,12 @@ func _fire_auto() -> void:
 		var ring_off: float = _rng.randf() * _params.anel_max_radius * RING_OFFSET_FRACTION
 		fire_skill(type, from, me + Vector3(cos(c), 0.0, sin(c)) * ring_off)
 		return
+	if type == ReflexoSkill.TYPE_CONE:
+		## Vertex CONE_ORIGIN_DISTANCE away, axis toward the player turned a bit (still inside).
+		var apex: Vector3 = me + dir * CONE_ORIGIN_DISTANCE
+		var turn: float = _rng.randf_range(-1.0, 1.0) * deg_to_rad(_params.cone_angle_deg) * 0.5 * CONE_AIM_FRACTION
+		fire_skill(type, apex, apex + (-dir).rotated(Vector3.UP, turn) * _params.cone_range)
+		return
 	var width: float = _params.dash_width
 	match type:
 		ReflexoSkill.TYPE_SKILLSHOT:
@@ -601,6 +632,13 @@ func _tick_skills(delta: float) -> void:
 					_resolve_hit(i)
 				elif s.finished_expanding():
 					_resolve_dodge(i)
+		elif s.is_cone():
+			if not s.is_warning():
+				_flash_cone(s)
+				if _cone_distance(me, s.origin, s.axis_dir(), s.cone_angle * 0.5, s.size) <= body:
+					_resolve_hit(i)
+				else:
+					_resolve_dodge(i)
 		elif not s.is_warning():
 			if _ground_dist(me, s.target) <= s.size + body:
 				_resolve_hit(i)
@@ -609,6 +647,55 @@ func _tick_skills(delta: float) -> void:
 		if _state != STATE_RUNNING:
 			return
 		i = mini(i - 1, _active.size() - 1)
+
+
+## D-064 cone strike: sound and a short flash of the whole wedge (pooled nodes, shared meshes).
+func _flash_cone(s: ReflexoSkill) -> void:
+	Sfx.play(SFX_CONE_STRIKE, s.origin)
+	var k: int = 0
+	while k < _cone_flashes.size() and _cone_flash_left[k] > 0.0:
+		k += 1
+	if k == _cone_flashes.size():
+		var fresh: MeshInstance3D = MeshInstance3D.new()
+		fresh.name = "ConeFlash%d" % k
+		fresh.material_override = ReflexoSkill.strike_material()
+		fresh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_skills_root.add_child(fresh)
+		_cone_flashes.append(fresh)
+		_cone_flash_left.append(0.0)
+	var mi: MeshInstance3D = _cone_flashes[k]
+	mi.mesh = ReflexoSkill.cone_meshes(rad_to_deg(s.cone_angle), s.size)[0]
+	mi.position = Vector3(s.origin.x, CONE_FLASH_HEIGHT, s.origin.z)
+	mi.rotation = Vector3(0.0, atan2(s.axis_dir().x, s.axis_dir().z), 0.0)
+	mi.scale = Vector3(s.size, 1.0, s.size)
+	mi.visible = true
+	_cone_flash_left[k] = CONE_FLASH_SECONDS
+
+
+func _tick_cone_flashes(delta: float) -> void:
+	for k: int in _cone_flashes.size():
+		if _cone_flash_left[k] <= 0.0:
+			continue
+		_cone_flash_left[k] -= delta
+		if _cone_flash_left[k] <= 0.0:
+			_cone_flashes[k].visible = false
+
+
+## D-064 cone: ground distance from `p` to the wedge (vertex `apex`, unit `axis`, half opening
+## `half` rad, reach `reach`); 0 = inside. The body touches it when the distance <= body radius.
+static func _cone_distance(p: Vector3, apex: Vector3, axis: Vector3, half: float, reach: float) -> float:
+	var v: Vector2 = Vector2(p.x - apex.x, p.z - apex.z)
+	var dist: float = v.length()
+	if dist <= 0.000001:
+		return 0.0
+	var u: Vector2 = Vector2(axis.x, axis.z).normalized()
+	var ang: float = absf(u.angle_to(v))
+	if ang <= half:
+		return maxf(dist - reach, 0.0)
+	var side: float = 1.0 if u.cross(v) >= 0.0 else -1.0
+	var edge: Vector2 = u.rotated(half * side) * reach
+	var t: float = clampf(v.dot(edge) / edge.length_squared(), 0.0, 1.0)
+	return v.distance_to(edge * t)
 
 
 ## True if any segment the hazard swept this step (pairs in _swept: one per line, one per
@@ -713,6 +800,8 @@ func _end(state: String) -> void:
 	_state = state
 	while not _active.is_empty():
 		_recycle(_active.size() - 1)
+	for mi: MeshInstance3D in _cone_flashes:
+		mi.visible = false
 	_player.set_active(false)
 	Sfx.play("match_end")
 	Log.event("reflexo", "ended", {
