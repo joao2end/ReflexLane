@@ -246,8 +246,91 @@ As janelas dos testes de lançamento automático (`test_auto_inclui_*`) crescem 
 | `tests/reflexo/test_perigo_anel.gd` | Dados do anel (fino, maior que o círculo, monotônico); registro, regra de escape e de saída do centro; warn com `radius` + círculo do raio final + aro vermelho translúcido crescendo; parado dentro do raio final = 1 acerto `ability` na hora em que a frente chega (±2 quadros), inclusive no centro e com o corpo encostando no raio final; fora do raio final = desvio só no fim; Flash para dentro do disco varrido = desvio; robô escapa (ferro, ouro, desafiante); pool; saco automático com o anel cercando o jogador; determinismo com seed. |
 | `tests/reflexo/test_perigo_cone.gd` | Dados do cone (abertura `<= 120`, alcance passa do jogador na mira automática, aviso monotônico); registro, `CONE_ORIGIN_DISTANCE` e regra de escape; warn com `angle_deg`/`range` + cunha translúcida vermelha do vértice ao alcance que se enche; parado dentro (eixo, perto da borda) e corpo encostando na borda ou no alcance = 1 acerto `ability` no quadro da batida (±2); fora da abertura (dos dois lados), além do alcance e atrás do vértice = desvio só na batida; andar para fora da borda = desvio; robô escapa (ferro, ouro, desafiante); pool; saco automático com o cone pegando o jogador a `CONE_ORIGIN_DISTANCE`; determinismo com seed. |
 | `tests/reflexo/test_perigo_bumerangue.gd` | Dados do bumerangue (alcance passa do jogador na mira automática, monotônico); registro, regra de escape da ida e da volta; warn com `range`/`tip` + faixa da linha inteira visível do aviso até a volta + projétil na ida e na volta (`to` só dá a direção); parado na linha = 1 acerto `projectile` na ida (`pass = "ida"`, ±2 quadros) e nada na volta; alcance vem dos dados; além da ponta = desvio; desviou da ida e voltou para a linha = acerto na volta (`pass = "volta"`, ±2 quadros); andar de lado = desvio só quando volta a `from`; robô escapa (ferro, ouro, desafiante); pool; saco automático com a linha passando pelo jogador; determinismo com seed. |
+| `tests/reflexo/test_perigos_origem.gd` | **D-095** (estrada ligada): grupos viaja/céu; terreno off sem origem (guarda); warn com `origin`; viajantes saem de lançador no horizonte (alto da tela/fora) e chegam a `from` no fim do aviso, sem teleporte; área cai do céu em arco e pousa na batida; marca no chão no quadro do lançamento; impacto no mesmo quadro com e sem estrada; automático vindo do horizonte com os avisos dos dados; `Lancadores` em pool pré-aquecido; sem alocação com portadores voando. Seção "D-095". |
 | `tests/_support/perigos_reflexo.gd` | Tabela de reação (D-055), `RULES` por tipo e cálculo da regra (apoio, não é teste). |
 
 `tests/reflexo/test_modo_reflexo.gd` (`test_auto_mira_no_jogador_e_varia_os_tipos`) aceita os tipos `bolha`, `leque`, `orbe`, `anel`, `cone` e `bumerangue` no lançamento automático (cone: jogador dentro do alcance e da meia abertura; bumerangue: segmento `from -> tip` do warn passando pelo jogador). `test_perigo_bolha.gd` (`test_auto_inclui_a_bolha_sempre_e_mira_no_jogador`) usa blocos do tamanho de `ReflexoSkill.TYPES` (o saco cresce a cada tipo novo).
 
-Rodar: `.\scripts\test.ps1 -Filter test_perigo` (pega os arquivos `test_perigo_*` e `test_perigos_escapaveis`).
+Rodar: `.\scripts\test.ps1 -Filter test_perigo` (pega os arquivos `test_perigo_*`, `test_perigos_escapaveis` e `test_perigos_origem`).
+
+## D-095: origem visível (lançadores fora da tela)
+
+Decisão **D-095**: com a estrada ligada, os perigos deixam de surgir do nada. Quem viaja pela pista sai de um lançador no horizonte; quem atinge área cai do céu num arco até a marca no chão. O aviso no chão continua, sincronizado com o voo; tempos de aviso e de impacto **não mudam** (D-055/D-064). Lançadores e projéteis em pool. Qualidade visual (aparência do lançador, "mais discreto") não é testável: os testes fixam só geometria e tempo.
+
+Testes: `tests/reflexo/test_perigos_origem.gd` (entra no filtro `test_perigo`). Passo de física exato (`await get_tree().physics_frame`).
+
+### Grupos (todo tipo de `ReflexoSkill.TYPES` em exatamente um)
+
+| Grupo | Tipos | Origem |
+| --- | --- | --- |
+| viaja pela estrada | `skillshot`, `dash`, `bolha`, `leque`, `orbe`, `bumerangue` | lançador no horizonte, à frente |
+| cai do céu | `circle`, `anel`, `cone` (= os rasteiros: `GROUNDED[t] == true`) | acima e fora da vista |
+
+Tipo novo precisa entrar num grupo (e a regra "cai do céu = rasteiro" vale).
+
+### API (`reflexo_mode.gd`)
+
+- `get_hazard_origin(id) -> Vector3`: ponto de lançamento do perigo `id` (mundo, com altura). `Vector3(INF, INF, INF)` com o terreno `"off"` ou id desconhecido.
+- `get_hazard_carrier(id) -> Node3D`: o **portador** (projétil visível que sai da origem). Válido e visível (`is_visible_in_tree`, com alguma `GeometryInstance3D` visível nele ou embaixo) do quadro do aviso até: quem viaja, o primeiro quadro sem aviso; quem cai do céu, o quadro do pouso. Depois pode sumir/voltar ao pool (`null` ou escondido). `null` com o terreno `"off"`.
+- Nó **`Lancadores`** (Node3D, descendente do modo), criado no `_ready` só com a estrada ligada: todos os lançadores e portadores ficam dentro dele.
+- Vale para todo `fire_skill` com a estrada ligada (manual e automático).
+
+### Quem viaja (lançador no horizonte)
+
+Com `spawn_distance` (global de `terreno_reflexo.tres`), `s`/`c` da estrada (`CONTRATO_terreno_reflexo.md`) e a `Camera3D` ativa no quadro do aviso:
+- **Onde**: `-spawn_distance - 90 <= s(origem) <= -spawn_distance` (além da linha de nascimento dos elementos, sem ficar infinitamente longe); `|c(origem)| <= meia largura da estrada + 6 m`; na tela, a origem fica na **borda de cima** (`y <= 8%` da altura) ou fora da imagem (acima/atrás). Medido (headless, câmera da D-091, heroína em `s = 0`): o chão em `s = -30` projeta a ~17% da altura, em `s = -60` a ~6%; `s = -30` a 4 m de altura já fica a ~7%. O lançador precisa ficar mais longe ou elevado.
+- **Chegada pela estrada**: `(from - origem)` no chão faz no máximo 40° com o sentido da estrada (vem do horizonte para a câmera).
+- **Voo de aproximação** (durante o aviso): no quadro do aviso o portador está na origem (±0,3 m) e visível; a cada quadro a distância no chão até `from` nunca cresce (±0,01 m); passo por quadro `<= 3 × (distância inicial / quadros do aviso) + 0,5 m` (sem teleporte); no primeiro quadro sem aviso está a `<= 1,0 m` de `from` (no chão) e aparece na tela. Pode chegar antes e esperar. Nada resolve (acerto/desvio) durante esse voo. Dali o perigo segue exatamente como hoje (de `from` até `to`, mesma velocidade).
+- **Automático** (estrada ligada): o caminho `from -> to` faz no máximo 40° com o sentido da estrada (o laser vem da frente, do horizonte; o leque pela direção central; o bumerangue na ida). `from` continua a `>= SPAWN_DISTANCE` (−0,05) do ponto mirado (`aim`), então a regra de escape dos viajantes não muda. Com as faixas da D-088/D-090 a fuga de lado (atravessada) cabe na estrada (`test_perigo_automatico_escapa_dentro_da_estrada` continua); a regra de não empilhar (D-088 item 5) e o `aim` continuam iguais.
+
+### Quem cai do céu
+
+Ponto de pouso (a marca): `to` (centro) para `circle` e `anel`; `from` (vértice) para `cone`.
+- **Onde**: origem a `>= 6 m` de altura, **fora da imagem** da câmera no quadro do aviso, e a `>= 3 m` (no chão) do ponto de pouso.
+- **Voo**: no quadro do aviso o portador está na origem (±0,3 m) e visível. Quadro a quadro a altura **nunca sobe** e a distância no chão até o pouso **nunca cresce** (±0,01 m). **Arco**: no meio do voo (metade dos quadros até o pouso) a altura fica `>= 0,3 m` acima da corda (`altura_inicial × distância_no_chão_agora / distância_no_chão_inicial`), como uma queda balística.
+- **Pouso na batida**: o primeiro quadro com o centro do portador a `<= 0,35 m` de altura é o quadro da batida (o primeiro sem aviso: círculo e cone batem, o anel começa a crescer) ±1, a `<= 0,35 m` (no chão) do ponto de pouso; 3 quadros antes de pousar ele aparece na tela.
+
+### Aviso no chão sincronizado
+
+- No **mesmo quadro** do lançamento (`fire_skill`), o nó do perigo tem a marca no chão visível (alguma `MeshInstance3D` visível com o centro a `<= 0,2 m` de altura) e o portador está visível. A marca pode ficar mais discreta (não testado).
+
+### Tempos inalterados (D-055/D-064)
+
+- `warn_s` de todo aviso automático com a estrada = o campo de aviso do tipo em `reflexo.tres` (cartas desligadas; ±0,001).
+- Heroína parada no caminho, mesmo lançamento manual com o terreno `"off"` e com a estrada (`road_speed = 0`): o acerto sai no mesmo quadro depois do aviso (±1) para todo tipo. Os testes de escape (`test_perigos_escapaveis.gd`, `test_perigo_*.gd`) rodam com o terreno `"off"` e não mudam.
+
+### Pool, pré-aquecimento, alocação (D-002)
+
+- `Lancadores` nasce cheio no `_ready` (mais de 1 nó, no máximo 96 contando ele) e o número de nós dentro dele **não muda** durante a partida automática (desafiante, ~14 s, pelo menos um bloco de tipos lançado): nada criado no primeiro uso.
+- Todo material das `MeshInstance3D` dentro de `Lancadores` está em `get_prewarm_list()`.
+- Com os pools já usados (uma rodada de todos os tipos resolvida), lançar todos os tipos de novo e deixá-los voar 60 quadros não aumenta `OBJECT_COUNT` nem `OBJECT_NODE_COUNT`.
+
+### Log (D-021)
+
+| Evento | Dados novos |
+| --- | --- |
+| `reflexo/warn` (estrada ligada) | `origin: [x, y, z]` = `get_hazard_origin(id)` (±0,01). Com o terreno `"off"` o warn fica como hoje (sem `origin`). |
+
+### Guarda: terreno `"off"`
+
+Sem nó `Lancadores`, warn sem `origin`, `get_hazard_origin = INF`, `get_hazard_carrier = null`; os perigos continuam iguais (testes antigos).
+
+### Estado dos testes (vermelho antes da implementação)
+
+| Teste | Hoje |
+| --- | --- |
+| `test_tipos_do_ceu_sao_os_rasteiros` | verde (guarda: tipo novo precisa declarar o grupo) |
+| `test_impacto_no_mesmo_quadro_com_e_sem_estrada` | verde (guarda: o lançador não pode mudar o tempo de reação) |
+| `test_estrada_desligada_sem_origem_nem_lancadores` | vermelho: falta `get_hazard_origin`/`get_hazard_carrier` (o resto do "off" já vale) |
+| `test_warn_loga_a_origem_com_a_estrada` | vermelho: falta a API e o `origin` no warn |
+| `test_viajantes_saem_do_horizonte_e_chegam_a_from_no_fim_do_aviso` | vermelho: falta a API (sem lançador nem portador) |
+| `test_area_cai_do_ceu_em_arco_e_pousa_na_batida` | vermelho: falta a API (sem portador do céu) |
+| `test_auto_origem_coerente_e_tempos_dos_dados` | vermelho: falta a API; depois, a mira automática hoje usa direção aleatória (precisa vir do horizonte) e o warn não tem `origin` |
+| `test_lancadores_em_pool_e_pre_aquecidos` | vermelho: falta a API e o nó `Lancadores` |
+| `test_sem_alocacao_com_portadores_voando` | vermelho: falta a API (sem portadores) |
+
+### Dúvidas para o gerente/usuário (D-095)
+
+- Leitura do testador: o portador é lançado **no aviso** (não antes), para manter os tempos; quem viaja voa rápido do horizonte até `from` durante o aviso, junto com a marca no chão. Se o usuário quiser o projétil saindo antes do aviso, os tempos de reação mudam e é outra decisão.
+- Cone: o portador pousa no **vértice** da cunha (de onde a varredura sai).
+- "Aviso mais discreto" (D-095) não é testável aqui: só a presença e a sincronia da marca.
