@@ -586,3 +586,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: som
 - Decisão: O jogo tem trilha eletrônica gerada em tempo real por um sintetizador próprio (sem baixar arquivos), com BPM e tonalidade em dados e camadas que entram conforme a intensidade da partida. Os disparos dos inimigos ficam no tempo da batida: no Kiting, o início do ataque dos atiradores e do corpo a corpo é alinhado à grade de batidas (ou subdivisão), e no Reflexo os lançamentos dos perigos também; o som de cada disparo inimigo é um elemento rítmico da música. Os sons das habilidades e ataques da heroína ficam suaves e afinados na tonalidade da trilha, completando o beat sem atraso perceptível (o som toca na hora do comando). Como os tempos de ataque mudam, o balanceamento por bots (D-036/simulação) é refeito e as regras de escape (D-055/D-064) continuam valendo. Volume de música e efeitos com controle nas Opções.
 - Porquê: pedido do usuário ("música no estilo eletrônico sincronizada com os projéteis lançados pelo inimigo; sons das habilidades e ataques da heroína suaves, que combinem com o fundo musical e completem o beat"); escolhas 1a e 2a recomendadas, aprovadas pelo usuário.
+
+### D-081 · Sons das habilidades da heroína como bateria eletrônica suave
+- Status: Aceita
+- Data: 2026-12-11
+- Área: som
+- Decisão: Refina a D-080. Todas as habilidades e o ataque básico da heroína soam como elementos suaves de bateria eletrônica (ex.: rimshot, clap, hi-hat, tom eletrônico, shaker), um por habilidade, gerados por script (assets são código) e afinados na tonalidade da trilha, em volume abaixo da música, tocando na hora do comando.
+- Porquê: pedido do usuário ("todas as skills do jogador devem ter um som suave de elementos de bateria eletrônica").
