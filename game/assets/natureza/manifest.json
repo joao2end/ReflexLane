@@ -1,0 +1,316 @@
+{
+  "script": "art/blender/natureza.py",
+  "source_dir": "art/vendor/quaternius/nature/fbx",
+  "license": "CC0 (Quaternius, Ultimate Nature)",
+  "blender": "5.2.3 LTS",
+  "models": [
+    {
+      "name": "CommonTree_1",
+      "file": "CommonTree_1.glb",
+      "kind": "arvore",
+      "source": "art/vendor/quaternius/nature/fbx/CommonTree_1.fbx",
+      "tris": 1840,
+      "materials": 3,
+      "height": 3.347,
+      "radius": 2.525,
+      "scale": 1.35,
+      "budget": {
+        "tris": 2000
+      }
+    },
+    {
+      "name": "CommonTree_3",
+      "file": "CommonTree_3.glb",
+      "kind": "arvore",
+      "source": "art/vendor/quaternius/nature/fbx/CommonTree_3.fbx",
+      "tris": 1584,
+      "materials": 3,
+      "height": 4.493,
+      "radius": 1.378,
+      "scale": 1.3,
+      "budget": {
+        "tris": 2000
+      }
+    },
+    {
+      "name": "CommonTree_4",
+      "file": "CommonTree_4.glb",
+      "kind": "arvore",
+      "source": "art/vendor/quaternius/nature/fbx/CommonTree_4.fbx",
+      "tris": 1352,
+      "materials": 3,
+      "height": 3.759,
+      "radius": 2.12,
+      "scale": 1.35,
+      "budget": {
+        "tris": 2000
+      }
+    },
+    {
+      "name": "PineTree_2",
+      "file": "PineTree_2.glb",
+      "kind": "arvore",
+      "source": "art/vendor/quaternius/nature/fbx/PineTree_2.fbx",
+      "tris": 1692,
+      "materials": 3,
+      "height": 4.634,
+      "radius": 1.835,
+      "scale": 1.3,
+      "budget": {
+        "tris": 2000
+      }
+    },
+    {
+      "name": "PineTree_4",
+      "file": "PineTree_4.glb",
+      "kind": "arvore",
+      "source": "art/vendor/quaternius/nature/fbx/PineTree_4.fbx",
+      "tris": 1704,
+      "materials": 3,
+      "height": 4.512,
+      "radius": 1.617,
+      "scale": 1.35,
+      "budget": {
+        "tris": 2000
+      }
+    },
+    {
+      "name": "BirchTree_2",
+      "file": "BirchTree_2.glb",
+      "kind": "arvore",
+      "source": "art/vendor/quaternius/nature/fbx/BirchTree_2.fbx",
+      "tris": 1568,
+      "materials": 4,
+      "height": 4.837,
+      "radius": 1.726,
+      "scale": 1.2,
+      "budget": {
+        "tris": 2000
+      }
+    },
+    {
+      "name": "Bush_1",
+      "file": "Bush_1.glb",
+      "kind": "arbusto",
+      "source": "art/vendor/quaternius/nature/fbx/Bush_1.fbx",
+      "tris": 364,
+      "materials": 2,
+      "height": 1.242,
+      "radius": 1.075,
+      "scale": 1.0,
+      "budget": {
+        "tris": 800
+      }
+    },
+    {
+      "name": "Bush_2",
+      "file": "Bush_2.glb",
+      "kind": "arbusto",
+      "source": "art/vendor/quaternius/nature/fbx/Bush_2.fbx",
+      "tris": 268,
+      "materials": 2,
+      "height": 1.111,
+      "radius": 0.945,
+      "scale": 1.0,
+      "budget": {
+        "tris": 800
+      }
+    },
+    {
+      "name": "BushBerries_1",
+      "file": "BushBerries_1.glb",
+      "kind": "arbusto",
+      "source": "art/vendor/quaternius/nature/fbx/BushBerries_1.fbx",
+      "tris": 736,
+      "materials": 2,
+      "height": 1.276,
+      "radius": 1.125,
+      "scale": 1.0,
+      "budget": {
+        "tris": 800
+      }
+    },
+    {
+      "name": "Rock_1",
+      "file": "Rock_1.glb",
+      "kind": "pedra",
+      "source": "art/vendor/quaternius/nature/fbx/Rock_1.fbx",
+      "tris": 70,
+      "materials": 1,
+      "height": 0.878,
+      "radius": 0.35,
+      "scale": 1.0,
+      "budget": {
+        "tris": 200
+      }
+    },
+    {
+      "name": "Rock_3",
+      "file": "Rock_3.glb",
+      "kind": "pedra",
+      "source": "art/vendor/quaternius/nature/fbx/Rock_3.fbx",
+      "tris": 72,
+      "materials": 1,
+      "height": 0.744,
+      "radius": 0.759,
+      "scale": 1.1,
+      "budget": {
+        "tris": 200
+      }
+    },
+    {
+      "name": "Rock_5",
+      "file": "Rock_5.glb",
+      "kind": "pedra",
+      "source": "art/vendor/quaternius/nature/fbx/Rock_5.fbx",
+      "tris": 90,
+      "materials": 1,
+      "height": 0.718,
+      "radius": 0.651,
+      "scale": 1.1,
+      "budget": {
+        "tris": 200
+      }
+    },
+    {
+      "name": "Rock_Moss_2",
+      "file": "Rock_Moss_2.glb",
+      "kind": "pedra",
+      "source": "art/vendor/quaternius/nature/fbx/Rock_Moss_2.fbx",
+      "tris": 78,
+      "materials": 2,
+      "height": 0.761,
+      "radius": 0.547,
+      "scale": 1.1,
+      "budget": {
+        "tris": 200
+      }
+    },
+    {
+      "name": "Grass",
+      "file": "Grass.glb",
+      "kind": "grama",
+      "source": "art/vendor/quaternius/nature/fbx/Grass.fbx",
+      "tris": 192,
+      "materials": 1,
+      "height": 1.013,
+      "radius": 0.256,
+      "scale": 1.0,
+      "budget": {
+        "tris": 300
+      }
+    },
+    {
+      "name": "Grass_2",
+      "file": "Grass_2.glb",
+      "kind": "grama",
+      "source": "art/vendor/quaternius/nature/fbx/Grass_2.fbx",
+      "tris": 192,
+      "materials": 1,
+      "height": 1.201,
+      "radius": 0.32,
+      "scale": 1.0,
+      "budget": {
+        "tris": 300
+      }
+    },
+    {
+      "name": "Grass_Short",
+      "file": "Grass_Short.glb",
+      "kind": "grama",
+      "source": "art/vendor/quaternius/nature/fbx/Grass_Short.fbx",
+      "tris": 192,
+      "materials": 1,
+      "height": 0.485,
+      "radius": 0.384,
+      "scale": 1.2,
+      "budget": {
+        "tris": 300
+      }
+    },
+    {
+      "name": "Flowers",
+      "file": "Flowers.glb",
+      "kind": "flor",
+      "source": "art/vendor/quaternius/nature/fbx/Flowers.fbx",
+      "tris": 408,
+      "materials": 3,
+      "height": 0.829,
+      "radius": 0.616,
+      "scale": 1.0,
+      "budget": {
+        "tris": 500
+      }
+    },
+    {
+      "name": "Plant_5",
+      "file": "Plant_5.glb",
+      "kind": "flor",
+      "source": "art/vendor/quaternius/nature/fbx/Plant_5.fbx",
+      "tris": 460,
+      "materials": 2,
+      "height": 1.108,
+      "radius": 0.975,
+      "scale": 0.8,
+      "budget": {
+        "tris": 500
+      }
+    },
+    {
+      "name": "Plant_1",
+      "file": "Plant_1.glb",
+      "kind": "planta",
+      "source": "art/vendor/quaternius/nature/fbx/Plant_1.fbx",
+      "tris": 296,
+      "materials": 1,
+      "height": 0.507,
+      "radius": 0.834,
+      "scale": 1.0,
+      "budget": {
+        "tris": 800
+      }
+    },
+    {
+      "name": "Plant_3",
+      "file": "Plant_3.glb",
+      "kind": "planta",
+      "source": "art/vendor/quaternius/nature/fbx/Plant_3.fbx",
+      "tris": 600,
+      "materials": 1,
+      "height": 0.944,
+      "radius": 0.803,
+      "scale": 1.0,
+      "budget": {
+        "tris": 800
+      }
+    },
+    {
+      "name": "TreeStump_Moss",
+      "file": "TreeStump_Moss.glb",
+      "kind": "planta",
+      "source": "art/vendor/quaternius/nature/fbx/TreeStump_Moss.fbx",
+      "tris": 232,
+      "materials": 3,
+      "height": 0.622,
+      "radius": 0.996,
+      "scale": 1.0,
+      "budget": {
+        "tris": 800
+      }
+    },
+    {
+      "name": "WoodLog",
+      "file": "WoodLog.glb",
+      "kind": "planta",
+      "source": "art/vendor/quaternius/nature/fbx/WoodLog.fbx",
+      "tris": 464,
+      "materials": 3,
+      "height": 0.674,
+      "radius": 1.381,
+      "scale": 0.9,
+      "budget": {
+        "tris": 800
+      }
+    }
+  ]
+}
