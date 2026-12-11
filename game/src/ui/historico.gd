@@ -28,6 +28,8 @@ var _mode_buttons: Dictionary = {}
 var _chart: EvolutionChart
 var _list: VBoxContainer
 var _empty_label: Label
+## D-096: the Survivor record, on the Kiting tab.
+var _best_label: Label
 var _menu_button: Button
 
 
@@ -110,6 +112,8 @@ func _build() -> void:
 	chart_panel.add_child(_chart)
 	col.add_child(chart_panel)
 
+	_best_label = UiStyle.label("", UiStyle.SIZE_BODY, Palette.CRISTAL_BASE)
+	col.add_child(_best_label)
 	col.add_child(UiStyle.label("Últimas partidas", UiStyle.SIZE_SMALL, muted))
 	_empty_label = UiStyle.label("Nenhuma partida ainda", UiStyle.SIZE_BODY, muted)
 	col.add_child(_empty_label)
@@ -136,6 +140,10 @@ func _refresh() -> void:
 	for rec: Variant in entries:
 		_list.add_child(_row(rec as Dictionary))
 	_chart.set_series(get_series())
+	var best: Dictionary = _get_store().survivor_best()
+	var best_s: float = float(best.get("seconds", 0.0))
+	_best_label.visible = _mode == MatchResult.MODE_KITING and best_s > 0.0
+	_best_label.text = "Recorde do Survivor: %s  ·  %d abates" % [_clock_text(best_s), int(best.get("kills", 0))]
 
 
 func _row(rec: Dictionary) -> Control:
@@ -153,12 +161,17 @@ func _row(rec: Dictionary) -> Control:
 	date.custom_minimum_size = Vector2(DATE_WIDTH, 0.0)
 	date.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.add_child(date)
-	var rating: Label = UiStyle.label(Flow.elo_name(str(rec.get("rating", ""))), UiStyle.SIZE_BODY, Palette.CRISTAL_BASE)
+	var stats: Variant = rec.get("stats", {})
+	var survivor: bool = stats is Dictionary and MatchResult.is_survivor(stats as Dictionary)
+	var rating_text: String = Flow.submode_name(MatchResult.SUBMODE_SURVIVOR) if survivor \
+		else Flow.elo_name(str(rec.get("rating", "")))
+	var rating: Label = UiStyle.label(rating_text, UiStyle.SIZE_BODY, Palette.CRISTAL_BASE)
 	rating.custom_minimum_size = Vector2(RATING_WIDTH, 0.0)
 	rating.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.add_child(rating)
-	var played: Label = UiStyle.label("jogado em %s%s" % [Flow.elo_name(str(rec.get("elo_played", ""))),
-		_detail(rec.get("stats", {}))], UiStyle.SIZE_SMALL)
+	var played_text: String = _detail(stats).trim_prefix("  ·  ") if survivor \
+		else "jogado em %s%s" % [Flow.elo_name(str(rec.get("elo_played", ""))), _detail(stats)]
+	var played: Label = UiStyle.label(played_text, UiStyle.SIZE_SMALL)
 	played.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	played.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(played)
@@ -170,7 +183,16 @@ static func _detail(stats: Variant) -> String:
 	if not (stats is Dictionary):
 		return ""
 	var d: Dictionary = stats as Dictionary
+	if MatchResult.is_survivor(d):
+		return "  ·  %s  ·  %d abates" % [_clock_text(float(d.get("seconds", 0.0))), int(d.get("kills", 0))]
 	if d.has("phases_cleared"):
 		var minutes: int = roundi(float(d.get("duration_s", EloScore.KITING_BASE_SECONDS)) / 60.0)
-		return "  ·  %d min  ·  %d/%d fases" % [minutes, int(d["phases_cleared"]), Rules.KITING_MAX_ENEMIES]
+		var sub: String = str(d.get("submode", MatchResult.SUBMODE_MISTO))
+		var sub_text: String = "" if sub == MatchResult.SUBMODE_MISTO else "  ·  " + Flow.submode_name(sub)
+		return "%s  ·  %d min  ·  %d/%d fases" % [sub_text, minutes, int(d["phases_cleared"]), Rules.KITING_MAX_ENEMIES]
 	return ""
+
+
+static func _clock_text(seconds: float) -> String:
+	var s: int = maxi(roundi(seconds), 0)
+	return "%d:%02d" % [s / 60, s % 60]

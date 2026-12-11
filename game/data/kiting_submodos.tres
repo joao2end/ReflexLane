@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="KitingSubmodes" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/kiting_submodes.gd" id="1_sub"]
+
+[resource]
+script = ExtResource("1_sub")
+multipliers = {
+"range": {
+"ranged_attack_cooldown": PackedFloat32Array(2, 2, 2, 2, 2, 2, 2, 2, 2, 2),
+"ranged_windup": PackedFloat32Array(1.9, 1.9, 1.8, 1.9, 1.8, 1.5, 1.6, 1.4, 1.3, 1.3)
+},
+"melee": {
+"player_move_speed": PackedFloat32Array(1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3),
+"enemy_move_speed": PackedFloat32Array(2.115, 1.972, 1.796, 1.688, 1.672, 1.616, 1.574, 1.488, 1.532, 1.68),
+"enemy_attack_windup": PackedFloat32Array(1, 1, 1.1, 1, 1.1, 1, 1, 1, 1.2, 1.6)
+}
+}
