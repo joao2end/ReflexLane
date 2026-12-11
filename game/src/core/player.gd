@@ -222,6 +222,11 @@ func get_fx() -> HeroFx:
 	return _fx
 
 
+## Animated model of the heroine (D-072).
+func get_model() -> UnitModel:
+	return _model
+
+
 func configure(p: EloParams) -> void:
 	max_hp = p.player_max_hp
 	hp = max_hp
@@ -482,6 +487,7 @@ func cast_q(point: Vector3) -> void:
 	if _r_left > 0.0:
 		_set_stealth(kit.r_stealth_seconds)
 	_model.play_special(ANIM_CAST_Q, kit.q_dash_seconds)
+	_fx.glow(HeroFx.GLOW_WATER)
 	Log.event("combat", "ability", {"slot": "q", "dir": [_dash_dir.x, _dash_dir.z]})
 	Sfx.play("ability_q", global_position)
 	Sfx.play("q_dash", global_position)
@@ -497,6 +503,7 @@ func cast_w() -> void:
 	_cooldowns[SLOT_W] = _slot_cooldown(SLOT_W)
 	_w_left = kit.w_duration
 	_fx.show_w(true)
+	_fx.glow(HeroFx.GLOW_WATER)
 	Log.event("combat", "ability", {"slot": "w", "duration": kit.w_duration, "speed": current_move_speed()})
 	Sfx.play("ability_w", global_position)
 	ability_cast.emit("w")
@@ -562,6 +569,7 @@ func cast_heal() -> void:
 	hp = minf(hp + _stat(STAT_HEAL_AMOUNT), max_hp)
 	_haste_left = _stat(STAT_HEAL_SPEED_SECONDS)
 	_fx.heal()
+	_fx.glow(HeroFx.GLOW_HEAL)
 	Log.event("combat", "ability", {"slot": "f", "hp": hp})
 	Sfx.play("heal", global_position)
 	ability_cast.emit("f")
@@ -877,6 +885,7 @@ func _physics_process(delta: float) -> void:
 	if _active:
 		_fx.tick(delta)
 	_model.face(_facing)
+	_model.set_running(_w_left > 0.0)
 	_model.tick(delta)
 
 
@@ -968,7 +977,8 @@ func _attack() -> void:
 	if to.length() > ARRIVE_EPSILON:
 		_facing = to.normalized()
 	_model.face(_facing)
-	_model.play_attack(attack_cooldown)
+	# D-072: the shot leaves this frame (D-031), so the clip starts at its release.
+	_model.play_attack(attack_cooldown, true)
 	_fx.fire_attack(target, dmg, proc, empowered, kit.attack_projectile_speed)
 
 

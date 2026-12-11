@@ -15,6 +15,7 @@
     "death",
     "hit",
     "idle",
+    "run",
     "walk"
   ],
   "events": {
@@ -25,7 +26,8 @@
     },
     "hit": {},
     "death": {},
-    "cast_q": {}
+    "cast_q": {},
+    "run": {}
   },
   "fps": 30,
   "height": 1.798,

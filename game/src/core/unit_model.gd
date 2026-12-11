@@ -3,17 +3,50 @@ extends RefCounted
 ## Animated model of a unit (D-014, D-040, D-041, D-042): instances a Quaternius
 ## .glb (res://assets/models, built by art/blender/assets/*.py), adds the team
 ## ring on the ground and drives the AnimationPlayer by state:
-##   death (dying) > special (e.g. cast_q dash) > walk (moving) > attack > hit > idle.
+##   death (dying) > special (e.g. cast_q dash) > walk/run (moving) > attack > hit > idle.
 ## The model faces +Z (playbook/blender.md); face() turns it toward a ground direction.
 ## No allocations per frame: tick() only compares positions and StringNames.
+## D-072 (tests/CONTRATO_animacoes.md): every clip change blends by blend_seconds(from, to);
+## the basic attack has a windup (until the clip's "hit" marker) and a recoil phase; damage
+## is a short procedural lean/squash on the "Model" node over the current clip (never a clip
+## change while walking or attacking); idle breathes (Y scale of "Model"); death hides the
+## ring, holds the last pose and sinks the body before the owner frees it. Purely visual:
+## everything is driven by the time given to tick(delta); nothing feeds back into gameplay.
 
 const ANIM_IDLE: StringName = &"idle"
 const ANIM_WALK: StringName = &"walk"
 const ANIM_ATTACK: StringName = &"attack"
 const ANIM_HIT: StringName = &"hit"
 const ANIM_DEATH: StringName = &"death"
-const LOOPING: Array[StringName] = [&"idle", &"walk"]
-const BLEND_SECONDS: float = 0.1
+## D-072: heroine's W (Current) locomotion; units without it keep walking.
+const ANIM_RUN: StringName = &"run"
+const LOOPING: Array[StringName] = [&"idle", &"walk", &"run"]
+const ONE_SHOTS: Array[StringName] = [&"attack", &"hit", &"death"]
+## Clips used while standing still (the first one is the default idle).
+const IDLE_VARIANTS: PackedStringArray = ["idle"]
+## D-072 blend table (seconds), see blend_seconds().
+const BLEND_LOCOMOTION: float = 0.22
+const BLEND_ATTACK_IN: float = 0.06
+const BLEND_ATTACK_OUT: float = 0.18
+const BLEND_DEATH: float = 0.12
+const BLEND_OTHER: float = 0.12
+## Fraction of the attack clip where the swing lands when the manifest has no "hit" marker.
+const DEFAULT_HIT_FRACTION: float = 0.5
+## Hit reaction: lean back (degrees) and squash (relative Y) at full weight, fading out.
+const HIT_REACTION_SECONDS: float = 0.28
+const HIT_TILT_DEG: float = 12.0
+const HIT_SQUASH: float = 0.08
+## Heroine shot release: small lean back over the start of the recoil.
+const RECOIL_TILT_DEG: float = 4.0
+const RECOIL_TILT_SECONDS: float = 0.16
+## Idle breathing: relative Y scale amplitude and period of the "Model" node.
+const BREATH_AMPLITUDE: float = 0.012
+const BREATH_PERIOD: float = 3.2
+## Death: the last pose is held this long before the clip's end, and the body sinks this
+## deep into the ground over the last DEATH_SINK_SECONDS before the owner frees it.
+const DEATH_END_MARGIN: float = 0.1
+const DEATH_SINK_SECONDS: float = 0.5
+const DEATH_SINK_DEPTH: float = 0.45
 ## Ground distance (m) per physics frame above which the unit counts as walking.
 const MOVE_EPSILON: float = 0.002
 ## Fallback when a clip is missing (keeps the state timers meaningful).
@@ -26,6 +59,8 @@ const RING_NODE: String = "TeamRing"
 ## One ring mesh/material per radius/color, shared by every unit.
 static var _ring_meshes: Dictionary = {}
 static var _ring_materials: Dictionary = {}
+## Attack "hit" marker time (s) per model scene path (read once from its manifest).
+static var _hit_fractions: Dictionary = {}
 
 var model: Node3D
 var player: AnimationPlayer
@@ -38,6 +73,25 @@ var _hit_left: float = 0.0
 var _special_left: float = 0.0
 var _special: StringName = &""
 var _dead: bool = false
+## D-072 state.
+var _state: StringName = &""
+var _last_blend: float = 0.0
+var _has_run: bool = false
+var _running: bool = false
+var _hit_fraction: float = DEFAULT_HIT_FRACTION
+var _attack_total: float = 0.0
+var _attack_strike: float = 0.0
+var _attack_release: bool = false
+## The attack starts at time 0 in the frame it is called (like the gameplay windup, which
+## only counts down from the next frame), so the first tick after it does not age it.
+var _attack_fresh: bool = false
+var _react_left: float = 0.0
+var _breath_time: float = 0.0
+var _rest_scale: Vector3 = Vector3.ONE
+var _rest_y: float = 0.0
+var _applied_scale: Vector3 = Vector3.ONE
+var _death_time: float = 0.0
+var _death_end: float = 0.0
 ## Per mesh (same order as _meshes), per surface: the stealth variant material.
 var _ghost: Array[Array] = []
 var _ghost_materials: Array[Material] = []
@@ -54,6 +108,14 @@ static func attach(owner: Node3D, scene: PackedScene, team: Color, ring_radius: 
 	if not found.is_empty():
 		m.player = found[0] as AnimationPlayer
 		_set_loops(m.player)
+		m._has_run = m.player.has_animation(ANIM_RUN)
+	var marker: float = _hit_marker_seconds(scene)
+	var attack_len: float = m._clip_length(ANIM_ATTACK)
+	if marker >= 0.0 and m.player != null and m.player.has_animation(ANIM_ATTACK) and attack_len > 0.0:
+		m._hit_fraction = clampf(marker / attack_len, 0.0, 1.0)
+	m._rest_scale = m.model.scale
+	m._applied_scale = m.model.scale
+	m._rest_y = m.model.position.y
 	for n: Node in m.model.find_children("*", "GeometryInstance3D", true, false):
 		m._meshes.append(n as GeometryInstance3D)
 	m._ring_node = _ring(team, ring_radius)
@@ -67,6 +129,30 @@ static func _set_loops(ap: AnimationPlayer) -> void:
 	for n: StringName in LOOPING:
 		if ap.has_animation(n):
 			ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	for n: StringName in ONE_SHOTS:
+		if ap.has_animation(n):
+			ap.get_animation(n).loop_mode = Animation.LOOP_NONE
+
+
+## Seconds into the attack clip of its "hit" marker (manifest next to the .glb:
+## events.attack.hit / fps), cached per scene; -1 when unknown.
+static func _hit_marker_seconds(scene: PackedScene) -> float:
+	var path: String = scene.resource_path
+	if _hit_fractions.has(path):
+		return float(_hit_fractions[path])
+	var seconds: float = -1.0
+	var manifest: String = path.get_basename() + ".manifest.json"
+	if path != "" and FileAccess.file_exists(manifest):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest))
+		if d is Dictionary:
+			var events: Variant = (d as Dictionary).get("events", {})
+			var attack: Variant = (events as Dictionary).get("attack", {}) if events is Dictionary else null
+			var frame: float = float((attack as Dictionary).get("hit", -1)) if attack is Dictionary else -1.0
+			var fps: float = float((d as Dictionary).get("fps", 30))
+			if frame >= 0.0 and fps > 0.0:
+				seconds = frame / fps
+	_hit_fractions[path] = seconds
+	return seconds
 
 
 ## Shared team ring material of `team` color and `radius` (same object every unit of
@@ -104,15 +190,36 @@ func face(dir: Vector3) -> void:
 	model.rotation.y = atan2(dir.x, dir.z)
 
 
-## Plays attack once, sped up to fit `seconds` when the clip is longer.
-func play_attack(seconds: float) -> void:
-	_attack_left = _play_once(ANIM_ATTACK, seconds)
+## Plays attack once, sped up to fit `seconds` when the clip is longer. Windup until the
+## clip's "hit" marker, recoil after it. `release_now` (the heroine's shot, which leaves on
+## the attack frame, D-031) starts the clip at the marker: the release is this frame and
+## the rest of the clip is the recoil.
+func play_attack(seconds: float, release_now: bool = false) -> void:
+	if _dead:
+		return
+	var length: float = _clip_length(ANIM_ATTACK)
+	var start: float = length * _hit_fraction if release_now else 0.0
+	var span: float = maxf(length - start, 0.001)
+	var speed: float = 1.0
+	if seconds > 0.0 and seconds < span:
+		speed = span / seconds
+	_attack_total = span / speed
+	_attack_strike = 0.0 if release_now else _attack_total * _hit_fraction
+	_attack_release = release_now
+	_attack_left = _attack_total
+	_attack_fresh = true
+	if player == null or not player.has_animation(ANIM_ATTACK):
+		return
+	_switch(ANIM_ATTACK, speed)
+	player.seek(start, true)
 
 
+## Starts the short damage reaction (lean back + squash of "Model") over the current clip.
 func play_hit() -> void:
 	if _dead:
 		return
 	_hit_left = _clip_length(ANIM_HIT)
+	_react_left = HIT_REACTION_SECONDS
 
 
 ## Plays a one-shot clip (e.g. cast_q) over the other states for `seconds`.
@@ -121,12 +228,20 @@ func play_special(anim: StringName, seconds: float) -> void:
 	_special_left = _play_once(anim, seconds)
 
 
-## Plays death and returns its length in seconds (the owner frees itself after it).
+## Plays death (no reaction, no attack phase, ring hidden) and returns how long the owner
+## keeps the body: the clip minus a small margin, so the last pose holds until it goes.
 func play_death() -> float:
 	_dead = true
 	_ring_node.visible = false
+	_attack_left = 0.0
+	_hit_left = 0.0
+	_react_left = 0.0
+	_special_left = 0.0
+	_death_time = 0.0
+	_death_end = maxf(_clip_length(ANIM_DEATH) - DEATH_END_MARGIN, 0.0)
 	_play(ANIM_DEATH)
-	return _clip_length(ANIM_DEATH)
+	_apply_pose()
+	return _death_end
 
 
 func is_dead() -> bool:
@@ -137,10 +252,65 @@ func is_dead() -> bool:
 func reset() -> void:
 	_attack_left = 0.0
 	_hit_left = 0.0
+	_react_left = 0.0
 	_special_left = 0.0
 	_special = &""
 	_last_pos = _owner.global_position if _owner.is_inside_tree() else _owner.position
 	_play(ANIM_IDLE)
+	_apply_pose()
+
+
+## D-072: heroine with W (Current) active runs instead of walking (when the model has run).
+func set_running(on: bool) -> void:
+	_running = on
+
+
+# --- D-072 queries -----------------------------------------------------------------
+
+## Blend (s) of a clip change: locomotion/idle variants soft, into attack almost instant
+## (the windup is what the player reads to kite), out of attack soft, into death short.
+func blend_seconds(from: StringName, to: StringName) -> float:
+	if to == ANIM_DEATH:
+		return BLEND_DEATH
+	if to == ANIM_ATTACK:
+		return BLEND_ATTACK_IN
+	if from == ANIM_ATTACK:
+		return BLEND_ATTACK_OUT
+	if _is_locomotion(from) and _is_locomotion(to):
+		return BLEND_LOCOMOTION
+	return BLEND_OTHER
+
+
+func last_blend_seconds() -> float:
+	return _last_blend
+
+
+func attack_phase() -> StringName:
+	if _dead or _attack_left <= 0.0:
+		return &""
+	return &"windup" if _attack_total - _attack_left < _attack_strike else &"recoil"
+
+
+func attack_strike_seconds() -> float:
+	return _attack_strike
+
+
+func hit_reaction_weight() -> float:
+	if _dead:
+		return 0.0
+	return _react_left / HIT_REACTION_SECONDS
+
+
+func idle_variants() -> PackedStringArray:
+	return IDLE_VARIANTS
+
+
+func breathing_amplitude() -> float:
+	return BREATH_AMPLITUDE
+
+
+static func _is_locomotion(anim: StringName) -> bool:
+	return anim == ANIM_IDLE or anim == ANIM_WALK or anim == ANIM_RUN
 
 
 ## Builds the see-through variants of every surface material (alpha `alpha`) once,
@@ -213,17 +383,24 @@ func current() -> StringName:
 	return player.current_animation if player != null else &""
 
 
-## Call once per physics frame, after the owner moved.
+## Call once per physics frame, after the owner moved (also while dead: holds and sinks).
 func tick(delta: float) -> void:
 	var pos: Vector3 = _owner.global_position
 	var step: Vector3 = pos - _last_pos
 	step.y = 0.0
 	_last_pos = pos
 	if _dead:
+		_death_time += delta
+		_apply_pose()
 		return
-	_attack_left = maxf(_attack_left - delta, 0.0)
+	if _attack_fresh:
+		_attack_fresh = false
+	else:
+		_attack_left = maxf(_attack_left - delta, 0.0)
 	_hit_left = maxf(_hit_left - delta, 0.0)
 	_special_left = maxf(_special_left - delta, 0.0)
+	_react_left = maxf(_react_left - delta, 0.0)
+	_breath_time = fmod(_breath_time + delta, BREATH_PERIOD)
 	var moving: bool = step.length() > MOVE_EPSILON
 	if moving:
 		face(step)
@@ -231,21 +408,56 @@ func tick(delta: float) -> void:
 		_play(_special)
 	elif moving:
 		_attack_left = 0.0
-		_play(ANIM_WALK)
+		_play(ANIM_RUN if _running and _has_run else ANIM_WALK)
 	elif _attack_left > 0.0:
 		_play(ANIM_ATTACK)
 	elif _hit_left > 0.0:
 		_play(ANIM_HIT)
 	else:
 		_play(ANIM_IDLE)
+	_apply_pose()
+
+
+## Procedural layer on the "Model" node: breathing (Y scale), damage reaction (lean back
+## + squash), shot recoil lean, death sink. Keeps the scale someone else set as the rest.
+func _apply_pose() -> void:
+	if model == null:
+		return
+	if not model.scale.is_equal_approx(_applied_scale):
+		_rest_scale = model.scale
+	var w: float = hit_reaction_weight()
+	var lean: float = HIT_TILT_DEG * w
+	if _attack_release and _attack_left > 0.0:
+		var since: float = _attack_total - _attack_left
+		if since < RECOIL_TILT_SECONDS:
+			lean = maxf(lean, RECOIL_TILT_DEG * (1.0 - since / RECOIL_TILT_SECONDS))
+	var sy: float = 1.0 + BREATH_AMPLITUDE * sin(_breath_time * TAU / BREATH_PERIOD) - HIT_SQUASH * w
+	var sxz: float = 1.0 + HIT_SQUASH * 0.5 * w
+	if _dead:
+		lean = 0.0
+		sy = 1.0
+		sxz = 1.0
+		var k: float = clampf((_death_time - (_death_end - DEATH_SINK_SECONDS)) / DEATH_SINK_SECONDS, 0.0, 1.0)
+		model.position.y = _rest_y - DEATH_SINK_DEPTH * k * k
+	model.rotation.x = -deg_to_rad(lean)
+	model.rotation.z = 0.0
+	_applied_scale = Vector3(_rest_scale.x * sxz, _rest_scale.y * sy, _rest_scale.z * sxz)
+	model.scale = _applied_scale
 
 
 func _play(anim: StringName) -> void:
 	if player == null or not player.has_animation(anim):
 		return
-	if player.current_animation == anim and player.is_playing():
+	if _state == anim and (player.is_playing() or ONE_SHOTS.has(anim) or anim == _special):
 		return
-	player.play(anim, BLEND_SECONDS)
+	_switch(anim, 1.0)
+
+
+## Changes clip with the D-072 blend of (previous state -> anim).
+func _switch(anim: StringName, speed: float) -> void:
+	_last_blend = blend_seconds(_state, anim)
+	_state = anim
+	player.play(anim, _last_blend, speed)
 
 
 func _play_once(anim: StringName, seconds: float) -> float:
@@ -255,7 +467,7 @@ func _play_once(anim: StringName, seconds: float) -> float:
 	var speed: float = 1.0
 	if seconds > 0.0 and seconds < length:
 		speed = length / seconds
-	player.play(anim, BLEND_SECONDS, speed)
+	_switch(anim, speed)
 	player.seek(0.0, true)
 	return length / speed
 
