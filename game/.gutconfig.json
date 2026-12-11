@@ -4,6 +4,7 @@
   "prefix": "test_",
   "suffix": ".gd",
   "log_level": 1,
+  "wait_log_delay": 1.0,
   "should_exit": true,
   "should_exit_on_success": true
 }

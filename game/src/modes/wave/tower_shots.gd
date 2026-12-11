@@ -9,14 +9,24 @@ extends RefCounted
 ## Living shots (the mode exposes this array).
 var projectiles: Array[WaveProjectile] = []
 
+## D-073: ProjectileVfx styles of these shots (the modes prewarm them) and hit flashes kept.
+const VFX_STYLES: PackedInt32Array = [ProjectileVfx.STYLE_FLAME, ProjectileVfx.STYLE_ALLY,
+	ProjectileVfx.STYLE_POKE]
+const IMPACT_POOL: int = 5
+const IMPACT_SIZE: float = 1.2
+
 var _pool: Array[WaveProjectile] = []
 var _root: Node3D
 var _player: Player
+## Hit flashes (fixed pool under the projectiles root, in the mode tree).
+var _impacts: ProjectileImpacts
 
 
 func _init(root: Node3D, player: Player) -> void:
 	_root = root
 	_player = player
+	_impacts = ProjectileImpacts.new(IMPACT_POOL)
+	_root.add_child(_impacts)
 
 
 ## Fires a shot of tower `t` at `target` (a Unit or the Player).
@@ -53,6 +63,7 @@ func tick(delta: float) -> void:
 			var dmg: float = pr.damage
 			var hit_player: bool = pr.to_player
 			var source: String = pr.source
+			_impacts.spawn(target.global_position, pr.vfx_style, IMPACT_SIZE)
 			_recycle(i)
 			if hit_player:
 				_player.take_hit(dmg, source)

@@ -62,6 +62,8 @@ var _hud: Label
 ## Projectiles in flight (children of Projectiles) and the free ones kept for reuse.
 var _projectiles: Array[KitingProjectile] = []
 var _projectile_pool: Array[KitingProjectile] = []
+## D-073: hit flashes of the shooter projectiles (fixed pool in the mode tree).
+var _impacts: ProjectileImpacts
 ## D-044: ability bar + controls hint.
 var _ability_hud: AbilityHud
 ## Dead enemies playing their death animation (out of Enemies and of the target list).
@@ -120,6 +122,8 @@ func _ready() -> void:
 	_player.targets = _enemies
 	_player.hit_taken.connect(_on_player_hit)
 	_player.attach_fx(self)
+	_impacts = ProjectileImpacts.new(KitingProjectile.IMPACT_POOL)
+	add_child(_impacts)
 	# D-059: nobody stands on top of anybody (runs after every unit moved).
 	var sep: UnitSeparation = UnitSeparation.attach(self, _player, [_enemies])
 	sep.set_bounds(Vector3.ZERO, ARENA_SIZE)
@@ -179,8 +183,10 @@ func _build_prewarm(at: Vector3) -> void:
 	Prewarm.add_all(list, KitingShooter.shared_materials())
 	Prewarm.add_all(list, KitingProjectile.shared_materials())
 	Prewarm.add_all(list, TerrainPiece.shared_materials())
+	ProjectileVfx.add_prewarm(list, KitingProjectile.VFX_STYLES)
 	_prewarm_list = list
-	Prewarm.attach(self, list, at)
+	var warm: Prewarm = Prewarm.attach(self, list, at)
+	ProjectileVfx.add_prewarm_copies(warm, KitingProjectile.VFX_STYLES)
 
 
 func get_hud() -> AbilityHud:
@@ -357,6 +363,7 @@ func _tick_projectiles(delta: float) -> void:
 		if not _player.is_invulnerable() and \
 				pr.ground_distance(_player.global_position) <= pr.hit_radius + Player.BODY_RADIUS:
 			_recycle_projectile(i)
+			_impacts.spawn(_player.global_position, KitingProjectile.VFX_STYLE, pr.vfx_size())
 			Log.event("combat", "projectile_hit", {"by": pr.source})
 			_player.take_hit(pr.damage, pr.source, KitingRun.HIT_PROJECTILE)
 			# The hit restarted the phase: the remaining projectiles are already gone.

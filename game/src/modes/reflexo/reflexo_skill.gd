@@ -115,6 +115,16 @@ const BLADE_CORE_RADIUS: float = 0.26
 const BLADE_SPIN: float = 16.0
 const BLADE_LIGHTEN: float = 0.45
 const BLADE_GLOW_ENERGY: float = 2.4
+## D-073: flight visuals (ProjectileVfx: glowing core, ribbon trail, sparks), one per
+## projectile in flight (skillshot, orbe, bolha: 1; leque: one per bolt). The skillshot fireball
+## replaces the plain sphere; the dart, orb and bubble bodies stay and carry a core inside.
+## Sizes are x the ProjectileVfx base size, per unit of the skill size.
+const VFX_SKILLSHOT_FACTOR: float = PROJECTILE_RADIUS_FACTOR / ProjectileVfx.CORE_RADIUS
+const VFX_DART_FACTOR: float = BOLT_RADIUS_FACTOR * 1.6 / ProjectileVfx.CORE_RADIUS
+const VFX_ORB_FACTOR: float = ORB_CORE_FACTOR * 1.3 / ProjectileVfx.CORE_RADIUS
+const VFX_BUBBLE_FACTOR: float = 0.35 / ProjectileVfx.CORE_RADIUS
+const VFX_STYLES: PackedInt32Array = [ProjectileVfx.STYLE_FLAME, ProjectileVfx.STYLE_VOID,
+	ProjectileVfx.STYLE_BUBBLE]
 ## Seconds the end of the warning counts as reached (float accumulation).
 const TIME_EPSILON: float = 0.0001
 
@@ -208,6 +218,9 @@ var turned_now: bool = false
 var return_pair: int = 2
 var _blade: Node3D
 var _blade_core: MeshInstance3D
+## D-073: flight visuals (index 0 also serves skillshot/orbe/bolha) and whether they started.
+var _vfx: Array[ProjectileVfx] = []
+var _vfx_on: bool = false
 
 
 func _init() -> void:
@@ -249,6 +262,11 @@ func _init() -> void:
 		_bolt_fills.append(_part("Fill", _box_mesh, _fill_material, pivot))
 		_bolt_cores.append(_part("Core", _box_mesh, _edge_material, pivot))
 		_bolt_darts.append(_part("Dart", _sphere_mesh, _body_material, pivot))
+	for i: int in LEQUE_MAX_BOLTS:
+		var v: ProjectileVfx = ProjectileVfx.new()
+		v.name = "Vfx%d" % i
+		add_child(v)
+		_vfx.append(v)
 
 
 ## Shared area/fill/edge/body materials (same objects every skill uses; mode prewarm lists).
@@ -447,6 +465,9 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 	turned_now = false
 	return_pair = 2
 	_blade.visible = false
+	_vfx_on = false
+	for v: ProjectileVfx in _vfx:
+		v.stop()
 	var ring: bool = type == TYPE_ANEL
 	_wave.visible = false
 	_wave_edge.visible = false
@@ -603,11 +624,13 @@ func advance(delta: float, swept: PackedVector3Array) -> void:
 	swept.append(origin + _dir * _traveled)
 	if type == TYPE_BOLHA:
 		_place_bubble()
+		_start_vfx()
 		return
 	if type == TYPE_ORBE:
 		## In flight the full fill would swallow the orb: only the faint corridor stays.
 		_fill_line.visible = false
 		_place_orb()
+		_start_vfx()
 		return
 	if type == TYPE_LEQUE:
 		swept.clear()
@@ -621,16 +644,63 @@ func advance(delta: float, swept: PackedVector3Array) -> void:
 			dart.visible = true
 			dart.scale = Vector3(r, r, r * BOLT_LENGTH_FACTOR)
 			dart.position = Vector3(0.0, PROJECTILE_HEIGHT, _traveled)
+		_start_vfx()
 		return
 	var body: MeshInstance3D = _projectile if type == TYPE_SKILLSHOT else _charge
-	body.visible = true
+	## D-073: the skillshot body is the fireball (the hidden sphere only anchors it).
+	body.visible = type != TYPE_SKILLSHOT
 	if type == TYPE_SKILLSHOT:
 		var r: float = size * PROJECTILE_RADIUS_FACTOR
 		body.scale = Vector3(r, r, r)
 		body.position = Vector3(0.0, PROJECTILE_HEIGHT, _traveled)
+		_start_vfx()
 	else:
 		body.scale = Vector3(size * CHARGE_WIDTH_FACTOR, CHARGE_HEIGHT, CHARGE_LENGTH)
 		body.position = Vector3(0.0, CHARGE_HEIGHT * 0.5, maxf(_traveled - CHARGE_LENGTH * 0.5, 0.0))
+
+
+## D-073: on the first flight step, the flight visuals start on their bodies (once per launch).
+func _start_vfx() -> void:
+	if _vfx_on:
+		return
+	_vfx_on = true
+	match type:
+		TYPE_SKILLSHOT:
+			_vfx[0].launch(_projectile, ProjectileVfx.STYLE_FLAME, size * VFX_SKILLSHOT_FACTOR,
+				_projectile.global_position)
+		TYPE_LEQUE:
+			for i: int in bolt_count:
+				_vfx[i].launch(_bolt_darts[i], ProjectileVfx.STYLE_FLAME, size * VFX_DART_FACTOR,
+					_bolt_darts[i].global_position)
+		TYPE_ORBE:
+			_vfx[0].launch(_orb_core, ProjectileVfx.STYLE_VOID, size * VFX_ORB_FACTOR,
+				_orb_core.global_position)
+		TYPE_BOLHA:
+			_vfx[0].launch(_bubble, ProjectileVfx.STYLE_BUBBLE, size * VFX_BUBBLE_FACTOR,
+				_bubble.global_position)
+
+
+## D-073: ProjectileVfx style of the hit flash of this skill, or -1 (not a projectile).
+func impact_style() -> int:
+	match type:
+		TYPE_SKILLSHOT, TYPE_LEQUE:
+			return ProjectileVfx.STYLE_FLAME
+		TYPE_ORBE:
+			return ProjectileVfx.STYLE_VOID
+		TYPE_BOLHA:
+			return ProjectileVfx.STYLE_BUBBLE
+	return -1
+
+
+func impact_size() -> float:
+	match type:
+		TYPE_SKILLSHOT:
+			return size * VFX_SKILLSHOT_FACTOR * 1.3
+		TYPE_LEQUE:
+			return size * VFX_DART_FACTOR * 1.5
+		TYPE_ORBE:
+			return size * VFX_ORB_FACTOR * 1.3
+	return size * VFX_BUBBLE_FACTOR * 1.6
 
 
 ## Bumerangue: out to the tip, then back along the same line. Swept segments: one per pass the
