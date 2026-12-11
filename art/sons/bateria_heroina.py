@@ -194,14 +194,19 @@ def electro_tom():  # E
     return fades(mix((1.0, body), (0.3, knock)), 0.002, 0.03)
 
 
+# R swell length: the reverse crash peaks at its end, so it stays short enough for the peak
+# to land right after the command (bug "habilidades sem som": at 0.8 s the peak came late).
+CRASH_SECONDS = 0.5
+
+
 def reverse_crash():  # R
-    n = n_of(0.8)
-    wash = lowpass(highpass(noise(0.8, 53), 3000.0), 10000.0)
+    n = n_of(CRASH_SECONDS)
+    wash = lowpass(highpass(noise(CRASH_SECONDS, 53), 3000.0), 10000.0)
     e = [(math.exp(3.5 * i / n) - 1.0) / (math.exp(3.5) - 1.0) for i in range(n)]
-    metal = kenney("sci-fi-sounds", "impactMetal_000.ogg", 0.0, 0.8)
+    metal = kenney("sci-fi-sounds", "impactMetal_000.ogg", 0.0, CRASH_SECONDS)
     metal = highpass(metal[::-1], 2500.0)
     metal = metal + [0.0] * (n - len(metal))
-    pad = mul(tone(0.8, C4, ((1.0, 1.0), (1.5, 0.5), (2.0, 0.3))), e)
+    pad = mul(tone(CRASH_SECONDS, C4, ((1.0, 1.0), (1.5, 0.5), (2.0, 0.3))), e)
     return fades(mix((1.0, mul(wash, e)), (0.25, mul(metal, e)), (0.12, pad)), 0.01, 0.03)
 
 

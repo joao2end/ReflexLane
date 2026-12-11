@@ -8,6 +8,10 @@ extends Node
 ## D-080: every voice plays on the "SFX" bus; the hero events (SfxBank.tunings) are tuned
 ## to the soundtrack (pitch_scale = 2^(s/12), s a note of the current chord, logged as
 ## "semitones"/"pitch_scale") and still play at once, on the command (no beat quantize).
+## Bug "habilidades sem som": the hero events are the player's own sounds, so a positional
+## hero voice keeps its position (panning) but has no distance attenuation and no distance
+## low-pass (the listener sits ~30 m away on the camera and the soft drum kit of D-081 is
+## mostly above the default 5 kHz cutoff). Other positional events keep the defaults.
 
 const BANK: SfxBank = preload("res://data/sons.tres")
 const POOL_SIZE: int = 24  ## total voices (D-046: at most 32)
@@ -16,6 +20,8 @@ const BUS: StringName = &"SFX"
 const SEMITONES: int = 12
 ## Tuned pitch stays within an octave of the recording (pitch_scale 0.5..2).
 const MAX_SHIFT: int = 12
+## Godot's default distance low-pass of AudioStreamPlayer3D (restored for non-hero events).
+const DEFAULT_FILTER_DB: float = -24.0
 
 var _streams: Dictionary[String, AudioStream] = {}
 var _db: Dictionary[String, float] = {}  ## effective dB per event (volume_db + optional offset)
@@ -72,6 +78,12 @@ func play(event: String, position: Vector3 = Vector3.INF) -> void:
 		p3.stream = s
 		p3.volume_db = _db[event]
 		p3.pitch_scale = pitch
+		if BANK.tunings.has(event):
+			p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+			p3.attenuation_filter_db = 0.0
+		else:
+			p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+			p3.attenuation_filter_db = DEFAULT_FILTER_DB
 		p3.global_position = position
 		p3.play()
 	if BANK.tunings.has(event):

@@ -15,6 +15,7 @@ extends Node3D
 const NODE_NAME: String = "TerrenoDinamico"
 const ROAD_NODE: String = "Estrada"
 const ROAD_UNIFORM: StringName = &"road_offset"
+const ROAD_LAG: StringName = &"road_lag"
 const TYPE_HOLE: String = "buraco"
 const TYPE_WET: String = "molhado"
 const TYPE_STICKY: String = "pegajoso"
@@ -156,6 +157,8 @@ var _cross2: Vector2 = Vector2(-ROAD_DIRECTION.z, ROAD_DIRECTION.x)
 var _basis: Basis = Basis.IDENTITY
 var _road: MeshInstance3D
 var _road_mat: ShaderMaterial
+## Physics interpolation: road advance of the last physics frame (drawn lag, see _process).
+var _last_step: float = 0.0
 ## Shared meshes per type (built at the data footprint) and that footprint (width, depth).
 var _meshes: Dictionary = {}
 var _dims: Dictionary = {}
@@ -302,12 +305,26 @@ func is_walkable(x: float, z: float) -> bool:
 
 # --- per frame -----------------------------------------------------------------------
 
+## Bug "estrada travada": the elements move on physics frames and are drawn interpolated
+## (physics_interpolation), one physics frame behind. road_offset stays the physics value
+## (contract); the per-instance road_lag puts the drawn pattern where the elements are drawn.
+func _process(_delta: float) -> void:
+	if _road == null:
+		return
+	var lag: float = 0.0
+	if get_tree().physics_interpolation:
+		lag = _last_step * (1.0 - Engine.get_physics_interpolation_fraction())
+	_road.set_instance_shader_parameter(ROAD_LAG, lag)
+
+
 func _physics_process(delta: float) -> void:
+	_last_step = 0.0
 	if _gate.is_valid() and not bool(_gate.call()):
 		return
 	_time += delta
 	var step: float = _speed * delta
 	_offset += step
+	_last_step = step
 	_road_mat.set_shader_parameter(ROAD_UNIFORM, fposmod(_offset, _table.road_tile_length))
 	_ripple_mat.albedo_color.a = RIPPLE_ALPHA * (0.75 + 0.25 * sin(_time * TAU * RIPPLE_PULSE_HZ))
 	var pulse: float = 1.0 + GLOW_PULSE * sin(_time * TAU * GLOW_PULSE_HZ)
@@ -472,6 +489,7 @@ func _fall(pos: Vector3) -> void:
 func _put_back(p: Patch, spot: Vector3) -> void:
 	_player.halt()
 	_player.global_position = spot
+	_player.reset_physics_interpolation()
 	_ramp_id = -1
 	if _on_hit.is_valid():
 		_on_hit.call(p.id, p.type, p.rect, spot)
@@ -641,6 +659,7 @@ func _spawn_at(type: String, s: float, c: float, width: float, depth: float) -> 
 	p.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if type == TYPE_BARRIER or type == TYPE_RAMP \
 		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.node.visible = true
+	p.node.reset_physics_interpolation()
 	_live.append(p)
 	Log.event("reflexo", "terrain_spawn", {"id": p.id, "type": type, "rect": _rect_arr(p.rect), "round": _round})
 	return p.id

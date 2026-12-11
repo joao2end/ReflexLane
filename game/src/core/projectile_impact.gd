@@ -57,6 +57,7 @@ func play(at: Vector3, style: int, size: float) -> void:
 	_burst.draw_pass_1 = ProjectileVfx.spark_quad(style)
 	position = Vector3(at.x, HEIGHT, at.z)
 	scale = Vector3.ONE * _size
+	reset_physics_interpolation()
 	_left = SECONDS
 	_flash.scale = Vector3.ONE * FLASH_START
 	_flash.set_instance_shader_parameter(&"fade", 1.0)

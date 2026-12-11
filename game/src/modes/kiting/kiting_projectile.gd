@@ -105,6 +105,7 @@ func launch(from: Vector3, aim: Vector3, p: EloParams, shooter: String) -> void:
 	_sphere.scale = Vector3.ONE * hit_radius
 	_shadow.scale = Vector3(hit_radius, 1.0, hit_radius)
 	_vfx.launch(_sphere, VFX_STYLE, vfx_size(), Vector3(from.x, FLIGHT_HEIGHT, from.z))
+	reset_physics_interpolation()
 
 
 ## Size of the fireball (x the ProjectileVfx base size): its core matches the hit radius.

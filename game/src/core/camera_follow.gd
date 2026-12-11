@@ -80,6 +80,8 @@ func snap() -> void:
 		return
 	_focus = _clamped(_follow.global_position)
 	_cam.position = _focus + _offset
+	# Physics interpolation (bug "camera tremendo"): a jump is not smeared over a tick.
+	_cam.reset_physics_interpolation()
 
 
 func _input(event: InputEvent) -> void:
