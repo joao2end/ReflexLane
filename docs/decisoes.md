@@ -565,3 +565,17 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: escopo
 - Decisão: O jogo fica só com os modos Kiting e Reflexo. Os modos Controle de Wave, Farm (incluindo a lane da D-065, torres, minions e o balanceamento de CS por elo) e Combos saem do menu, do código, dos testes, do histórico/resultados e do quadro. O código antigo continua no histórico do git. O W ativo (D-069) e a passiva inata dos 3 acertos continuam no kit. A névoa de guerra (D-075) vale só no Kiting. Substitui as partes da D-065 e das decisões de Wave/Farm/Combos que dependem desses modos.
 - Porquê: pedido do usuário ("Remova os modos Controle de Wave, Farm e Combos").
+
+### D-078 · Névoa de guerra mais suave, mais clara e nos dois modos
+- Status: Aceita
+- Data: 2026-12-11
+- Área: render
+- Decisão: Refina a D-075. A borda da visão fica bem mais gradual (transição larga, com desfoque suave em vários metros, sem linha marcada) e a área fora da visão fica mais clara: uma penumbra que escurece e dessatura o cenário, sem cobri-lo de preto (o terreno e as formas continuam legíveis). A névoa passa a existir também no Reflexo. No Reflexo, os avisos dos perigos (áreas, linhas, cones) continuam desenhados por cima da névoa, para todo perigo seguir escapável (D-064); os próprios projéteis podem ficar na penumbra.
+- Porquê: pedido do usuário ("a penumbra deve ter o limiar mais suave e com desfoque mais gradual; a cor não deve ser tão escura; essa penumbra deve existir nos 2 modos").
+
+### D-079 · Terreno dinâmico no Reflexo
+- Status: Aceita
+- Data: 2026-12-11
+- Área: modos-futuros
+- Decisão: No Reflexo o terreno se move e surgem obstáculos durante a partida, sempre com aviso antes (nada aparece em cima do jogador sem tempo de reação, regra da D-055). Tipos iniciais: rampas (o piso sobe/desce e o jogador anda por cima), buracos (abrem com aviso; cair conta como um acerto e o jogador volta para o piso mais próximo), piso molhado (escorregadio: o jogador mantém parte do impulso e demora a parar/virar) e piso pegajoso (reduz a velocidade enquanto pisa). O terreno muda a cada turno de 30 s (D-068) a partir de dados por elo; nunca bloqueia todas as rotas de fuga de um perigo ativo. Valores em dados, a balancear.
+- Porquê: pedido do usuário ("no modo de reflexo, preciso que o terreno se mova e surjam obstáculos como rampas, buracos, terrenos molhados e pegajosos"). Detalhes (buraco = acerto, mudança por turno, aviso antes) são proposta do gerente.
