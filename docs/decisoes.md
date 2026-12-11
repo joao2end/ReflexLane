@@ -684,3 +684,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: modos-futuros
 - Decisão: No menu, ao escolher o Kiting, o jogador escolhe a duração do treino: 1, 2, 3, 5 (padrão) ou 10 minutos; a escolha fica salva para a próxima vez e aparece no histórico/resultado. O relógio da partida usa essa duração. A nota por elo (D-036) passa a ser normalizada pelo tempo: fases vencidas e reinícios contam por minuto (equivalente a 5 minutos), para que um treino curto e um longo bem jogados deem o mesmo elo; o bônus de "5 fases em menos de 3 min" vira proporcional à duração. A simulação de balanceamento continua em 5 minutos.
 - Porquê: pedido do usuário ("você também deve possibilitar quanto tempo deve durar o treino do modo kite"). Opções e normalização são proposta do gerente.
+
+### D-095 · Perigos do Reflexo com origem visível (lançadores fora da tela)
+- Status: Aceita
+- Data: 2026-12-11
+- Área: modos-futuros
+- Decisão: Com a estrada ligada, os perigos do Reflexo deixam de surgir do nada. Cada tipo tem uma origem coerente com a perspectiva: os que viajam pela pista (skillshot/laser, leque, bumerangue, orbe, bolha, investida) saem de lançadores no horizonte, à frente, e chegam pela estrada; os que atingem uma área (círculo, anel, cone) caem do céu, vindos de pontos acima e fora do campo de visão, com um projétil visível descendo em arco até a marca no chão. O aviso no chão (marca de onde vai cair/passar) continua, mas mais discreto e sincronizado com o voo. O tempo do aviso até o impacto segue as regras de reação por elo (D-055/D-064) e o balanceamento atual; nada fica mais difícil. Integra com faixas, padrões e a regra de não empilhar ameaças (D-088). Lançadores e projéteis em pool, sem custo extra relevante.
+- Porquê: pedido do usuário ("os disparos para desviar estão vindo do nada; um laser deve vir da frente, do horizonte; projéteis deveriam cair do céu; crie pontos de lançamento fora do campo de visão e a animação saindo desse ponto e chegando na pista").
