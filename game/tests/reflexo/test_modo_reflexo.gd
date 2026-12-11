@@ -905,7 +905,18 @@ func test_esc_no_reflexo_volta_ao_menu() -> void:
 		ev.pressed = pressed
 		Input.parse_input_event(ev)
 		await wait_physics_frames(2)
-	assert_eq(got.size(), 1, "Esc pede o menu")
+	assert_eq(got.size(), 0, "Esc pausa, nao pede o menu (D-102)")
+	if not need_method(m, "get_pause_menu"):
+		_adopt(got)
+		return
+	var pause_menu: Node = m.call(&"get_pause_menu") as Node
+	if pause_menu == null or not need_method(pause_menu, "press_quit") or not need_method(pause_menu, "confirm_quit"):
+		_adopt(got)
+		return
+	pause_menu.call(&"press_quit")
+	assert_eq(got.size(), 0, "pedir para sair so abre a confirmacao")
+	pause_menu.call(&"confirm_quit")
+	assert_eq(got.size(), 1, "sair confirmado pede o menu")
 	if got.size() >= 1 and got[0] != null:
 		assert_eq(got[0].scene_file_path, MENU)
 	_adopt(got)
