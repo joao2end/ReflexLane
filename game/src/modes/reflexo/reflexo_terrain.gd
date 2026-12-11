@@ -292,8 +292,8 @@ func setup(player: Player, setting: String, elo: String, seed_value: int, speed_
 	_lanes = clampi(_params.lane_count, 1, MAX_LANES)
 	_lane_w = _table.lane_width
 	_half_road = float(_lanes) * _lane_w * 0.5
-	## D-097: the blocker sits ramp_follow_max (> body radius) behind the top of its ramp: she
-	## takes off from the top before her body reaches it.
+	## D-097: the blocker sits ramp_follow_max behind the top of its ramp (she is above it on
+	## the ramp: it never pushes her; she takes off from the top).
 	_ramp_gap = _table.ramp_follow_max
 	_speed = _speed_at(0.0)
 	var x_axis: Vector3 = Vector3.UP.cross(ROAD_DIRECTION).normalized()
@@ -622,6 +622,12 @@ func _update_player() -> void:
 	if not dashing and floor_type(pos.x, pos.z) == TYPE_HOLE:
 		_fall(pos)
 		pos = _player.global_position
+	## D-100: on a ramp since last frame (still on it or leaving over its top now), her climb
+	## this frame is capped first.
+	if _ramp_id >= 0:
+		var was_on: Patch = _find(_ramp_id)
+		if was_on != null:
+			pos = _cap_climb(was_on, pos)
 	var ramp: Patch = _ramp_at(pos.x, pos.z)
 	if ramp != null:
 		_ramp_id = ramp.id
@@ -830,6 +836,29 @@ func _road_push() -> void:
 		_player.global_position = Vector3(to.x, pos.y, to.y)
 
 
+## D-100: fastest she goes up ramp `p` (road + her walking, m/s along the road): the climb
+## speed (slope x this) never passes jump_vy_max, so the takeoff off the top does not either.
+func _climb_max(p: Patch) -> float:
+	var slope: float = _table.ramp_height / maxf(p.depth, 0.001)
+	return _table.jump_vy_max / maxf(slope, 0.001)
+
+
+## D-100: walking up the ramp she is on, her own speed against the road is cut so the climb
+## stays under _climb_max (standing still the road alone never passes it).
+func _cap_climb(p: Patch, pos: Vector3) -> Vector3:
+	if _prev_p2 == Vector2.INF:
+		return pos
+	var p2: Vector2 = Vector2(pos.x, pos.z)
+	var s_prev: float = _prev_p2.dot(_dir2)
+	var s_now: float = p2.dot(_dir2)
+	var allowed: float = maxf(_climb_max(p) - _speed, 0.0) * _dt
+	if s_prev - s_now <= allowed:
+		return pos
+	var to: Vector2 = p2 + _dir2 * ((s_prev - allowed) - s_now)
+	_player.global_position = Vector3(to.x, pos.y, to.y)
+	return _player.global_position
+
+
 ## D-097: high on a ramp she is above the barriers (one right behind the ramp never pushes,
 ## carries or crushes her while she climbs).
 func _above_barrier(pos: Vector3) -> bool:
@@ -932,7 +961,7 @@ func _left_ramp(pos: Vector3) -> void:
 	var walked: float = 0.0
 	if _prev_p2 != Vector2.INF:
 		walked = (_prev_p2.dot(_dir2) - s) / _dt
-	var climb: float = maxf(_speed + walked, 0.0)
+	var climb: float = clampf(_speed + walked, 0.0, _climb_max(ramp))
 	var vy0: float = slope * climb
 	var top: float = ramp.s - ramp.depth * 0.5
 	var base: float = clampf((ramp.s + ramp.depth * 0.5 - s) / maxf(ramp.depth, 0.001), 0.0, 1.0) * _table.ramp_height
