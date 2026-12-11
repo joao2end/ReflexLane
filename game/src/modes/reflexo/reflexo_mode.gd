@@ -1,6 +1,6 @@
 extends Node3D
 ## Reflexo mode (D-051): enemy skills (skillshot line, area circle, dash; D-064 slow
-## bubble "bolha", fan of bolts "leque", heavy orb "orbe") are
+## bubble "bolha", fan of bolts "leque", heavy orb "orbe", expanding ring "anel") are
 ## launched at the player, who dodges by walking (right click), Q or Flash (D-032).
 ## Measures dodges, hits (D-025) and the reaction time from the warning to the
 ## first movement command. Numbers per elo in res://data/reflexo.tres (D-010).
@@ -45,7 +45,13 @@ const HIT_KINDS: Dictionary = {
 	ReflexoSkill.TYPE_BOLHA: KitingRun.HIT_ABILITY,
 	ReflexoSkill.TYPE_LEQUE: KitingRun.HIT_PROJECTILE,
 	ReflexoSkill.TYPE_ORBE: KitingRun.HIT_PROJECTILE,
+	ReflexoSkill.TYPE_ANEL: KitingRun.HIT_ABILITY,
 }
+## D-064: an automatic ring is centered off the player by up to this fraction of its final
+## radius (the player is always inside it at the warning).
+const RING_OFFSET_FRACTION: float = 0.6
+## D-064: the ring burst (edge starts growing) reuses the R ability sound (Kenney).
+const SFX_RING_BURST: String = "ability_r"
 ## D-064: sound when a bubble pops on the player (the warning reuses skill_warn).
 const SFX_BUBBLE_POP: String = "bubble_pop"
 ## D-064: the fan warning layers the enemy shot sound on top of skill_warn.
@@ -455,6 +461,9 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 		ReflexoSkill.TYPE_ORBE:
 			skill_speed = _params.orbe_speed
 			skill_size = _params.orbe_radius
+		ReflexoSkill.TYPE_ANEL:
+			skill_speed = _params.anel_max_radius / _params.anel_expand_seconds
+			skill_size = _params.anel_max_radius
 	var s: ReflexoSkill
 	if _pool.is_empty():
 		s = ReflexoSkill.new()
@@ -463,7 +472,7 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 	var id: int = _next_id
 	_next_id += 1
 	s.launch(id, type, from, to, warn, skill_speed, skill_size, Engine.get_physics_frames(),
-		_params.leque_count, _params.leque_spread_deg)
+		_params.leque_count, _params.leque_spread_deg, _params.anel_width)
 	_skills_root.add_child(s)
 	_active.append(s)
 	_fired += 1
@@ -472,6 +481,8 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 	}
 	if type == ReflexoSkill.TYPE_LEQUE:
 		warn_data["count"] = s.bolt_count
+	elif type == ReflexoSkill.TYPE_ANEL:
+		warn_data["radius"] = skill_size
 	Log.event("reflexo", "warn", warn_data)
 	Sfx.play("skill_warn", from)
 	if type == ReflexoSkill.TYPE_LEQUE:
@@ -491,6 +502,8 @@ func _warn_of(type: String) -> float:
 			return _params.leque_warn
 		ReflexoSkill.TYPE_ORBE:
 			return _params.orbe_warn
+		ReflexoSkill.TYPE_ANEL:
+			return _params.anel_warn
 	return _params.circle_warn
 
 
@@ -548,6 +561,11 @@ func _fire_auto() -> void:
 		var off: float = _rng.randf() * _params.circle_radius * CIRCLE_OFFSET_FRACTION
 		fire_skill(type, from, me + Vector3(cos(b), 0.0, sin(b)) * off)
 		return
+	if type == ReflexoSkill.TYPE_ANEL:
+		var c: float = _rng.randf() * TAU
+		var ring_off: float = _rng.randf() * _params.anel_max_radius * RING_OFFSET_FRACTION
+		fire_skill(type, from, me + Vector3(cos(c), 0.0, sin(c)) * ring_off)
+		return
 	var width: float = _params.dash_width
 	match type:
 		ReflexoSkill.TYPE_SKILLSHOT:
@@ -575,6 +593,14 @@ func _tick_skills(delta: float) -> void:
 				_resolve_hit(i)
 			elif s.finished_travel():
 				_resolve_dodge(i)
+		elif s.is_ring():
+			if not s.is_warning():
+				if s.burst_now:
+					Sfx.play(SFX_RING_BURST, s.target)
+				if _ring_touches(s, _ground_dist(me, s.target), body):
+					_resolve_hit(i)
+				elif s.finished_expanding():
+					_resolve_dodge(i)
 		elif not s.is_warning():
 			if _ground_dist(me, s.target) <= s.size + body:
 				_resolve_hit(i)
@@ -594,6 +620,12 @@ func _touches_swept(me: Vector3, reach: float) -> bool:
 			return true
 		k += 2
 	return false
+
+
+## D-064 anel: the band [R - width, R] touches a body of radius `body` at `d` m from the center
+## for some front R swept this step (front_before .. front).
+static func _ring_touches(s: ReflexoSkill, d: float, body: float) -> bool:
+	return s.front >= d - body and s.front_before <= d + body + s.band_width
 
 
 func _resolve_hit(index: int) -> void:

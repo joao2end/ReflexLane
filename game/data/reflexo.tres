@@ -29,6 +29,10 @@ orbe_warn = 0.9
 orbe_speed = 4.0
 orbe_radius = 1.6
 orbe_knockback = 1.5
+anel_warn = 0.9
+anel_max_radius = 4.0
+anel_expand_seconds = 1.5
+anel_width = 0.6
 max_hits = 10
 
 [sub_resource type="Resource" id="Reflexo_bronze"]
@@ -57,6 +61,10 @@ orbe_warn = 0.85
 orbe_speed = 4.2
 orbe_radius = 1.6
 orbe_knockback = 1.5
+anel_warn = 0.85
+anel_max_radius = 4.0
+anel_expand_seconds = 1.4
+anel_width = 0.6
 max_hits = 10
 
 [sub_resource type="Resource" id="Reflexo_prata"]
@@ -85,6 +93,10 @@ orbe_warn = 0.8
 orbe_speed = 4.4
 orbe_radius = 1.7
 orbe_knockback = 1.4
+anel_warn = 0.8
+anel_max_radius = 4.2
+anel_expand_seconds = 1.3
+anel_width = 0.6
 max_hits = 9
 
 [sub_resource type="Resource" id="Reflexo_ouro"]
@@ -113,6 +125,10 @@ orbe_warn = 0.75
 orbe_speed = 4.6
 orbe_radius = 1.8
 orbe_knockback = 1.4
+anel_warn = 0.75
+anel_max_radius = 4.2
+anel_expand_seconds = 1.2
+anel_width = 0.6
 max_hits = 9
 
 [sub_resource type="Resource" id="Reflexo_platina"]
@@ -141,6 +157,10 @@ orbe_warn = 0.7
 orbe_speed = 4.8
 orbe_radius = 1.8
 orbe_knockback = 1.2
+anel_warn = 0.7
+anel_max_radius = 4.4
+anel_expand_seconds = 1.1
+anel_width = 0.6
 max_hits = 8
 
 [sub_resource type="Resource" id="Reflexo_esmeralda"]
@@ -169,6 +189,10 @@ orbe_warn = 0.65
 orbe_speed = 5.0
 orbe_radius = 1.85
 orbe_knockback = 1.0
+anel_warn = 0.65
+anel_max_radius = 4.4
+anel_expand_seconds = 1.0
+anel_width = 0.6
 max_hits = 8
 
 [sub_resource type="Resource" id="Reflexo_diamante"]
@@ -197,6 +221,10 @@ orbe_warn = 0.6
 orbe_speed = 5.3
 orbe_radius = 1.9
 orbe_knockback = 0.0
+anel_warn = 0.6
+anel_max_radius = 4.5
+anel_expand_seconds = 0.95
+anel_width = 0.6
 max_hits = 7
 
 [sub_resource type="Resource" id="Reflexo_mestre"]
@@ -225,6 +253,10 @@ orbe_warn = 0.55
 orbe_speed = 5.6
 orbe_radius = 1.9
 orbe_knockback = 0.0
+anel_warn = 0.55
+anel_max_radius = 4.5
+anel_expand_seconds = 0.9
+anel_width = 0.6
 max_hits = 7
 
 [sub_resource type="Resource" id="Reflexo_grao_mestre"]
@@ -253,6 +285,10 @@ orbe_warn = 0.5
 orbe_speed = 5.9
 orbe_radius = 1.95
 orbe_knockback = 0.0
+anel_warn = 0.5
+anel_max_radius = 4.5
+anel_expand_seconds = 0.9
+anel_width = 0.6
 max_hits = 6
 
 [sub_resource type="Resource" id="Reflexo_desafiante"]
@@ -281,6 +317,10 @@ orbe_warn = 0.48
 orbe_speed = 6.2
 orbe_radius = 2.0
 orbe_knockback = 0.0
+anel_warn = 0.48
+anel_max_radius = 4.3
+anel_expand_seconds = 0.9
+anel_width = 0.6
 max_hits = 6
 
 [resource]
