@@ -154,6 +154,8 @@ var _cone_flashes: Array[MeshInstance3D] = []
 var _cone_flash_left: PackedFloat32Array = PackedFloat32Array()
 var _result: Dictionary = {}
 var _result_screen: Node
+var _paused: bool = false
+var _pause_menu: PauseMenu
 var _hud: Label
 var _hud_seconds: float = 0.0
 var _ability_hud: AbilityHud
@@ -803,7 +805,7 @@ func _warn_of(type: String) -> float:
 # --- loop ------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	if _state != STATE_RUNNING or is_choosing_augment():
+	if _paused or _state != STATE_RUNNING or is_choosing_augment():
 		return
 	_time += delta
 	_launch_scheduled()
@@ -1283,13 +1285,52 @@ func get_result_screen() -> Node:
 
 
 func back_to_menu() -> void:
+	if _pause_menu != null:
+		_pause_menu.restore_music()
 	var next: Node = Flow.build_menu()
 	scene_requested.emit(next)
 	if auto_navigate:
 		Flow.go_to(self, next)
 
 
+## D-102: ESC pauses the match (mode level, never get_tree().paused); see PauseMenu.
+func is_paused() -> bool:
+	return _paused
+
+
+func get_pause_menu() -> Node:
+	return _pause_menu
+
+
+func pause() -> void:
+	if _paused or not _can_pause():
+		return
+	if _pause_menu == null:
+		_pause_menu = PauseMenu.attach(self)
+		_pause_menu.continue_requested.connect(resume)
+		_pause_menu.quit_confirmed.connect(back_to_menu)
+	_paused = true
+	_pause_menu.engage(self)
+
+
+func resume() -> void:
+	if not _paused:
+		return
+	_paused = false
+	_pause_menu.release()
+
+
+func _can_pause() -> bool:
+	return _state == STATE_RUNNING and not is_choosing_augment()
+
+
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed(ACTION_MENU_BACK):
-		get_viewport().set_input_as_handled()
-		back_to_menu()
+	if not event.is_action_pressed(ACTION_MENU_BACK):
+		return
+	get_viewport().set_input_as_handled()
+	if _paused:
+		_pause_menu.handle_back()
+	elif _can_pause():
+		pause()
+	elif _state != STATE_RUNNING:
+		back_to_menu()  # the result screen is open: ESC leaves it (D-047)
