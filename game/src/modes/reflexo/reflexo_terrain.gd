@@ -1,13 +1,19 @@
 class_name ReflexoTerrain
 extends Node3D
 ## D-085 (replaces the ramps/plateau and the "terrain changing per round" of the D-079): the
-## Reflexo floor is a road running in one fixed direction (ROAD_DIRECTION, speed per elo).
-## Elements (hole, wet floor, sticky floor, barrier, ramp) are born at the horizon
-## (s = -spawn_distance), ride the road toward the heroine and end past the near edge; seeing
-## them come is the warning (D-055). The heroine is never dragged: only her commands (and a
-## barrier pushing her) move her. Ramps launch her in a jump; in the air she ignores the
-## ground elements. The blockers (holes, barriers) always leave a free corridor across the
-## road. Child "TerrenoDinamico" of the mode; numbers and materials in
+## Reflexo floor is a road running in one fixed direction (ROAD_DIRECTION). Elements (hole,
+## wet floor, sticky floor, barrier, ramp) are born at the horizon (s = -spawn_distance), ride
+## the road toward the heroine and end past the near edge; seeing them come is the warning
+## (D-055). The heroine is never dragged: only her commands (and a barrier pushing her) move
+## her. Ramps launch her in a jump; in the air she ignores the ground elements.
+## D-088: the road starts slow and speeds up every round up to a top speed, and slows down for
+## a few seconds after a hit; it has lane_count lanes of lane_width (D-090: centered, guard
+## rails at the edges, off the road is not walkable); the "auto" elements come in hand-made
+## patterns (res://data/padroes_reflexo.tres) covering whole lanes, one new type at a time,
+## each row arriving at the heroine line on the beat of the soundtrack (D-080), rows at least
+## one interval (time) apart; a ramp comes right in front of a blocker. busy_lanes() lets the
+## automatic hazards avoid the lane of an obstacle arriving at the same moment.
+## Child "TerrenoDinamico" of the mode; numbers and materials in
 ## res://data/terreno_reflexo.tres. Pooled nodes, no allocation per frame (D-002).
 ## Axes: s = along (point . direction), c = across (point . (-dir.z, dir.x)).
 ## Contract: tests/CONTRATO_terreno_reflexo.md.
@@ -15,6 +21,7 @@ extends Node3D
 const NODE_NAME: String = "TerrenoDinamico"
 const ROAD_NODE: String = "Estrada"
 const ROAD_UNIFORM: StringName = &"road_offset"
+const LANE_UNIFORM: StringName = &"lane_count"
 const ROAD_LAG: StringName = &"road_lag"
 const TYPE_HOLE: String = "buraco"
 const TYPE_WET: String = "molhado"
@@ -32,12 +39,12 @@ const ARENA_HALF: float = 18.0
 ## with the road looks along -Z, see reflexo_mode.gd).
 const ROAD_DIRECTION: Vector3 = Vector3(0.0, 0.0, 1.0)
 ## The road mesh goes this far past the spawn / despawn lines (m), and this wide on each
-## side past the road edges (shoulders drawn by the same shader).
+## side past the arena (shoulders drawn by the same shader).
 const ROAD_MARGIN: float = 8.0
 const SHOULDER: float = 14.0
 ## Guard rails along both road edges: offset past the edge, width and height (m).
 const RAIL_NODE: String = "Guardas"
-const RAIL_OFFSET: float = 0.35
+const RAIL_OFFSET: float = 0.12
 const RAIL_WIDTH: float = 0.3
 const RAIL_HEIGHT: float = 0.45
 const RAIL_SHADE: Color = Palette.ARENA_CHAO
@@ -50,18 +57,32 @@ const ROAD_Y: float = 0.004
 const FLAT_Y: float = 0.009
 const DETAIL_Y: float = 0.012
 const RIM_Y: float = 0.015
-## Placement at the horizon: random tries, then a scan with this step (m), and the free
-## space kept between two elements (m).
-const PLACE_TRIES: int = 48
-const PLACE_STEP: float = 0.25
-const SPAWN_SPACING: float = 0.3
-## Extra width kept on top of escape_gap_min when placing a blocker (m).
-const GAP_MARGIN: float = 0.05
+## Most lanes of a road (lane masks fit in this many bits).
+const MAX_LANES: int = 5
+## Chunks of one pattern row at most.
+const MAX_ROW_CHUNKS: int = 8
+## Free road (m) kept between two rows in the same lane, and between the blockers of two rows
+## (more than two body radii: two rows of blockers never make one wall).
+const ROW_SPACING: float = 0.3
+const WALL_SPACING: float = 1.0
+## Rest between two patterns, in intervals (on top of the one interval between rows; 0 = none).
+const PATTERN_GAP_ROWS: int = 0
+## Normal patterns played between two introductions of a new type.
+const NORMALS_BETWEEN_INTROS: int = 1
+## The front of a row is placed this much past its exact spot: it crosses the heroine line on
+## the planned frame despite float sums.
+const ARRIVE_EPS: float = 0.0001
+## Seconds of road speed predicted ahead (arrivals on the beat, lanes busy for hazards).
+const PREDICT_SECONDS: float = 40.0
+## Grid points tried when placing a row in time; frames between failed tries.
+const PLAN_MAX_STEPS: int = 400
+## Same slack the mode uses on round ends (float sums of the clock).
+const ROUND_EPS: float = 0.0001
 ## Respawn this much past the body radius (m).
 const RESPAWN_MARGIN: float = 0.03
-## Pool: slots built up front in "auto" (elements alive at once at the fastest schedule + spare).
+## Pool: slots built up front in "auto" (rows alive at the slowest road x chunks + spare).
 const SLOT_SPARE: int = 2
-const MAX_SLOTS: int = 40
+const MAX_SLOTS: int = 52
 ## Collision slack (m).
 const TOUCH_EPS: float = 0.0005
 ## Looks: rim/edge widths (m), hole walls, wet ripples, sticky bubbles, barrier stripes, ramp
@@ -129,6 +150,9 @@ class Patch:
 	var width: float = 0.0
 	var depth: float = 0.0
 	var rect: Rect2 = Rect2()
+	## Lanes it covers (bit i = lane i) and the music time its front crossed the heroine line.
+	var lanes: int = 0
+	var arrived_t: float = -INF
 	var node: MeshInstance3D
 
 
@@ -138,8 +162,8 @@ var _setting: String = SETTING_OFF
 var _player: Player
 var _gate: Callable
 var _on_hit: Callable
+var _beat: BeatClock
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _bag: Array[String] = []
 var _live: Array[Patch] = []
 var _free: Array[Patch] = []
 var _slots: int = 0
@@ -148,10 +172,7 @@ var _round: int = 1
 var _speed: float = 0.0
 var _offset: float = 0.0
 var _time: float = 0.0
-var _spawn_frames_left: int = 0
-## Physics frame of the setup; the first schedule tick counts the frames since then (the mode
-## may be added before or during a physics frame: same schedule either way).
-var _setup_frame: int = -1
+var _dt: float = 1.0 / 60.0
 var _dir2: Vector2 = Vector2(ROAD_DIRECTION.x, ROAD_DIRECTION.z)
 var _cross2: Vector2 = Vector2(-ROAD_DIRECTION.z, ROAD_DIRECTION.x)
 var _basis: Basis = Basis.IDENTITY
@@ -170,18 +191,70 @@ var _shadow: MeshInstance3D
 ## Heroine state: ramp under her (-1 = none) and whether she was in the air last frame.
 var _ramp_id: int = -1
 var _was_air: bool = false
+## D-088 lanes: count, width and half width of the road (m).
+var _lanes: int = 3
+var _lane_w: float = 4.0
+var _half_road: float = 6.0
+## D-088 speed: fixed speed (scenario key road_speed, >= 0) or -1 = the curve; round timing;
+## last hit (music time) and the speed multiplier at that moment; a hit waiting to apply.
+var _fixed: float = -1.0
+var _round_seconds: float = 0.0
+var _rounds_total: int = 0
+var _round_start_t: float = 0.0
+var _hit_t: float = -INF
+var _hit_from: float = 1.0
+var _hit_pending: bool = false
+## Frame index of the match (music time of frame j = j x dt) and the predicted road
+## offset of the next frames (ring: _odo[j % size] for j in [_rf, _ring_end]).
+var _rf: int = 0
+## Physics frame of the setup (the first tick counts the frames since then; -1 after it).
+var _setup_frame: int = -1
+var _odo: PackedFloat64Array = PackedFloat64Array()
+## Predicted speed of each of those frames (rows are placed by an in-order sum of these: the
+## same schedule whatever frame the ring was built on).
+var _spd: PackedFloat64Array = PackedFloat64Array()
+var _ring_end: int = -1
+var _ring_ok: bool = false
+## D-088 patterns usable by this elo: {id, intro, types, rows: [{row, types, lanes}]}.
+var _patterns: Array[Dictionary] = []
+var _seen: Dictionary = {}
+var _normals_since_intro: int = 0
+var _pat: Dictionary = {}
+var _pat_pos: int = 0
+var _pat_seq: int = -1
+var _pat_last_row: int = 0
+## The row on its way: content, rows of rest before it, planned arrival (music time) and the
+## along coordinate of its front (moves with the road even before anything spawned).
+var _row_loaded: bool = false
+var _row_planned: bool = false
+var _row_any: bool = false
+var _row_num: int = 0
+var _row_gap: int = 0
+var _row_n: int = 0
+var _row_type: Array[String] = []
+var _row_lanes: PackedInt32Array = PackedInt32Array()
+var _row_done: PackedByteArray = PackedByteArray()
+var _row_t: float = 0.0
+var _row_front: float = 0.0
+var _last_t: float = -INF
+var _lane_rear: PackedFloat64Array = PackedFloat64Array()
+var _ramp_gap: float = 0.0
 
 
 ## `gate` () -> bool: the match is running (false = paused / over, nothing moves).
 ## `on_hit` (id: int, type: String, rect: Rect2, respawn: Vector3): the heroine fell in a hole
 ## or was crushed by a barrier at the edge, and was put back on the floor.
-## `speed_override` >= 0 replaces the road speed of the elo.
+## `speed_override` >= 0 fixes the road speed (no curve, no slowdown after a hit).
+## `beat`: the beat grid of the soundtrack (D-080) the obstacles arrive on; the match frames
+## (and so the music time, the sum of the fixed physics deltas) are counted here.
 func setup(player: Player, setting: String, elo: String, seed_value: int, speed_override: float,
-		gate: Callable, on_hit: Callable) -> void:
+		gate: Callable, on_hit: Callable, beat: BeatClock = null) -> void:
 	name = NODE_NAME
 	_player = player
 	_gate = gate
 	_on_hit = on_hit
+	_beat = beat if beat != null else BeatClock.from_params(MusicDirector.get_params())
+	_dt = 1.0 / float(Engine.physics_ticks_per_second)
 	_setting = setting if setting in [SETTING_AUTO, SETTING_MANUAL] else SETTING_OFF
 	_table = TerrenoReflexoTable.load_table()
 	_params = TerrenoReflexoTable.params_in(_table, elo)
@@ -194,7 +267,12 @@ func setup(player: Player, setting: String, elo: String, seed_value: int, speed_
 	set_physics_process(_setting != SETTING_OFF)
 	if _setting == SETTING_OFF:
 		return
-	_speed = speed_override if speed_override >= 0.0 else _params.road_speed
+	_fixed = speed_override
+	_lanes = clampi(_params.lane_count, 1, MAX_LANES)
+	_lane_w = _table.lane_width
+	_half_road = float(_lanes) * _lane_w * 0.5
+	_ramp_gap = _table.ramp_follow_max * 0.5
+	_speed = _speed_at(0.0)
 	var x_axis: Vector3 = Vector3.UP.cross(ROAD_DIRECTION).normalized()
 	_basis = Basis(x_axis, Vector3.UP, ROAD_DIRECTION)
 	_dims = {
@@ -204,13 +282,26 @@ func setup(player: Player, setting: String, elo: String, seed_value: int, speed_
 		TYPE_BARRIER: Vector2(_table.barrier_width, _table.barrier_depth),
 		TYPE_RAMP: Vector2(_table.ramp_width, _table.ramp_length),
 	}
+	_row_type.resize(MAX_ROW_CHUNKS)
+	_row_lanes.resize(MAX_ROW_CHUNKS)
+	_row_done.resize(MAX_ROW_CHUNKS)
+	_lane_rear.resize(MAX_LANES)
 	_build_road()
 	_build_shared()
-	_spawn_frames_left = _frames(_table.first_spawn_seconds)
 	_setup_frame = Engine.get_physics_frames()
 	if _setting == SETTING_AUTO:
+		_load_patterns()
+		_odo.resize(_frames(PREDICT_SECONDS))
+		_spd.resize(_odo.size())
 		for i: int in _auto_slots():
 			_free.append(_new_slot())
+
+
+## D-068: round length and count of the match (the speed curve and the arrivals plan ahead).
+func set_rounds(round_seconds: float, rounds_total: int) -> void:
+	_round_seconds = round_seconds
+	_rounds_total = rounds_total
+	_ring_ok = false
 
 
 func get_setting() -> String:
@@ -227,6 +318,46 @@ func get_road_speed() -> float:
 
 func get_road_direction() -> Vector3:
 	return ROAD_DIRECTION
+
+
+func get_lane_count() -> int:
+	return _lanes
+
+
+func get_lane_width() -> float:
+	return _lane_w
+
+
+## Across coordinate of the center of lane `i` (lane 0 on the negative side).
+func get_lane_center(i: int) -> float:
+	return -_half_road + (float(i) + 0.5) * _lane_w
+
+
+## Lane under the across coordinate `c` (off the road = the edge lane).
+func lane_at(c: float) -> int:
+	return clampi(floori((c + _half_road) / _lane_w), 0, _lanes - 1)
+
+
+## Ground point at `s` along the road and `c` across.
+func road_point(s: float, c: float) -> Vector3:
+	var p: Vector2 = _dir2 * s + _cross2 * c
+	return Vector3(p.x, 0.0, p.y)
+
+
+func along(p: Vector3) -> float:
+	return Vector2(p.x, p.z).dot(_dir2)
+
+
+func across(p: Vector3) -> float:
+	return Vector2(p.x, p.z).dot(_cross2)
+
+
+func half_road() -> float:
+	return _half_road
+
+
+func no_stack_seconds() -> float:
+	return _table.no_stack_seconds if _table != null else 0.0
 
 
 ## Materials shown during the match (prewarm list of the mode).
@@ -256,12 +387,46 @@ func add(type: String, center: Vector3, size: float = -1.0) -> int:
 		if type != TYPE_BARRIER and type != TYPE_RAMP:
 			depth = size
 	var p2: Vector2 = Vector2(center.x, center.z)
-	return _spawn_at(type, p2.dot(_dir2), p2.dot(_cross2), width, depth)
+	var c: float = p2.dot(_cross2)
+	return _spawn_at(type, p2.dot(_dir2), c - width * 0.5, c + width * 0.5, depth, -1, "", -1, -1)
 
 
-## Round `r` started (D-068): the "auto" schedule speeds up.
+## Round `r` started (D-068): logged with the elements. With set_rounds() the speed curve
+## counts the rounds on the frames of this node (same schedule whatever frame the mode was
+## added on); without it, the curve steps up here.
 func on_round(r: int) -> void:
 	_round = r
+	if _round_seconds <= 0.0:
+		_round_start_t = _frame_time()
+		_ring_ok = false
+
+
+## Any hit of the heroine (D-088): the road slows down for a while (not with a fixed speed).
+func on_hit() -> void:
+	_hit_pending = true
+
+
+## Lanes (mask) of the obstacles (elements that are not ramps) arriving at the heroine line
+## between music times t0 and t1 (D-088 item 5: hazards do not stack on them).
+func busy_lanes(t0: float, t1: float) -> int:
+	if _setting == SETTING_OFF:
+		return 0
+	var line: float = _table.hero_line
+	var mask: int = 0
+	for p: Patch in _live:
+		if p.type == TYPE_RAMP:
+			continue
+		var front: float = p.s + p.depth * 0.5
+		var ta: float = p.arrived_t if front >= line else _arrival_time(line - front)
+		if ta >= t0 and ta <= t1:
+			mask |= p.lanes
+	if _row_planned:
+		var ta_row: float = _arrival_time(line - _row_front)
+		if ta_row >= t0 and ta_row <= t1:
+			for k: int in _row_n:
+				if _row_done[k] == 0 and _row_type[k] != TYPE_RAMP:
+					mask |= _row_lanes[k]
+	return mask
 
 
 func patches() -> Array:
@@ -297,8 +462,12 @@ func ground_height(x: float, z: float) -> float:
 	return h
 
 
+## Inside the play area, on the road (D-090: guard rails at the edges) and not on a hole or
+## a barrier.
 func is_walkable(x: float, z: float) -> bool:
 	if absf(x) >= ARENA_HALF or absf(z) >= ARENA_HALF:
+		return false
+	if _setting != SETTING_OFF and absf(Vector2(x, z).dot(_cross2)) >= _half_road:
 		return false
 	return not _blocked_at(x, z, 0.0)
 
@@ -322,6 +491,16 @@ func _physics_process(delta: float) -> void:
 	if _gate.is_valid() and not bool(_gate.call()):
 		return
 	_time += delta
+	## Frame index of the match: the first tick counts the frames since the setup (the mode may
+	## be added before or during a physics frame: same schedule either way), then one per tick
+	## while running (paused frames do not count, like the match clock).
+	if _setup_frame >= 0:
+		_rf = Engine.get_physics_frames() - _setup_frame
+		_setup_frame = -1
+	else:
+		_rf += 1
+	_apply_hit()
+	_speed = _speed_at(float(_rf) * _dt)
 	var step: float = _speed * delta
 	_offset += step
 	_last_step = step
@@ -330,28 +509,51 @@ func _physics_process(delta: float) -> void:
 	var pulse: float = 1.0 + GLOW_PULSE * sin(_time * TAU * GLOW_PULSE_HZ)
 	_barrier_glow.emission_energy_multiplier = BARRIER_GLOW_ENERGY * pulse
 	_ramp_glow.emission_energy_multiplier = RAMP_GLOW_ENERGY * pulse
+	_guard_player()
 	_unblock_player()
 	var shift: Vector2 = _dir2 * step
 	var shift3: Vector3 = ROAD_DIRECTION * step
+	var line: float = _table.hero_line
+	var now: float = float(_rf) * _dt
 	var i: int = _live.size() - 1
 	while i >= 0:
 		var p: Patch = _live[i]
+		var front: float = p.s + p.depth * 0.5
 		p.s += step
 		p.rect.position += shift
 		p.node.position += shift3
+		if front < line and front + step >= line:
+			p.arrived_t = now
 		if p.s - p.depth * 0.5 > _table.despawn_distance:
 			_end(i)
 		i -= 1
 	if _setting == SETTING_AUTO:
-		if _setup_frame >= 0:
-			_spawn_frames_left -= Engine.get_physics_frames() - _setup_frame
-			_setup_frame = -1
-		else:
-			_spawn_frames_left -= 1
-		if _spawn_frames_left <= 0:
-			_spawn_auto()
-			_spawn_frames_left += _frames(_interval(_round))
+		_advance_auto(step)
 	_update_player()
+	_apply_hit()
+	if _setting == SETTING_AUTO and not _ring_ok:
+		_refresh_ring()
+
+
+## D-088 "auto": the predicted road ahead, the row on its way and the next one.
+func _advance_auto(step: float) -> void:
+	if _row_planned:
+		_row_front += step
+	if not _ring_ok:
+		_refresh_ring()
+	else:
+		var size: int = _odo.size()
+		while _ring_end < _rf + size - 1:
+			var j: int = _ring_end + 1
+			_spd[j % size] = _speed_at(float(j) * _dt)
+			_odo[j % size] = _odo[(j - 1) % size] + _spd[j % size] * _dt
+			_ring_end = j
+	if not _row_loaded and float(_rf) * _dt + ROUND_EPS >= _table.first_spawn_seconds:
+		_row_loaded = _next_row()
+	if _row_loaded and not _row_planned:
+		_row_planned = _plan_row()
+	if _row_planned:
+		_spawn_row()
 
 
 ## The heroine after she moved this frame (she is processed before us) and the road moved.
@@ -391,7 +593,109 @@ func _update_player() -> void:
 	_player.floor_inertia = _table.wet_inertia if kind == TYPE_WET else 0.0
 
 
+# --- D-088 speed curve -----------------------------------------------------------------
+
+## Match time of the physics frame under way, called by the mode before this node ticks
+## (frame index x dt).
+func _frame_time() -> float:
+	return float(_rf + 1) * _dt
+
+
+## Speed of round `r` with no hit: min(road_speed + step x (r - 1), road_speed_max).
+func _round_speed(r: int) -> float:
+	return minf(_params.road_speed + _params.road_speed_step * float(maxi(r - 1, 0)), _params.road_speed_max)
+
+
+## Road speed at music time `t` (now or ahead): the round speed, eased in over
+## speed_ease_seconds after each round start, times the slowdown of the last hit.
+func _speed_at(t: float) -> float:
+	if _fixed >= 0.0:
+		return _fixed
+	return _turn_speed_at(t) * _hit_mult(t)
+
+
+func _turn_speed_at(t: float) -> float:
+	var r: int = _round
+	var start: float = _round_start_t
+	if _round_seconds > 0.0:
+		r = floori((t + ROUND_EPS) / _round_seconds) + 1
+		if _rounds_total > 0:
+			r = mini(r, _rounds_total)
+		start = float(r - 1) * _round_seconds
+	var v: float = _round_speed(r)
+	var tau: float = t - start
+	var ease: float = _table.speed_ease_seconds
+	if r > 1 and tau < ease - ROUND_EPS:
+		v = lerpf(_round_speed(r - 1), v, clampf(tau / maxf(ease, 0.001), 0.0, 1.0))
+	return v
+
+
+## Slowdown after the last hit: eases to hit_slow_factor in speed_ease_seconds, holds until
+## hit_slow_seconds, comes back to 1 in hit_recover_seconds.
+func _hit_mult(t: float) -> float:
+	if _hit_t == -INF:
+		return 1.0
+	var h: float = t - _hit_t
+	var f: float = _table.hit_slow_factor
+	var ease: float = _table.speed_ease_seconds
+	var slow: float = _table.hit_slow_seconds
+	var rec: float = _table.hit_recover_seconds
+	if h < 0.0:
+		return _hit_from
+	if h < ease:
+		return lerpf(_hit_from, f, h / maxf(ease, 0.001))
+	if h < slow:
+		return f
+	if h < slow + rec:
+		return lerpf(f, 1.0, (h - slow) / maxf(rec, 0.001))
+	return 1.0
+
+
+func _apply_hit() -> void:
+	if not _hit_pending:
+		return
+	_hit_pending = false
+	if _fixed >= 0.0:
+		return
+	var t: float = float(_rf) * _dt
+	_hit_from = _hit_mult(t)
+	_hit_t = t
+	_ring_ok = false
+
+
+## Seconds in the air off a ramp: jump_seconds, longer while the road is slowed by a hit so at
+## least (round speed x jump_seconds) of road passes under her (at most jump_seconds /
+## hit_slow_factor).
+func _air_seconds() -> float:
+	var js: float = _table.jump_seconds
+	if _fixed >= 0.0:
+		return js
+	var now: float = float(_rf) * _dt
+	var want: float = _turn_speed_at(now) * js
+	var cap: int = ceili(js / maxf(_table.hit_slow_factor, 0.05) / _dt - 0.0001)
+	var dist: float = 0.0
+	var k: int = 0
+	while k < cap and dist < want - 0.000001:
+		k += 1
+		dist += _speed_at(now + float(k) * _dt) * _dt
+	return maxf(js, float(k) * _dt)
+
+
 # --- heroine on the road -------------------------------------------------------------
+
+## D-090: the guard rails keep her center inside the road (walking, dashing or flashing).
+func _guard_player() -> void:
+	if _player == null:
+		return
+	var pos: Vector3 = _player.global_position
+	var p2: Vector2 = Vector2(pos.x, pos.z)
+	var c: float = p2.dot(_cross2)
+	var lim: float = _half_road - Player.BODY_RADIUS
+	if absf(c) <= lim:
+		return
+	var to: Vector2 = p2 + _cross2 * (signf(c) * lim - c)
+	_player.global_position = Vector3(to.x, pos.y, to.y)
+
 
 ## She walked into a barrier (before the road moves): out by the shortest way.
 func _unblock_player() -> void:
@@ -433,8 +737,7 @@ func _crushed(p: Patch, pos: Vector3) -> void:
 	var p2: Vector2 = Vector2(pos.x, pos.z)
 	var body: float = Player.BODY_RADIUS
 	var off: float = body + RESPAWN_MARGIN
-	var lim: float = ARENA_HALF - off
-	var s: float = minf(p2.dot(_dir2), lim)
+	var s: float = minf(p2.dot(_dir2), ARENA_HALF - off)
 	var best: Vector2 = Vector2.INF
 	var best_d: float = INF
 	for side: float in [p.c - p.width * 0.5 - off, p.c + p.width * 0.5 + off]:
@@ -446,7 +749,7 @@ func _crushed(p: Patch, pos: Vector3) -> void:
 			best_d = d
 			best = q
 	if best == Vector2.INF:
-		best = Vector2(clampf(p2.x, -lim, lim), clampf(p2.y, -lim, lim))
+		best = _clamp_to_road(p2)
 	_put_back(p, Vector3(best.x, 0.0, best.y))
 
 
@@ -464,7 +767,6 @@ func _fall(pos: Vector3) -> void:
 	var s: float = p2.dot(_dir2)
 	var c: float = p2.dot(_cross2)
 	var off: float = Player.BODY_RADIUS + RESPAWN_MARGIN
-	var lim: float = ARENA_HALF - off
 	var best: Vector2 = Vector2.INF
 	var best_d: float = INF
 	for k: int in 3:
@@ -482,7 +784,7 @@ func _fall(pos: Vector3) -> void:
 			best_d = d
 			best = q
 	if best == Vector2.INF:
-		best = Vector2(clampf(p2.x, -lim, lim), clampf(p2.y, -lim, lim))
+		best = _clamp_to_road(p2)
 	_put_back(hole, Vector3(best.x, 0.0, best.y))
 
 
@@ -495,11 +797,20 @@ func _put_back(p: Patch, spot: Vector3) -> void:
 		_on_hit.call(p.id, p.type, p.rect, spot)
 
 
+## A respawn spot: inside the road and the play area (body clear of the edges), not on a
+## blocker.
 func _respawn_ok(q: Vector2) -> bool:
-	var lim: float = ARENA_HALF - Player.BODY_RADIUS
-	if absf(q.x) > lim or absf(q.y) > lim:
+	var body: float = Player.BODY_RADIUS
+	if absf(q.dot(_cross2)) > _half_road - body or absf(q.dot(_dir2)) > ARENA_HALF - body:
 		return false
-	return not _blocked_at(q.x, q.y, Player.BODY_RADIUS)
+	return not _blocked_at(q.x, q.y, body)
+
+
+func _clamp_to_road(p2: Vector2) -> Vector2:
+	var off: float = Player.BODY_RADIUS + RESPAWN_MARGIN
+	var s: float = clampf(p2.dot(_dir2), -ARENA_HALF + off, ARENA_HALF - off)
+	var c: float = clampf(p2.dot(_cross2), -_half_road + off, _half_road - off)
+	return _dir2 * s + _cross2 * c
 
 
 ## Her center left the ramp she was on: over the top or a side = jump; off the front = no.
@@ -510,9 +821,10 @@ func _left_ramp(pos: Vector3) -> void:
 	if ramp == null or s > ramp.s + ramp.depth * 0.5:
 		_player.global_position.y = 0.0
 		return
-	_player.jump(_table.jump_seconds, _table.jump_apex, _table.air_control)
+	var secs: float = _air_seconds()
+	_player.jump(secs, _table.jump_apex, _table.air_control)
 	_was_air = true
-	Log.event("reflexo", "jump", {"id": ramp.id, "pos": [pos.x, pos.z], "seconds": _table.jump_seconds})
+	Log.event("reflexo", "jump", {"id": ramp.id, "pos": [pos.x, pos.z], "seconds": secs})
 
 
 func _landed() -> void:
@@ -541,128 +853,323 @@ func _blocked_at(x: float, z: float, pad: float) -> bool:
 	return false
 
 
-# --- schedule and placement ----------------------------------------------------------
+# --- D-088 patterns, rows on the beat ------------------------------------------------
 
 func _interval(r: int) -> float:
 	return maxf(_params.spawn_interval * pow(_table.turn_interval_factor, float(r - 1)), _table.min_spawn_interval)
 
 
-func _spawn_auto() -> void:
-	if _bag.is_empty():
-		for t: String in _params.types:
-			if TYPES.has(t):
-				_bag.append(t)
-		for i: int in range(_bag.size() - 1, 0, -1):
-			var j: int = _rng.randi_range(0, i)
-			var tmp: String = _bag[i]
-			_bag[i] = _bag[j]
-			_bag[j] = tmp
-	if _bag.is_empty():
+## The patterns of the library usable by this elo (its lane count, only its types), rows
+## sorted.
+func _load_patterns() -> void:
+	var lib: PadroesReflexo = PadroesReflexo.load_library()
+	if lib == null:
 		return
-	var type: String = _bag.pop_back()
-	var d: Vector2 = _dims[type]
-	var s: float = -_table.spawn_distance
-	_spawn_at(type, s, _pick_across(type, s, d.x, d.y), d.x, d.y)
-
-
-## Across position of a new element at `s`: inside the road, not touching a live element, and
-## (blockers) leaving the free corridor. Random tries, then a scan; never fails to answer.
-func _pick_across(type: String, s: float, width: float, depth: float) -> float:
-	var lim: float = maxf(ARENA_HALF - width * 0.5, 0.0)
-	for i: int in PLACE_TRIES:
-		var c: float = _rng.randf_range(-lim, lim)
-		if _place_ok(type, s, c, width, depth, true):
-			return c
-	var n: int = floori(2.0 * lim / PLACE_STEP) + 1
-	var start: int = _rng.randi_range(0, maxi(n - 1, 0))
-	for strict: bool in [true, false]:
-		for k: int in n:
-			var c: float = -lim + PLACE_STEP * float((start + k) % n)
-			if _place_ok(type, s, c, width, depth, strict):
-				return c
-	return _rng.randf_range(-lim, lim)
-
-
-## `strict`: also no element touching (the corridor rule is always kept).
-func _place_ok(type: String, s: float, c: float, width: float, depth: float, strict: bool) -> bool:
-	var r: Rect2 = _rect(s, c, width, depth)
-	if strict:
-		var grown: Rect2 = r.grow(SPAWN_SPACING)
-		for p: Patch in _live:
-			if grown.intersects(p.rect, true):
-				return false
-	if type != TYPE_HOLE and type != TYPE_BARRIER:
-		return true
-	return _widest_gap(c - width * 0.5, c + width * 0.5) >= _table.escape_gap_min + GAP_MARGIN
-
-
-## Widest free interval across the road for the player center, with the live blockers and
-## one more blocker [extra_lo, extra_hi], each grown by the body radius (no allocation).
-func _widest_gap(extra_lo: float, extra_hi: float) -> float:
-	var body: float = Player.BODY_RADIUS
-	var lo: float = -ARENA_HALF + body
-	var hi: float = ARENA_HALF - body
-	var best: float = 0.0
-	var n: int = _live.size()
-	## Candidate gap starts: the low end and every blocker's high end (index n = extra).
-	for k: int in n + 2:
-		var x0: float = lo
-		if k <= n:
-			var a: Vector2 = _blocker_span(k, extra_lo, extra_hi, body)
-			if a == Vector2.INF:
-				continue
-			x0 = a.y
-		if x0 >= hi:
+	for v: Variant in lib.patterns:
+		var p: Dictionary = v as Dictionary
+		if p == null or int(p.get("lane_count", 0)) != _lanes:
 			continue
-		var next: float = hi
-		var covered: bool = false
-		for j: int in n + 1:
-			var b: Vector2 = _blocker_span(j, extra_lo, extra_hi, body)
-			if b == Vector2.INF:
-				continue
-			if b.x < x0 and b.y > x0:
-				covered = true
+		var types: PackedStringArray = PackedStringArray()
+		var by_row: Dictionary = {}
+		var ok: bool = true
+		for cv: Variant in p.get("chunks", []) as Array:
+			var ch: Dictionary = cv as Dictionary
+			var t: String = str(ch.get("type", ""))
+			if not _params.types.has(t) or not TYPES.has(t):
+				ok = false
 				break
-			if b.x >= x0:
-				next = minf(next, b.x)
-		if not covered:
-			best = maxf(best, maxf(next, x0) - x0)
-	return best
+			if not types.has(t):
+				types.append(t)
+			var r: int = int(ch.get("row", 0))
+			if not by_row.has(r):
+				by_row[r] = {"row": r, "types": [] as Array[String], "lanes": PackedInt32Array()}
+			var row: Dictionary = by_row[r]
+			if (row["types"] as Array).size() >= MAX_ROW_CHUNKS:
+				continue
+			(row["types"] as Array).append(t)
+			var lanes: PackedInt32Array = row["lanes"]
+			lanes.append(int(ch.get("lanes", 0)))
+			row["lanes"] = lanes
+		if not ok or by_row.is_empty():
+			continue
+		var keys: Array = by_row.keys()
+		keys.sort()
+		var rows: Array[Dictionary] = []
+		for k: Variant in keys:
+			rows.append(by_row[k])
+		_patterns.append({"id": str(p.get("id", "")), "intro": str(p.get("intro", "")), "types": types, "rows": rows})
 
 
-## Span across (grown by `body`) of blocker `k` (k < live count: a live element, k == count:
-## the extra one); INF for a live element that is not a blocker.
-func _blocker_span(k: int, extra_lo: float, extra_hi: float, body: float) -> Vector2:
-	if k >= _live.size():
-		return Vector2(extra_lo - body, extra_hi + body)
-	var p: Patch = _live[k]
-	if p.type != TYPE_HOLE and p.type != TYPE_BARRIER:
-		return Vector2.INF
-	return Vector2(p.c - p.width * 0.5 - body, p.c + p.width * 0.5 + body)
+## Next pattern: the introduction of the next new type (D-088: one new type at a time, in the
+## order of the elo's types) after NORMALS_BETWEEN_INTROS normal patterns, otherwise a random
+## normal pattern made only of types already seen.
+func _pick_pattern() -> Dictionary:
+	var intro: Dictionary = {}
+	for t: String in _params.types:
+		if _seen.has(t):
+			continue
+		for p: Dictionary in _patterns:
+			if str(p["intro"]) != t:
+				continue
+			var ready: bool = true
+			for pt: String in p["types"] as PackedStringArray:
+				if pt != t and not _seen.has(pt):
+					ready = false
+			if ready:
+				intro = p
+				break
+		if not intro.is_empty():
+			break
+	var normals: Array[Dictionary] = []
+	for p: Dictionary in _patterns:
+		if str(p["intro"]) != "":
+			continue
+		var known: bool = true
+		for pt: String in p["types"] as PackedStringArray:
+			if not _seen.has(pt):
+				known = false
+		if known:
+			normals.append(p)
+	if not intro.is_empty() and (_normals_since_intro >= NORMALS_BETWEEN_INTROS or normals.is_empty()):
+		_normals_since_intro = 0
+		for pt: String in intro["types"] as PackedStringArray:
+			_seen[pt] = true
+		return intro
+	if normals.is_empty():
+		return {}
+	_normals_since_intro += 1
+	return normals[_rng.randi_range(0, normals.size() - 1)]
 
 
-func _spawn_at(type: String, s: float, c: float, width: float, depth: float) -> int:
+## Loads the next row (of this pattern, or the first of the next pattern).
+func _next_row() -> bool:
+	if _pat.is_empty() or _pat_pos >= (_pat["rows"] as Array).size():
+		var p: Dictionary = _pick_pattern()
+		if p.is_empty():
+			return false
+		_pat = p
+		_pat_pos = 0
+		_pat_seq += 1
+		_row_gap = 1 + PATTERN_GAP_ROWS
+		_pat_last_row = 0
+	var row: Dictionary = (_pat["rows"] as Array)[_pat_pos]
+	_pat_pos += 1
+	_row_num = int(row["row"])
+	if _pat_pos > 1:
+		_row_gap = _row_num - _pat_last_row
+	_pat_last_row = _row_num
+	var types: Array = row["types"]
+	var lanes: PackedInt32Array = row["lanes"]
+	_row_n = mini(types.size(), MAX_ROW_CHUNKS)
+	for k: int in _row_n:
+		_row_type[k] = str(types[k])
+		_row_lanes[k] = lanes[k]
+		_row_done[k] = 0
+	_row_any = false
+	_row_planned = false
+	return true
+
+
+## Places the loaded row in time: the first grid point of the beat at least one interval per
+## row after the last row, late enough to be born at the horizon, with free road behind the
+## rows already out (same lane, and between blockers). False when the prediction ring does not
+## reach it yet (tries again next frame).
+func _plan_row() -> bool:
+	var line: float = _table.hero_line
+	var dmin: float = INF
+	var blockers: bool = false
+	for k: int in _row_n:
+		if _row_type[k] == TYPE_RAMP:
+			continue
+		dmin = minf(dmin, (_dims[_row_type[k]] as Vector2).y)
+		blockers = blockers or _row_type[k] == TYPE_HOLE or _row_type[k] == TYPE_BARRIER
+	if dmin == INF:
+		return false
+	var jf: int = _frame_reaching(line + _table.spawn_distance - dmin * 0.5 + ARRIVE_EPS)
+	if jf < 0:
+		return false
+	var t_min: float = float(jf + 1) * _dt
+	if _last_t > -INF:
+		t_min = maxf(t_min, _last_t + float(_row_gap) * _interval(_round) - ROUND_EPS)
+	## Rear of what is already on each lane, and of the blockers (wall spacing).
+	var blocker_rear: float = INF
+	for i: int in MAX_LANES:
+		_lane_rear[i] = INF
+	for p: Patch in _live:
+		var rear: float = p.s - p.depth * 0.5
+		for i: int in _lanes:
+			if p.lanes & (1 << i):
+				_lane_rear[i] = minf(_lane_rear[i], rear)
+		if p.type == TYPE_HOLE or p.type == TYPE_BARRIER:
+			blocker_rear = minf(blocker_rear, rear)
+	var ramp_reach: float = _ramp_gap + _table.ramp_length
+	var t: float = _beat.next_grid_time(t_min)
+	var size: int = _spd.size()
+	var sum_j: int = _rf
+	var dist: float = 0.0
+	for n: int in PLAN_MAX_STEPS:
+		var j: int = roundi(t / _dt)
+		if j > _ring_end:
+			return false
+		while sum_j < j:
+			sum_j += 1
+			dist += _spd[sum_j % size] * _dt
+		var front: float = line - dist + ARRIVE_EPS
+		var fits: bool = not blockers or blocker_rear - front >= WALL_SPACING
+		for k: int in _row_n:
+			if not fits:
+				break
+			var reach: float = front + (ramp_reach if _row_type[k] == TYPE_RAMP else 0.0)
+			for i: int in _lanes:
+				if (_row_lanes[k] & (1 << i)) and _lane_rear[i] - reach < ROW_SPACING:
+					fits = false
+		if fits:
+			_row_t = t
+			_row_front = front
+			return true
+		t += _beat.grid_seconds()
+	return false
+
+
+## Spawns the elements of the planned row whose center reached the horizon (the shallow ones
+## first: every front is the row front); a ramp comes with the blocker it sits in front of.
+func _spawn_row() -> void:
+	var horizon: float = -_table.spawn_distance
+	var left: int = 0
+	for k: int in _row_n:
+		if _row_done[k] != 0:
+			continue
+		var t: String = _row_type[k]
+		if t == TYPE_RAMP:
+			left += 1
+			continue
+		var depth: float = (_dims[t] as Vector2).y
+		if _row_front - depth * 0.5 < horizon - 0.000001:
+			left += 1
+			continue
+		_spawn_chunk(k, _row_front - depth * 0.5, depth)
+		if t == TYPE_HOLE or t == TYPE_BARRIER:
+			for q: int in _row_n:
+				if _row_done[q] == 0 and _row_type[q] == TYPE_RAMP and (_row_lanes[q] & _row_lanes[k]) == _row_lanes[q]:
+					_spawn_chunk(q, _row_front + _ramp_gap + _table.ramp_length * 0.5, _table.ramp_length)
+	if left > 0:
+		for k: int in _row_n:
+			if _row_done[k] == 0 and _row_type[k] != TYPE_RAMP:
+				return
+	## Only ramps without a blocker left (not in the library): dropped.
+	_row_loaded = false
+	_row_planned = false
+	_last_t = _row_t
+
+
+func _spawn_chunk(k: int, s: float, depth: float) -> void:
+	var lanes: int = _row_lanes[k]
+	var lo: int = 0
+	while lo < _lanes and not (lanes & (1 << lo)):
+		lo += 1
+	var hi: int = _lanes - 1
+	while hi > lo and not (lanes & (1 << hi)):
+		hi -= 1
+	_spawn_at(_row_type[k], s, -_half_road + float(lo) * _lane_w, -_half_road + float(hi + 1) * _lane_w, depth,
+		lanes, str(_pat["id"]), _pat_seq, _row_num)
+	_row_done[k] = 1
+	_row_any = true
+
+
+# --- D-088 prediction of the road ahead ------------------------------------------------
+
+## Rebuilds the predicted road offset of the next PREDICT_SECONDS from now (after a hit or a
+## change of timing); a row not out yet is placed in time again.
+func _refresh_ring() -> void:
+	var size: int = _odo.size()
+	if size == 0:
+		return
+	_odo[_rf % size] = _offset
+	_spd[_rf % size] = _speed
+	for k: int in range(1, size):
+		var j: int = _rf + k
+		_spd[j % size] = _speed_at(float(j) * _dt)
+		_odo[j % size] = _odo[(j - 1) % size] + _spd[j % size] * _dt
+	_ring_end = _rf + size - 1
+	_ring_ok = true
+	if _row_planned and not _row_any:
+		_row_planned = false
+
+
+## First frame (> now) by which the road will have run `dist` m from now; -1 beyond the ring.
+func _frame_reaching(dist: float) -> int:
+	if not _ring_ok or _odo.is_empty():
+		return -1
+	var size: int = _odo.size()
+	var base: float = _odo[_rf % size]
+	if _odo[_ring_end % size] - base < dist:
+		return -1
+	var lo: int = _rf + 1
+	var hi: int = _ring_end
+	while lo < hi:
+		var mid: int = (lo + hi) >> 1
+		if _odo[mid % size] - base >= dist:
+			hi = mid
+		else:
+			lo = mid + 1
+	return lo
+
+
+## Music time at which the road will have run `dist` m (INF if not predicted).
+func _arrival_time(dist: float) -> float:
+	if dist <= 0.0:
+		return float(_rf) * _dt
+	var j: int = _frame_reaching(dist)
+	if j >= 0:
+		return float(j) * _dt
+	if _speed > 0.0 and _setting == SETTING_MANUAL:
+		return float(_rf) * _dt + dist / _speed
+	return INF
+
+
+func _spawn_at(type: String, s: float, c_lo: float, c_hi: float, depth: float, lanes: int,
+		pattern: String, seq: int, row: int) -> int:
 	var p: Patch = _take_slot()
 	p.id = _next_id
 	_next_id += 1
 	p.type = type
 	p.s = s
-	p.c = c
-	p.width = width
+	p.c = (c_lo + c_hi) * 0.5
+	p.width = c_hi - c_lo
 	p.depth = depth
-	p.rect = _rect(s, c, width, depth)
+	p.lanes = lanes if lanes > 0 else _lanes_of(c_lo, c_hi)
+	p.arrived_t = -INF
+	var a: Vector2 = _dir2 * (s - depth * 0.5) + _cross2 * c_lo
+	var b: Vector2 = _dir2 * (s + depth * 0.5) + _cross2 * c_hi
+	p.rect = Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (a - b).abs())
 	var dims: Vector2 = _dims[type]
 	var center: Vector2 = p.rect.get_center()
 	p.node.mesh = _meshes[type]
-	p.node.transform = Transform3D(_basis.scaled_local(Vector3(width / dims.x, 1.0, depth / dims.y)),
+	p.node.transform = Transform3D(_basis.scaled_local(Vector3(p.width / dims.x, 1.0, depth / dims.y)),
 		Vector3(center.x, 0.0, center.y))
 	p.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if type == TYPE_BARRIER or type == TYPE_RAMP \
 		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.node.visible = true
 	p.node.reset_physics_interpolation()
 	_live.append(p)
-	Log.event("reflexo", "terrain_spawn", {"id": p.id, "type": type, "rect": _rect_arr(p.rect), "round": _round})
+	var data: Dictionary = {"id": p.id, "type": type, "rect": _rect_arr(p.rect), "round": _round}
+	if pattern != "":
+		data["pattern"] = pattern
+		data["pattern_seq"] = seq
+		data["row"] = row
+		data["lanes"] = lanes
+	Log.event("reflexo", "terrain_spawn", data)
 	return p.id
+
+
+## Lanes whose inside the across span [c_lo, c_hi] touches.
+func _lanes_of(c_lo: float, c_hi: float) -> int:
+	var mask: int = 0
+	for i: int in _lanes:
+		var lo: float = -_half_road + float(i) * _lane_w
+		if c_lo < lo + _lane_w - 0.01 and c_hi > lo + 0.01:
+			mask |= 1 << i
+	return mask
 
 
 func _end(index: int) -> void:
@@ -675,26 +1182,26 @@ func _end(index: int) -> void:
 	_free.append(p)
 
 
-func _rect(s: float, c: float, width: float, depth: float) -> Rect2:
-	var center: Vector2 = _dir2 * s + _cross2 * c
-	var ext: Vector2 = Vector2(absf(_dir2.x) * depth + absf(_cross2.x) * width,
-		absf(_dir2.y) * depth + absf(_cross2.y) * width)
-	return Rect2(center - ext * 0.5, ext)
-
-
 func _frames(seconds: float) -> int:
 	return maxi(ceili(seconds * float(Engine.physics_ticks_per_second) - 0.0001), 1)
 
 
-## Elements alive at once at the fastest schedule (+ spare), capped.
+## Elements alive at once: rows on the road at the slowest speed (after a hit) times the most
+## chunks of a row of this elo's patterns, + spare, capped.
 func _auto_slots() -> int:
 	var depth: float = 0.0
 	for t: String in _dims:
 		depth = maxf(depth, (_dims[t] as Vector2).y)
-	if _speed <= 0.0:
+	var chunks: int = 1
+	for p: Dictionary in _patterns:
+		for row: Dictionary in p["rows"] as Array[Dictionary]:
+			chunks = maxi(chunks, (row["types"] as Array).size())
+	var v: float = (_fixed if _fixed >= 0.0 else _params.road_speed) * _table.hit_slow_factor
+	if v <= 0.0:
 		return MAX_SLOTS
-	var travel: float = (_table.spawn_distance + _table.despawn_distance + depth) / _speed
-	return clampi(ceili(travel / maxf(_table.min_spawn_interval, 0.05)) + SLOT_SPARE, 1, MAX_SLOTS)
+	var length: float = _table.spawn_distance + _table.despawn_distance + depth + _table.ramp_length
+	var rows: int = ceili(length / maxf(v * _interval(1), 0.5)) + 2
+	return clampi(rows * chunks + SLOT_SPARE, 1, MAX_SLOTS)
 
 
 # --- pool, road and meshes ---------------------------------------------------------
@@ -718,7 +1225,8 @@ func _new_slot() -> Patch:
 func _build_road() -> void:
 	_road_mat = _table.road_material.duplicate() as ShaderMaterial
 	_road_mat.set_shader_parameter(&"tile_length", _table.road_tile_length)
-	_road_mat.set_shader_parameter(&"half_width", ARENA_HALF)
+	_road_mat.set_shader_parameter(LANE_UNIFORM, _lanes)
+	_road_mat.set_shader_parameter(&"lane_width", _lane_w)
 	_road_mat.set_shader_parameter(&"arena_half", ARENA_HALF)
 	var length: float = 2.0 * (maxf(_table.spawn_distance, _table.despawn_distance) + ROAD_MARGIN)
 	var plane: PlaneMesh = PlaneMesh.new()
@@ -730,7 +1238,8 @@ func _build_road() -> void:
 	_road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_road.transform = Transform3D(_basis, Vector3(0.0, ROAD_Y, 0.0))
 	add_child(_road)
-	## Guard rails: dark low walls with a glowing top along both edges, the whole road long.
+	## D-090 guard rails: dark low walls with a glowing top along both road edges, the whole
+	## road long (local x = -c: the rails are symmetric).
 	var rails: ArrayMesh = ArrayMesh.new()
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -738,8 +1247,8 @@ func _build_road() -> void:
 	gst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hz: float = length * 0.5
 	for side: float in [-1.0, 1.0]:
-		var x0: float = side * (ARENA_HALF + RAIL_OFFSET)
-		var x1: float = side * (ARENA_HALF + RAIL_OFFSET + RAIL_WIDTH)
+		var x0: float = side * (_half_road + RAIL_OFFSET)
+		var x1: float = side * (_half_road + RAIL_OFFSET + RAIL_WIDTH)
 		_box(st, Vector3(minf(x0, x1), 0.0, -hz), Vector3(maxf(x0, x1), RAIL_HEIGHT, hz), 1.0, 0.7)
 		_box(gst, Vector3(minf(x0, x1) - 0.02, RAIL_HEIGHT, -hz), Vector3(maxf(x0, x1) + 0.02, RAIL_HEIGHT + 0.06, hz), 1.0, 1.0)
 	st.commit(rails)

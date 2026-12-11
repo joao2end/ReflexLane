@@ -92,6 +92,8 @@ const SFX_ORB_HIT: String = "ability_e"
 ## D-064: seconds the orb knockback lasts (short push, not a player command).
 const ORB_KNOCKBACK_SECONDS: float = 0.12
 const HUD_SECONDS_STEP: float = 1.0
+## D-088: extra seconds on each side of the "no stacking" window (one frame of slack).
+const ROAD_AIM_SLACK: float = 0.02
 const SECONDS_PER_MINUTE: int = 60
 ## D-061/D-062: node holding the terrain of the match arena.
 const ARENA_NODE: String = "Arena3D"
@@ -169,6 +171,8 @@ var _offer_frame: int = 0
 var _terrain: ReflexoTerrain
 var _terrain_setting: String = ReflexoTerrain.SETTING_OFF
 var _road_speed_override: float = -1.0
+## D-088: point the automatic launch under way aims at (logged as `aim`; INF = none).
+var _aim: Vector3 = Vector3.INF
 
 @onready var _player: Player = $Player
 @onready var _skills_root: Node3D = $Skills
@@ -229,6 +233,7 @@ func _ready() -> void:
 	_spawn_left = _params.spawn_interval
 	Log.event("reflexo", "started", {"elo": _elo, "spawn": _spawn_mode})
 	_setup_augments()
+	_terrain.set_rounds(_round_seconds, _rounds_total)
 	_build_round_label()
 	_update_hud()
 
@@ -413,7 +418,7 @@ func _build_terrain() -> void:
 	_terrain = ReflexoTerrain.new()
 	add_child(_terrain)
 	_terrain.setup(_player, _terrain_setting, _elo, _augment_seed, _road_speed_override, _terrain_running,
-		_on_terrain_hit)
+		_on_terrain_hit, _beat)
 	## The road (with its own shoulders and rails) replaces the arena layout: its walls would
 	## cut the road and hide the elements coming from the horizon.
 	var arena: Node3D = get_node_or_null(NodePath(ARENA_NODE)) as Node3D
@@ -448,6 +453,19 @@ func get_road_speed() -> float:
 
 func get_road_direction() -> Vector3:
 	return ReflexoTerrain.ROAD_DIRECTION
+
+
+## D-088 lanes of the road (lane 0 on the negative across side; across = (-dir.z, dir.x)).
+func get_lane_count() -> int:
+	return _terrain.get_lane_count() if _terrain != null else 0
+
+
+func get_lane_width() -> float:
+	return _terrain.get_lane_width() if _terrain != null else 0.0
+
+
+func get_lane_center(i: int) -> float:
+	return _terrain.get_lane_center(i) if _terrain != null else 0.0
 
 
 func get_terrain_setting() -> String:
@@ -500,6 +518,7 @@ func _on_terrain_hit(id: int, type: String, rect: Rect2, respawn: Vector3) -> vo
 		"id": id, "type": type, "kind": kind, "rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y],
 		"respawn": [respawn.x, respawn.z],
 	})
+	_terrain.on_hit()
 	_player.take_hit(_hit_damage, "reflexo_" + type, kind)
 	_update_hud()
 	if _hit >= get_max_hits():
@@ -679,6 +698,9 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 	var warn_data: Dictionary = {
 		"id": id, "type": type, "from": [from.x, from.z], "to": [to.x, to.z], "warn_s": warn, "t": _time,
 	}
+	if _aim.is_finite():
+		warn_data["aim"] = [_aim.x, _aim.z]
+		_aim = Vector3.INF
 	if type == ReflexoSkill.TYPE_LEQUE:
 		warn_data["count"] = s.bolt_count
 	elif type == ReflexoSkill.TYPE_ANEL:
@@ -731,7 +753,9 @@ func _physics_process(delta: float) -> void:
 			_spawn_left += _params.spawn_interval
 			var fired: int = _fired
 			_fire_auto()
-			if _fired > fired:
+			if _fired == fired:
+				_spawn_left -= _params.spawn_interval  # D-088: postponed to the next grid point
+			else:
 				var g: float = float(_beat.grid_index_at(_time)) * _beat.grid_seconds()
 				MusicDirector.enemy_hit(MusicDirector.enemy_voice(1), g)
 	_tick_skills(delta)
@@ -759,7 +783,10 @@ func _launch_scheduled() -> void:
 		i -= 1
 
 
-## Automatic launch: aimed at the player from a random direction around it.
+## Automatic launch: aimed at the player from a random direction around it. D-088 with the
+## road on: aimed at a lane where no obstacle arrives around the same moment (the player's
+## lane when free, else the nearest free one; none free = wait for the next grid point), and
+## (D-090) a line hazard runs along the road when the escape across it would not fit.
 func _fire_auto() -> void:
 	if _type_bag.is_empty():
 		for t: String in ReflexoSkill.TYPES:
@@ -769,10 +796,20 @@ func _fire_auto() -> void:
 			var tmp: String = _type_bag[i]
 			_type_bag[i] = _type_bag[j]
 			_type_bag[j] = tmp
-	var type: String = _type_bag.pop_back()
+	var type: String = _type_bag[_type_bag.size() - 1]
 	var me: Vector3 = Vector3(_player.global_position.x, 0.0, _player.global_position.z)
+	var road: bool = _terrain != null and _terrain.get_setting() != ReflexoTerrain.SETTING_OFF
+	if road:
+		var aim: Vector3 = _road_aim(type, me)
+		if not aim.is_finite():
+			return
+		me = aim
+		_aim = aim
+	_type_bag.pop_back()
 	var a: float = _rng.randf() * TAU
 	var dir: Vector3 = Vector3(cos(a), 0.0, sin(a))
+	if road and not (type in [ReflexoSkill.TYPE_CIRCLE, ReflexoSkill.TYPE_ANEL, ReflexoSkill.TYPE_CONE]):
+		dir = _line_dir_in_road(type, dir)
 	var from: Vector3 = me + dir * SPAWN_DISTANCE
 	if type == ReflexoSkill.TYPE_CIRCLE:
 		var b: float = _rng.randf() * TAU
@@ -804,6 +841,59 @@ func _fire_auto() -> void:
 			width = _params.bumerangue_width
 	var side: Vector3 = Vector3(-dir.z, 0.0, dir.x) * _rng.randf_range(-1.0, 1.0) * width * LINE_OFFSET_FRACTION
 	fire_skill(type, from + side, me + side - dir * LINE_OVERSHOOT)
+
+
+## D-088 item 5: the point an automatic hazard aims at with the road on: the player (or, if an
+## obstacle arrives on her lane around the hazard, the center of the nearest lane with none,
+## at her height along the road). INF = every lane is busy now.
+func _road_aim(type: String, me: Vector3) -> Vector3:
+	var warn: float = _warn_of(type) + _player.get_stat("warn_bonus_seconds")
+	var slack: float = _terrain.no_stack_seconds() + ROAD_AIM_SLACK
+	var busy: int = _terrain.busy_lanes(_time - slack, _time + warn + slack)
+	var lanes: int = _terrain.get_lane_count()
+	var mine: int = _terrain.lane_at(_terrain.across(me))
+	if busy & (1 << mine) == 0:
+		return me
+	var best: int = -1
+	for d: int in range(1, lanes):
+		for side: int in [-1, 1]:
+			var i: int = mine + d * side
+			if best < 0 and i >= 0 and i < lanes and busy & (1 << i) == 0:
+				best = i
+		if best >= 0:
+			break
+	if best < 0:
+		return Vector3(INF, INF, INF)
+	return _terrain.road_point(_terrain.along(me), _terrain.get_lane_center(best))
+
+
+## D-090: a line hazard whose sideways escape (half width + body, either side) from the player
+## would leave the road runs along the road instead.
+func _line_dir_in_road(type: String, dir: Vector3) -> Vector3:
+	var size: float = _params.dash_width * 0.5
+	match type:
+		ReflexoSkill.TYPE_SKILLSHOT:
+			size = _params.skillshot_width * 0.5
+		ReflexoSkill.TYPE_BOLHA:
+			size = _params.bolha_radius
+		ReflexoSkill.TYPE_LEQUE:
+			size = _params.leque_width * 0.5
+		ReflexoSkill.TYPE_ORBE:
+			size = _params.orbe_radius
+		ReflexoSkill.TYPE_BUMERANGUE:
+			size = _params.bumerangue_width * 0.5
+	var need: float = size + _player.get_stat("body_radius")
+	var p: Vector3 = _player.global_position
+	var side: Vector3 = Vector3(-dir.z, 0.0, dir.x)
+	for k: float in [1.0, -1.0]:
+		if _inside_road(p + side * k * need):
+			return dir
+	return -ReflexoTerrain.ROAD_DIRECTION
+
+
+func _inside_road(p: Vector3) -> bool:
+	var body: float = _player.get_stat("body_radius")
+	return absf(_terrain.across(p)) <= _terrain.half_road() - body 		and absf(_terrain.along(p)) <= ReflexoTerrain.ARENA_HALF - body
 
 
 ## Advances every skill; resolves each exactly once (hit or dodge).
@@ -932,6 +1022,8 @@ func _resolve_hit(index: int, pass_name: String = "") -> void:
 	if pass_name != "":
 		hit_data["pass"] = pass_name
 	Log.event("reflexo", "hit", hit_data)
+	if _terrain != null:
+		_terrain.on_hit()
 	_show_impact(s)
 	_recycle(index)
 	_player.take_hit(_hit_damage, "reflexo_" + s.type, kind)
