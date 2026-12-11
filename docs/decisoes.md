@@ -733,3 +733,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: arte
 - Decisão: O cenário ganha mais detalhes nos dois modos, mantendo o estilo isométrico cartunizado futurista e a leitura (fundo calmo, perigos com contraste). Kiting: fora da área de jogo e nas bordas, natureza do pacote Ultimate Nature (D-084) misturada à base futurista — árvores, arbustos, pedras, grama e flores em canteiros e ilhas, com variação de escala/rotação; detalhes de chão (placas, fendas, luzes de piso) e props futuristas extras longe das rotas. Reflexo: laterais da estrada com vegetação e estruturas passando junto com a estrada (parallax), postes de luz e placas, nada dentro das faixas. Tudo montado uma vez por dados com MultiMesh/instâncias, LOD/culling, dentro do orçamento de performance; nada bloqueia visão ou caminho dentro da área jogável.
 - Porquê: pedido do usuário ("preciso que trabalhe no cenário, trazendo mais detalhes"; "para elementos da natureza, utilize essa biblioteca").
+
+### D-102 · ESC pausa a partida
+- Status: Aceita
+- Data: 2026-12-11
+- Área: controles
+- Decisão: Em qualquer modo (Kiting e submodos, Reflexo), ESC pausa a partida em vez de encerrá-la: o jogo congela (tempo, inimigos, perigos, estrada, música baixa) e abre um menu de pausa com Continuar (ou ESC de novo), Opções e Sair para o menu (com confirmação). Sair pela pausa não grava resultado nem conta para o elo. Fora de partida, ESC volta uma tela.
+- Porquê: pedido do usuário ("o ESC deve pausar o jogo, não deve encerrar o jogo atual").
