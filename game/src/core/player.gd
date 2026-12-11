@@ -169,6 +169,12 @@ var _frozen: bool = false
 var terrain: TerrainMap = null
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_i: int = 0
+## D-083: the mode decides whether the heroine's range/aim indicators (RangeMarker,
+## AttackMoveIndicator) may show. Reflexo sets false; applied live and kept across configure().
+var show_range_indicators: bool = true:
+	set = _set_show_range_indicators
+## D-011/D-026: what the elo says about the RangeMarker (combined with show_range_indicators).
+var _elo_range_marker: bool = true
 
 
 func _init() -> void:
@@ -196,6 +202,8 @@ func _ready() -> void:
 	_marker.material_override = Arena.material(Palette.ALCANCE, true)
 	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marker.position = Vector3(0.0, MARKER_HEIGHT, 0.0)
+	_elo_range_marker = _marker.visible
+	_marker.visible = _elo_range_marker and show_range_indicators
 	_bar = HealthBar.attach(self, BAR_HEIGHT, Palette.TIME_ALIADO)
 	_attack_move_ring = MeshInstance3D.new()
 	_attack_move_ring.name = ATTACK_MOVE_INDICATOR
@@ -238,7 +246,8 @@ func configure(p: EloParams) -> void:
 	ring.inner_radius = attack_range - MARKER_WIDTH
 	ring.outer_radius = attack_range
 	_marker.mesh = ring
-	_marker.visible = p.show_range_markers
+	_elo_range_marker = p.show_range_markers
+	_marker.visible = _elo_range_marker and show_range_indicators
 	var am_ring: TorusMesh = TorusMesh.new()
 	am_ring.inner_radius = attack_range - ATTACK_MOVE_RING_WIDTH
 	am_ring.outer_radius = attack_range
@@ -793,7 +802,15 @@ func _set_hp(value: float) -> void:
 func _set_attack_move_armed(armed: bool) -> void:
 	_attack_move_armed = armed
 	if _attack_move_ring != null:
-		_attack_move_ring.visible = armed
+		_attack_move_ring.visible = armed and show_range_indicators
+
+
+func _set_show_range_indicators(value: bool) -> void:
+	show_range_indicators = value
+	if _marker != null:
+		_marker.visible = _elo_range_marker and value
+	if _attack_move_ring != null:
+		_attack_move_ring.visible = _attack_move_armed and value
 
 
 func _set_stealth(seconds: float) -> void:

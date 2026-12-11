@@ -191,6 +191,8 @@ func _ready() -> void:
 	_clock.finished.connect(_on_time_up)
 	_player.position = _player_start
 	_player.configure(_elo_params)
+	## D-083: no range/aim indicator of the heroine in the Reflexo.
+	_player.show_range_indicators = false
 	_build_prewarm(_player.position)
 	_build_fog()
 	## D-064 cone: the wedge meshes of this elo are built now, never mid-match.
