@@ -12,6 +12,10 @@ extends Node
 ## + U(-1.5, 1.5) dB and pitch_scale = tuned pitch x (1 + jitter), jitter U(-3%, 3%) (hero
 ## tuned events U(-0.6%, 0.6%), so they stay on the chord note; enemy_shot, a rhythm element
 ## of the soundtrack, 0). The draws come from an own RNG (seed_variation), not the global one.
+## Bug "habilidades sem som": the hero events are the player's own sounds, so a positional
+## hero voice keeps its position (panning) but has no distance attenuation and no distance
+## low-pass (the listener sits ~30 m away on the camera and the soft drum kit of D-081 is
+## mostly above the default 5 kHz cutoff). Other positional events keep the defaults.
 
 const BANK: SfxBank = preload("res://data/sons.tres")
 const POOL_SIZE: int = 24  ## total voices (D-046: at most 32)
@@ -26,6 +30,8 @@ const PITCH_JITTER: float = 0.03
 const TUNED_PITCH_JITTER: float = 0.006
 ## Events that keep their exact pitch (rhythm elements of the soundtrack, D-080).
 const STEADY_PITCH_EVENTS: PackedStringArray = ["enemy_shot"]
+## Godot's default distance low-pass of AudioStreamPlayer3D (restored for non-hero events).
+const DEFAULT_FILTER_DB: float = -24.0
 
 var _streams: Dictionary[String, AudioStream] = {}
 var _db: Dictionary[String, float] = {}  ## effective dB per event (volume_db + optional offset)
@@ -87,6 +93,12 @@ func play(event: String, position: Vector3 = Vector3.INF) -> void:
 		p3.stream = s
 		p3.volume_db = vol
 		p3.pitch_scale = pitch
+		if BANK.tunings.has(event):
+			p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+			p3.attenuation_filter_db = 0.0
+		else:
+			p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+			p3.attenuation_filter_db = DEFAULT_FILTER_DB
 		p3.global_position = position
 		p3.play()
 	var data: Dictionary = {"positional": position != Vector3.INF, "pitch_scale": pitch,

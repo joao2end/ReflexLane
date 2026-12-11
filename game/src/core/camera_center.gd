@@ -28,7 +28,9 @@ func is_centered() -> bool:
 	return _centered
 
 
-func _process(_delta: float) -> void:
+## Physics frames (the player moves there too): with physics interpolation the drawn camera
+## stays as smooth as the drawn player. Pressing or releasing jumps without smearing.
+func _physics_process(_delta: float) -> void:
 	if _cam == null or _follow == null:
 		return
 	var held: bool = Input.is_action_pressed(ACTION_CENTER)
@@ -37,4 +39,6 @@ func _process(_delta: float) -> void:
 		_cam.position = Vector3(p.x, _home.y, p.z) + _offset
 	elif _centered:
 		_cam.position = _home + _offset
+	if held != _centered:
+		_cam.reset_physics_interpolation()
 	_centered = held

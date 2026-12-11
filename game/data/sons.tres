@@ -27,7 +27,7 @@ volume_db = -6.0
 volumes = Dictionary[String, float]({
 "ability_e": -9.0,
 "ability_q": -9.0,
-"ability_r": -9.0,
+"ability_r": -8.0,
 "ability_w": -9.0,
 "enemy_shot": -5.0,
 "flash": -9.0,

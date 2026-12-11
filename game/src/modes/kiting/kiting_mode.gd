@@ -120,6 +120,7 @@ func _ready() -> void:
 	_run.ended.connect(_on_run_ended)
 	_run.phase_restarted.connect(_on_phase_restarted)
 	_player.position = _on_ground(_player_start)
+	_player.reset_physics_interpolation()
 	# D-086: LoL-style camera (locked follow by default, Y frees it), no fixed clearing view.
 	_camera = CameraFollow.attach(self, cam, _player, Vector3.ZERO, _map.bounds, CAMERA_EDGE_MARGIN)
 	_player.configure(_params)
@@ -332,6 +333,7 @@ func _place_enemies() -> void:
 		if reused:
 			e.reset_state()
 		_enemies_root.add_child(e)
+		e.reset_physics_interpolation()
 		_enemies.append(e)
 	for e: KitingEnemy in _spare:
 		e.queue_free()

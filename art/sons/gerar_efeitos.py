@@ -41,6 +41,11 @@ KENNEY = os.path.join(ROOT, "art", "vendor", "kenney")
 OUT = os.path.join(ROOT, "game", "assets", "sons")
 
 PEAK_LO_DB, PEAK_HI_DB = -5.5, -1.5   # contract: -6..-1 dBFS, with margin
+# Hero hits play 15 dB under the bank level (D-080) and must still reach -25 dBFS on the SFX
+# bus with -1.5 dB of jitter (test_som_habilidades_audivel): their peaks stay near the top.
+PEAK_LO_BY_CAT = {"heroina": -3.0}
+PEAK_FIRST_CATS = ("heroina",)
+LEVEL_TOL_DB = 3.0                    # contract: +-4 dB around the category median
 PEAK_AIM_DB = -3.0                    # where a typical file's peak lands (when there is room)
 TAIL_AIM_DB = -30.0                   # last 20 % of the file vs. the active level
 HERO_MAX_S = 0.95                     # D-081: hero sounds are short hits (<= 1 s)
@@ -71,24 +76,33 @@ COMP = "acompressor=threshold=-20dB:ratio=2.5:attack=4:release=90:knee=4:makeup=
 # input peak sits at -1 dBFS here, the limit at -6 dBFS)
 PEAK_CATCH = "alimiter=limit=0.5:attack=1.5:release=25:level=disabled:latency=1"
 HERO_COMP = PEAK_CATCH + "," + COMP
+# Short hits (rim, hat, tom, zap): a harder look-ahead limit on the first click, so the body
+# that follows (what is still sounding 30-250 ms after the command, over the music) sits
+# within a few dB of the peak; the sound stays a soft hit, not a needle.
+HIT_CATCH = "alimiter=limit=0.25:attack=2:release=40:level=disabled:latency=1"
+HIT_COMP = HIT_CATCH + "," + COMP
+# Sustained bodies (tom, zap): only a light glue, so the hit keeps its punch over the body.
+COMP_LIGHT = "acompressor=threshold=-12dB:ratio=1.8:attack=8:release=120:knee=4:makeup=1"
+# Flam of a clap: firm and fast, so the three hits read as one.
+COMP_CLAP = HIT_CATCH + ",acompressor=threshold=-32dB:ratio=6:attack=0.3:release=50:knee=3:makeup=1"
 # Peaky grains (coins, cloth, claps): a faster, firmer acompressor evens the crest factor.
-COMP_GRAINS = PEAK_CATCH + ",acompressor=threshold=-26dB:ratio=4:attack=0.5:release=60:knee=3:makeup=1"
+COMP_GRAINS = HIT_CATCH + ",acompressor=threshold=-26dB:ratio=4:attack=0.5:release=60:knee=3:makeup=1"
 
 SOUNDS = {
     # --- hero: soft electronic drum elements (D-081), one per action -----------------------
     "hero_rim.wav": dict(cat="heroina", desc="ataque basico: rimshot suave", layers=[
-        L(IMP, "impactGeneric_light_000.ogg", 0, dur=0.06, filt="highpass=f=900"),
-        L(IMP, "impactPlate_light_000.ogg", -5, dur=0.35, pitch=0.96, filt="highpass=f=300,lowpass=f=6000"),
-    ], eq="equalizer=f=2400:t=q:w=1.2:g=2"),
+        L(IMP, "impactGeneric_light_000.ogg", -6, dur=0.06, filt="highpass=f=900"),
+        L(IMP, "impactPlate_light_000.ogg", 3, dur=0.4, pitch=0.96, fade_out=0.15, filt="highpass=f=300,lowpass=f=6000"),
+    ], eq="equalizer=f=2400:t=q:w=1.2:g=2", comp=HIT_COMP),
     "hero_hat.wav": dict(cat="heroina", desc="projetil da heroina: chimbal fechado", layers=[
         L(IMP, "impactGlass_light_000.ogg", 0, dur=0.12, filt="highpass=f=4500"),
-        L(IMP, "impactMetal_light_000.ogg", -4, dur=0.14, filt="highpass=f=6000"),
-    ], eq="lowpass=f=12500,highshelf=f=8000:g=-2"),
+        L(IMP, "impactMetal_light_000.ogg", 0, dur=0.18, fade_out=0.08, filt="highpass=f=5000"),
+    ], eq="lowpass=f=12500,highshelf=f=8000:g=-2", comp=HIT_COMP),
     "hero_clap.wav": dict(cat="heroina", desc="Q: palma suave", layers=[
         L(IMP, "footstep_concrete_000.ogg", 0, filt="highpass=f=800,lowpass=f=5000"),
         L(IMP, "footstep_concrete_001.ogg", -3, delay_ms=11, filt="highpass=f=900,lowpass=f=4500"),
-        L(RPG, "bookClose.ogg", -6, dur=0.2, delay_ms=20, filt="highpass=f=500,lowpass=f=4000"),
-    ], eq="equalizer=f=1500:t=q:w=1:g=2", comp=COMP_GRAINS, room=-12),
+        L(RPG, "bookClose.ogg", -12, dur=0.2, delay_ms=5, filt="highpass=f=500,lowpass=f=4000"),
+    ], eq="equalizer=f=1500:t=q:w=1:g=2", comp=COMP_CLAP, room=-12),
     "hero_brush.wav": dict(cat="heroina", swell=True, desc="avanco do Q: vassourinha", layers=[
         L(RPG, "cloth4.ogg", 0, dur=0.3, fade_in=0.12, filt="highpass=f=1800"),
         L(RPG, "cloth2.ogg", -4, start=0.02, dur=0.25, fade_in=0.08, delay_ms=30, filt="highpass=f=2500"),
@@ -98,10 +112,10 @@ SOUNDS = {
         L(RPG, "handleCoins2.ogg", -3, dur=0.22, fade_in=0.12, delay_ms=180, filt="highpass=f=3500"),
     ], eq="lowpass=f=11000,equalizer=f=6000:t=q:w=1:g=1", comp=COMP_GRAINS),
     "hero_tom.wav": dict(cat="heroina", desc="E: tom eletronico", layers=[
-        L(IMP, "impactGeneric_light_001.ogg", -2, dur=0.05, filt="highpass=f=500"),
-        L(IMP, "impactPlank_medium_000.ogg", 0, dur=0.5, pitch=0.65, filt="lowpass=f=2500"),
+        L(IMP, "impactGeneric_light_001.ogg", 0, dur=0.05, filt="highpass=f=500"),
+        L(IMP, "impactPlank_medium_000.ogg", 0, dur=0.5, pitch=0.65, fade_out=0.25, filt="lowpass=f=2500"),
         L(IMP, "impactPunch_medium_000.ogg", -8, dur=0.25, pitch=0.9, filt="lowpass=f=1200"),
-    ], eq="highpass=f=70,equalizer=f=180:t=q:w=1:g=2"),
+    ], eq="highpass=f=70,equalizer=f=180:t=q:w=1:g=2", comp=PEAK_CATCH + "," + COMP_LIGHT),
     "hero_crash.wav": dict(cat="heroina", swell=True, desc="R: prato invertido suave", layers=[
         L(SCI, "impactMetal_000.ogg", 0, dur=0.6, reverse=True, fade_in=0.2, fade_out=0.002, filt="highpass=f=2500"),
         L(IMP, "impactGlass_heavy_000.ogg", -6, dur=0.24, reverse=True, delay_ms=360, fade_in=0.08,
@@ -109,10 +123,10 @@ SOUNDS = {
         L(IMP, "impactMetal_light_001.ogg", -8, dur=0.25, delay_ms=600, filt="highpass=f=4000"),
     ], eq="lowpass=f=11000", room=-10),
     "hero_zap.wav": dict(cat="heroina", desc="Flash: tom curto com zap", layers=[
-        L(IMP, "impactGeneric_light_000.ogg", 0, dur=0.05, filt="highpass=f=1200"),
-        L(SCI, "forceField_000.ogg", -3, dur=0.22, fade_out=0.15, filt="highpass=f=400,lowpass=f=7000"),
-        L(SCI, "laserSmall_000.ogg", -9, dur=0.16, pitch=0.8, filt="lowpass=f=5000"),
-    ], eq="equalizer=f=3000:t=q:w=1:g=-2"),
+        L(IMP, "impactGeneric_light_000.ogg", -2, dur=0.05, filt="highpass=f=1200"),
+        L(SCI, "forceField_000.ogg", 0, dur=0.24, fade_out=0.2, filt="highpass=f=400,lowpass=f=7000"),
+        L(SCI, "laserSmall_000.ogg", -6, dur=0.16, pitch=0.8, filt="lowpass=f=5000"),
+    ], eq="equalizer=f=3000:t=q:w=1:g=-2", comp=PEAK_CATCH + "," + COMP_LIGHT),
     "hero_bell.wav": dict(cat="heroina", desc="Curar: sino suave", layers=[
         L(IMP, "impactBell_heavy_000.ogg", 0, dur=0.95, pitch=1.39, fade_out=0.25, filt="highpass=f=250"),
         L(UI, "glass_001.ogg", -8, dur=0.25, filt="highpass=f=1500"),
@@ -214,7 +228,7 @@ def render(spec, ir, tmp_wav, mix_only=False, pre_db=0.0):
     args += ["-i", ir]
     wet = spec.get("room", -14.0)
     room_s = spec.get("room_s", 0.6)
-    comp = spec.get("comp", HERO_COMP if spec["cat"] == "heroina" else COMP)
+    comp = spec.get("comp", HIT_COMP if spec["cat"] == "heroina" else COMP)
     chains.append("%s,volume=%.2fdB,highpass=f=35,%s,%s,apad=pad_dur=%.3f,asplit[dry][toroom]" % (
         mix, pre_db, spec.get("eq", "anull"), comp, room_s))
     chains.append("[toroom][%d:a]afir=gtype=none:dry=1:wet=1[room]" % n)
@@ -308,6 +322,11 @@ def max_drop(x, floor_db=-70.0):
     return max([e[i] - e[i + 1] for i in range(best, len(e) - 1)] or [0.0])
 
 
+def late_peak_db(x, a=0.035, b=0.25):
+    """Peak once the first click is over (35-250 ms): what still reads over the music."""
+    return db(max([abs(v) for v in x[int(a * RATE):int(b * RATE)]] or [0.0]))
+
+
 def tail_db(x):
     return db(rms(x, int(len(x) * 0.8), len(x))) - active_db(x)
 
@@ -367,6 +386,31 @@ def note_of(hz):
 
 # --- build ----------------------------------------------------------------------------
 
+def contract_warnings(name, y):
+    """The D-087 checks of game/tests/som/test_efeitos_naturais.gd that one file can fail alone."""
+    spec, out = SOUNDS[name], []
+    pk, dur = db(max(abs(v) for v in y)), len(y) / RATE
+    if not -6.0 <= pk <= -1.0:
+        out.append("peak %.1f dBFS outside -6..-1" % pk)
+    if lead_s(y) > 0.010:
+        out.append("starts late (%.0f ms)" % (lead_s(y) * 1000))
+    top = loudest_s(y)
+    if (spec.get("swell") and top > 0.75 * dur) or (not spec.get("swell") and top > 0.09):
+        out.append("loudest block at %.2f s" % top)
+    if not -48.0 <= tail_db(y) <= -14.0:
+        out.append("tail %.1f dB" % tail_db(y))
+    if max_drop(y) > 22.0:
+        out.append("drop %.1f dB" % max_drop(y))
+    if abs(sum(y) / len(y)) > 0.0025:
+        out.append("DC %.4f" % (sum(y) / len(y)))
+    if spec["cat"] == "heroina":
+        if dur > HERO_MAX_S + 0.04:
+            out.append("too long for a hit (%.2f s)" % dur)
+        if late_peak_db(y) < -10.0:
+            out.append("late peak %.1f dBFS: may read too soft on the SFX bus" % late_peak_db(y))
+    return out
+
+
 def choose_length(x, lead, cat):
     """Shortest length (after the loudest block) whose last 20 % sits near TAIL_AIM_DB under
     the active level; the final fade takes ~3 dB more off that region."""
@@ -411,13 +455,26 @@ def build(names, report):
         # each file can reach active levels in [LO - crest, HI - crest]; pick the level that
         # keeps the whole category closest together
         crest = {n: pre[n]["peak"] - pre[n]["act"] for n in group}
-        lo = max(PEAK_LO_DB - c for c in crest.values())
+        peak_lo = PEAK_LO_BY_CAT.get(cat, PEAK_LO_DB)
+        lo = max(peak_lo - c for c in crest.values())
         hi = min(PEAK_HI_DB - c for c in crest.values())
         aims = sorted(PEAK_AIM_DB - c for c in crest.values())
         target = (lo + hi) / 2.0 if lo > hi else min(max(aims[len(aims) // 2], lo), hi)
         for n in group:
             g = target - pre[n]["act"]
-            pre[n]["gain"] = min(max(g, PEAK_LO_DB - pre[n]["peak"]), PEAK_HI_DB - pre[n]["peak"])
+            pre[n]["gain"] = min(max(g, peak_lo - pre[n]["peak"]), PEAK_HI_DB - pre[n]["peak"])
+        if cat in PEAK_FIRST_CATS:
+            # loudest possible: every peak at the top, then only the files sitting too far
+            # above the category median come down (never under their peak floor)
+            for n in group:
+                pre[n]["gain"] = PEAK_HI_DB - pre[n]["peak"]
+            for _ in range(4):
+                lv = sorted(pre[n]["act"] + pre[n]["gain"] for n in group)
+                med = lv[len(lv) // 2]
+                for n in group:
+                    over = pre[n]["act"] + pre[n]["gain"] - (med + LEVEL_TOL_DB)
+                    if over > 0:
+                        pre[n]["gain"] = max(pre[n]["gain"] - over, peak_lo - pre[n]["peak"])
     for name in names:
         out = os.path.join(OUT, name)
         finalize(pre[name]["tmp"], out, pre[name]["gain"])
@@ -428,10 +485,18 @@ def build(names, report):
             line += "  lead %2.0f ms  top %.2f s  tail %5.1f dB  end %5.1f  drop %4.1f  dc %.4f" % (
                 lead_s(y) * 1000, loudest_s(y), tail_db(y), db(max(abs(v) for v in y[-int(RATE * 0.005):])),
                 max_drop(y), sum(y) / len(y))
-            line += "  crest %4.1f" % (db(max(abs(v) for v in y)) - active_db(y))
+            line += "  crest %4.1f  late %5.1f" % (db(max(abs(v) for v in y)) - active_db(y), late_peak_db(y))
             if SOUNDS[name]["cat"] == "heroina":
                 line += "  residual %5.1f dB  pitch %s" % (residual_db(y), note_of(dominant_hz(y)))
         print(line)
+        for w in contract_warnings(name, y):
+            print("  WARNING %s: %s" % (name, w))
+    for cat, group in cats.items():
+        lv = sorted(active_db(read_wav(os.path.join(OUT, n))) for n in group)
+        med = lv[len(lv) // 2] if len(lv) % 2 else 0.5 * (lv[len(lv) // 2 - 1] + lv[len(lv) // 2])
+        if lv[0] < med - 3.5 or lv[-1] > med + 3.5:
+            print("  WARNING %s: active levels %.1f..%.1f dB around the median %.1f (contract +-4)" % (
+                cat, lv[0], lv[-1], med))
     shutil.rmtree(tmpdir, ignore_errors=True)
 
 

@@ -215,6 +215,7 @@ func _ready() -> void:
 	_clock = MatchClock.new()
 	_clock.finished.connect(_on_time_up)
 	_player.position = _player_start
+	_player.reset_physics_interpolation()
 	_player.configure(_elo_params)
 	## D-083: no range/aim indicator of the heroine in the Reflexo.
 	_player.show_range_indicators = false
