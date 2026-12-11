@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-070 D-074 mapa kiting",
-    "locked_at":  "2026-12-10T22:19:57",
+    "item":  "D-071 motion blur velocidade",
+    "locked_at":  "2026-12-10T22:24:17",
     "files":  {
                   "game/tests/_support/contract_test.gd":  "7CBA986870793ACC59E24AD3F46BA4D8AA7585DE438B0C94D00D4B337229CFB6",
                   "game/tests/_support/perigos_reflexo.gd":  "B86CA7B45BAC05214B3D9DD88FF07663E9649C890974ADDC6BB130276A9ADEB3",
@@ -30,6 +30,7 @@
                   "game/tests/CONTRATO_modo_combos.md":  "4C26A9A8445689DB1C4A6E49D13B1362B4BAB2F0C100E947A409BCCF5444825B",
                   "game/tests/CONTRATO_modo_reflexo.md":  "14B2522AFAF4C18485A7AFDAB3B2363B3AF9B7EA78FB29C02733EE41529C66A2",
                   "game/tests/CONTRATO_modo_wave.md":  "A30237CCD979CABD8F9366DE53BFFCAC8DE673B012C40759AF2BB7447EA7480E",
+                  "game/tests/CONTRATO_motion_blur_velocidade.md":  "ACE4B5891EACC4D0FA0593DCD0BAE7FEB327ACCFD8F42091006467E63D16A59C",
                   "game/tests/CONTRATO_perigos_reflexo.md":  "4982BB14ABA26ABF4B32CAA3073014A8C155D829276C547840902EF8335735D3",
                   "game/tests/CONTRATO_preaquecimento.md":  "371F0CCEEB6844E45E9EF6C5504638C3C33D22949B5371151C6B24711078DA86",
                   "game/tests/CONTRATO_progressao_historico.md":  "B29FF8063B80E476293A8E6DCD021CC580E1769564CCBE09E04ADA6E8753A22D",
@@ -102,7 +103,8 @@
                   "game/tests/ui/test_menu.gd":  "E85C1EA04612E36C31A7D8DD90DE833E6BCCD1E99662C31FABD8FD72B09881F1",
                   "game/tests/ui/test_resultado.gd":  "CF3D7ABADA71DCC6D91315BAC3073F122C14343E6A2FE0B3C1A4F0745FD5DB00",
                   "game/tests/ui/test_ui_escala.gd":  "5C5B6CA52533E9BC8A30626C22CB8463CAA63C156CCAE8405773B18B2E511481",
-                  "game/tests/visual/test_iluminacao_efeitos.gd":  "2335B06E20F21310523EA8818D9B79057F59DF28833BC5A1CDE1D8F63A73FA8C",
+                  "game/tests/visual/test_iluminacao_efeitos.gd":  "C9320C7CC3D037139734943B63286A18CF53043137C7A8461386F2043E7B6856",
+                  "game/tests/visual/test_motion_blur_velocidade.gd":  "3AF19057A0225D3B3184A6C0493993E5F6F023051DD81B4345E562E0C927F674",
                   "game/tests/wave/test_modo_wave.gd":  "A794122663DCC77BE76EE3FFEFF523F7221D1717DA68A49C7C836CAB0153AB49",
                   "game/tests/wave/test_modo_wave_objetivos.gd":  "C9E8DBC6B351055CD048FA1C657C9F92312239614DBFB85EF2F3D92A0CB2D695",
                   "golden/calibracao_idle.png":  "9C43FE2823C9B13E884791B795C10F8C36402EBA32D6DB8BF9A540AA50FDD834",
