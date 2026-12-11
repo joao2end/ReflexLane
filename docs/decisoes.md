@@ -502,3 +502,31 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Decisão: Substitui a cadência da D-066. A partida do Reflexo é dividida em turnos de 30 s, com o número do turno e uma contagem regressiva na tela. As cartas de aprimoramento aparecem no fim de cada 1 minuto de jogo, ou seja, a cada 2 turnos (com o jogo pausado); não há mais oferta no início da partida nem a cada 10 desvios. Uma partida de 5 minutos tem 10 turnos e até 4 ofertas (aos 1, 2, 3 e 4 minutos).
 - Porquê: pedido do usuário ("as cartas estão vindo muito rápido; preciso de um turno de 30 segundos"; "a carta aparece no final de cada 1 minuto").
 
+
+### D-069 · W vira habilidade ativa de velocidade; os 3 acertos viram passiva inata
+- Status: Aceita
+- Data: 2026-12-10
+- Área: kit
+- Decisão: Substitui o W da D-031/D-033. O W passa a ser ativo, "Correnteza": ao apertar, +40% de velocidade de movimento por 2 s, instantâneo (não interrompe nem reinicia o ataque básico), recarga 10 s; valores em `game/data/kit_jogavel.tres`, a balancear. O efeito dos 3 acertos seguidos no mesmo alvo (+40 de dano verdadeiro) continua existindo como passiva inata da heroína ("Ressaca", sem tecla), para o exercício "Q + 3 acertos" do modo Combos continuar valendo. A barra de habilidades mostra a recarga do W como as outras, e a carta de Recarga do Reflexo (D-067) passa a valer também para o W. Efeito visual leve de rastro/água nos pés enquanto dura.
+- Porquê: pedido do usuário ("altere a habilidade do W para uma habilidade que o personagem consiga ganhar velocidade de movimento"). Números e a passiva inata são proposta do gerente para não quebrar o Combos; o usuário pode ajustar.
+
+### D-070 · Mapa do Kiting futurista com o terreno modular
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: A arena do Kiting passa a usar o terreno modular futurista (D-061/D-062, kits Kenney já baixados), no mesmo estilo isométrico cartunizado: piso de placas, bordas e paredes com detalhes luminosos, alguns elementos de cenário fora da área de jogo. As paredes continuam onde o E (atordoar na parede) precisa delas e o chão continua legível (contraste com unidades, projéteis e marcadores). Montado uma vez (MultiMesh/instâncias), sem custo por frame, dentro do orçamento de perf (D-002).
+- Porquê: pedido do usuário ("foque em melhorar o mapa agora, no modo de kiting; ambiente futurístico").
+
+### D-071 · Motion blur ligado à velocidade da heroína
+- Status: Aceita
+- Data: 2026-12-10
+- Área: render
+- Decisão: Refina a D-063. Quando a opção Motion blur está ligada, a intensidade do blur acompanha a velocidade da heroína: zero parada, intensidade base andando na velocidade normal, e mais forte acima dela (W, Q, Flash, cartas de velocidade), com um teto. A transição é suave (sem piscar). Com a opção desligada, nada roda (custo zero).
+- Porquê: pedido do usuário ("tenha os efeitos motion blur quando estiver correndo").
+
+### D-072 · Animações mais detalhadas sem pesar
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: As animações ganham mais detalhe: transições suaves (blend) entre parado, andar e atacar; preparação e recuo no ataque básico; reação ao levar dano; morte; variação de parado; pequenos efeitos (poeira nos passos, brilho nas habilidades) com partículas em pool. Tudo precisa caber no orçamento de performance atual (D-002, `scripts/perf-budget.json`) no PC do usuário; o perf com 25 unidades não pode piorar além do orçamento.
+- Porquê: pedido do usuário ("melhore as animações, traga mais detalhes; o jogo não pode ficar pesado").
