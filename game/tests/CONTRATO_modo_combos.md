@@ -17,7 +17,7 @@ Decisões: D-049 (combo dentro de uma janela de tempo; nota pela taxa de acerto 
 | id | Combo | Primeiro passo (abre a janela) | Sucesso | Falhas |
 | --- | --- | --- | --- | --- |
 | `e_flash` | E + Flash: jogar o alvo na parede usando o Flash para se reposicionar | `cast_flash` **ou** `cast_e` | o alvo fica atordoado por ter batido numa parede (E) e o Flash foi usado nesta tentativa, antes do atordoamento, tudo dentro da janela | E acerta sem parede (`no_stun`); janela estoura (`timeout`) |
-| `q_w` | Q e depois 3 acertos básicos seguidos no mesmo alvo (procura o W) | `cast_q` | o 3º acerto básico depois do Q (o que soma o dano verdadeiro do W) cai dentro da janela | ataque básico acerta antes do Q (`wrong_order`); janela estoura (`timeout`) |
+| `q_w` | Q e depois 3 acertos básicos seguidos no mesmo alvo (procura a passiva inata Ressaca, D-069; o W ativo Correnteza não abre nem falha a tentativa) | `cast_q` | o 3º acerto básico depois do Q (o que soma o dano verdadeiro da passiva) cai dentro da janela | ataque básico acerta antes do Q (`wrong_order`); janela estoura (`timeout`) |
 | `r_q_ataque` | R, depois Q (fica invisível), depois ataque básico invisível | `cast_r` | um ataque básico acerta o alvo enquanto `player.is_stealthed()` (avaliado no momento do acerto, antes de qualquer efeito que tire a invisibilidade), depois de R e Q, dentro da janela | Q antes do R ou ataque antes do Q (`wrong_order`); ataque depois que a invisibilidade acabou (`no_stealth`); janela estoura (`timeout`) |
 
 - A janela começa no **primeiro passo** do combo, não no início da tentativa. Tempo de execução de um sucesso = do primeiro passo até o passo que completa o combo.

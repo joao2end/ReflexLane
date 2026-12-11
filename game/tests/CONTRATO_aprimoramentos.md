@@ -48,7 +48,7 @@ Os atributos antigos continuam na lista branca do `Player` (fora do sorteio, por
 | `stat` | Base | O que muda no jogo |
 | --- | --- | --- |
 | `move_speed` | `player_move_speed` do elo (`elos.tres`) | `current_move_speed()` e a velocidade real de andar |
-| `cooldown_mult` | `1.0` | **novo**: multiplica a recarga cheia de **todas** as habilidades Q, E, R, D e F |
+| `cooldown_mult` | `1.0` | **novo**: multiplica a recarga cheia de **todas** as habilidades Q, W (D-069), E, R, D e F |
 | `max_hits_bonus` | `0` | **novo**: acertos extras de vida máxima (só o Reflexo usa) |
 | `flash_cooldown`, `flash_distance`, `q_cooldown`, `q_dash_distance`, `heal_amount`, `heal_cooldown`, `heal_speed_bonus`, `heal_speed_seconds` | campo de mesmo nome em `kit_jogavel.tres` | como antes |
 | `body_radius` | `Player.BODY_RADIUS` | raio de acerto no Reflexo |
@@ -56,7 +56,7 @@ Os atributos antigos continuam na lista branca do `Player` (fora do sorteio, por
 
 **Fórmula**: `valor = (base + soma dos add) * produto dos mul` (cada escolha conta uma vez; escolher de novo empilha).
 
-**Recarga (D-067)**: `cooldown_duration(slot)` = recarga base do slot × `get_stat("cooldown_mult")`, onde a base é `get_stat("q_cooldown")` (Q), `kit.e_cooldown` (E), `kit.r_cooldown` (R), `get_stat("flash_cooldown")` (D) e `get_stat("heal_cooldown")` (F). Usar a habilidade põe exatamente esse valor em `cooldown_remaining(slot)`.
+**Recarga (D-067)**: `cooldown_duration(slot)` = recarga base do slot × `get_stat("cooldown_mult")`, onde a base é `get_stat("q_cooldown")` (Q), `kit.e_cooldown` (E), `kit.r_cooldown` (R), `get_stat("flash_cooldown")` (D) e `get_stat("heal_cooldown")` (F). Usar a habilidade põe exatamente esse valor em `cooldown_remaining(slot)`. **D-069**: vale também para o W ativo (Correnteza): base `kit.w_cooldown` (teste em `tests/kit/test_w_correnteza.gd`, contrato `CONTRATO_w_correnteza.md`).
 
 ## API do jogador (`res://src/core/player.gd`)
 
