@@ -14,7 +14,10 @@ extends Node3D
 ## from the vertex to the reach during the warning and the sweep strikes at once at the end
 ## (the mode checks the body against the wedge). The wedge meshes are unit-radius ArrayMesh
 ## fans built once per (opening, reach) and shared by every pooled skill; each launch only
-## rotates/scales them. Pure state + visuals:
+## rotates/scales them. D-064 "bumerangue": the whole line from `from` to the tip
+## (bumerangue_range along `from -> to`) shows on the ground from the warning until the
+## projectile is back; a spinning V blade flies out to the tip and back along the same line
+## (two passes; the mode checks both swept segments and resolves once). Pure state + visuals:
 ## the mode advances it, checks hits against the player and pools the nodes
 ## (no allocation per skill after the first ones, D-002).
 
@@ -26,8 +29,9 @@ const TYPE_LEQUE: String = "leque"
 const TYPE_ORBE: String = "orbe"
 const TYPE_ANEL: String = "anel"
 const TYPE_CONE: String = "cone"
+const TYPE_BUMERANGUE: String = "bumerangue"
 const TYPES: PackedStringArray = [TYPE_SKILLSHOT, TYPE_CIRCLE, TYPE_DASH, TYPE_BOLHA, TYPE_LEQUE, TYPE_ORBE,
-	TYPE_ANEL, TYPE_CONE]
+	TYPE_ANEL, TYPE_CONE, TYPE_BUMERANGUE]
 ## Leque: most bolts one fan holds (parts are built once per pooled node).
 const LEQUE_MAX_BOLTS: int = 5
 
@@ -99,6 +103,18 @@ const RING_AREA_ALPHA: float = 0.08
 ## Cone: triangles of the wedge fan (unit radius) and its outline width on the ground (m).
 const CONE_SEGMENTS: int = 24
 const CONE_OUTLINE_WIDTH: float = 0.1
+## Bumerangue blade: two flat arms (a V) around a glowing core, spinning around the vertical.
+## Arm length = width x factor; the core sits on the projectile position.
+## In flight the full fill is hidden (it would swallow the red blade): the faint lane and
+## the bright edges stay until the blade is back. The blade is enemy red lightened toward white.
+const BLADE_ARM_FACTOR: float = 1.3
+const BLADE_ARM_WIDTH: float = 0.34
+const BLADE_THICKNESS: float = 0.14
+const BLADE_HALF_ANGLE: float = deg_to_rad(50.0)
+const BLADE_CORE_RADIUS: float = 0.26
+const BLADE_SPIN: float = 16.0
+const BLADE_LIGHTEN: float = 0.45
+const BLADE_GLOW_ENERGY: float = 2.4
 ## Seconds the end of the warning counts as reached (float accumulation).
 const TIME_EPSILON: float = 0.0001
 
@@ -126,6 +142,7 @@ static var _wave_ratios: PackedFloat32Array = PackedFloat32Array()
 static var _wave_material: StandardMaterial3D
 static var _outline_material: StandardMaterial3D
 static var _ring_area_material: StandardMaterial3D
+static var _blade_material: StandardMaterial3D
 ## Cone meshes by Vector2(opening deg, reach m): [fan, outline] (built once, shared).
 static var _cone_meshes: Dictionary = {}
 
@@ -182,6 +199,15 @@ var cone_angle: float = 0.0
 var _cone_area: MeshInstance3D
 var _cone_fill: MeshInstance3D
 var _cone_edge: MeshInstance3D
+## Bumerangue: distance flown so far (0 .. 2 x reach), the tip, whether it turned on the last
+## advance (the mode plays its sound) and the first pair in the swept list that belongs to
+## the return (0 = all return; 1 = the step crossed the tip; 2 = all outward).
+var _path: float = 0.0
+var tip: Vector3 = Vector3.ZERO
+var turned_now: bool = false
+var return_pair: int = 2
+var _blade: Node3D
+var _blade_core: MeshInstance3D
 
 
 func _init() -> void:
@@ -205,6 +231,13 @@ func _init() -> void:
 	_cone_area = _part("ConeArea", null, _area_material)
 	_cone_fill = _part("ConeFill", null, _fill_material)
 	_cone_edge = _part("ConeEdge", null, _edge_material)
+	_blade = Node3D.new()
+	_blade.name = "Blade"
+	add_child(_blade)
+	_blade_core = _part("BladeCore", _sphere_mesh, _blade_material, _blade)
+	for side: float in [-1.0, 1.0]:
+		var arm: MeshInstance3D = _part("BladeArm", _box_mesh, _blade_material, _blade)
+		arm.rotation = Vector3(0.0, side * BLADE_HALF_ANGLE, 0.0)
 	_bolt_angles.resize(LEQUE_MAX_BOLTS)
 	_bolt_dirs.resize(LEQUE_MAX_BOLTS)
 	for i: int in LEQUE_MAX_BOLTS:
@@ -225,7 +258,7 @@ static func shared_materials() -> Array[Material]:
 	return [_area_material, _fill_material, _edge_material, _body_material, _bubble_material,
 		_bubble_area_material, _bubble_fill_material, _bubble_edge_material, _orb_material,
 		_orb_core_material, _orb_area_material, _orb_fill_material, _orb_edge_material,
-		_wave_material, _outline_material, _ring_area_material]
+		_wave_material, _outline_material, _ring_area_material, _blade_material]
 
 
 ## Glowing enemy red of the cone strike flash (shared; in shared_materials for prewarm).
@@ -290,6 +323,10 @@ static func _build_shared() -> void:
 	_wave_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_outline_material = _translucent(Palette.TIME_INIMIGO, RING_OUTLINE_ALPHA)
 	_ring_area_material = _translucent(Palette.TIME_INIMIGO, RING_AREA_ALPHA)
+	_blade_material = Arena.material(Palette.TIME_INIMIGO.lerp(Color.WHITE, BLADE_LIGHTEN), true)
+	_blade_material.emission_enabled = true
+	_blade_material.emission = Palette.TIME_INIMIGO
+	_blade_material.emission_energy_multiplier = BLADE_GLOW_ENERGY
 	var ratio: float = 1.0
 	for i: int in WAVE_LEVELS:
 		var t: TorusMesh = TorusMesh.new()
@@ -386,9 +423,11 @@ func _part(part_name: String, mesh: Mesh, mat: Material, parent: Node = self) ->
 ## `fan_count` bolts spread over `fan_spread_deg` degrees (ignored by the other types).
 ## Anel: `skill_size` = final radius, `skill_speed` = front speed (m/s), `ring_band` = band width.
 ## Cone: `skill_size` = reach, `wedge_deg` = total opening (degrees).
+## Bumerangue: `skill_size` = width, `reach` = distance from `from` to the tip.
 func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn: float,
 		skill_speed: float, skill_size: float, frame: int, fan_count: int = 0,
-		fan_spread_deg: float = 0.0, ring_band: float = 0.0, wedge_deg: float = 0.0) -> void:
+		fan_spread_deg: float = 0.0, ring_band: float = 0.0, wedge_deg: float = 0.0,
+		reach: float = 0.0) -> void:
 	id = skill_id
 	type = skill_type
 	origin = Vector3(from.x, 0.0, from.z)
@@ -404,6 +443,10 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 	front = 0.0
 	front_before = 0.0
 	burst_now = false
+	_path = 0.0
+	turned_now = false
+	return_pair = 2
+	_blade.visible = false
 	var ring: bool = type == TYPE_ANEL
 	_wave.visible = false
 	_wave_edge.visible = false
@@ -453,6 +496,9 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 		var d: Vector3 = target - origin
 		_length = d.length()
 		_dir = d / _length if _length > 0.0 else Vector3.FORWARD
+		if is_boomerang():
+			_length = reach
+		tip = origin + _dir * _length
 		position = origin
 		rotation = Vector3(0.0, atan2(_dir.x, _dir.z), 0.0)
 		var width: float = line_width()
@@ -474,6 +520,8 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 		_place_bubble()
 	elif type == TYPE_ORBE:
 		_place_orb()
+	elif is_boomerang():
+		_shape_blade()
 	_update_fill()
 
 
@@ -546,6 +594,9 @@ func advance(delta: float, swept: PackedVector3Array) -> void:
 		return
 	if is_warning() or not is_line():
 		return
+	if is_boomerang():
+		_advance_boomerang(swept)
+		return
 	var before: float = _traveled
 	_traveled = minf((elapsed - warn_seconds) * speed, _length)
 	swept.append(origin + _dir * before)
@@ -580,6 +631,31 @@ func advance(delta: float, swept: PackedVector3Array) -> void:
 	else:
 		body.scale = Vector3(size * CHARGE_WIDTH_FACTOR, CHARGE_HEIGHT, CHARGE_LENGTH)
 		body.position = Vector3(0.0, CHARGE_HEIGHT * 0.5, maxf(_traveled - CHARGE_LENGTH * 0.5, 0.0))
+
+
+## Bumerangue: out to the tip, then back along the same line. Swept segments: one per pass the
+## step touched (two when it crossed the tip); `return_pair` marks where the return starts.
+func _advance_boomerang(swept: PackedVector3Array) -> void:
+	var before: float = _path
+	_path = minf((elapsed - warn_seconds) * speed, 2.0 * _length)
+	_traveled = _length - absf(_length - _path)
+	var at_before: Vector3 = origin + _dir * (_length - absf(_length - before))
+	var at_now: Vector3 = origin + _dir * _traveled
+	turned_now = before < _length and _path >= _length
+	if before < _length and _path > _length:
+		swept.append(at_before)
+		swept.append(tip)
+		swept.append(tip)
+		swept.append(at_now)
+		return_pair = 1
+	else:
+		swept.append(at_before)
+		swept.append(at_now)
+		return_pair = 0 if before >= _length else 2
+	_fill_line.visible = false
+	_blade.visible = true
+	_blade.position = Vector3(0.0, PROJECTILE_HEIGHT, _traveled)
+	_blade.rotation = Vector3(0.0, fmod(elapsed * BLADE_SPIN, TAU), 0.0)
 
 
 ## Anel: the front grows at `speed` up to `size` after the warning; the band follows it.
@@ -645,6 +721,25 @@ func _place_orb() -> void:
 	_orb_core.position = Vector3(0.0, y, _traveled)
 
 
+func is_boomerang() -> bool:
+	return type == TYPE_BUMERANGUE
+
+
+## Bumerangue: the V arms sized by the width (elbow behind the core, tips forward).
+func _shape_blade() -> void:
+	var arm: float = size * BLADE_ARM_FACTOR
+	var r: float = BLADE_CORE_RADIUS
+	_blade_core.scale = Vector3(r, r, r)
+	_blade_core.position = Vector3.ZERO
+	for k: int in range(1, _blade.get_child_count()):
+		var mi: MeshInstance3D = _blade.get_child(k) as MeshInstance3D
+		mi.scale = Vector3(BLADE_ARM_WIDTH, BLADE_THICKNESS, arm)
+		mi.position = Vector3(0.0, 0.0, -arm * 0.25) + mi.basis.z.normalized() * arm * 0.5
+	_blade.position = Vector3(0.0, PROJECTILE_HEIGHT, 0.0)
+	_blade.rotation = Vector3.ZERO
+	_blade.visible = true
+
+
 ## Ground direction of travel from `origin` to `target` (line skills).
 func travel_dir() -> Vector3:
 	return _dir
@@ -652,6 +747,8 @@ func travel_dir() -> Vector3:
 
 ## True once the line front reached the end (line skills only).
 func finished_travel() -> bool:
+	if is_boomerang():
+		return not is_warning() and _path >= 2.0 * _length
 	return is_line() and not is_warning() and _traveled >= _length
 
 

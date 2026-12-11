@@ -36,6 +36,10 @@ anel_width = 0.6
 cone_warn = 1.05
 cone_range = 5.0
 cone_angle_deg = 60.0
+bumerangue_warn = 0.95
+bumerangue_speed = 11.0
+bumerangue_range = 16.0
+bumerangue_width = 1.0
 max_hits = 10
 
 [sub_resource type="Resource" id="Reflexo_bronze"]
@@ -71,6 +75,10 @@ anel_width = 0.6
 cone_warn = 1.0
 cone_range = 5.0
 cone_angle_deg = 60.0
+bumerangue_warn = 0.85
+bumerangue_speed = 11.5
+bumerangue_range = 16.0
+bumerangue_width = 1.0
 max_hits = 10
 
 [sub_resource type="Resource" id="Reflexo_prata"]
@@ -106,6 +114,10 @@ anel_width = 0.6
 cone_warn = 0.95
 cone_range = 5.2
 cone_angle_deg = 65.0
+bumerangue_warn = 0.78
+bumerangue_speed = 12.0
+bumerangue_range = 16.0
+bumerangue_width = 1.0
 max_hits = 9
 
 [sub_resource type="Resource" id="Reflexo_ouro"]
@@ -141,6 +153,10 @@ anel_width = 0.6
 cone_warn = 0.9
 cone_range = 5.2
 cone_angle_deg = 65.0
+bumerangue_warn = 0.7
+bumerangue_speed = 12.5
+bumerangue_range = 16.0
+bumerangue_width = 1.0
 max_hits = 9
 
 [sub_resource type="Resource" id="Reflexo_platina"]
@@ -176,6 +192,10 @@ anel_width = 0.6
 cone_warn = 0.85
 cone_range = 5.4
 cone_angle_deg = 70.0
+bumerangue_warn = 0.62
+bumerangue_speed = 13.0
+bumerangue_range = 16.0
+bumerangue_width = 0.95
 max_hits = 8
 
 [sub_resource type="Resource" id="Reflexo_esmeralda"]
@@ -211,6 +231,10 @@ anel_width = 0.6
 cone_warn = 0.82
 cone_range = 5.4
 cone_angle_deg = 70.0
+bumerangue_warn = 0.56
+bumerangue_speed = 13.5
+bumerangue_range = 16.0
+bumerangue_width = 0.95
 max_hits = 8
 
 [sub_resource type="Resource" id="Reflexo_diamante"]
@@ -246,6 +270,10 @@ anel_width = 0.6
 cone_warn = 0.8
 cone_range = 5.6
 cone_angle_deg = 70.0
+bumerangue_warn = 0.5
+bumerangue_speed = 14.0
+bumerangue_range = 16.0
+bumerangue_width = 0.9
 max_hits = 7
 
 [sub_resource type="Resource" id="Reflexo_mestre"]
@@ -281,6 +309,10 @@ anel_width = 0.6
 cone_warn = 0.78
 cone_range = 5.6
 cone_angle_deg = 70.0
+bumerangue_warn = 0.46
+bumerangue_speed = 14.5
+bumerangue_range = 16.0
+bumerangue_width = 0.9
 max_hits = 7
 
 [sub_resource type="Resource" id="Reflexo_grao_mestre"]
@@ -316,6 +348,10 @@ anel_width = 0.6
 cone_warn = 0.76
 cone_range = 5.8
 cone_angle_deg = 70.0
+bumerangue_warn = 0.42
+bumerangue_speed = 15.0
+bumerangue_range = 16.0
+bumerangue_width = 0.9
 max_hits = 6
 
 [sub_resource type="Resource" id="Reflexo_desafiante"]
@@ -351,6 +387,10 @@ anel_width = 0.6
 cone_warn = 0.74
 cone_range = 5.8
 cone_angle_deg = 70.0
+bumerangue_warn = 0.38
+bumerangue_speed = 16.0
+bumerangue_range = 16.0
+bumerangue_width = 0.9
 max_hits = 6
 
 [resource]

@@ -1,7 +1,7 @@
 extends Node3D
 ## Reflexo mode (D-051): enemy skills (skillshot line, area circle, dash; D-064 slow
 ## bubble "bolha", fan of bolts "leque", heavy orb "orbe", expanding ring "anel", cone
-## sweep "cone") are
+## sweep "cone", boomerang "bumerangue") are
 ## launched at the player, who dodges by walking (right click), Q or Flash (D-032).
 ## Measures dodges, hits (D-025) and the reaction time from the warning to the
 ## first movement command. Numbers per elo in res://data/reflexo.tres (D-010).
@@ -48,7 +48,13 @@ const HIT_KINDS: Dictionary = {
 	ReflexoSkill.TYPE_ORBE: KitingRun.HIT_PROJECTILE,
 	ReflexoSkill.TYPE_ANEL: KitingRun.HIT_ABILITY,
 	ReflexoSkill.TYPE_CONE: KitingRun.HIT_ABILITY,
+	ReflexoSkill.TYPE_BUMERANGUE: KitingRun.HIT_PROJECTILE,
 }
+## D-064 bumerangue: the hit log says which pass touched ("ida" out, "volta" back).
+const PASS_OUT: String = "ida"
+const PASS_BACK: String = "volta"
+## D-064: the boomerang turning at the tip reuses the Q dash whoosh (Kenney cloth swish).
+const SFX_BOOMERANG_TURN: String = "q_dash"
 ## D-064 cone: on an automatic launch the wedge vertex sits this far from the player, its
 ## axis pointing at the player (tests/CONTRATO_perigos_reflexo.md, escape rule).
 const CONE_ORIGIN_DISTANCE: float = 2.5
@@ -483,6 +489,9 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 			skill_size = _params.anel_max_radius
 		ReflexoSkill.TYPE_CONE:
 			skill_size = _params.cone_range
+		ReflexoSkill.TYPE_BUMERANGUE:
+			skill_speed = _params.bumerangue_speed
+			skill_size = _params.bumerangue_width
 	var s: ReflexoSkill
 	if _pool.is_empty():
 		s = ReflexoSkill.new()
@@ -491,7 +500,8 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 	var id: int = _next_id
 	_next_id += 1
 	s.launch(id, type, from, to, warn, skill_speed, skill_size, Engine.get_physics_frames(),
-		_params.leque_count, _params.leque_spread_deg, _params.anel_width, _params.cone_angle_deg)
+		_params.leque_count, _params.leque_spread_deg, _params.anel_width, _params.cone_angle_deg,
+		_params.bumerangue_range)
 	_skills_root.add_child(s)
 	_active.append(s)
 	_fired += 1
@@ -505,6 +515,9 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 	elif type == ReflexoSkill.TYPE_CONE:
 		warn_data["angle_deg"] = _params.cone_angle_deg
 		warn_data["range"] = skill_size
+	elif type == ReflexoSkill.TYPE_BUMERANGUE:
+		warn_data["range"] = _params.bumerangue_range
+		warn_data["tip"] = [s.tip.x, s.tip.z]
 	Log.event("reflexo", "warn", warn_data)
 	Sfx.play("skill_warn", from)
 	if type == ReflexoSkill.TYPE_LEQUE:
@@ -528,6 +541,8 @@ func _warn_of(type: String) -> float:
 			return _params.anel_warn
 		ReflexoSkill.TYPE_CONE:
 			return _params.cone_warn
+		ReflexoSkill.TYPE_BUMERANGUE:
+			return _params.bumerangue_warn
 	return _params.circle_warn
 
 
@@ -607,6 +622,8 @@ func _fire_auto() -> void:
 			width = _params.leque_width
 		ReflexoSkill.TYPE_ORBE:
 			width = _params.orbe_radius * 2.0
+		ReflexoSkill.TYPE_BUMERANGUE:
+			width = _params.bumerangue_width
 	var side: Vector3 = Vector3(-dir.z, 0.0, dir.x) * _rng.randf_range(-1.0, 1.0) * width * LINE_OFFSET_FRACTION
 	fire_skill(type, from + side, me + side - dir * LINE_OVERSHOOT)
 
@@ -620,8 +637,15 @@ func _tick_skills(delta: float) -> void:
 		var s: ReflexoSkill = _active[i]
 		s.advance(delta, _swept)
 		if s.is_line():
-			if _touches_swept(me, s.contact_radius() + body):
-				_resolve_hit(i)
+			if s.turned_now:
+				s.turned_now = false
+				Sfx.play(SFX_BOOMERANG_TURN, s.tip)
+			var pair: int = _touched_pair(me, s.contact_radius() + body)
+			if pair >= 0:
+				var pass_name: String = ""
+				if s.is_boomerang():
+					pass_name = PASS_BACK if pair >= s.return_pair else PASS_OUT
+				_resolve_hit(i, pass_name)
 			elif s.finished_travel():
 				_resolve_dodge(i)
 		elif s.is_ring():
@@ -698,15 +722,15 @@ static func _cone_distance(p: Vector3, apex: Vector3, axis: Vector3, half: float
 	return v.distance_to(edge * t)
 
 
-## True if any segment the hazard swept this step (pairs in _swept: one per line, one per
-## leque bolt) passes within `reach` of `me`.
-func _touches_swept(me: Vector3, reach: float) -> bool:
+## Index of the first segment the hazard swept this step (pairs in _swept: one per line, one
+## per leque bolt, one per boomerang pass) that passes within `reach` of `me`; -1 = none.
+func _touched_pair(me: Vector3, reach: float) -> int:
 	var k: int = 0
 	while k + 1 < _swept.size():
 		if _ground_dist_to_segment(me, _swept[k], _swept[k + 1]) <= reach:
-			return true
+			return k >> 1
 		k += 2
-	return false
+	return -1
 
 
 ## D-064 anel: the band [R - width, R] touches a body of radius `body` at `d` m from the center
@@ -715,14 +739,18 @@ static func _ring_touches(s: ReflexoSkill, d: float, body: float) -> bool:
 	return s.front >= d - body and s.front_before <= d + body + s.band_width
 
 
-func _resolve_hit(index: int) -> void:
+## `pass_name`: boomerang pass that touched ("" for the other types; not logged then).
+func _resolve_hit(index: int, pass_name: String = "") -> void:
 	var s: ReflexoSkill = _active[index]
 	var kind: String = str(HIT_KINDS[s.type])
 	if _player.get_shield_charges() > 0:
 		_resolve_block(index, kind)
 		return
 	_hit += 1
-	Log.event("reflexo", "hit", {"id": s.id, "type": s.type, "kind": kind})
+	var hit_data: Dictionary = {"id": s.id, "type": s.type, "kind": kind}
+	if pass_name != "":
+		hit_data["pass"] = pass_name
+	Log.event("reflexo", "hit", hit_data)
 	_recycle(index)
 	_player.take_hit(_hit_damage, "reflexo_" + s.type, kind)
 	if s.type == ReflexoSkill.TYPE_BOLHA:

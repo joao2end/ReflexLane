@@ -61,6 +61,14 @@ extends Resource
 @export var cone_warn: float = 0.9
 @export var cone_range: float = 5.2
 @export var cone_angle_deg: float = 65.0
+@export_group("Bumerangue")
+## D-064 boomerang: warning (whole line shown, nothing moves), projectile speed (m/s, out and
+## back), reach from `from` to the tip (m; `to` only gives the direction) and width (m).
+## Escape rules (outward and return): tests/CONTRATO_perigos_reflexo.md.
+@export var bumerangue_warn: float = 0.7
+@export var bumerangue_speed: float = 12.5
+@export var bumerangue_range: float = 16.0
+@export var bumerangue_width: float = 1.0
 @export_group("Match")
 ## Hits that end the match.
 @export var max_hits: int = 8

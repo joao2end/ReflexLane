@@ -8,12 +8,17 @@ extends Node
 ## --anel fires only a D-064 expanding ring centered near the player.
 ## --cone fires only a D-064 cone sweep with its vertex CONE_ORIGIN_DISTANCE from the player
 ## (bronze warning 1.0 s = 30 frames at the shot fps; pick -Frames for warning/strike).
+## --bumerangue fires only a D-064 boomerang along a line passing beside the player (bronze:
+## warning ~26 frames, mid-outward ~47, mid-return ~88 at the shot fps).
 
 const ARG_FRONT: String = "--front"
 const ARG_LEQUE: String = "--leque"
 const ARG_ORBE: String = "--orbe"
 const ARG_ANEL: String = "--anel"
 const ARG_CONE: String = "--cone"
+const ARG_BUMERANGUE: String = "--bumerangue"
+## The boomerang line runs this far to the side of the player (misses it, so it flies back).
+const BUMERANGUE_SIDE: Vector3 = Vector3(0.0, 0.0, 2.2)
 ## The cone vertex sits this way from the player (normalized x CONE_ORIGIN_DISTANCE).
 const CONE_SIDE: Vector3 = Vector3(-1.0, 0.0, -0.4)
 ## The ring center sits this far off the player (just outside the final radius, so the
@@ -49,6 +54,9 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has(ARG_CONE):
 		var apex: Vector3 = at + CONE_SIDE.normalized() * float((mode.get_script() as Script).get_script_constant_map()["CONE_ORIGIN_DISTANCE"])
 		mode.call(&"fire_skill", "cone", apex, at)
+		return
+	if OS.get_cmdline_user_args().has(ARG_BUMERANGUE):
+		mode.call(&"fire_skill", "bumerangue", at + LEQUE_FROM + BUMERANGUE_SIDE, at + BUMERANGUE_SIDE)
 		return
 	var from: Vector3 = at + LINE_OFFSET
 	mode.call(&"fire_skill", "skillshot", from, from + LINE_SPAN)
