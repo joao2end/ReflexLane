@@ -13,7 +13,8 @@ const PUSH_BYTES: int = 32
 const FLOAT_BYTES: int = 4
 const COLOR_FORMAT: RenderingDevice.DataFormat = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 
-## (0, 1]: fraction of a reference frame the shutter stays open (data/graficos.tres).
+## [0, 1]: fraction of a reference frame the shutter stays open. Starts at the base of
+## data/graficos.tres; MotionBlurDriver moves it with the heroine's speed (D-071).
 var intensity: float = 0.5
 
 var _params: GraphicsParams
@@ -92,6 +93,8 @@ func _init_gpu() -> bool:
 func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	if _rd == null or callback_type != EFFECT_CALLBACK_TYPE_POST_TRANSPARENT or not _init_gpu():
 		return
+	if intensity <= 0.0:
+		return  # D-071: heroine standing still, nothing to blur
 	var buffers: RenderSceneBuffersRD = render_data.get_render_scene_buffers() as RenderSceneBuffersRD
 	if buffers == null:
 		return
