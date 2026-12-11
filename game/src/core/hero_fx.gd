@@ -4,7 +4,9 @@ extends RefCounted
 ## ally/water palette). Shared by every mode that uses the Player:
 ##   <mode>/PlayerProjectiles: basic attack shots (homing, they never miss) and the
 ##     E bolt (Tide Lance); damage/knockback happen on arrival (Player._shot_arrived).
-##   <mode>/Effects: RBuff (follows her while R is active), FlashFx* and HealFx* (short).
+##   <mode>/Effects: RBuff (follows her while R is active), FlashFx* and HealFx* (short),
+##     WCurrent + WWake* (D-069: water ring at her feet and a pooled wake of shrinking
+##     drops behind her while W is active).
 ## D-002: every node, mesh and material is created up front; idle pooled nodes are
 ## hidden. tick() only moves nodes and compares numbers (no allocation per frame).
 
@@ -48,6 +50,20 @@ const HEAL_RING_RADIUS: float = 0.6
 const HEAL_RING_WIDTH: float = 0.06
 const HEAL_RISE: float = 1.4
 const FX_ALPHA: float = 0.75
+## D-069 W (Current): ring at the feet plus a wake of flat drops left behind her.
+const W_RING_RADIUS: float = 0.55
+const W_RING_WIDTH: float = 0.05
+const W_RING_ALPHA: float = 0.6
+const W_SPIN_SPEED: float = 4.0
+const W_WAKE_POOL: int = 10
+const W_WAKE_RADIUS: float = 0.24
+const W_WAKE_THICKNESS: float = 0.01
+const W_WAKE_HEIGHT: float = 0.03
+const W_WAKE_ALPHA: float = 0.5
+## Seconds between two drops and how long one lives (pool >= lifetime / interval).
+const W_WAKE_INTERVAL: float = 0.05
+const W_WAKE_SECONDS: float = 0.45
+const W_WAKE_END_SCALE: float = 0.15
 ## Prewarm: rendered frames the tiny copies stay on screen at load (shader/pipeline compile).
 const PREWARM_SCALE: float = 0.01
 
@@ -64,6 +80,15 @@ var _r_on: bool = false
 var _r_time: float = 0.0
 var _flash_left: float = 0.0
 var _heal_left: float = 0.0
+var _w_ring: Node3D
+var _w_on: bool = false
+var _w_spawn_left: float = 0.0
+var _w_next: int = 0
+var _wakes: Array[Node3D] = []
+var _wake_left: PackedFloat32Array = PackedFloat32Array()
+var _wake_mesh: CylinderMesh
+var _w_mat: StandardMaterial3D
+var _wake_mat: StandardMaterial3D
 
 var _shot_mesh: SphereMesh
 var _halo_mesh: SphereMesh
@@ -103,6 +128,15 @@ func _init(player: Player) -> void:
 	_flash_from = _ring_fx("FlashFxFrom", FLASH_RING_RADIUS, FLASH_RING_WIDTH, _flash_mat)
 	_flash_to = _ring_fx("FlashFxTo", FLASH_RING_RADIUS, FLASH_RING_WIDTH, _flash_mat)
 	_heal_fx = _ring_fx("HealFx", HEAL_RING_RADIUS, HEAL_RING_WIDTH, _heal_mat)
+	_w_ring = _ring_fx("WCurrent", W_RING_RADIUS, W_RING_WIDTH, _w_mat)
+	_wake_left.resize(W_WAKE_POOL)
+	_wake_left.fill(0.0)
+	for i: int in W_WAKE_POOL:
+		var mi: MeshInstance3D = _mesh(_wake_mesh, _wake_mat)
+		mi.name = "WWake%d" % i
+		mi.visible = false
+		effects_root.add_child(mi)
+		_wakes.append(mi)
 
 
 ## Puts the containers under `parent` (the mode). Call from the mode's _ready.
@@ -146,6 +180,10 @@ func clear() -> void:
 	_flash_from.visible = false
 	_flash_to.visible = false
 	_heal_fx.visible = false
+	show_w(false)
+	for i: int in W_WAKE_POOL:
+		_wake_left[i] = 0.0
+		_wakes[i].visible = false
 
 
 func active_shots() -> int:
@@ -182,6 +220,20 @@ func heal() -> void:
 	_follow(_heal_fx, R_RING_HEIGHT)
 
 
+## D-069: water ring at the feet and wake drops while W is active (drops already
+## left behind keep shrinking after it ends).
+func show_w(on: bool) -> void:
+	_w_on = on
+	_w_ring.visible = on
+	_w_spawn_left = 0.0
+	if on:
+		_follow(_w_ring, W_WAKE_HEIGHT)
+
+
+func is_w_shown() -> bool:
+	return _w_on
+
+
 # --- per frame -------------------------------------------------------------------
 
 ## Moves the shots (arrivals call Player._shot_arrived) and animates the effects.
@@ -211,6 +263,31 @@ func tick(delta: float) -> void:
 		_heal_fx.scale = Vector3(hs, 1.0, hs)
 		if _heal_left <= 0.0:
 			_heal_fx.visible = false
+	_tick_w(delta)
+
+
+func _tick_w(delta: float) -> void:
+	if _w_on:
+		_follow(_w_ring, W_WAKE_HEIGHT)
+		_w_ring.rotation.y = wrapf(_w_ring.rotation.y + W_SPIN_SPEED * delta, 0.0, TAU)
+		_w_spawn_left -= delta
+		if _w_spawn_left <= 0.0:
+			_w_spawn_left = W_WAKE_INTERVAL
+			var n: Node3D = _wakes[_w_next]
+			_wake_left[_w_next] = W_WAKE_SECONDS
+			_follow(n, W_WAKE_HEIGHT)
+			n.scale = Vector3.ONE
+			n.visible = true
+			_w_next = (_w_next + 1) % W_WAKE_POOL
+	for i: int in W_WAKE_POOL:
+		if _wake_left[i] <= 0.0:
+			continue
+		_wake_left[i] = maxf(_wake_left[i] - delta, 0.0)
+		var k: float = _wake_left[i] / W_WAKE_SECONDS
+		var sc: float = lerpf(W_WAKE_END_SCALE, 1.0, k)
+		_wakes[i].scale = Vector3(sc, 1.0, sc)
+		if _wake_left[i] <= 0.0:
+			_wakes[i].visible = false
 
 
 ## Tiny copies of every projectile/effect mesh+material, drawn for a few frames at
@@ -223,7 +300,8 @@ func build_prewarm() -> Node3D:
 		[_shot_mesh, _shot_mat], [_shot_mesh, _empowered_mat], [_halo_mesh, _halo_mat],
 		[_lance_mesh, _lance_mat], [_lance_head_mesh, _lance_mat],
 		[_ring_mesh_of(_r_fx), _r_mat], [_ring_mesh_of(_flash_from), _flash_mat],
-		[_ring_mesh_of(_heal_fx), _heal_mat],
+		[_ring_mesh_of(_heal_fx), _heal_mat], [_ring_mesh_of(_w_ring), _w_mat],
+		[_wake_mesh, _wake_mat],
 	]
 	for pair: Array in pairs:
 		var mi: MeshInstance3D = MeshInstance3D.new()
@@ -378,6 +456,14 @@ func _build_resources() -> void:
 	_r_mat = _alpha_material(Palette.AGUA_BASE, R_ALPHA)
 	_flash_mat = _alpha_material(Palette.AGUA_ACENTO, FX_ALPHA)
 	_heal_mat = _alpha_material(Palette.VIDA, FX_ALPHA)
+	_w_mat = _alpha_material(Palette.AGUA_ACENTO, W_RING_ALPHA)
+	_wake_mat = _alpha_material(Palette.AGUA_BASE, W_WAKE_ALPHA)
+	_wake_mesh = CylinderMesh.new()
+	_wake_mesh.top_radius = W_WAKE_RADIUS
+	_wake_mesh.bottom_radius = W_WAKE_RADIUS
+	_wake_mesh.height = W_WAKE_THICKNESS
+	_wake_mesh.radial_segments = SEGMENTS
+	_wake_mesh.rings = 1
 
 
 static func _sphere(radius: float) -> SphereMesh:

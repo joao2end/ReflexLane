@@ -5,7 +5,9 @@ extends Node3D
 ## Stats come from EloParams; the ability kit (D-031, D-032) from KitParams
 ## (res://data/kit_jogavel.tres). Original names (D-013):
 ##   Q Slick Glide - short dash toward the cursor; next basic attack deals bonus damage.
-##   W Undertow (passive) - every 3rd consecutive hit on the same target adds true damage.
+##   W Current (D-069) - instant move speed boost (x (1 + w_speed_bonus)) for w_duration.
+##   Undertow (innate passive, no key; was the old W) - every 3rd consecutive hit on the
+##     same target adds true damage.
 ##   E Tide Lance - pushes the target under the cursor away; stuns it if it hits a wall
 ##     (physics layer WALL_LAYER).
 ##   R Flood Hour - bonus attack damage for a while; Q also grants brief stealth.
@@ -15,7 +17,7 @@ extends Node3D
 ## `kind`: "auto" | "projectile" | "ability" (D-025, see KitingRun.HIT_*).
 signal hit_taken(amount: float, kind: String)
 signal attack_landed(target: Unit)
-## A kit ability actually went off (not on cooldown / out of range): "q", "e", "r", "d" or "f".
+## A kit ability actually went off (not on cooldown / out of range): "q", "w", "e", "r", "d" or "f".
 signal ability_cast(slot: String)
 ## The E push was applied to `target`; `wall` = it is heading into a wall (stun on arrival).
 signal knockback_applied(target: Unit, wall: bool)
@@ -46,6 +48,7 @@ const ACTION_ATTACK_MOVE: StringName = &"attack_move"
 const ACTION_SELECT: StringName = &"select"
 const HIT_KIND_AUTO: String = "auto"
 const ACTION_Q: StringName = &"ability_q"
+const ACTION_W: StringName = &"ability_w"
 const ACTION_E: StringName = &"ability_e"
 const ACTION_R: StringName = &"ability_r"
 const ACTION_D: StringName = &"spell_d"
@@ -61,13 +64,14 @@ const STEALTH_ALPHA: float = 0.35
 ## on screen at load, so their pipelines compile before play (bug 2).
 const PREWARM_FRAMES: int = 3
 const PREWARM_NODE: String = "Prewarm"
-## Cooldown slots (cooldown_remaining accepts "q", "e", "r", "d", "f").
+## Cooldown slots (cooldown_remaining accepts "q", "w", "e", "r", "d", "f").
 const SLOT_Q: int = 0
 const SLOT_E: int = 1
 const SLOT_R: int = 2
 const SLOT_D: int = 3
 const SLOT_F: int = 4
-const SLOT_COUNT: int = 5
+const SLOT_W: int = 5
+const SLOT_COUNT: int = 6
 ## D-060 augment stats (tests/CONTRATO_aprimoramentos.md): value = (base + sum of
 ## adds) * product of muls. Index constants follow AUGMENT_STATS.
 const AUGMENT_STATS: PackedStringArray = [
@@ -87,7 +91,7 @@ const STAT_HEAL_SPEED_SECONDS: int = 8
 const STAT_BODY_RADIUS: int = 9
 const STAT_SHIELD_HITS: int = 10
 const STAT_WARN_BONUS: int = 11
-## D-067: multiplies the full cooldown of Q, E, R, D and F (base 1).
+## D-067: multiplies the full cooldown of Q, W (D-069), E, R, D and F (base 1).
 const STAT_COOLDOWN_MULT: int = 12
 ## D-067: extra hits of max life (only the Reflexo mode reads it; base 0).
 const STAT_MAX_HITS_BONUS: int = 13
@@ -134,6 +138,8 @@ var _w_stacks: int = 0
 var _r_left: float = 0.0
 var _stealth_left: float = 0.0
 var _haste_left: float = 0.0
+## D-069: seconds left of the W (Current) speed boost.
+var _w_left: float = 0.0
 ## Push direction of the pending E, fixed when it is cast (a Flash after the cast does not redirect it).
 var _e_dir: Vector3 = Vector3.ZERO
 var _wall_query: PhysicsRayQueryParameters3D
@@ -265,8 +271,8 @@ func reset_to(pos: Vector3) -> void:
 	reset_kit()
 
 
-## D-037: cooldowns and every kit effect (R, stealth, Heal, empowered attack,
-## W count, dash, pending E) back to the start.
+## D-037: cooldowns and every kit effect (R, stealth, Heal, W boost, empowered attack,
+## passive hit count, dash, pending E) back to the start.
 func reset_kit() -> void:
 	_cooldowns.fill(0.0)
 	_dash_left = 0.0
@@ -275,6 +281,7 @@ func reset_kit() -> void:
 	_w_stacks = 0
 	_r_left = 0.0
 	_haste_left = 0.0
+	_w_left = 0.0
 	_slow_left = 0.0
 	_slow_factor = 1.0
 	_push_left = 0.0
@@ -285,7 +292,7 @@ func reset_kit() -> void:
 
 # --- kit queries -----------------------------------------------------------
 
-## Full cooldown (s) of `slot` ("q", "e", "r", "d", "f"); 0 for anything else (W is passive).
+## Full cooldown (s) of `slot` ("q", "w", "e", "r", "d", "f"); 0 for anything else.
 ## D-067: the base cooldown of the slot times the cooldown_mult stat.
 func cooldown_duration(slot: String) -> float:
 	return _slot_cooldown(_slot_index(slot))
@@ -304,10 +311,12 @@ func _slot_cooldown(i: int) -> float:
 			base = _stat(STAT_FLASH_COOLDOWN)
 		SLOT_F:
 			base = _stat(STAT_HEAL_COOLDOWN)
+		SLOT_W:
+			base = kit.w_cooldown
 	return base * _stat(STAT_COOLDOWN_MULT)
 
 
-## Seconds until `slot` ("q", "e", "r", "d", "f") can be used again; 0 = ready.
+## Seconds until `slot` ("q", "w", "e", "r", "d", "f") can be used again; 0 = ready.
 func cooldown_remaining(slot: String) -> float:
 	var i: int = _slot_index(slot)
 	if i < 0:
@@ -332,9 +341,17 @@ func has_empowered_attack() -> bool:
 	return _empowered_left > 0.0
 
 
+## D-069 stacking: (move_speed stat + Heal bonus) x (1 + w_speed_bonus while W) x slow factor.
 func current_move_speed() -> float:
 	var speed: float = _stat(STAT_MOVE_SPEED) + (_stat(STAT_HEAL_SPEED_BONUS) if _haste_left > 0.0 else 0.0)
+	if _w_left > 0.0:
+		speed *= 1.0 + kit.w_speed_bonus
 	return speed * _slow_factor if _slow_left > 0.0 else speed
+
+
+## D-069: the W (Current) speed boost is on.
+func is_w_active() -> bool:
+	return _w_left > 0.0
 
 
 ## D-064: slows the player to `factor` x speed for `seconds`. A new slow during an
@@ -470,6 +487,19 @@ func cast_q(point: Vector3) -> void:
 	Sfx.play("q_dash", global_position)
 	ability_cast.emit("q")
 	command_issued.emit()
+
+
+## W Current (D-069): instant + w_speed_bonus move speed for w_duration. Does not touch
+## the attack timer, the target, the move order, the other cooldowns or the passive count.
+func cast_w() -> void:
+	if not _active or _cooldowns[SLOT_W] > 0.0:
+		return
+	_cooldowns[SLOT_W] = _slot_cooldown(SLOT_W)
+	_w_left = kit.w_duration
+	_fx.show_w(true)
+	Log.event("combat", "ability", {"slot": "w", "duration": kit.w_duration, "speed": current_move_speed()})
+	Sfx.play("ability_w", global_position)
+	ability_cast.emit("w")
 
 
 ## E Tide Lance: fires a bolt at `target`; on arrival it is pushed
@@ -668,10 +698,12 @@ func _handle_select(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## Q/E/R/D/F keys (D-004, D-032), aimed at the cursor. Returns true if handled.
+## Q/W/E/R/D/F keys (D-004, D-032, D-069), aimed at the cursor. Returns true if handled.
 func _handle_ability_input(event: InputEvent) -> bool:
 	if event.is_action_pressed(ACTION_Q):
 		cast_q(_aim_point(_stat(STAT_Q_DASH_DISTANCE)))
+	elif event.is_action_pressed(ACTION_W):
+		cast_w()
 	elif event.is_action_pressed(ACTION_E):
 		var cursor: Variant = _ground_point(get_viewport().get_mouse_position())
 		var target: Unit = _attack_target
@@ -731,6 +763,8 @@ func _slot_index(slot: String) -> int:
 	match slot:
 		"q":
 			return SLOT_Q
+		"w":
+			return SLOT_W
 		"e":
 			return SLOT_E
 		"r":
@@ -769,6 +803,10 @@ func _tick_kit(delta: float) -> void:
 		if _r_left <= 0.0:
 			_fx.show_r(false)
 	_haste_left = maxf(_haste_left - delta, 0.0)
+	if _w_left > 0.0:
+		_w_left = maxf(_w_left - delta, 0.0)
+		if _w_left <= 0.0:
+			_fx.show_w(false)
 	_slow_left = maxf(_slow_left - delta, 0.0)
 	_empowered_left = maxf(_empowered_left - delta, 0.0)
 	if _stealth_left > 0.0:

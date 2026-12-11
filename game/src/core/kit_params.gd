@@ -3,8 +3,8 @@ extends Resource
 ## Numbers of the playable character's kit (D-031, D-032). Instance lives in
 ## res://data/kit_jogavel.tres. Initial values are guesses; balancing comes
 ## from tests later (D-029). Distances in meters, times in seconds.
-## Ability names are original (D-013): Q Slick Glide, W Undertow (passive),
-## E Tide Lance, R Flood Hour; D Flash, F Heal.
+## Ability names are original (D-013): Q Slick Glide, W Current (active, D-069),
+## E Tide Lance, R Flood Hour; D Flash, F Heal; innate passive Undertow.
 
 @export_group("Projectiles")
 ## Basic attack shot speed (m/s, homing; damage on arrival). Faster than she walks.
@@ -18,7 +18,14 @@ extends Resource
 ## The empowered attack is lost if not used within this time.
 @export var q_empower_seconds: float = 6.0
 @export var q_cooldown: float = 3.0
-@export_group("W - Undertow (passive)")
+@export_group("W - Current (active, D-069)")
+## Extra move speed while W is active, as a fraction (0.4 = +40%); multiplies the final speed.
+@export var w_speed_bonus: float = 0.4
+@export var w_duration: float = 2.0
+@export var w_cooldown: float = 10.0
+@export_group("Undertow (innate passive, D-069)")
+## Every w_hits_to_proc-th consecutive hit on the same target adds w_true_damage
+## (names kept from the old passive W).
 @export var w_hits_to_proc: int = 3
 @export var w_true_damage: float = 40.0
 @export_group("E - Tide Lance")
