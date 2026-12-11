@@ -726,3 +726,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: modos-futuros
 - Decisão: Refina a D-097. Subindo a rampa andando contra a estrada, a velocidade da heroína ao longo da rampa é limitada para que a velocidade vertical de decolagem não passe de um teto (em dados), e o pico do salto fica entre a altura da rampa + folga sobre a barreira e no máximo ≈3,5 m. A física continua contínua (a velocidade vertical na decolagem é a da subida) e a gravidade fixa.
 - Porquê: com a rampa de 45° e a heroína andando a 5 m/s, o salto chegava a ≈9 m de altura, o que não é jogável. Decisão do gerente.
+
+### D-101 · Cenário com mais detalhes
+- Status: Aceita
+- Data: 2026-12-11
+- Área: arte
+- Decisão: O cenário ganha mais detalhes nos dois modos, mantendo o estilo isométrico cartunizado futurista e a leitura (fundo calmo, perigos com contraste). Kiting: fora da área de jogo e nas bordas, natureza do pacote Ultimate Nature (D-084) misturada à base futurista — árvores, arbustos, pedras, grama e flores em canteiros e ilhas, com variação de escala/rotação; detalhes de chão (placas, fendas, luzes de piso) e props futuristas extras longe das rotas. Reflexo: laterais da estrada com vegetação e estruturas passando junto com a estrada (parallax), postes de luz e placas, nada dentro das faixas. Tudo montado uma vez por dados com MultiMesh/instâncias, LOD/culling, dentro do orçamento de performance; nada bloqueia visão ou caminho dentro da área jogável.
+- Porquê: pedido do usuário ("preciso que trabalhe no cenário, trazendo mais detalhes"; "para elementos da natureza, utilize essa biblioteca").
