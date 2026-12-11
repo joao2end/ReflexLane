@@ -1,12 +1,14 @@
 extends "res://tests/_support/contract_test.gd"
-## D-075 (so no Kiting, D-077): nevoa de guerra. Fora da visao da heroina o mapa fica
-## coberto por uma nevoa escura; inimigos e projeteis inimigos fora da visao nao sao
-## desenhados, mas continuam simulando (a jogabilidade nao muda). O raio de visao vem dos
-## dados (EloParams.vision_radius, em res://data/elos.tres). Paredes e obstaculos do mapa
-## (celulas bloqueadas do TerrainMap) tapam a visao. A nevoa e uma textura pequena
-## (<= 128 x 128, texel <= 1 m) sobre o mapa, desenhada num unico MeshInstance3D,
-## atualizada a no maximo FogOfWar.UPDATE_HZ (10..20 Hz), sem alocar por frame e com
-## custo limitado (D-002). O Reflexo nao tem nevoa.
+## D-075 refinada pela D-078: nevoa de guerra no Kiting e no Reflexo. Fora da visao da
+## heroina o mapa fica numa penumbra (escurece e dessatura, sem cobrir de preto); a borda
+## da visao e uma rampa larga e gradual (varios metros, sem degrau). No Kiting, inimigos e
+## projeteis inimigos fora da visao nao sao desenhados, mas continuam simulando. No
+## Reflexo, os avisos dos perigos ficam desenhados por cima da nevoa (D-064: todo perigo
+## escapavel). O raio de visao vem dos dados (EloParams.vision_radius) e a aparencia da
+## nevoa tambem (res://data/nevoa.tres, FogParams). Paredes e obstaculos (celulas
+## bloqueadas do TerrainMap) tapam a visao. A nevoa e uma textura pequena (<= 128 x 128,
+## texel <= 1 m) desenhada num unico MeshInstance3D, atualizada a no maximo
+## FogOfWar.UPDATE_HZ (10..20 Hz), sem alocar por frame e com custo limitado (D-002).
 ## Contrato completo: tests/CONTRATO_nevoa_guerra.md.
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
@@ -31,11 +33,59 @@ const MAX_HZ: float = 20.0
 const MAX_TEX: int = 128
 const MAX_TEXEL_M: float = 1.0
 const COVER_TOL: float = 0.5
-## Densidade (0 = claro, 1 = escuro). Borda macia de ate EDGE m em volta do raio/das sombras.
+## Densidade normalizada (0 = claro, 1 = penumbra completa; o quanto ela escurece vem de
+## FogParams.max_opacity, D-078). EDGE: folga da regra logica (is_point_visible) em volta do raio.
 const CLEAR_MAX: float = 0.15
-const DARK_MIN: float = 0.8
-const SHADOW_MIN: float = 0.6
+const SHADOW_MIN: float = 0.5
 const EDGE: float = 1.5
+## D-078: borda gradual. Claro (<= CLEAR_MAX) ate raio - RAMP_IN; penumbra completa
+## (>= FULL_MIN) a partir de raio + RAMP_OUT; a transicao (de RAMP_LO a RAMP_HI) ocupa
+## >= RAMP_MIN_WIDTH m, nunca desce (folga MONO_TOL) e sobe no maximo MAX_STEP_PER_M por
+## metro; no raio, a densidade fica em [MID_LO, MID_HI].
+const RAMP_IN: float = 4.0
+const RAMP_OUT: float = 4.0
+const FULL_MIN: float = 0.9
+const RAMP_LO: float = 0.05
+const RAMP_HI: float = 0.95
+const RAMP_MIN_WIDTH: float = 4.0
+const MAX_STEP_PER_M: float = 0.4
+const MONO_TOL: float = 0.02
+const MID_LO: float = 0.2
+const MID_HI: float = 0.8
+const RAY_STEP: float = 0.5
+## Raios na clareira (|x|, |z| <= 14.5, nada tapa): [origem, direcao].
+const RAMP_RAYS: Array = [
+	[Vector2(-13.5, 0.0), Vector2(1.0, 0.0)],
+	[Vector2(0.0, -13.5), Vector2(0.0, 1.0)],
+	[Vector2(-10.0, -10.0), Vector2(0.70710678, 0.70710678)],
+]
+## D-078: aparencia da nevoa em dados (res://data/nevoa.tres, class_name FogParams).
+const FOG_DATA: String = "res://data/nevoa.tres"
+const FOG_DATA_SCRIPT: String = "res://src/core/fog_params.gd"
+const EDGE_WIDTH_MIN: float = 6.0
+const EDGE_WIDTH_MAX: float = 8.0
+const BLUR_MIN: float = 2.0
+const BLUR_MAX: float = 6.0
+const OPACITY_MIN: float = 0.45
+const OPACITY_MAX: float = 0.7
+const DESAT_MIN: float = 0.3
+const DESAT_MAX: float = 1.0
+const TINT_MIN_CHANNEL: float = 0.08
+const TINT_MAX_LUMA: float = 0.4
+## Uniform do shader da nevoa <- campo de FogParams.
+const UNIFORM_OF: Dictionary = {
+	"max_opacity": "max_alpha", "blur_texels": "blur_texels", "desaturation": "desaturation",
+	"tint": "fog_tint",
+}
+const DATA_EPS: float = 0.001
+## D-078 Reflexo: partes de aviso do perigo (ReflexoSkill) desenhadas acima da nevoa.
+## Os corpos (Projectile, Charge, Bubble, Orb, OrbCore, Dart, Blade, Wave, Vfx) podem
+## ficar na penumbra.
+const WARNING_PARTS: PackedStringArray = ["AreaLine", "FillLine", "EdgeLeft", "EdgeRight", "AreaDisc",
+	"FillDisc", "Ring", "WaveEdge", "ConeArea", "ConeFill", "ConeEdge", "Area", "Fill", "Core"]
+const REFLEXO_HERO: Vector3 = Vector3(-15.0, 0.0, -15.0)
+const REFLEXO_FROM: Vector3 = Vector3(15.0, 0.0, 15.0)
+const REFLEXO_TO: Vector3 = Vector3(8.0, 0.0, 8.0)
 ## Clareira central plana e livre (CONTRATO_mapa_kiting.md): |x|, |z| <= 15.
 const CLEARING: float = 14.5
 const SAMPLE_STEP: float = 1.0
@@ -360,7 +410,7 @@ func test_dentro_do_raio_claro_e_fora_escuro() -> void:
 		while x <= CLEARING:
 			var z: float = -CLEARING
 			while z <= CLEARING:
-				if Vector2(x, z).distance_to(hero) <= r - EDGE:
+				if Vector2(x, z).distance_to(hero) <= r - RAMP_IN:
 					n_in += 1
 					var d: float = _density(fog, x, z)
 					if d > CLEAR_MAX or not _sees(fog, x, z):
@@ -372,19 +422,19 @@ func test_dentro_do_raio_claro_e_fora_escuro() -> void:
 		while x < b.end.x:
 			var z2: float = b.position.y + 0.5
 			while z2 < b.end.y:
-				if Vector2(x, z2).distance_to(hero) >= r + EDGE:
+				if Vector2(x, z2).distance_to(hero) >= r + RAMP_OUT:
 					n_out += 1
 					var d2: float = _density(fog, x, z2)
-					if d2 < DARK_MIN or _sees(fog, x, z2):
+					if d2 < FULL_MIN or _sees(fog, x, z2):
 						bad_out.append("(%.1f, %.1f) dens %.2f" % [x, z2, d2])
 				z2 += FAR_SAMPLE_STEP
 			x += FAR_SAMPLE_STEP
-		assert_gt(n_in, 50, "amostras dentro do raio")
+		assert_gt(n_in, 50, "amostras dentro de raio - %.0f m" % RAMP_IN)
 		assert_gt(n_out, 100, "amostras fora do raio")
-		assert_eq(bad_in.size(), 0, "heroina em %s: pontos dentro do raio (%.1f m) sem nevoa e visiveis; falharam %d: %s"
-			% [hero, r, bad_in.size(), ", ".join(bad_in.slice(0, 6))])
-		assert_eq(bad_out.size(), 0, "heroina em %s: pontos fora do raio cobertos (dens >= %.1f) e nao visiveis; falharam %d: %s"
-			% [hero, DARK_MIN, bad_out.size(), ", ".join(bad_out.slice(0, 6))])
+		assert_eq(bad_in.size(), 0, "heroina em %s: pontos a <= raio (%.1f) - %.0f m sem nevoa e visiveis; falharam %d: %s"
+			% [hero, r, RAMP_IN, bad_in.size(), ", ".join(bad_in.slice(0, 6))])
+		assert_eq(bad_out.size(), 0, "heroina em %s: pontos a >= raio + %.0f m na penumbra completa (dens >= %.1f) e nao visiveis; falharam %d: %s"
+			% [hero, RAMP_OUT, FULL_MIN, bad_out.size(), ", ".join(bad_out.slice(0, 6))])
 
 
 func test_paredes_e_obstaculos_tapam_a_visao() -> void:
@@ -550,8 +600,8 @@ func test_atualiza_em_taxa_limitada_e_acompanha_a_heroina() -> void:
 	var r: float = float(fog.get("vision_radius"))
 	var to: Vector2 = Vector2(-12.0, -12.0)
 	var now: Vector3 = (p as Node3D).global_position
-	if Vector2(now.x, now.z).distance_to(to) >= r + EDGE:
-		assert_true(_density(fog, to.x, to.y) >= DARK_MIN, "antes do salto o destino esta na nevoa")
+	if Vector2(now.x, now.z).distance_to(to) >= r + RAMP_OUT:
+		assert_true(_density(fog, to.x, to.y) >= FULL_MIN, "antes do salto o destino esta na nevoa")
 	p.call(&"reset_to", Vector3(to.x, 0.0, to.y))
 	await wait_physics_frames(int(ceil(60.0 / maxf(hz, 1.0))) + 2)
 	assert_true(_density(fog, to.x, to.y) <= CLEAR_MAX, "a nevoa abriu onde a heroina chegou, sem refresh() manual")
@@ -620,19 +670,266 @@ func test_custo_de_uma_atualizacao_e_limitado() -> void:
 	assert_true(ms <= MAX_REFRESH_MS, "refresh() da nevoa custa em media %.2f ms (<= %.1f ms)" % [ms, MAX_REFRESH_MS])
 
 
-# === Reflexo ==========================================================================
+# === D-078: borda gradual =============================================================
 
-func test_reflexo_nao_tem_nevoa() -> void:
-	var m: Node = spawn_mode(REFLEXO_SCENE, {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0],
-		"max_hits": 999, "augments": "off"})
-	if m == null:
+func test_borda_da_visao_e_uma_rampa_larga_e_gradual() -> void:
+	var m: Node = await _mode({})
+	var fog: Node = _fog(m)
+	if fog == null:
 		return
+	var r: float = float(fog.get("vision_radius"))
+	for ray: Array in RAMP_RAYS:
+		var o: Vector2 = ray[0]
+		var u: Vector2 = ray[1]
+		_put_hero(m, fog, o.x, o.y)
+		var prev: float = -1.0
+		var drops: PackedStringArray = PackedStringArray()
+		var jumps: PackedStringArray = PackedStringArray()
+		var first_lo: float = INF
+		var first_hi: float = INF
+		var at_r: float = NAN
+		var dist_list: PackedFloat32Array = PackedFloat32Array()
+		var dens_list: PackedFloat32Array = PackedFloat32Array()
+		var t: float = 0.0
+		while t <= r + RAMP_OUT + 1.0:
+			var q: Vector2 = o + u * t
+			var d: float = _density(fog, q.x, q.y)
+			dist_list.append(t)
+			dens_list.append(d)
+			if prev >= 0.0 and d < prev - MONO_TOL:
+				drops.append("%.1f m: %.2f -> %.2f" % [t, prev, d])
+			if d > RAMP_LO and first_lo == INF:
+				first_lo = t
+			if d >= RAMP_HI and first_hi == INF:
+				first_hi = t
+			if absf(t - r) < RAY_STEP * 0.5:
+				at_r = d
+			prev = d
+			t += RAY_STEP
+		# Subida por metro: amostras a 1 m uma da outra.
+		var per_m: int = int(round(1.0 / RAY_STEP))
+		for k: int in range(per_m, dens_list.size()):
+			var rise: float = dens_list[k] - dens_list[k - per_m]
+			if rise > MAX_STEP_PER_M:
+				jumps.append("%.1f -> %.1f m: +%.2f" % [dist_list[k - per_m], dist_list[k], rise])
+		var tag: String = "raio de %s para %s" % [o, u]
+		assert_eq(drops.size(), 0, "%s: a densidade nunca diminui saindo da heroina; %s" % [tag, ", ".join(drops.slice(0, 4))])
+		assert_eq(jumps.size(), 0, "D-078 %s: sem degrau, sobe <= %.2f por metro; %s"
+			% [tag, MAX_STEP_PER_M, ", ".join(jumps.slice(0, 4))])
+		assert_true(first_hi != INF and first_lo != INF and first_hi - first_lo >= RAMP_MIN_WIDTH,
+			"D-078 %s: a transicao (%.2f -> %.2f) ocupa >= %.0f m (de %.1f a %.1f m)"
+			% [tag, RAMP_LO, RAMP_HI, RAMP_MIN_WIDTH, first_lo, first_hi])
+		assert_true(not is_nan(at_r) and at_r >= MID_LO and at_r <= MID_HI,
+			"D-078 %s: no raio (%.1f m) a densidade fica no meio da rampa [%.1f, %.1f] (veio %.2f)"
+			% [tag, r, MID_LO, MID_HI, at_r])
+
+
+# === D-078: aparencia em dados ==========================================================
+
+func _fog_data() -> Resource:
+	if not ResourceLoader.exists(FOG_DATA):
+		fail_test("contrato D-078: falta %s (FogParams, aparencia da nevoa em dados)" % FOG_DATA)
+		return null
+	var res: Resource = load(FOG_DATA)
+	var s: Script = res.get_script() if res != null else null
+	if s == null or s.resource_path != FOG_DATA_SCRIPT:
+		fail_test("contrato D-078: %s usa o script %s" % [FOG_DATA, FOG_DATA_SCRIPT])
+		return null
+	for f: String in UNIFORM_OF.keys() + ["edge_width"]:
+		if not need_prop(res, f):
+			return null
+	return res
+
+
+func test_aparencia_da_nevoa_em_dados_e_penumbra_clara() -> void:
+	var p: Resource = _fog_data()
+	if p == null:
+		return
+	assert_between(float(p.get("edge_width")), EDGE_WIDTH_MIN, EDGE_WIDTH_MAX,
+		"FogParams.edge_width (largura da rampa da borda, m) em [%.0f, %.0f]" % [EDGE_WIDTH_MIN, EDGE_WIDTH_MAX])
+	assert_between(float(p.get("blur_texels")), BLUR_MIN, BLUR_MAX,
+		"FogParams.blur_texels (desfoque do shader) em [%.0f, %.0f] texels" % [BLUR_MIN, BLUR_MAX])
+	assert_between(float(p.get("max_opacity")), OPACITY_MIN, OPACITY_MAX,
+		"D-078: penumbra, nao preto: FogParams.max_opacity em [%.2f, %.2f]" % [OPACITY_MIN, OPACITY_MAX])
+	assert_between(float(p.get("desaturation")), DESAT_MIN, DESAT_MAX,
+		"D-078: a penumbra dessatura: FogParams.desaturation em [%.1f, %.1f]" % [DESAT_MIN, DESAT_MAX])
+	var c: Color = p.get("tint")
+	var luma: float = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+	assert_true(maxf(c.r, maxf(c.g, c.b)) >= TINT_MIN_CHANNEL and luma <= TINT_MAX_LUMA,
+		"D-078: cor da penumbra escura mas nao preta (maior canal >= %.2f, luma <= %.2f; veio %s)"
+		% [TINT_MIN_CHANNEL, TINT_MAX_LUMA, c])
+
+
+## Checa que o desenho da nevoa usa os numeros de FogParams; devolve o material (ou null).
+func _check_material_uses_data(fog: Node, where: String) -> ShaderMaterial:
+	var p: Resource = _fog_data()
+	if p == null:
+		return null
+	var geo: Array[GeometryInstance3D] = []
+	_geometry_under(fog, geo)
+	if geo.size() != 1:
+		fail_test("%s: a nevoa tem 1 desenho (achou %d)" % [where, geo.size()])
+		return null
+	var mat: Material = geo[0].material_override
+	if mat == null and geo[0] is MeshInstance3D:
+		mat = (geo[0] as MeshInstance3D).get_active_material(0)
+	if not (mat is ShaderMaterial):
+		fail_test("%s: o material da nevoa e um ShaderMaterial (veio %s)" % [where, mat])
+		return null
+	var sm: ShaderMaterial = mat
+	for field: String in UNIFORM_OF:
+		var uni: String = UNIFORM_OF[field]
+		var got: Variant = sm.get_shader_parameter(uni)
+		var want: Variant = p.get(field)
+		if want is Color:
+			assert_true(got is Color and (got as Color).is_equal_approx(want),
+				"%s: uniform %s = FogParams.%s (%s, veio %s)" % [where, uni, field, want, got])
+		else:
+			assert_true(got != null and absf(float(got) - float(want)) <= DATA_EPS,
+				"%s: uniform %s = FogParams.%s (%s, veio %s)" % [where, uni, field, want, got])
+	return sm
+
+
+func test_material_da_nevoa_usa_os_dados() -> void:
+	var m: Node = await _mode({})
+	var fog: Node = _fog(m)
+	if fog == null:
+		return
+	_check_material_uses_data(fog, "Kiting")
+
+
+# === D-078: Reflexo =====================================================================
+
+func _reflexo() -> Node:
+	var m: Node = spawn_mode(REFLEXO_SCENE, {"elo": "ouro", "spawn": "manual",
+		"player_pos": [REFLEXO_HERO.x, REFLEXO_HERO.y, REFLEXO_HERO.z], "max_hits": 999, "augments": "off"})
+	if m == null:
+		return null
+	for meth: String in ["get_fog", "get_player", "fire_skill", "get_active_skills"]:
+		if not need_method(m, meth):
+			return null
 	await wait_physics_frames(3)
-	var found: PackedStringArray = PackedStringArray()
+	return m
+
+
+func _reflexo_fog(m: Node) -> Node:
+	if m == null:
+		return null
+	var f: Variant = m.call(&"get_fog")
+	if not (f is Node):
+		fail_test("contrato D-078: get_fog() do Reflexo deveria devolver o no %s (veio %s)" % [FOG_NODE, f])
+		return null
+	var fog: Node = f
+	for meth: String in FOG_API:
+		if not need_method(fog, meth):
+			return null
+	for p: String in FOG_PROPS:
+		if not need_prop(fog, p):
+			return null
+	return fog
+
+
+func test_reflexo_tem_nevoa_com_o_raio_dos_dados() -> void:
+	var m: Node = await _reflexo()
+	var fog: Node = _reflexo_fog(m)
+	if fog == null:
+		return
+	assert_eq(str(fog.name), FOG_NODE, "o no da nevoa do Reflexo se chama %s" % FOG_NODE)
+	assert_eq(fog.get_parent(), m, "FogOfWar e filho direto do modo Reflexo")
+	var s: Script = fog.get_script()
+	assert_true(s != null and s.resource_path == FOG_SCRIPT, "a nevoa do Reflexo usa o script %s" % FOG_SCRIPT)
+	var arena: Node = m.get_node_or_null(ARENA_NODE)
+	assert_true(arena == null or not arena.is_ancestor_of(fog), "a nevoa nao fica dentro de %s" % ARENA_NODE)
+	var count: int = 0
 	for n: Node in m.find_children("*", "", true, false):
-		var s: Script = n.get_script()
-		if str(n.name) == FOG_NODE or (s != null and s.resource_path == FOG_SCRIPT):
-			found.append(str(m.get_path_to(n)))
-	assert_eq(found.size(), 0, "D-075: o Reflexo nao tem nevoa (achou %s)" % [found])
-	if m.has_method("get_fog"):
-		assert_null(m.call(&"get_fog"), "get_fog() do Reflexo, se existir, devolve null")
+		var ns: Script = n.get_script()
+		if ns != null and ns.resource_path == FOG_SCRIPT:
+			count += 1
+	assert_eq(count, 1, "uma nevoa so no Reflexo")
+	var want: float = _vision("ouro")
+	assert_almost_eq(float(fog.get("vision_radius")), want, 0.001,
+		"D-078: a visao do Reflexo e o mesmo EloParams.vision_radius do elo")
+	# Um desenho cobrindo a arena.
+	var geo: Array[GeometryInstance3D] = []
+	_geometry_under(fog, geo)
+	assert_eq(geo.size(), 1, "a nevoa do Reflexo e 1 desenho")
+	var size: Vector2 = Vector2(36.0, 36.0)
+	var ms: Script = m.get_script()
+	if ms != null and ms.get_script_constant_map().has("ARENA_SIZE"):
+		size = ms.get_script_constant_map()["ARENA_SIZE"]
+	var b: Rect2 = Rect2(-size * 0.5, size)
+	if geo.size() == 1:
+		var mi: MeshInstance3D = geo[0] as MeshInstance3D
+		assert_true(mi != null and mi.is_visible_in_tree(), "a nevoa esta visivel no Reflexo")
+		if mi != null:
+			assert_eq(mi.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a nevoa nao projeta sombra")
+			var box: AABB = mi.global_transform * mi.get_aabb()
+			assert_true(box.position.x <= b.position.x + COVER_TOL and box.position.z <= b.position.y + COVER_TOL
+				and box.end.x >= b.end.x - COVER_TOL and box.end.z >= b.end.y - COVER_TOL,
+				"a nevoa cobre a arena do Reflexo em XZ (arena %s, nevoa %s)" % [b, box])
+	_check_material_uses_data(fog, "Reflexo")
+	# Claro onde a heroina esta; penumbra completa no canto oposto.
+	fog.call(&"refresh")
+	assert_true(_density(fog, REFLEXO_HERO.x, REFLEXO_HERO.z) <= CLEAR_MAX, "sem nevoa onde a heroina esta")
+	var far: Vector2 = Vector2(b.end.x - 1.0, b.end.y - 1.0)
+	assert_true(_density(fog, far.x, far.y) >= FULL_MIN, "o canto oposto da arena fica na penumbra completa")
+	assert_false(_sees(fog, far.x, far.y), "e fora da visao")
+	# Custo de uma atualizacao (mesmo limite do Kiting).
+	var p: Node3D = m.call(&"get_player")
+	var spots: Array[Vector2] = [Vector2.ZERO, Vector2(10, -10), Vector2(-10, 10), Vector2(-15, -15)]
+	var total_us: int = 0
+	for i: int in REFRESH_RUNS:
+		var sp: Vector2 = spots[i % spots.size()]
+		p.global_position = Vector3(sp.x, 0.0, sp.y)
+		var t0: int = Time.get_ticks_usec()
+		fog.call(&"refresh")
+		total_us += Time.get_ticks_usec() - t0
+	var ms_avg: float = float(total_us) / 1000.0 / float(REFRESH_RUNS)
+	assert_true(ms_avg <= MAX_REFRESH_MS, "Reflexo: refresh() custa em media %.2f ms (<= %.1f ms)" % [ms_avg, MAX_REFRESH_MS])
+
+
+func _warning_parts(n: Node, out: Array[GeometryInstance3D]) -> void:
+	for c: Node in n.get_children():
+		if c is GeometryInstance3D and WARNING_PARTS.has(str(c.name)) and (c as Node3D).is_visible_in_tree():
+			out.append(c as GeometryInstance3D)
+		_warning_parts(c, out)
+
+
+func test_reflexo_avisos_dos_perigos_ficam_acima_da_nevoa() -> void:
+	var m: Node = await _reflexo()
+	var fog: Node = _reflexo_fog(m)
+	if fog == null:
+		return
+	var sm: ShaderMaterial = _check_material_uses_data(fog, "Reflexo")
+	if sm == null:
+		return
+	var fog_prio: int = sm.render_priority
+	fog.call(&"refresh")
+	assert_true(_density(fog, REFLEXO_TO.x, REFLEXO_TO.z) >= FULL_MIN,
+		"o perigo do teste cai na penumbra (longe da heroina)")
+	for type: String in ReflexoSkill.TYPES:
+		var id: int = int(m.call(&"fire_skill", type, REFLEXO_FROM, REFLEXO_TO))
+		assert_true(id >= 0, "fire_skill(%s) lanca o perigo" % type)
+	await wait_physics_frames(2)
+	fog.call(&"refresh")
+	var skills: Array = m.call(&"get_active_skills")
+	assert_eq(skills.size(), ReflexoSkill.TYPES.size(), "todos os perigos ativos (ainda no aviso)")
+	for sk: Node3D in skills:
+		var t: String = str(sk.get("type"))
+		assert_true(sk.is_visible_in_tree(), "D-078: a nevoa nao esconde o perigo %s no Reflexo" % t)
+		var parts: Array[GeometryInstance3D] = []
+		_warning_parts(sk, parts)
+		assert_gt(parts.size(), 0, "o perigo %s mostra um aviso (partes %s)" % [t, WARNING_PARTS])
+		for g: GeometryInstance3D in parts:
+			var mat: Material = g.material_override
+			if mat == null and g is MeshInstance3D:
+				mat = (g as MeshInstance3D).get_active_material(0)
+			var transparent: bool = mat is ShaderMaterial or (mat is BaseMaterial3D
+				and (mat as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED)
+			assert_true(transparent, "%s/%s: aviso no passe transparente (ordenado por render_priority)" % [t, g.name])
+			var prio: int = mat.render_priority if mat != null else -999
+			assert_true(prio > fog_prio,
+				"D-078 %s/%s: o aviso e desenhado depois da nevoa (render_priority %d > %d da nevoa)"
+				% [t, g.name, prio, fog_prio])
+
+
