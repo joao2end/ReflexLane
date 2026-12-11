@@ -6,6 +6,7 @@
 [sub_resource type="Resource" id="Elo_ferro"]
 script = ExtResource("2_params")
 elo = "ferro"
+vision_radius = 12.0
 player_max_hp = 800.0
 player_attack_damage = 52.0
 player_attack_range = 5.5
@@ -26,6 +27,7 @@ show_range_markers = true
 [sub_resource type="Resource" id="Elo_bronze"]
 script = ExtResource("2_params")
 elo = "bronze"
+vision_radius = 12.0
 player_max_hp = 750.0
 player_attack_damage = 52.0
 player_attack_range = 5.5
@@ -46,6 +48,7 @@ show_range_markers = true
 [sub_resource type="Resource" id="Elo_prata"]
 script = ExtResource("2_params")
 elo = "prata"
+vision_radius = 12.0
 player_max_hp = 700.0
 player_attack_damage = 51.0
 player_attack_range = 5.2
@@ -66,6 +69,7 @@ show_range_markers = true
 [sub_resource type="Resource" id="Elo_ouro"]
 script = ExtResource("2_params")
 elo = "ouro"
+vision_radius = 12.0
 player_max_hp = 650.0
 player_attack_damage = 51.0
 player_attack_range = 5.0
@@ -86,6 +90,7 @@ show_range_markers = true
 [sub_resource type="Resource" id="Elo_platina"]
 script = ExtResource("2_params")
 elo = "platina"
+vision_radius = 12.0
 player_max_hp = 600.0
 player_attack_damage = 50.0
 player_attack_range = 5.0
@@ -106,6 +111,7 @@ show_range_markers = true
 [sub_resource type="Resource" id="Elo_esmeralda"]
 script = ExtResource("2_params")
 elo = "esmeralda"
+vision_radius = 12.0
 player_max_hp = 600.0
 player_attack_damage = 50.0
 player_attack_range = 4.8
@@ -126,6 +132,7 @@ show_range_markers = true
 [sub_resource type="Resource" id="Elo_diamante"]
 script = ExtResource("2_params")
 elo = "diamante"
+vision_radius = 12.0
 player_max_hp = 600.0
 player_attack_damage = 49.0
 player_attack_range = 4.8
@@ -146,6 +153,7 @@ show_range_markers = true
 [sub_resource type="Resource" id="Elo_mestre"]
 script = ExtResource("2_params")
 elo = "mestre"
+vision_radius = 12.0
 player_max_hp = 550.0
 player_attack_damage = 49.0
 player_attack_range = 4.6
@@ -166,6 +174,7 @@ show_range_markers = false
 [sub_resource type="Resource" id="Elo_grao_mestre"]
 script = ExtResource("2_params")
 elo = "grao_mestre"
+vision_radius = 12.0
 player_max_hp = 500.0
 player_attack_damage = 48.0
 player_attack_range = 4.5
@@ -186,6 +195,7 @@ show_range_markers = false
 [sub_resource type="Resource" id="Elo_desafiante"]
 script = ExtResource("2_params")
 elo = "desafiante"
+vision_radius = 12.0
 player_max_hp = 450.0
 player_attack_damage = 48.0
 player_attack_range = 4.5

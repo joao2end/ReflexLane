@@ -72,6 +72,8 @@ var _dying_root: Node3D
 ## instead of building new models (D-002: no instancing hitch on every hit).
 var _spare: Array[KitingEnemy] = []
 var _map: TerrainMap
+## D-075: fog of war (built once, survives phase restarts).
+var _fog: FogOfWar
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
@@ -128,12 +130,18 @@ func _ready() -> void:
 	var sep: UnitSeparation = UnitSeparation.attach(self, _player, [_enemies])
 	sep.set_bounds(Vector3.ZERO, ARENA_SIZE)
 	sep.terrain = _map
+	_fog = FogOfWar.attach(self, _map, _params.vision_radius, _player, [_enemies, _projectiles])
 	Log.event("kiting", "started", {"elo": _elo, "phase": _run.phase})
 	_spawn_phase()
 
 
 func get_player() -> Player:
 	return _player
+
+
+## D-075: the fog of war of this match.
+func get_fog() -> FogOfWar:
+	return _fog
 
 
 ## D-074 map queries (tests/CONTRATO_mapa_kiting.md): playable rect (x, z).
@@ -248,6 +256,7 @@ func _spawn_phase() -> void:
 	_custom_enemy_types.clear()
 	_phase_player_position = _player.position
 	_place_enemies()
+	_fog.sync()
 	Log.event("kiting", "phase_started", {"phase": _run.phase, "enemies": n})
 	Sfx.play("phase_start")
 	_update_hud()
@@ -348,6 +357,7 @@ func _on_shooter_fired(from: Vector3, aim: Vector3, shooter: KitingShooter) -> v
 	else:
 		pr = _projectile_pool.pop_back() as KitingProjectile
 	pr.launch(from, aim, _params, str(shooter.name))
+	pr.visible = _fog.is_point_visible(from.x, from.z)
 	_projectiles_root.add_child(pr)
 	_projectiles.append(pr)
 	Log.event("combat", "projectile_fired", {"by": pr.source})
@@ -401,6 +411,7 @@ func _on_phase_restarted(phase: int) -> void:
 	_player.reset_to(_phase_player_position)
 	_player.grant_invulnerability(RESTART_GRACE_SECONDS)
 	_place_enemies()
+	_fog.sync()
 	Log.event("kiting", "phase_restarted", {
 		"phase": phase, "enemies": _enemies.size(), "restarts": _run.phase_restarts,
 	})

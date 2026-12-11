@@ -87,6 +87,18 @@ func is_walkable(x: float, z: float) -> bool:
 	return true
 
 
+## Layout cell size (m).
+func get_cell_size() -> float:
+	return _cs
+
+
+## Layout cell (i, j) (world rect [i, i + 1) x [j, j + 1) times the cell size) blocks
+## the sight (D-075): a wall or obstacle, no floor, or off the grid. No MARGIN.
+func is_cell_blocked(i: int, j: int) -> bool:
+	var k: int = _index(i, j)
+	return k < 0 or _kind[k] == KIND_BLOCKED
+
+
 ## Top of the walkable ground at (x, z) (0 off the grid or on a blocked cell).
 func get_ground_height(x: float, z: float) -> float:
 	var c: int = _cell_at(x, z)
