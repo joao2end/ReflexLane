@@ -2,13 +2,14 @@
 
 Escrito pelo testador antes do código (D-018, D-045). O implementador não edita os testes; se um teste parecer contradizer `docs/decisoes.md` ou for impossível, avisa o gerente/usuário.
 
-Decisões cobertas: D-006, D-010, D-023, D-024, D-025, D-029, D-030 (2 tipos de inimigo), D-037.
+Decisões cobertas: D-006, D-010, D-023, D-024, D-025, D-029, D-030 (2 tipos de inimigo), D-037, D-082 (alcance maior do atirador).
 
 ## Testes
 
 | Arquivo | O que prova |
 | --- | --- |
 | `tests/kiting/test_inimigo_atirador.gd` | Dados do atirador por elo; composição das fases; setup com tipo; telegrafia (windup); projétil visível que viaja com o tempo; parado leva acerto `projectile` e a fase recomeça; desvio lateral faz errar e o projétil some; reinício remove projéteis; atirador passivo não atira; corpo a corpo continua igual. |
+| `tests/kiting/test_alcance_atirador.gd` | D-082: em todo elo `ranged_attack_range` >= 7 m, > `player_attack_range` e <= `vision_radius` - 3; no ouro, o atirador começa a telegrafia com a heroína entre `alcance - 0,5` e `alcance + 0,1` m (e nunca a menos de 6,5 m), não mais perto. |
 | `tests/scenarios/kiting/atirador_parado_toma_projetil.json` | Caso de falha com input real: parado diante do atirador leva acerto de projétil e a fase recomeça. |
 | `tests/scenarios/kiting/fase_mista_corpo_a_corpo_e_atirador.json` | Setup misto: entrada `[x,y,z]` vira corpo a corpo, entrada `{"pos", "type": "ranged"}` vira atirador. |
 
@@ -16,7 +17,7 @@ Decisões cobertas: D-006, D-010, D-023, D-024, D-025, D-029, D-030 (2 tipos de 
 
 Todos > 0, em **todos** os elos (D-010, D-029: os valores são do implementador e se balanceiam depois; os testes só fixam relações):
 
-- `ranged_attack_range` (m): distância de onde o atirador dispara. Precisa ser maior que o alcance do corpo a corpo (`KitingEnemy.ATTACK_RANGE`).
+- `ranged_attack_range` (m): distância de onde o atirador dispara. Precisa ser maior que o alcance do corpo a corpo (`KitingEnemy.ATTACK_RANGE`). **D-082:** em todo elo, `>= 7,0` m, `> player_attack_range` (o alcance do ataque básico da heroína) e `<= vision_radius - 3` (D-075).
 - `ranged_projectile_speed` (m/s): velocidade do projétil (finita: o projétil não é instantâneo).
 - `ranged_projectile_radius` (m): raio de acerto do projétil.
 - `ranged_windup` (s): tempo de telegrafia entre começar o ataque e soltar o projétil.
@@ -50,7 +51,7 @@ Regras entre os números:
 - `passive`, `active`, `take_damage(amount, by_player)`, sinal `died` como hoje.
 
 ### Atirador (`enemy_type == "ranged"`)
-- Anda até ficar a no máximo `ranged_attack_range` do jogador e **mantém distância**: com o jogador parado, nunca chega mais perto que 75% do alcance (não vira corpo a corpo).
+- Anda até ficar a no máximo `ranged_attack_range` do jogador, **para ali e começa a telegrafia** (com o jogador parado, a telegrafia começa com a distância entre `ranged_attack_range - 0,5` e `ranged_attack_range + 0,1`; D-082) e **mantém distância**: com o jogador parado, nunca chega mais perto que 75% do alcance (não vira corpo a corpo).
 - Ataque em duas etapas: telegrafia de `ranged_windup` segundos (`is_winding_up() -> bool` verdadeiro e filho `Telegraph` (Node3D) visível só nesse período), depois solta um projétil mirando a posição do jogador.
 - Não começa ataque com o jogador invisível (como o corpo a corpo).
 
@@ -71,6 +72,6 @@ Regras entre os números:
 ## Dúvidas para o usuário (não fixadas nos testes)
 1. A mira trava no **início** da telegrafia ou no **disparo**? Os testes só exigem desvio reagindo depois do disparo, que vale nos dois casos.
 2. O atirador **recua** quando o jogador se aproxima (kiting reverso) ou só para de avançar? Os testes não exigem recuo.
-3. Alcance do atirador em relação ao alcance de ataque do jogador (maior, igual ou menor)? Não fixado.
+3. ~~Alcance do atirador em relação ao alcance de ataque do jogador~~: respondida pela D-082 (maior).
 4. Quantos atiradores por fase (3, 4, 5)? Os testes só exigem pelo menos um atirador e pelo menos um corpo a corpo.
 5. Modelo do atirador (D-040/D-042: inimigo = Imp; o atirador seria a variação de cor do Imp ou outro modelo?). Fora destes testes.
