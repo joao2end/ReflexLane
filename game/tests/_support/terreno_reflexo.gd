@@ -161,9 +161,13 @@ const AIR_FALLBACK_SECONDS: float = 3.0
 
 ## D-097: a decolagem sai do topo da rampa (altura ramp_height) com a velocidade vertical da
 ## subida: inclinacao x (estrada + quanto ela anda contra a estrada); depois so a gravidade
-## fixa jump_gravity (m/s^2). Tempo no ar e pico saem da fisica (substituem jump_seconds).
+## fixa jump_gravity (m/s^2); D-100: limitada por jump_vy_max. Tempo no ar e pico saem da fisica (substituem jump_seconds).
 func takeoff_vy(road: float, hero: float = 0.0) -> float:
-	return g("ramp_height") / g("ramp_length") * (road + hero)
+	var v: float = g("ramp_height") / g("ramp_length") * (road + hero)
+	## D-100: teto da velocidade vertical (dado jump_vy_max). Sem o dado ainda, sem teto (o teste
+	## de dados `test_d100_dados_do_teto_do_salto` mostra a falta).
+	var cap: float = g("jump_vy_max")
+	return v if is_nan(cap) else minf(v, cap)
 
 
 ## Tempo no ar (s) de um salto do topo da rampa com a estrada a `road` e a heroina andando

@@ -217,6 +217,10 @@ func _check_pair(m: Node, rec: Array[Dictionary], label: String, still: bool) ->
 		if _rect_dist(Vector2(pos.x, pos.z), rec[i]["bar"] as Rect2) >= body():
 			continue
 		over += 1
+		## Ainda na rampa e ja acima da barreira (ultimos quadros, corpo sobre a pegada dela): ela
+		## esta acima, nao e passar por baixo. So conta o que esta abaixo da altura da barreira.
+		if not rec[i]["air"] and pos.y >= g("barrier_height"):
+			continue
 		if not rec[i]["air"] or pos.y < g("barrier_height") + CLEAR_MARGIN:
 			low.append("q%d y=%.2f%s" % [i, pos.y, "" if rec[i]["air"] else " (no chao)"])
 	assert_gt(over, 0, "%s: a barreira passou por baixo dela" % label)
@@ -570,6 +574,109 @@ func test_dados_pico_parado_alcanca_jump_apex_em_todo_elo() -> void:
 		assert_gte(air_peak(v), g("jump_apex") - 0.01,
 			"%s: parada, estrada a %.2f m/s, o pico e %.2f m; jump_apex %.2f precisa ser <= isso" % [elo, v, air_peak(v), g("jump_apex")])
 		assert_gte(air_peak(v), g("barrier_height") + CLEAR_MARGIN, "%s: o pico parado passa a barreira com folga" % elo)
+
+
+# =============================================================================
+# D-100: teto de altura no salto da rampa
+# =============================================================================
+
+## Teto absoluto do pico do salto (m) pedido pela D-100 (dados: jump_apex_max <= isto).
+const APEX_MAX_LIMIT: float = 3.5
+
+
+## Dados do teto: `jump_vy_max` (m/s) e `jump_apex_max` (m, <= 3,5). O teto de velocidade e
+## coerente com o de altura (ramp_height + jump_vy_max^2 / 2g <= jump_apex_max), e jump_apex
+## (pico minimo parado) cabe dentro do teto.
+func test_d100_dados_do_teto_do_salto() -> void:
+	var vmax: float = g("jump_vy_max")
+	var amax: float = g("jump_apex_max")
+	var gg: float = g("jump_gravity")
+	if is_nan(vmax) or is_nan(amax) or is_nan(gg):
+		return
+	assert_gt(vmax, 0.0, "jump_vy_max > 0")
+	assert_lte(amax, APEX_MAX_LIMIT, "jump_apex_max <= %.1f m" % APEX_MAX_LIMIT)
+	assert_gte(amax, g("jump_apex"), "jump_apex_max >= jump_apex")
+	assert_lte(g("ramp_height") + vmax * vmax / (2.0 * gg), amax + 0.01,
+		"ramp_height + jump_vy_max^2 / 2g (%.2f m) cabe em jump_apex_max (%.2f m)" % [g("ramp_height") + vmax * vmax / (2.0 * gg), amax])
+
+
+## Todo elo: parado o salto e o da fisica sem corte que alcanca jump_apex e passa a barreira; andando
+## contra a estrada na velocidade MAXIMA dela o pico nunca passa de jump_apex_max (e a velocidade
+## vertical de jump_vy_max). O helper `takeoff_vy` ja aplica o teto.
+func test_d100_todo_elo_parado_alcanca_e_andando_nao_passa_do_teto() -> void:
+	var vmax: float = g("jump_vy_max")
+	var amax: float = g("jump_apex_max")
+	if is_nan(g("jump_gravity")):
+		return
+	if is_nan(vmax) or is_nan(amax):
+		fail_test("dados sem jump_vy_max / jump_apex_max (D-100)")
+		return
+	var slope: float = g("ramp_height") / g("ramp_length")
+	for elo: String in Rules.ELOS:
+		if not data_ok(elo):
+			return
+		var v0: float = road_speed_of(elo)
+		var vmx: float = maxf(e_num(elo, "road_speed_max"), v0)
+		## parado, na velocidade inicial: sem corte (decolagem inalterada)
+		assert_lte(slope * v0, vmax + 0.001, "%s: parada a %.2f m/s a decolagem (%.2f m/s) nao e cortada pelo teto %.2f" % [elo, v0, slope * v0, vmax])
+		assert_gte(air_peak(v0), g("jump_apex") - 0.01, "%s: pico parado %.2f >= jump_apex %.2f" % [elo, air_peak(v0), g("jump_apex")])
+		assert_gte(air_peak(v0), g("barrier_height") + CLEAR_MARGIN, "%s: pico parado passa a barreira com folga" % elo)
+		## andando, na estrada mais rapida do elo
+		assert_lte(takeoff_vy(vmx, speed(elo)), vmax + 0.001, "%s: andando a decolagem sobe <= jump_vy_max" % elo)
+		assert_lte(air_peak(vmx, speed(elo)), amax + 0.01,
+			"%s: andando contra a estrada a %.2f m/s o pico %.2f m <= jump_apex_max %.2f" % [elo, vmx, air_peak(vmx, speed(elo)), amax])
+		assert_gte(air_peak(vmx, speed(elo)), g("barrier_height") + CLEAR_MARGIN, "%s: andando tambem passa a barreira" % elo)
+
+
+## No jogo: ouro, estrada na velocidade maxima do elo, heroina andando contra ela a toda
+## velocidade. Subida na rampa <= jump_vy_max, decolagem continua (razao 0,75..1,25), pico
+## <= jump_apex_max e igual ao da fisica com o teto.
+func test_d100_andando_contra_a_estrada_a_toda_velocidade_respeita_o_teto() -> void:
+	var vmax: float = g("jump_vy_max")
+	var amax: float = g("jump_apex_max")
+	if is_nan(g("jump_gravity")):
+		return
+	if is_nan(vmax) or is_nan(amax):
+		fail_test("dados sem jump_vy_max / jump_apex_max (D-100)")
+		return
+	var road: float = e_num("ouro", "road_speed_max")
+	if is_nan(road):
+		return
+	var m: Node = await mode({"elo": "ouro", "road_speed": road})
+	if m == null:
+		return
+	var p: Player = player(m)
+	_ramp_pair(m, -3.0, -1.0)
+	p.command_move(at(m, -16.0, 0.0))
+	var hero: float = p.current_move_speed()
+	var rec: Array[Dictionary] = await _rec(m, p, frames_of(6.0 / (hero + road) + air_s(road, hero) + 1.0), -1)
+	var take: int = _first_air(rec)
+	var land: int = _first_land(rec, take)
+	assert_gt(take, 2, "decolou")
+	assert_gt(land, take, "pousou")
+	if take <= 2 or land <= take:
+		return
+	var vy: Vector2 = _takeoff_vy(rec, take)
+	assert_lte(vy.x, vmax * 1.05, "subindo a rampa a velocidade vertical (%.2f m/s) respeita o teto %.2f m/s" % [vy.x, vmax])
+	assert_lte(vy.y, vmax * 1.05, "1o quadro no ar sobe %.2f m/s <= teto %.2f m/s" % [vy.y, vmax])
+	assert_between(vy.y / maxf(vy.x, 0.001), VY_RATIO_MIN, VY_RATIO_MAX,
+		"decolagem continua com o teto: 1o quadro no ar %.2f m/s, ultimo na rampa %.2f m/s" % [vy.y, vy.x])
+	var peak: float = 0.0
+	for i: int in range(take, land):
+		peak = maxf(peak, _y(rec, i))
+	assert_lte(peak, amax + Y_TOL, "pico %.2f m <= jump_apex_max %.2f m" % [peak, amax])
+	assert_almost_eq(peak, air_peak(road, hero), Y_TOL, "pico = ramp_height + v0^2/2g com o teto (%.2f m)" % air_peak(road, hero))
+
+
+## Parada (estrada fixa 3 m/s) a decolagem nao muda com o teto: sobe inclinacao x estrada.
+func test_d100_decolagem_parada_nao_e_cortada() -> void:
+	var vmax: float = g("jump_vy_max")
+	if is_nan(vmax):
+		fail_test("dado jump_vy_max ausente (D-100)")
+		return
+	var climb: float = g("ramp_height") / g("ramp_length") * FIXED_ROAD
+	assert_lte(climb, vmax + 0.001, "a subida parada a %.1f m/s (%.2f m/s) nao passa do teto %.2f m/s" % [FIXED_ROAD, climb, vmax])
+	assert_almost_eq(takeoff_vy(FIXED_ROAD), climb, 0.001, "decolagem parada = inclinacao x estrada")
 
 
 # =============================================================================
