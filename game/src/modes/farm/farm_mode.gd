@@ -181,8 +181,10 @@ func _build_prewarm(at: Vector3) -> void:
 	Prewarm.add_unit(list, FarmOpponent.MODEL, FarmOpponent.COLOR, FarmOpponent.BODY_RADIUS, FarmOpponent.COLOR)
 	Prewarm.add_all(list, [WaveProjectile.material_for(Palette.TIME_ALIADO),
 		WaveProjectile.material_for(Palette.TIME_INIMIGO), WaveProjectile.material_for(FarmOpponent.COLOR)])
+	ProjectileVfx.add_prewarm(list, TowerShots.VFX_STYLES)
 	_prewarm_list = list
-	Prewarm.attach(self, list, at)
+	var warm: Prewarm = Prewarm.attach(self, list, at)
+	ProjectileVfx.add_prewarm_copies(warm, TowerShots.VFX_STYLES)
 
 
 func get_hud() -> AbilityHud:

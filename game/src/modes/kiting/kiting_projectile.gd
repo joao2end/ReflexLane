@@ -13,6 +13,11 @@ const SPHERE_RINGS: int = 6
 const GLOW_ENERGY: float = 2.0
 ## The projectile that misses disappears after flying this x the attack range.
 const MAX_TRAVEL_FACTOR: float = 1.5
+## D-073: a fireball (ProjectileVfx flame: glowing core, ribbon trail, embers) replaces the
+## plain sphere; its bright core reads as the hit radius. The mode shows the hit flash.
+const VFX_STYLE: int = ProjectileVfx.STYLE_FLAME
+const VFX_STYLES: PackedInt32Array = [ProjectileVfx.STYLE_FLAME]
+const IMPACT_POOL: int = 5
 
 static var _sphere_mesh: SphereMesh
 static var _sphere_material: StandardMaterial3D
@@ -31,6 +36,7 @@ var _traveled: float = 0.0
 var _max_travel: float = 0.0
 var _sphere: MeshInstance3D
 var _shadow: MeshInstance3D
+var _vfx: ProjectileVfx
 
 
 ## Shared sphere and shadow materials (same objects every projectile uses; mode prewarm lists).
@@ -71,7 +77,11 @@ func _init() -> void:
 	_sphere.material_override = _sphere_material
 	_sphere.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sphere.position = Vector3(0.0, FLIGHT_HEIGHT, 0.0)
+	# The fireball draws the body; the sphere only anchors it (hit radius scale).
+	_sphere.visible = false
 	add_child(_sphere)
+	_vfx = ProjectileVfx.new()
+	add_child(_vfx)
 	_shadow = MeshInstance3D.new()
 	_shadow.name = "Shadow"
 	_shadow.mesh = _shadow_mesh
@@ -94,6 +104,12 @@ func launch(from: Vector3, aim: Vector3, p: EloParams, shooter: String) -> void:
 	_dir = d.normalized() if d.length_squared() > 0.0 else Vector3.FORWARD
 	_sphere.scale = Vector3.ONE * hit_radius
 	_shadow.scale = Vector3(hit_radius, 1.0, hit_radius)
+	_vfx.launch(_sphere, VFX_STYLE, vfx_size(), Vector3(from.x, FLIGHT_HEIGHT, from.z))
+
+
+## Size of the fireball (x the ProjectileVfx base size): its core matches the hit radius.
+func vfx_size() -> float:
+	return hit_radius / ProjectileVfx.CORE_RADIUS
 
 
 ## Moves along the straight line; returns false once it flew its max distance.

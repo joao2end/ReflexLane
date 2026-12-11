@@ -5,6 +5,8 @@ extends RefCounted
 ##   <mode>/PlayerProjectiles: basic attack shots (homing, they never miss) and the
 ##     E bolt (Tide Lance); damage/knockback happen on arrival (Player._shot_arrived).
 ##   <mode>/Effects: RBuff (follows her while R is active), FlashFx* and HealFx* (short).
+## D-073: every shot carries a ProjectileVfx (water energy bolt: glowing core, ribbon
+## trail, sparks) and every arrival shows a ProjectileImpact from a small pool in Effects.
 ## D-002: every node, mesh and material is created up front; idle pooled nodes are
 ## hidden. tick() only moves nodes and compares numbers (no allocation per frame).
 
@@ -17,11 +19,14 @@ const ATTACK_POOL: int = 3
 const FLIGHT_HEIGHT: float = 1.0
 ## Shots start this far in front of her (m, on the ground).
 const MUZZLE_OFFSET: float = 0.35
-const SHOT_RADIUS: float = 0.13
-const SHOT_HALO_RADIUS: float = 0.22
-const SHOT_HALO_ALPHA: float = 0.45
+## Size of the shot visual (x the ProjectileVfx base size); impacts are a bit bigger.
+const SHOT_VFX_SIZE: float = 0.6
+const LANCE_VFX_SIZE: float = 0.75
+const IMPACT_SIZE_FACTOR: float = 0.9
 ## Q-empowered shot: scale of the whole shot (contract: > 1.2x the normal one).
 const EMPOWERED_SCALE: float = 1.8
+## Hit flashes kept ready (the oldest is reused when all are busy).
+const IMPACT_POOL: int = 3
 const LANCE_RADIUS: float = 0.07
 const LANCE_LENGTH: float = 1.0
 const LANCE_HEAD_RADIUS: float = 0.14
@@ -60,18 +65,14 @@ var _r_fx: Node3D
 var _flash_from: Node3D
 var _flash_to: Node3D
 var _heal_fx: Node3D
+var _impacts: ProjectileImpacts
 var _r_on: bool = false
 var _r_time: float = 0.0
 var _flash_left: float = 0.0
 var _heal_left: float = 0.0
 
-var _shot_mesh: SphereMesh
-var _halo_mesh: SphereMesh
 var _lance_mesh: CylinderMesh
 var _lance_head_mesh: SphereMesh
-var _shot_mat: StandardMaterial3D
-var _halo_mat: StandardMaterial3D
-var _empowered_mat: StandardMaterial3D
 var _lance_mat: StandardMaterial3D
 var _r_mat: StandardMaterial3D
 var _flash_mat: StandardMaterial3D
@@ -83,6 +84,8 @@ class Shot extends RefCounted:
 	var node: Node3D
 	var core: MeshInstance3D
 	var lance: Node3D
+	var vfx: ProjectileVfx
+	var style: int = ProjectileVfx.STYLE_HERO
 	var kind: int = 0
 	var target: Unit
 	var speed: float = 0.0
@@ -103,6 +106,9 @@ func _init(player: Player) -> void:
 	_flash_from = _ring_fx("FlashFxFrom", FLASH_RING_RADIUS, FLASH_RING_WIDTH, _flash_mat)
 	_flash_to = _ring_fx("FlashFxTo", FLASH_RING_RADIUS, FLASH_RING_WIDTH, _flash_mat)
 	_heal_fx = _ring_fx("HealFx", HEAL_RING_RADIUS, HEAL_RING_WIDTH, _heal_mat)
+	_impacts = ProjectileImpacts.new(IMPACT_POOL)
+	_impacts.name = "Impacts"
+	effects_root.add_child(_impacts)
 
 
 ## Puts the containers under `parent` (the mode). Call from the mode's _ready.
@@ -126,7 +132,7 @@ func fire_attack(target: Unit, damage: float, proc: bool, empowered: bool, speed
 	s.damage = damage
 	s.proc = proc
 	s.node.scale = Vector3.ONE * (EMPOWERED_SCALE if empowered else 1.0)
-	s.core.material_override = _empowered_mat if empowered else _shot_mat
+	s.style = ProjectileVfx.STYLE_HERO_STRONG if empowered else ProjectileVfx.STYLE_HERO
 	_launch(s, target, speed)
 	Sfx.play("hero_shot", _player.global_position)  # D-058: one per launched basic-attack projectile
 
@@ -141,6 +147,7 @@ func clear() -> void:
 	for s: Shot in _shots:
 		_finish(s)
 	show_r(false)
+	_impacts.clear()
 	_flash_left = 0.0
 	_heal_left = 0.0
 	_flash_from.visible = false
@@ -220,7 +227,6 @@ func build_prewarm() -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.name = "FxPrewarm"
 	var pairs: Array = [
-		[_shot_mesh, _shot_mat], [_shot_mesh, _empowered_mat], [_halo_mesh, _halo_mat],
 		[_lance_mesh, _lance_mat], [_lance_head_mesh, _lance_mat],
 		[_ring_mesh_of(_r_fx), _r_mat], [_ring_mesh_of(_flash_from), _flash_mat],
 		[_ring_mesh_of(_heal_fx), _heal_mat],
@@ -233,6 +239,12 @@ func build_prewarm() -> Node3D:
 		mi.scale = Vector3.ONE * PREWARM_SCALE
 		mi.position = Vector3(0.0, FLIGHT_HEIGHT, 0.0)
 		root.add_child(mi)
+	var vfx: Node3D = Node3D.new()
+	vfx.name = "ProjectileFx"
+	vfx.scale = Vector3.ONE * PREWARM_SCALE
+	vfx.position = Vector3(0.0, FLIGHT_HEIGHT, 0.0)
+	ProjectileVfx.add_prewarm_copies(vfx, ProjectileVfx.HERO_STYLES)
+	root.add_child(vfx)
 	return root
 
 
@@ -249,6 +261,7 @@ func _advance(s: Shot, delta: float) -> void:
 	var step: float = s.speed * delta
 	if dist <= step:
 		s.node.position = goal
+		_impacts.spawn(t.global_position, s.style, _vfx_size(s) * IMPACT_SIZE_FACTOR)
 		_finish(s)
 		_player._shot_arrived(s.kind, t, s.damage, s.proc)
 		return
@@ -271,12 +284,24 @@ func _launch(s: Shot, target: Unit, speed: float) -> void:
 	s.node.visible = true
 	if s.kind == KIND_E:
 		_orient(s.node, dir)
+	var anchor: Node3D = s.core if s.kind == KIND_E else s.node
+	var start: Vector3 = s.node.position
+	if s.kind == KIND_E:
+		start += s.node.basis * s.core.position
+	s.vfx.launch(anchor, s.style, _vfx_size(s), start)
 
 
 func _finish(s: Shot) -> void:
 	s.active = false
 	s.target = null
 	s.node.visible = false
+	s.vfx.stop()
+
+
+static func _vfx_size(s: Shot) -> float:
+	if s.kind == KIND_E:
+		return LANCE_VFX_SIZE
+	return SHOT_VFX_SIZE * (EMPOWERED_SCALE if s.style == ProjectileVfx.STYLE_HERO_STRONG else 1.0)
 
 
 func _idle_shot(kind: int) -> Shot:
@@ -293,10 +318,9 @@ func _new_shot(kind: int) -> Shot:
 	s.node.name = ("Shot%d" if kind == KIND_ATTACK else "Lance%d") % _shots.size()
 	s.node.visible = false
 	if kind == KIND_ATTACK:
-		s.core = _mesh(_shot_mesh, _shot_mat)
-		s.node.add_child(s.core)
-		s.node.add_child(_mesh(_halo_mesh, _halo_mat))
+		s.style = ProjectileVfx.STYLE_HERO
 	else:
+		s.style = ProjectileVfx.STYLE_HERO_LANCE
 		s.lance = Node3D.new()
 		s.lance.name = "Lance"
 		var shaft: MeshInstance3D = _mesh(_lance_mesh, _lance_mat)
@@ -308,6 +332,8 @@ func _new_shot(kind: int) -> Shot:
 		s.lance.add_child(head)
 		s.node.add_child(s.lance)
 		s.core = head
+	s.vfx = ProjectileVfx.new()
+	s.node.add_child(s.vfx)
 	projectiles_root.add_child(s.node)
 	_shots.append(s)
 	return s
@@ -362,8 +388,6 @@ static func _root(node_name: String) -> Node3D:
 
 
 func _build_resources() -> void:
-	_shot_mesh = _sphere(SHOT_RADIUS)
-	_halo_mesh = _sphere(SHOT_HALO_RADIUS)
 	_lance_head_mesh = _sphere(LANCE_HEAD_RADIUS)
 	_lance_mesh = CylinderMesh.new()
 	_lance_mesh.top_radius = LANCE_RADIUS * 0.4
@@ -371,9 +395,6 @@ func _build_resources() -> void:
 	_lance_mesh.height = LANCE_LENGTH
 	_lance_mesh.radial_segments = SEGMENTS
 	_lance_mesh.rings = 1
-	_shot_mat = Arena.material(Palette.AGUA_BASE, true)
-	_empowered_mat = Arena.material(Palette.AGUA_ACENTO, true)
-	_halo_mat = _alpha_material(Palette.AGUA_BASE, SHOT_HALO_ALPHA)
 	_lance_mat = Arena.material(Palette.AGUA_ACENTO, true)
 	_r_mat = _alpha_material(Palette.AGUA_BASE, R_ALPHA)
 	_flash_mat = _alpha_material(Palette.AGUA_ACENTO, FX_ALPHA)

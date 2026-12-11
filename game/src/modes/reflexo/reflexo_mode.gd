@@ -269,6 +269,9 @@ func get_player() -> Player:
 ## Prewarm (tests/CONTRATO_preaquecimento.md): PackedScenes and shared Materials shown
 ## later in the match, held for the whole match; built in _ready.
 var _prewarm_list: Array = []
+## D-073: hit flashes (with the heroine's 3, at most 8 impact nodes in the mode).
+const IMPACT_POOL: int = 5
+var _impacts: ProjectileImpacts
 
 
 func get_prewarm_list() -> Array:
@@ -279,8 +282,13 @@ func _build_prewarm(at: Vector3) -> void:
 	var list: Array = Prewarm.base_list()
 	Prewarm.add_all(list, ReflexoSkill.shared_materials())
 	Prewarm.add_all(list, TerrainPiece.shared_materials())
+	ProjectileVfx.add_prewarm(list, ReflexoSkill.VFX_STYLES)
 	_prewarm_list = list
-	Prewarm.attach(self, list, at)
+	var warm: Prewarm = Prewarm.attach(self, list, at)
+	ProjectileVfx.add_prewarm_copies(warm, ReflexoSkill.VFX_STYLES)
+	## D-073: hit flashes of the projectile hazards (fixed pool in the mode tree).
+	_impacts = ProjectileImpacts.new(IMPACT_POOL)
+	add_child(_impacts)
 
 
 ## D-061: futuristic arena of the match (forced id > seed > --arena= > random).
@@ -751,6 +759,7 @@ func _resolve_hit(index: int, pass_name: String = "") -> void:
 	if pass_name != "":
 		hit_data["pass"] = pass_name
 	Log.event("reflexo", "hit", hit_data)
+	_show_impact(s)
 	_recycle(index)
 	_player.take_hit(_hit_damage, "reflexo_" + s.type, kind)
 	if s.type == ReflexoSkill.TYPE_BOLHA:
@@ -786,9 +795,17 @@ func _resolve_block(index: int, kind: String) -> void:
 	var s: ReflexoSkill = _active[index]
 	_blocked += 1
 	Log.event("reflexo", "blocked", {"id": s.id, "type": s.type})
+	_show_impact(s)
 	_recycle(index)
 	_player.take_hit(_hit_damage, "reflexo_" + s.type, kind)
 	_update_hud()
+
+
+## D-073: the hit flash of a projectile hazard where the player was struck.
+func _show_impact(s: ReflexoSkill) -> void:
+	var style: int = s.impact_style()
+	if style >= 0 and _impacts != null:
+		_impacts.spawn(_player.global_position, style, s.impact_size())
 
 
 func _resolve_dodge(index: int) -> void:
