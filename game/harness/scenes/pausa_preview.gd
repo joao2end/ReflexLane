@@ -11,4 +11,7 @@ func _ready() -> void:
 	add_child(mode)
 	for i: int in FRAMES_BEFORE_PAUSE:
 		await get_tree().physics_frame
-	mode.call(&"pause")
+	if not OS.get_cmdline_user_args().has("--nopause"):
+		mode.call(&"pause")
+		if OS.get_cmdline_user_args().has("--hidepanel"):
+			(mode.call(&"get_pause_menu") as Control).visible = false  # frozen scene alone
