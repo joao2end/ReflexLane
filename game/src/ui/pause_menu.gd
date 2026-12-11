@@ -22,7 +22,9 @@ const TEXT_CONFIRM: String = "Sair para o menu?"
 const TEXT_CONFIRM_BODY: String = "A partida será abandonada e não conta para o elo."
 
 var _frozen: Dictionary = {}
-var _duck_from: float = 0.0
+## Several menus can be paused at once (tests): the volume before the first duck is kept.
+static var _duck_depth: int = 0
+static var _duck_base: float = 0.0
 var _ducked: bool = false
 var _main: Control
 var _confirm: Control
@@ -142,8 +144,10 @@ func engage(mode: Node) -> void:
 	visible = true
 	var p: AudioStreamPlayer = MusicDirector.get_player()
 	if p != null and not _ducked:
-		_duck_from = p.volume_db
-		p.volume_db = _duck_from - MUSIC_DUCK_DB
+		if _duck_depth == 0:
+			_duck_base = p.volume_db
+			p.volume_db = _duck_base - MUSIC_DUCK_DB
+		_duck_depth += 1
 		_ducked = true
 	_continue_button.grab_focus.call_deferred()
 
@@ -164,9 +168,10 @@ func restore_music() -> void:
 	if not _ducked:
 		return
 	_ducked = false
+	_duck_depth -= 1
 	var p: AudioStreamPlayer = MusicDirector.get_player()
-	if p != null:
-		p.volume_db = _duck_from
+	if p != null and _duck_depth == 0:
+		p.volume_db = _duck_base
 
 
 func _exit_tree() -> void:
