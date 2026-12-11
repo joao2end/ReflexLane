@@ -43,6 +43,8 @@ var _result: Dictionary = {}
 var _result_screen: Node
 
 var _elo: String = DEFAULT_ELO
+## D-094: training length (scenario_setup "duration_s").
+var _duration_s: float = Rules.MAX_MATCH_SECONDS
 var _start_phase: int = 1
 var _player_start: Vector3 = Vector3.ZERO
 var _custom_enemy_positions: Array[Vector3] = []
@@ -87,6 +89,7 @@ var _camera: CameraFollow
 func scenario_setup(cfg: Dictionary) -> void:
 	_elo = str(cfg.get("elo", DEFAULT_ELO))
 	_start_phase = int(cfg.get("phase", 1))
+	_duration_s = maxf(float(cfg.get("duration_s", Rules.MAX_MATCH_SECONDS)), 1.0)
 	_player_start = Arena.to_vec3(cfg.get("player_pos", null), Vector3.ZERO)
 	_enemies_passive = bool(cfg.get("enemies_passive", false))
 	var list: Variant = cfg.get("enemies", [])
@@ -116,7 +119,7 @@ func _ready() -> void:
 	_dying_root = Node3D.new()
 	_dying_root.name = "Dying"
 	add_child(_dying_root)
-	_run = KitingRun.new(_elo, _start_phase)
+	_run = KitingRun.new(_elo, _start_phase, _duration_s)
 	_run.ended.connect(_on_run_ended)
 	_run.phase_restarted.connect(_on_phase_restarted)
 	_player.position = _on_ground(_player_start)
@@ -212,6 +215,10 @@ func get_hud() -> AbilityHud:
 
 func get_enemies() -> Array[Unit]:
 	return _enemies
+
+
+func get_duration_s() -> float:
+	return _duration_s
 
 
 func get_run() -> KitingRun:
@@ -455,7 +462,7 @@ func _on_run_ended(state: String) -> void:
 		(e as KitingEnemy).active = false
 	_update_hud()
 	var cleared: int = KitingRun.LAST_PHASE if state == KitingRun.STATE_WON else _run.phase - 1
-	_show_result(MatchResult.kiting(_elo, state, cleared, _run.phase_restarts, _run.clock.elapsed))
+	_show_result(MatchResult.kiting(_elo, state, cleared, _run.phase_restarts, _run.clock.elapsed, _duration_s))
 
 
 func _update_hud() -> void:
