@@ -396,6 +396,11 @@ static func core_material(style: int) -> ShaderMaterial:
 	return _core_mats[style]
 
 
+static func trail_material(style: int) -> ShaderMaterial:
+	ensure_shared()
+	return _trail_mats[style]
+
+
 static func burst_process(style: int) -> ParticleProcessMaterial:
 	ensure_shared()
 	return _burst_process[style]
