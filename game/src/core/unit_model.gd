@@ -23,10 +23,14 @@ const ANIM_DEATH: StringName = &"death"
 const ANIM_RUN: StringName = &"run"
 ## D-091: jump off a ramp (takeoff, in the air, landing; UAL Jump_Start/Loop/Land). The air
 ## clip is "jump_air" (a "_loop" suffix is stripped by the Godot importer, D-097).
+## D-099: E dash pose. A runtime copy of the run clip (played faster) plus a forward lean.
+const ANIM_DASH: StringName = &"dash"
+const DASH_CLIP_SPEED: float = 1.8
+const DASH_LEAN_DEG: float = 24.0
 const ANIM_JUMP_START: StringName = &"jump_start"
 const ANIM_JUMP_AIR: StringName = &"jump_air"
 const ANIM_JUMP_LAND: StringName = &"jump_land"
-const LOOPING: Array[StringName] = [&"idle", &"walk", &"run", &"jump_air"]
+const LOOPING: Array[StringName] = [&"idle", &"walk", &"run", &"jump_air", &"dash"]
 const ONE_SHOTS: Array[StringName] = [&"attack", &"hit", &"death", &"jump_start", &"jump_land"]
 ## D-091 jump: the takeoff clip plays this long (then the air loop), the landing clip this
 ## long; procedural stretch at takeoff and squash at landing (relative Y of "Model", the XZ
@@ -96,6 +100,8 @@ var _attack_left: float = 0.0
 var _hit_left: float = 0.0
 var _special_left: float = 0.0
 var _special: StringName = &""
+var _dash_left: float = 0.0
+var _dash_total: float = 0.001
 var _dead: bool = false
 ## D-072 state.
 var _state: StringName = &""
@@ -138,6 +144,7 @@ static func attach(owner: Node3D, scene: PackedScene, team: Color, ring_radius: 
 	var found: Array[Node] = m.model.find_children("*", "AnimationPlayer", true, false)
 	if not found.is_empty():
 		m.player = found[0] as AnimationPlayer
+		_add_dash_clip(m.player)
 		_set_loops(m.player)
 		m._has_run = m.player.has_animation(ANIM_RUN)
 	var marker: float = _hit_marker_seconds(scene)
@@ -154,6 +161,16 @@ static func attach(owner: Node3D, scene: PackedScene, team: Color, ring_radius: 
 	m._last_pos = owner.global_position if owner.is_inside_tree() else owner.position
 	m._play(ANIM_IDLE)
 	return m
+
+
+## D-099: the dash pose clip is the run clip duplicated under another name (once, at load).
+static func _add_dash_clip(ap: AnimationPlayer) -> void:
+	if ap.has_animation(ANIM_DASH) or not ap.has_animation(ANIM_RUN):
+		return
+	var lib: AnimationLibrary = ap.get_animation_library(&"")
+	if lib == null:
+		return
+	lib.add_animation(ANIM_DASH, ap.get_animation(ANIM_RUN).duplicate() as Animation)
 
 
 static func _set_loops(ap: AnimationPlayer) -> void:
@@ -259,6 +276,17 @@ func play_special(anim: StringName, seconds: float) -> void:
 	_special_left = _play_once(anim, seconds)
 
 
+## D-099: dash pose for `seconds` (fast run clip + forward lean, see _apply_pose).
+func play_dash(seconds: float) -> void:
+	_dash_total = maxf(seconds, 0.001)
+	_dash_left = _dash_total
+	_special = ANIM_DASH
+	_special_left = _dash_total
+	if player != null and player.has_animation(ANIM_DASH):
+		_switch(ANIM_DASH, DASH_CLIP_SPEED)
+		player.seek(0.0, true)
+
+
 ## Plays death (no reaction, no attack phase, ring hidden) and returns how long the owner
 ## keeps the body: the clip minus a small margin, so the last pose holds until it goes.
 func play_death() -> float:
@@ -268,6 +296,7 @@ func play_death() -> float:
 	_hit_left = 0.0
 	_react_left = 0.0
 	_special_left = 0.0
+	_dash_left = 0.0
 	_death_time = 0.0
 	_death_end = maxf(_clip_length(ANIM_DEATH) - DEATH_END_MARGIN, 0.0)
 	if player != null:
@@ -287,6 +316,7 @@ func reset() -> void:
 	_hit_left = 0.0
 	_react_left = 0.0
 	_special_left = 0.0
+	_dash_left = 0.0
 	_special = &""
 	_last_pos = _owner.global_position if _owner.is_inside_tree() else _owner.position
 	_play(ANIM_IDLE)
@@ -478,6 +508,7 @@ func tick(delta: float) -> void:
 		_attack_left = maxf(_attack_left - delta, 0.0)
 	_hit_left = maxf(_hit_left - delta, 0.0)
 	_special_left = maxf(_special_left - delta, 0.0)
+	_dash_left = maxf(_dash_left - delta, 0.0)
 	_react_left = maxf(_react_left - delta, 0.0)
 	_land_left = maxf(_land_left - delta, 0.0)
 	if _air:
@@ -533,6 +564,8 @@ func _apply_pose() -> void:
 		var since: float = _attack_total - _attack_left
 		if since < RECOIL_TILT_SECONDS:
 			lean = maxf(lean, RECOIL_TILT_DEG * (1.0 - since / RECOIL_TILT_SECONDS))
+	if _dash_left > 0.0:
+		lean = maxf(lean, 0.0) - DASH_LEAN_DEG * clampf(_dash_left * 3.0 / _dash_total, 0.0, 1.0)
 	var sy: float = 1.0 + BREATH_AMPLITUDE * sin(_breath_time * TAU / BREATH_PERIOD) - HIT_SQUASH * w
 	var sxz: float = 1.0 + HIT_SQUASH * 0.5 * w
 	## D-091: stretch right after the takeoff, squash at the landing.
