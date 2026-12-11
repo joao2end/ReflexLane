@@ -74,6 +74,8 @@ var _spare: Array[KitingEnemy] = []
 var _map: TerrainMap
 ## D-075: fog of war (built once, survives phase restarts).
 var _fog: FogOfWar
+## D-086: the camera controller.
+var _camera: CameraFollow
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
@@ -108,7 +110,7 @@ func _ready() -> void:
 	_build_map()
 	_player.terrain = _map
 	_hud = Arena.build_hud(self)
-	_ability_hud = AbilityHud.build(self, _player)
+	_ability_hud = AbilityHud.build(self, _player, AbilityHud.CAMERA_LOCK_HINT)
 	_dying_root = Node3D.new()
 	_dying_root.name = "Dying"
 	add_child(_dying_root)
@@ -116,9 +118,8 @@ func _ready() -> void:
 	_run.ended.connect(_on_run_ended)
 	_run.phase_restarted.connect(_on_phase_restarted)
 	_player.position = _on_ground(_player_start)
-	# D-074: fixed view over the central clearing (the old arena), follows her beyond it.
-	CameraFollow.attach(self, cam, _player, Vector3.ZERO, Rect2(-ARENA_SIZE * 0.5, ARENA_SIZE),
-		_map.bounds, CAMERA_EDGE_MARGIN)
+	# D-086: LoL-style camera (locked follow by default, Y frees it), no fixed clearing view.
+	_camera = CameraFollow.attach(self, cam, _player, Vector3.ZERO, _map.bounds, CAMERA_EDGE_MARGIN)
 	_player.configure(_params)
 	_build_prewarm(_player.position)
 	_player.targets = _enemies
@@ -137,6 +138,11 @@ func _ready() -> void:
 
 func get_player() -> Player:
 	return _player
+
+
+## D-086: the node that drives the camera (lock/free, edge pan, drag).
+func get_camera_controller() -> CameraFollow:
+	return _camera
 
 
 ## D-075: the fog of war of this match.

@@ -18,11 +18,14 @@ const ACTION_NAMES: Dictionary = {
 	"spell_f": "Feitiço F (Curar)",
 	"stop": "Parar",
 	"center_camera": "Centralizar câmera (segurar)",
+	"toggle_camera_lock": "Travar/soltar câmera",
+	"camera_drag": "Mover câmera livre",
 	"menu_back": "Voltar ao menu",
 }
 const MOUSE_TEXTS: Dictionary = {
 	"move_command": "Clique direito",
 	"select": "Clique esquerdo",
+	"camera_drag": "Botão do meio (arrastar)",
 }
 const HINT_IDLE: String = "Clique numa ação e aperte a nova tecla   ·   Esc: voltar ao menu"
 const HINT_WAITING: String = "Aperte a nova tecla para \"%s\"   ·   Esc: cancelar"

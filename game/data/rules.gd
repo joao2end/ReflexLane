@@ -23,12 +23,16 @@ const KEY_ACTIONS: Dictionary = {
 	## D-033: S stops the champion; space (held) centers the camera on it.
 	"stop": KEY_S,
 	"center_camera": KEY_SPACE,
+	## D-086: Y locks/frees the Kiting camera (LoL style).
+	"toggle_camera_lock": KEY_Y,
 	## D-047: Esc inside a mode goes back to the menu.
 	"menu_back": KEY_ESCAPE,
 }
 const MOUSE_ACTIONS: Dictionary = {
 	"move_command": MOUSE_BUTTON_RIGHT,
 	"select": MOUSE_BUTTON_LEFT,
+	## D-086: dragging with the middle button moves the free Kiting camera.
+	"camera_drag": MOUSE_BUTTON_MIDDLE,
 }
 
 ## D-009/D-010: elo ladder, lowest to highest.

@@ -19,13 +19,17 @@ const SLOTS: Array[Array] = [
 	["f", &"spell_f", "Curar"],
 ]
 const CONTROLS_HINT: String = "Clique direito: mover/atacar   |   A + clique: attack-move   |   S: parar   |   Espaço (segurar): centralizar câmera"
+## D-086: extra hint of the Kiting camera (Y locks/frees it).
+const CAMERA_LOCK_HINT: String = "Y: travar/soltar câmera"
+const HINT_SEPARATOR: String = "   |   "
 
 var _slots: Dictionary = {}
 var _hint: Label
 
 
 ## Builds the HUD for `player` under `parent` and returns it.
-static func build(parent: Node, player: Player) -> AbilityHud:
+## `extra_hint` (optional) is appended to the controls hint (mode-specific keys).
+static func build(parent: Node, player: Player, extra_hint: String = "") -> AbilityHud:
 	var hud: AbilityHud = AbilityHud.new()
 	hud.name = NODE_NAME
 	var root: Control = Control.new()
@@ -51,7 +55,7 @@ static func build(parent: Node, player: Player) -> AbilityHud:
 		hud._slots[id] = s
 	hud._hint = Label.new()
 	hud._hint.name = "ControlsHint"
-	hud._hint.text = CONTROLS_HINT
+	hud._hint.text = CONTROLS_HINT if extra_hint == "" else CONTROLS_HINT + HINT_SEPARATOR + extra_hint
 	hud._hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud._hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud._hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
@@ -74,4 +78,4 @@ func get_slot(slot: String) -> AbilitySlot:
 
 
 func get_controls_hint() -> String:
-	return CONTROLS_HINT
+	return _hint.text if _hint != null else CONTROLS_HINT
