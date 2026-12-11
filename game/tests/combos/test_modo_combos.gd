@@ -2,7 +2,7 @@ extends "res://tests/_support/contract_test.gd"
 ## D-049: modo Combos. Cada exercicio pede um combo que precisa ser executado
 ## dentro de uma janela de tempo; a nota vem da taxa de acerto e do tempo de execucao.
 ##   e_flash     E + Flash: jogar o alvo na parede usando o Flash para se reposicionar
-##   q_w         Q e depois 3 acertos seguidos no mesmo alvo (procura o W)
+##   q_w         Q e depois 3 acertos seguidos no mesmo alvo (procura a passiva inata Ressaca, D-069)
 ##   r_q_ataque  R, depois Q (invisivel), depois ataque basico invisivel
 ## D-008: sessao de no maximo 5 min. D-047: resultado, menu, Esc. D-021: log.
 ## O jogador e dirigido pelos metodos publicos (cast_*/command_attack), com alvo passivo
@@ -800,3 +800,30 @@ func test_back_to_menu() -> void:
 	if got.size() >= 1 and got[0] != null:
 		assert_eq(got[0].scene_file_path, MENU)
 	_adopt(got)
+
+
+## D-069: o W virou o ativo Correnteza e os 3 acertos viraram passiva inata (sem tecla).
+## Usar o W antes do Q nao abre, nao falha e nao estraga o "Q + 3 acertos".
+func test_q_w_continua_valendo_com_a_correnteza_antes_do_q() -> void:
+	var m: Node = _mode_attack("q_w")
+	if m == null:
+		return
+	var p: Node3D = _player(m)
+	var t: Node3D = _target(m)
+	if p == null or t == null or not need_method(p, "cast_w"):
+		return
+	Log.clear_buffer()
+	await wait_physics_frames(3)
+	p.call(&"cast_w")
+	await wait_physics_frames(3)
+	assert_eq(_attempts(m), 0, "W sozinho nao abre nem encerra tentativa")
+	assert_eq(Log.find("combo", "fail").size(), 0, "W antes do Q nao e falha (veio %s)" % [_fail_reasons()])
+	p.call(&"cast_q", P0 + Vector3(0, 0, 1))
+	await wait_physics_frames(1)
+	assert_eq(_state(m), "running", "o Q abre a janela")
+	await wait_seconds(0.35)
+	p.call(&"command_attack", t)
+	await wait_physics_frames(10)
+	assert_gt(float(p.call(&"cooldown_remaining", "w")), 0.0, "W ainda em recarga (nao foi reusado)")
+	await wait_until(func() -> bool: return _attempts(m) >= 1, _window(m) + 1.0)
+	_assert_one_success(m, "Q + 3 acertos com W antes")

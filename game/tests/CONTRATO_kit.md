@@ -8,12 +8,12 @@ Escrito pelo testador antes do código. O implementador não edita os testes (`t
 
 ## Player (`res://src/core/player.gd`)
 - `cast_q(point: Vector3)`: rola `q_dash_distance` na direção do ponto (em até ~0,5 s) e deixa o próximo ataque básico com `+q_bonus_damage`. Durante o R, também deixa invisível por `r_stealth_seconds`.
-- W passiva: o 3º acerto básico **seguido no mesmo alvo** soma `w_true_damage`; trocar de alvo zera a contagem; depois do 3º a contagem recomeça.
+- Passiva inata "Ressaca" (D-069; antes era o W passivo, agora sem tecla): o 3º acerto básico **seguido no mesmo alvo** soma `w_true_damage`; trocar de alvo zera a contagem; depois do 3º a contagem recomeça. O W agora é o ativo "Correnteza": ver `tests/CONTRATO_w_correnteza.md`.
 - `cast_e(target: Node3D)`: empurra o alvo `e_knockback_distance` para longe do jogador. Se uma parede (corpo de física na **camada 2**) estiver no caminho, o alvo para nela e fica atordoado `e_stun_seconds` (`target.is_stunned()`).
 - `cast_r()`: `attack_damage()` soma `r_bonus_ad` por `r_duration`.
 - `cast_flash(point)` (tecla D): teleporte instantâneo até o ponto, limitado a `flash_distance`.
 - `cast_heal()` (tecla F): `hp += heal_amount` (limitado a `max_hp`) e `current_move_speed()` soma `heal_speed_bonus` por `heal_speed_seconds`.
-- `cooldown_remaining(slot)` com slot em `q`, `e`, `r`, `d`, `f`; usar em recarga não faz nada.
+- `cooldown_remaining(slot)` com slot em `q`, `w` (D-069), `e`, `r`, `d`, `f`; usar em recarga não faz nada.
 - `attack_damage()`, `is_stealthed()`, `has_empowered_attack()`, `current_move_speed()`.
 - Teclas: Q, R, D e F (ações `ability_q`, `ability_r`, `spell_d`, `spell_f`) usam as habilidades em direção ao cursor; E no alvo sob o cursor.
 - Reinício de fase (D-037): recargas e efeitos (R, invisibilidade, Curar, ataque fortalecido, contagem do W) voltam ao início.

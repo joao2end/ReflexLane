@@ -143,3 +143,53 @@ func test_farm_tambem_tem_a_barra() -> void:
 		return
 	assert_not_null(_slot(h, "q"))
 	assert_not_null(_slot(h, "f"))
+
+
+## D-069: o W virou ativo (Correnteza) e a barra mostra a recarga dele como a das outras.
+func test_w_mostra_a_recarga_como_as_outras() -> void:
+	var m: Node = _kiting()
+	if m == null:
+		return
+	await wait_physics_frames(2)
+	var h: Node = _hud(m)
+	var p: Node = m.call(&"get_player") as Node
+	if h == null or p == null or not need_method(p, "cast_w"):
+		return
+	var n: Node = _slot(h, "w")
+	if n == null:
+		return
+	assert_true(bool(n.call(&"is_ready")), "W comeca pronto")
+	p.call(&"cast_w")
+	await wait_physics_frames(2)
+	var cd: float = float(p.call(&"cooldown_remaining", "w"))
+	assert_gt(cd, 0.0, "W entrou em recarga")
+	assert_false(bool(n.call(&"is_ready")), "W em recarga na barra")
+	assert_eq(str(n.call(&"get_cooldown_text")), str(int(ceil(cd))), "numero = segundos restantes do W arredondados para cima")
+	var r0: float = float(n.call(&"get_cooldown_ratio"))
+	assert_between(r0, 0.9, 1.0, "acabou de usar o W: escurecimento quase cheio")
+	if n.has_method(&"get_duration_text"):
+		var kit: Resource = load("res://data/kit_jogavel.tres")
+		if need_prop(kit, "w_cooldown"):
+			assert_eq(str(n.call(&"get_duration_text")), AbilitySlot.duration_text(float(kit.get("w_cooldown"))),
+				"o canto do slot W mostra a recarga cheia (antes vazio: W era passivo)")
+	await wait_seconds(1.0)
+	assert_lt(float(n.call(&"get_cooldown_ratio")), r0, "a recarga do W diminui com o tempo")
+
+
+## D-069: o slot W se chama Correnteza (antes Ressaca, que virou a passiva inata sem tecla).
+func test_slot_w_se_chama_correnteza() -> void:
+	var m: Node = _kiting()
+	if m == null:
+		return
+	await wait_physics_frames(2)
+	var h: Node = _hud(m)
+	if h == null:
+		return
+	var n: Node = _slot(h, "w")
+	if n == null:
+		return
+	var texts: Array[String] = []
+	for l: Node in n.find_children("*", "Label", true, false):
+		texts.append((l as Label).text)
+	assert_has(texts, "Correnteza", "nome do W na barra (veio %s)" % [texts])
+	assert_does_not_have(texts, "Ressaca", "Ressaca e a passiva inata, nao o W")

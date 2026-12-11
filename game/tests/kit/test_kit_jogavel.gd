@@ -1,7 +1,8 @@
 extends "res://tests/_support/contract_test.gd"
 ## D-031: kit do jogavel com as mecanicas da Vayne (nomes e visual originais).
 ##   Q rolamento curto + proximo ataque basico fortalecido
-##   W passiva: 3 acertos seguidos no mesmo alvo = dano verdadeiro extra
+##   passiva inata "Ressaca" (D-069, sem tecla; era o W): 3 acertos seguidos no mesmo alvo = dano verdadeiro extra
+##   (o W ativo "Correnteza" da D-069 fica em tests/kit/test_w_correnteza.gd)
 ##   E empurra o alvo; se bater numa parede, atordoa
 ##   R bonus de dano de ataque por um tempo; durante o R, o Q deixa invisivel
 ## D-032: D = Flash, F = Curar.  D-037: reinicio de fase volta tudo (inclusive recargas e buffs).
