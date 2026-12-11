@@ -32,6 +32,12 @@ const TYPE_CONE: String = "cone"
 const TYPE_BUMERANGUE: String = "bumerangue"
 const TYPES: PackedStringArray = [TYPE_SKILLSHOT, TYPE_CIRCLE, TYPE_DASH, TYPE_BOLHA, TYPE_LEQUE, TYPE_ORBE,
 	TYPE_ANEL, TYPE_CONE, TYPE_BUMERANGUE]
+## D-085: hazards that only hit on the ground (areas on the floor): a heroine in the air
+## (ramp jump) dodges them. The flying ones still hit her in the air. Every type declares it.
+const GROUNDED: Dictionary = {
+	TYPE_SKILLSHOT: false, TYPE_CIRCLE: true, TYPE_DASH: false, TYPE_BOLHA: false, TYPE_LEQUE: false,
+	TYPE_ORBE: false, TYPE_ANEL: true, TYPE_CONE: true, TYPE_BUMERANGUE: false,
+}
 ## Leque: most bolts one fan holds (parts are built once per pooled node).
 const LEQUE_MAX_BOLTS: int = 5
 

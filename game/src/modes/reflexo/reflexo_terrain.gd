@@ -1,117 +1,133 @@
 class_name ReflexoTerrain
 extends Node3D
-## D-079: dynamic terrain of the Reflexo mode (child "TerrenoDinamico" of the mode).
-## At every round turn (D-068) the changes of the previous round end and changes_per_turn
-## new ones are born (setting "auto"), each warned warn_seconds before taking effect:
-## ramps (the floor rises into a plateau with slopes on all four sides), holes (falling in
-## = one hit, back to the nearest floor), wet floor (slippery: the body keeps part of its
-## speed) and sticky floor (slower). Automatic changes are never born on the player and
-## never close every escape route. Numbers and materials in res://data/terreno_reflexo.tres.
-## Visual nodes are pooled (D-002): nothing is allocated per frame.
+## D-085 (replaces the ramps/plateau and the "terrain changing per round" of the D-079): the
+## Reflexo floor is a road running in one fixed direction (ROAD_DIRECTION, speed per elo).
+## Elements (hole, wet floor, sticky floor, barrier, ramp) are born at the horizon
+## (s = -spawn_distance), ride the road toward the heroine and end past the near edge; seeing
+## them come is the warning (D-055). The heroine is never dragged: only her commands (and a
+## barrier pushing her) move her. Ramps launch her in a jump; in the air she ignores the
+## ground elements. The blockers (holes, barriers) always leave a free corridor across the
+## road. Child "TerrenoDinamico" of the mode; numbers and materials in
+## res://data/terreno_reflexo.tres. Pooled nodes, no allocation per frame (D-002).
+## Axes: s = along (point . direction), c = across (point . (-dir.z, dir.x)).
 ## Contract: tests/CONTRATO_terreno_reflexo.md.
 
 const NODE_NAME: String = "TerrenoDinamico"
-const TYPE_RAMP: String = "rampa"
+const ROAD_NODE: String = "Estrada"
+const ROAD_UNIFORM: StringName = &"road_offset"
 const TYPE_HOLE: String = "buraco"
 const TYPE_WET: String = "molhado"
 const TYPE_STICKY: String = "pegajoso"
-const TYPES: PackedStringArray = [TYPE_RAMP, TYPE_HOLE, TYPE_WET, TYPE_STICKY]
+const TYPE_BARRIER: String = "barreira"
+const TYPE_RAMP: String = "rampa"
+const TYPES: PackedStringArray = [TYPE_HOLE, TYPE_WET, TYPE_STICKY, TYPE_BARRIER, TYPE_RAMP]
 const FLOOR_NORMAL: String = "normal"
 const SETTING_AUTO: String = "auto"
 const SETTING_MANUAL: String = "manual"
 const SETTING_OFF: String = "off"
-const STATE_WARNING: String = "warning"
-const STATE_ACTIVE: String = "active"
-const STATE_ENDING: String = "ending"
 ## Half side of the Reflexo play area (36 x 36 m).
 const ARENA_HALF: float = 18.0
-## The 8 escape directions (0, 45, ..., 315 degrees); at least this many stay free.
-const ESCAPE_DIRS: int = 8
-const ESCAPE_FREE_MIN: int = 4
-## Extra clearance kept between an escape route and a blocker (m).
-const ESCAPE_MARGIN: float = 0.05
-## Placement: random tries, then a grid scan with this step (m).
-const PLACE_TRIES: int = 160
-const PLACE_GRID_STEP: float = 0.5
-## Respawn this much past the body radius from the hole edge (m).
+## The road runs toward +Z: from the top of the screen down to the camera (the Reflexo camera
+## with the road looks along -Z, see reflexo_mode.gd).
+const ROAD_DIRECTION: Vector3 = Vector3(0.0, 0.0, 1.0)
+## The road mesh goes this far past the spawn / despawn lines (m), and this wide on each
+## side past the road edges (shoulders drawn by the same shader).
+const ROAD_MARGIN: float = 8.0
+const SHOULDER: float = 14.0
+## Guard rails along both road edges: offset past the edge, width and height (m).
+const RAIL_NODE: String = "Guardas"
+const RAIL_OFFSET: float = 0.35
+const RAIL_WIDTH: float = 0.3
+const RAIL_HEIGHT: float = 0.45
+const RAIL_SHADE: Color = Palette.ARENA_CHAO
+const RAIL_GLOW_ENERGY: float = 2.2
+## Violet like the road edge lines (road.gdshader edge_color).
+const RAIL_GLOW: Color = Palette.CRISTAL_ACENTO
+## Heights of the layers: road, flat elements, their details, their rims. All under the
+## enemy hazard warnings (ReflexoSkill.AREA_HEIGHT = 0.02), which must stay visible on top.
+const ROAD_Y: float = 0.004
+const FLAT_Y: float = 0.009
+const DETAIL_Y: float = 0.012
+const RIM_Y: float = 0.015
+## Placement at the horizon: random tries, then a scan with this step (m), and the free
+## space kept between two elements (m).
+const PLACE_TRIES: int = 48
+const PLACE_STEP: float = 0.25
+const SPAWN_SPACING: float = 0.3
+## Extra width kept on top of escape_gap_min when placing a blocker (m).
+const GAP_MARGIN: float = 0.05
+## Respawn this much past the body radius (m).
 const RESPAWN_MARGIN: float = 0.03
-## Pool slots built up front in "auto": changes of a round + ramps still going down.
-const AUTO_SLOTS_PER_CHANGE: int = 2
-## Heights of the flat layers: above the neon seams of the floor tiles. They draw in the
-## transparent pass before the hazard warnings (negative render_priority, no depth write),
-## so every enemy warning stays visible on top of them (D-064).
-const WARN_Y: float = 0.031
-const PROGRESS_Y: float = 0.033
-const FLAT_Y: float = 0.03
-const DETAIL_Y: float = 0.032
-const RIM_Y: float = 0.035
-const BODY_PRIORITY: int = -2
-const OVERLAY_PRIORITY: int = -1
-## D-078: the warnings draw above the fog (FogOfWar.RENDER_PRIORITY), still under the enemy
-## hazard warnings (FogOfWar.WARNING_RENDER_PRIORITY); warn_material (data) sits just below.
-const WARNING_PRIORITY: int = FogOfWar.WARNING_RENDER_PRIORITY - 4
-## Hole: inner walls fading from a dim rim glow to black (fake depth), as a side fraction.
-const PIT_WALL_FRACTION: float = 0.16
-const PIT_GLOW: float = 0.4
-## Sticky floor: goo bubbles (fraction of the side: x, z, radius) and their slow pulse.
-const GOO_BUBBLES: Array[Vector3] = [
-	Vector3(-0.28, -0.22, 0.09), Vector3(0.18, -0.3, 0.06), Vector3(0.3, 0.12, 0.1),
-	Vector3(-0.12, 0.26, 0.07), Vector3(0.02, 0.0, 0.05), Vector3(-0.33, 0.12, 0.05),
-	Vector3(0.12, 0.33, 0.045), Vector3(0.33, -0.12, 0.04),
-]
-const GOO_SEGMENTS: int = 14
-const GOO_LIGHTEN: float = 0.3
-const GOO_PULSE_HZ: float = 0.7
-const GOO_PULSE: float = 0.06
-const RIM_LIFT: float = 0.006
-## Frame thickness as a fraction of the side (squares scale uniformly).
-const FRAME_FRACTION: float = 0.025
-const MIN_SCALE: float = 0.001
-## Warning: edge pulse (Hz) and the emission range of the pulse.
-const PULSE_HZ: float = 1.6
-const WARN_EDGE_ENERGY: float = 1.6
-const WARN_EDGE_PULSE: float = 0.7
-## Alpha of the fill that grows during the warning (type tint), and the hole darkening.
-const PROGRESS_ALPHA: float = 0.6
-const HOLE_PROGRESS_ALPHA: float = 0.8
-const EDGE_ENERGY: float = 1.3
-const RAMP_EDGE_ENERGY: float = 1.8
-const SHIMMER_HZ: float = 0.5
-const SHIMMER_DEPTH: float = 0.35
-const RAMP_TINT_LIGHTEN: float = 0.35
-## Ramp slopes shaded per side (vertex color x ramp_material albedo) so the plateau reads 3D.
-const RAMP_SIDE_SHADE: PackedFloat32Array = [0.62, 0.86, 0.74, 0.5]
-## Edge glows are the floor color pulled this much toward white (reads on its own floor).
-const EDGE_LIGHTEN: float = 0.5
-## Wet floor: ripple rings (fraction of the side: x, z, radius), ring width, breathing.
+## Pool: slots built up front in "auto" (elements alive at once at the fastest schedule + spare).
+const SLOT_SPARE: int = 2
+const MAX_SLOTS: int = 40
+## Collision slack (m).
+const TOUCH_EPS: float = 0.0005
+## Looks: rim/edge widths (m), hole walls, wet ripples, sticky bubbles, barrier stripes, ramp
+## chevrons (fractions of the footprint).
+const RIM_WIDTH: float = 0.14
+const EDGE_WIDTH: float = 0.1
+const PIT_WALL: float = 0.45
+const PIT_GLOW: float = 0.45
 const RIPPLES: Array[Vector3] = [
 	Vector3(-0.18, -0.12, 0.1), Vector3(-0.18, -0.12, 0.22), Vector3(0.2, 0.18, 0.08),
 	Vector3(0.2, 0.18, 0.18), Vector3(0.24, -0.26, 0.07),
 ]
 const RIPPLE_WIDTH: float = 0.012
-const RIPPLE_ALPHA: float = 0.55
-const RIPPLE_PULSE_HZ: float = 0.45
-const RIPPLE_PULSE: float = 0.08
+const RIPPLE_ALPHA: float = 0.6
+const RIPPLE_PULSE_HZ: float = 0.5
+const GOO_BUBBLES: Array[Vector3] = [
+	Vector3(-0.28, -0.22, 0.09), Vector3(0.18, -0.3, 0.06), Vector3(0.3, 0.12, 0.1),
+	Vector3(-0.12, 0.26, 0.07), Vector3(0.02, 0.0, 0.05), Vector3(-0.33, 0.12, 0.05),
+	Vector3(0.12, 0.33, 0.045), Vector3(0.33, -0.12, 0.04),
+]
+const SEGMENTS: int = 16
+const GOO_LIGHTEN: float = 0.3
+const EDGE_LIGHTEN: float = 0.5
+const EDGE_ENERGY: float = 1.6
+const STRIPE_COUNT: int = 5
+const STRIPE_SLANT: float = 0.35
+const STRIPE_COLOR: Color = Palette.NEUTRO_ESCURO
+const BARRIER_GLOW: Color = Palette.CRISTAL_BASE
+const BARRIER_GLOW_LIGHTEN: float = 0.4
+const BARRIER_GLOW_ENERGY: float = 2.6
+const BARRIER_TOP_SHADE: float = 1.0
+const BARRIER_SIDE_SHADE: float = 0.78
+const BARRIER_LIP: float = 0.07
+const RAMP_GLOW_ENERGY: float = 2.4
+const RAMP_SLOPE_SHADE: float = 1.0
+const RAMP_SIDE_SHADE: float = 0.55
+const RAMP_BACK_SHADE: float = 0.4
+## Chevrons up the ramp: v (0 front .. 1 top) of each chevron, arm reach (fraction of the
+## width), chevron height and thickness (fraction of the slope).
+const CHEVRONS: PackedFloat32Array = [0.12, 0.4, 0.68]
+const CHEVRON_REACH: float = 0.3
+const CHEVRON_RISE: float = 0.16
+const CHEVRON_THICK: float = 0.08
+const SURFACE_LIFT: float = 0.012
+## Shadow disc under the heroine in the air (where she will land): radius on the ground and
+## at the apex, opacity.
+const SHADOW_NODE: String = "SombraSalto"
+const SHADOW_RADIUS: float = 0.55
+const SHADOW_RADIUS_HIGH: float = 0.3
+const SHADOW_ALPHA: float = 0.65
+const SHADOW_RING: Color = Palette.ALCANCE
+const GLOW_PULSE_HZ: float = 1.2
+const GLOW_PULSE: float = 0.25
 
 
-## One terrain change (pooled with its nodes).
+## One road element (pooled with its node).
 class Patch:
 	extends RefCounted
 	var id: int = -1
 	var type: String = ""
-	var state: String = ""
+	## Center along / across the road, size across (width) and along (depth).
+	var s: float = 0.0
+	var c: float = 0.0
+	var width: float = 0.0
+	var depth: float = 0.0
 	var rect: Rect2 = Rect2()
-	var outer: Rect2 = Rect2()
-	var height: float = 0.0
-	## Ramp rise/fall progress 0..1 (height = ramp_height * smoothstep).
-	var lift: float = 0.0
-	var round_number: int = 0
-	var warn_frame: int = 0
-	var node: Node3D
-	var warn_mi: MeshInstance3D
-	var progress_mi: MeshInstance3D
-	var body_mi: MeshInstance3D
-	var rim_mi: MeshInstance3D
+	var node: MeshInstance3D
 
 
 var _table: TerrenoReflexoTable
@@ -119,7 +135,7 @@ var _params: TerrenoReflexoParams
 var _setting: String = SETTING_OFF
 var _player: Player
 var _gate: Callable
-var _on_hole: Callable
+var _on_hit: Callable
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _bag: Array[String] = []
 var _live: Array[Patch] = []
@@ -127,33 +143,41 @@ var _free: Array[Patch] = []
 var _slots: int = 0
 var _next_id: int = 0
 var _round: int = 1
-var _warn_frames: int = 1
+var _speed: float = 0.0
+var _offset: float = 0.0
 var _time: float = 0.0
-var _rise_rate: float = 1.0
-## Shared meshes and materials (built once in setup).
-var _plane: PlaneMesh
-var _frame: ArrayMesh
-var _ramp_mesh: ArrayMesh
-var _warn_edge: StandardMaterial3D
-var _progress_mats: Dictionary = {}
-var _edge_mats: Dictionary = {}
-var _body_mats: Dictionary = {}
-var _wet_energy: float = 0.0
-var _pit: ArrayMesh
-var _pit_mat: StandardMaterial3D
-var _goo: ArrayMesh
-var _goo_mat: StandardMaterial3D
-var _ripple: ArrayMesh
+var _spawn_frames_left: int = 0
+## Physics frame of the setup; the first schedule tick counts the frames since then (the mode
+## may be added before or during a physics frame: same schedule either way).
+var _setup_frame: int = -1
+var _dir2: Vector2 = Vector2(ROAD_DIRECTION.x, ROAD_DIRECTION.z)
+var _cross2: Vector2 = Vector2(-ROAD_DIRECTION.z, ROAD_DIRECTION.x)
+var _basis: Basis = Basis.IDENTITY
+var _road: MeshInstance3D
+var _road_mat: ShaderMaterial
+## Shared meshes per type (built at the data footprint) and that footprint (width, depth).
+var _meshes: Dictionary = {}
+var _dims: Dictionary = {}
+var _extra_mats: Array[Material] = []
 var _ripple_mat: StandardMaterial3D
+var _barrier_glow: StandardMaterial3D
+var _ramp_glow: StandardMaterial3D
+var _shadow: MeshInstance3D
+## Heroine state: ramp under her (-1 = none) and whether she was in the air last frame.
+var _ramp_id: int = -1
+var _was_air: bool = false
 
 
-## `gate` () -> bool: the match is running (false = paused / over, nothing advances).
-## `on_hole` (id: int, respawn: Vector3): the player fell in a hole and was put back.
-func setup(player: Player, setting: String, elo: String, seed_value: int, gate: Callable, on_hole: Callable) -> void:
+## `gate` () -> bool: the match is running (false = paused / over, nothing moves).
+## `on_hit` (id: int, type: String, rect: Rect2, respawn: Vector3): the heroine fell in a hole
+## or was crushed by a barrier at the edge, and was put back on the floor.
+## `speed_override` >= 0 replaces the road speed of the elo.
+func setup(player: Player, setting: String, elo: String, seed_value: int, speed_override: float,
+		gate: Callable, on_hit: Callable) -> void:
 	name = NODE_NAME
 	_player = player
 	_gate = gate
-	_on_hole = on_hole
+	_on_hit = on_hit
 	_setting = setting if setting in [SETTING_AUTO, SETTING_MANUAL] else SETTING_OFF
 	_table = TerrenoReflexoTable.load_table()
 	_params = TerrenoReflexoTable.params_in(_table, elo)
@@ -166,11 +190,22 @@ func setup(player: Player, setting: String, elo: String, seed_value: int, gate: 
 	set_physics_process(_setting != SETTING_OFF)
 	if _setting == SETTING_OFF:
 		return
-	_warn_frames = ceili(_params.warn_seconds * float(Engine.physics_ticks_per_second) - 0.0001)
-	_rise_rate = 1.0 / maxf(_table.ramp_rise_seconds, 0.01)
+	_speed = speed_override if speed_override >= 0.0 else _params.road_speed
+	var x_axis: Vector3 = Vector3.UP.cross(ROAD_DIRECTION).normalized()
+	_basis = Basis(x_axis, Vector3.UP, ROAD_DIRECTION)
+	_dims = {
+		TYPE_HOLE: Vector2(_table.hole_size, _table.hole_size),
+		TYPE_WET: Vector2(_table.wet_size, _table.wet_size),
+		TYPE_STICKY: Vector2(_table.sticky_size, _table.sticky_size),
+		TYPE_BARRIER: Vector2(_table.barrier_width, _table.barrier_depth),
+		TYPE_RAMP: Vector2(_table.ramp_width, _table.ramp_length),
+	}
+	_build_road()
 	_build_shared()
+	_spawn_frames_left = _frames(_table.first_spawn_seconds)
+	_setup_frame = Engine.get_physics_frames()
 	if _setting == SETTING_AUTO:
-		for i: int in _params.changes_per_turn * AUTO_SLOTS_PER_CHANGE:
+		for i: int in _auto_slots():
 			_free.append(_new_slot())
 
 
@@ -178,90 +213,69 @@ func get_setting() -> String:
 	return _setting
 
 
+func get_road_offset() -> float:
+	return _offset
+
+
+func get_road_speed() -> float:
+	return _speed
+
+
+func get_road_direction() -> Vector3:
+	return ROAD_DIRECTION
+
+
 ## Materials shown during the match (prewarm list of the mode).
 func shared_materials() -> Array:
 	var out: Array = []
 	if _setting == SETTING_OFF:
 		return out
-	out.append_array([_table.warn_material, _table.wet_material, _table.sticky_material,
-		_table.hole_material, _table.hole_rim_material, _table.ramp_material, _warn_edge,
-		_pit_mat, _goo_mat, _ripple_mat])
-	out.append_array(_progress_mats.values())
-	out.append_array(_edge_mats.values())
+	out.append_array([_road_mat, _table.wet_material, _table.sticky_material, _table.hole_material,
+		_table.hole_rim_material, _table.barrier_material, _table.ramp_material])
+	out.append_array(_extra_mats)
 	return out
 
 
 # --- API --------------------------------------------------------------------------
 
-## A change of `type` warned now, square, centered at `center`, side `size` (<= 0: data).
-## -1 with the setting "off" or an unknown type.
+## An element of `type` centered at `center` (y ignored), live now and riding the road.
+## `size` > 0: side of the squares or width across of barrier/ramp. -1 with "off" or an
+## unknown type.
 func add(type: String, center: Vector3, size: float = -1.0) -> int:
 	if _setting == SETTING_OFF or not TYPES.has(type):
 		return -1
-	var side: float = size if size > 0.0 else _size_of(type)
-	var p: Patch = _take_slot()
-	p.id = _next_id
-	_next_id += 1
-	p.type = type
-	p.state = STATE_WARNING
-	p.rect = Rect2(center.x - side * 0.5, center.z - side * 0.5, side, side)
-	var grow: float = _table.ramp_length if type == TYPE_RAMP else 0.0
-	p.outer = p.rect.grow(grow)
-	p.height = 0.0
-	p.lift = 0.0
-	p.round_number = _round
-	p.warn_frame = Engine.get_physics_frames()
-	_live.append(p)
-	_show_warning(p)
-	var me: Vector3 = _player.global_position if _player != null else Vector3.ZERO
-	Log.event("reflexo", "terrain_warn", {
-		"id": p.id, "type": type, "rect": _rect_arr(p.rect), "outer": _rect_arr(p.outer),
-		"warn_s": _params.warn_seconds, "round": _round, "player": [me.x, me.z],
-	})
-	return p.id
+	var d: Vector2 = _dims[type]
+	var width: float = d.x
+	var depth: float = d.y
+	if size > 0.0:
+		width = size
+		if type != TYPE_BARRIER and type != TYPE_RAMP:
+			depth = size
+	var p2: Vector2 = Vector2(center.x, center.z)
+	return _spawn_at(type, p2.dot(_dir2), p2.dot(_cross2), width, depth)
 
 
-## Round `r` started (D-068): the changes of the previous round end; "auto" warns new ones.
+## Round `r` started (D-068): the "auto" schedule speeds up.
 func on_round(r: int) -> void:
 	_round = r
-	if _setting == SETTING_OFF:
-		return
-	var i: int = _live.size() - 1
-	while i >= 0:
-		var p: Patch = _live[i]
-		if p.state != STATE_ENDING:
-			Log.event("reflexo", "terrain_end", {"id": p.id, "type": p.type})
-			if p.type == TYPE_RAMP and p.state == STATE_ACTIVE:
-				p.state = STATE_ENDING
-			else:
-				_release(i)
-		i -= 1
-	if _setting == SETTING_AUTO:
-		for k: int in _params.changes_per_turn:
-			_spawn_auto()
 
 
 func patches() -> Array:
 	var out: Array = []
 	for p: Patch in _live:
-		out.append({
-			"id": p.id, "type": p.type, "state": p.state, "rect": p.rect, "outer": p.outer,
-			"height": p.height, "node": p.node,
-		})
+		out.append({"id": p.id, "type": p.type, "rect": p.rect, "node": p.node})
 	return out
 
 
 func floor_type(x: float, z: float) -> String:
 	var found: String = FLOOR_NORMAL
+	var rank: int = 0
 	for p: Patch in _live:
-		if p.state == STATE_WARNING:
+		if not _inside(p.rect, x, z):
 			continue
-		if p.type == TYPE_RAMP:
-			if _inside(p.outer, x, z) and found == FLOOR_NORMAL:
-				found = TYPE_RAMP
-		elif _inside(p.rect, x, z):
-			if p.type == TYPE_HOLE:
-				return TYPE_HOLE
+		var r: int = _floor_rank(p.type)
+		if r > rank:
+			rank = r
 			found = p.type
 	return found
 
@@ -270,237 +284,255 @@ func ground_height(x: float, z: float) -> float:
 	var h: float = 0.0
 	if _table == null:
 		return h
+	var s: float = Vector2(x, z).dot(_dir2)
 	for p: Patch in _live:
-		if p.type != TYPE_RAMP or p.state == STATE_WARNING or p.height <= 0.0:
+		if p.type != TYPE_RAMP or not _inside(p.rect, x, z):
 			continue
-		var dx: float = maxf(maxf(p.rect.position.x - x, 0.0), x - p.rect.end.x)
-		var dz: float = maxf(maxf(p.rect.position.y - z, 0.0), z - p.rect.end.y)
-		var d: float = maxf(dx, dz)
-		if d <= 0.0:
-			h = maxf(h, p.height)
-		elif d < _table.ramp_length:
-			h = maxf(h, p.height * (1.0 - d / _table.ramp_length))
+		var front: float = p.s + p.depth * 0.5
+		h = maxf(h, clampf((front - s) / maxf(p.depth, 0.001), 0.0, 1.0) * _table.ramp_height)
 	return h
 
 
 func is_walkable(x: float, z: float) -> bool:
 	if absf(x) >= ARENA_HALF or absf(z) >= ARENA_HALF:
 		return false
-	return not _in_open_hole(x, z, 0.0)
+	return not _blocked_at(x, z, 0.0)
 
 
 # --- per frame -----------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
 	if _gate.is_valid() and not bool(_gate.call()):
-		for p: Patch in _live:
-			p.warn_frame += 1  # paused frames do not count toward the warning
 		return
 	_time += delta
-	var frame: int = Engine.get_physics_frames()
+	var step: float = _speed * delta
+	_offset += step
+	_road_mat.set_shader_parameter(ROAD_UNIFORM, fposmod(_offset, _table.road_tile_length))
+	_ripple_mat.albedo_color.a = RIPPLE_ALPHA * (0.75 + 0.25 * sin(_time * TAU * RIPPLE_PULSE_HZ))
+	var pulse: float = 1.0 + GLOW_PULSE * sin(_time * TAU * GLOW_PULSE_HZ)
+	_barrier_glow.emission_energy_multiplier = BARRIER_GLOW_ENERGY * pulse
+	_ramp_glow.emission_energy_multiplier = RAMP_GLOW_ENERGY * pulse
+	_unblock_player()
+	var shift: Vector2 = _dir2 * step
+	var shift3: Vector3 = ROAD_DIRECTION * step
 	var i: int = _live.size() - 1
 	while i >= 0:
 		var p: Patch = _live[i]
-		if p.state == STATE_WARNING and frame - p.warn_frame >= _warn_frames:
-			_activate(p)
-		if p.type == TYPE_RAMP:
-			if p.state == STATE_ACTIVE:
-				p.lift = minf(p.lift + delta * _rise_rate, 1.0)
-			elif p.state == STATE_ENDING:
-				p.lift = maxf(p.lift - delta * _rise_rate, 0.0)
-			p.height = _table.ramp_height * smoothstep(0.0, 1.0, p.lift)
-		if p.state == STATE_ENDING and p.lift <= 0.0:
-			_release(i)
-		else:
-			_update_visual(p)
+		p.s += step
+		p.rect.position += shift
+		p.node.position += shift3
+		if p.s - p.depth * 0.5 > _table.despawn_distance:
+			_end(i)
 		i -= 1
-	_update_materials()
+	if _setting == SETTING_AUTO:
+		if _setup_frame >= 0:
+			_spawn_frames_left -= Engine.get_physics_frames() - _setup_frame
+			_setup_frame = -1
+		else:
+			_spawn_frames_left -= 1
+		if _spawn_frames_left <= 0:
+			_spawn_auto()
+			_spawn_frames_left += _frames(_interval(_round))
 	_update_player()
 
 
-## Floor effects on the player after it moved this frame (it is processed before us).
+## The heroine after she moved this frame (she is processed before us) and the road moved.
 func _update_player() -> void:
 	if _player == null:
 		return
+	var air: bool = _player.is_airborne()
+	if _was_air and not air:
+		_landed()
+	_was_air = air
+	_shadow.visible = air
+	if air:
+		_ramp_id = -1
+		_player.floor_speed_factor = 1.0
+		_player.floor_inertia = 0.0
+		var pos_air: Vector3 = _player.global_position
+		var k: float = clampf(pos_air.y / maxf(_table.jump_apex, 0.01), 0.0, 1.0)
+		var r: float = lerpf(SHADOW_RADIUS, SHADOW_RADIUS_HIGH, k)
+		_shadow.position = Vector3(pos_air.x, RIM_Y, pos_air.z)
+		_shadow.scale = Vector3(r, 1.0, r)
+		return
+	_road_push()
 	var pos: Vector3 = _player.global_position
-	var kind: String = floor_type(pos.x, pos.z)
-	if kind == TYPE_HOLE:
+	if floor_type(pos.x, pos.z) == TYPE_HOLE:
 		_fall(pos)
 		pos = _player.global_position
-		kind = floor_type(pos.x, pos.z)
+	var ramp: Patch = _ramp_at(pos.x, pos.z)
+	if ramp != null:
+		_ramp_id = ramp.id
+		_player.global_position.y = ground_height(pos.x, pos.z)
+	elif _ramp_id >= 0:
+		_left_ramp(pos)
+	else:
+		_player.global_position.y = 0.0
+	var kind: String = floor_type(pos.x, pos.z)
 	_player.floor_speed_factor = _table.sticky_factor if kind == TYPE_STICKY else 1.0
 	_player.floor_inertia = _table.wet_inertia if kind == TYPE_WET else 0.0
-	_player.global_position.y = ground_height(pos.x, pos.z)
 
 
-func _update_visual(p: Patch) -> void:
-	if p.state == STATE_WARNING:
-		var t: float = clampf(float(Engine.get_physics_frames() - p.warn_frame) / float(maxi(_warn_frames, 1)), 0.0, 1.0)
-		var s: float = maxf(t, MIN_SCALE)
-		p.progress_mi.scale = Vector3(p.outer.size.x * s, 1.0, p.outer.size.y * s)
+# --- heroine on the road -------------------------------------------------------------
+
+## She walked into a barrier (before the road moves): out by the shortest way.
+func _unblock_player() -> void:
+	if _player == null or _player.is_airborne():
 		return
-	if p.type == TYPE_RAMP:
-		p.body_mi.scale = Vector3(p.outer.size.x / _ramp_base(), maxf(p.height, MIN_SCALE), p.outer.size.y / _ramp_base())
-		p.rim_mi.position.y = p.height + RIM_LIFT
-	elif p.type == TYPE_STICKY:
-		var g: float = 1.0 + GOO_PULSE * sin(_time * TAU * GOO_PULSE_HZ + float(p.id))
-		p.progress_mi.scale = Vector3(p.rect.size.x * g, 1.0, p.rect.size.y * g)
-	elif p.type == TYPE_WET:
-		var w: float = 1.0 + RIPPLE_PULSE * sin(_time * TAU * RIPPLE_PULSE_HZ + float(p.id))
-		p.progress_mi.scale = Vector3(p.rect.size.x * w, 1.0, p.rect.size.y * w)
+	var body: float = Player.BODY_RADIUS
+	for p: Patch in _live:
+		if p.type != TYPE_BARRIER:
+			continue
+		var pos: Vector3 = _player.global_position
+		var p2: Vector2 = Vector2(pos.x, pos.z)
+		if _rect_dist(p2, p.rect) >= body - TOUCH_EPS:
+			continue
+		var out: Vector2 = _push_out(p2, p.rect, body)
+		_player.global_position = Vector3(out.x, pos.y, out.y)
 
 
-func _update_materials() -> void:
-	var pulse: float = 0.5 + 0.5 * sin(_time * TAU * PULSE_HZ)
-	_warn_edge.emission_energy_multiplier = WARN_EDGE_ENERGY * (1.0 - WARN_EDGE_PULSE + WARN_EDGE_PULSE * pulse)
-	var shimmer: float = 0.5 + 0.5 * sin(_time * TAU * SHIMMER_HZ)
-	_table.wet_material.emission_energy_multiplier = _wet_energy * (1.0 - SHIMMER_DEPTH + SHIMMER_DEPTH * shimmer)
+## The road brought a barrier onto her: pushed along the road to its front; crushed against
+## the near edge of the play area = one hit, put beside the barrier.
+func _road_push() -> void:
+	var body: float = Player.BODY_RADIUS
+	for p: Patch in _live:
+		if p.type != TYPE_BARRIER:
+			continue
+		var pos: Vector3 = _player.global_position
+		var p2: Vector2 = Vector2(pos.x, pos.z)
+		if _rect_dist(p2, p.rect) >= body - TOUCH_EPS:
+			continue
+		var s_new: float = p.s + p.depth * 0.5 + body
+		if s_new > ARENA_HALF - body:
+			_crushed(p, pos)
+			continue
+		var c: float = p2.dot(_cross2)
+		var to: Vector2 = _dir2 * s_new + _cross2 * c
+		_player.global_position = Vector3(to.x, pos.y, to.y)
 
 
-# --- states --------------------------------------------------------------------------
-
-func _activate(p: Patch) -> void:
-	p.state = STATE_ACTIVE
-	Log.event("reflexo", "terrain_active", {"id": p.id, "type": p.type})
-	p.warn_mi.visible = false
-	p.progress_mi.visible = false
-	_show_detail(p)
-	var c: Vector2 = p.rect.get_center()
-	p.body_mi.material_override = _body_mats[p.type]
-	p.rim_mi.material_override = _edge_mats[p.type]
-	p.rim_mi.visible = true
-	p.body_mi.visible = true
-	p.body_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if p.type == TYPE_RAMP 		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if p.type == TYPE_RAMP:
-		p.body_mi.mesh = _ramp_mesh
-		p.body_mi.position = Vector3(c.x - p.node.position.x, 0.0, c.y - p.node.position.z)
-		p.body_mi.scale = Vector3(p.outer.size.x / _ramp_base(), MIN_SCALE, p.outer.size.y / _ramp_base())
-		p.rim_mi.scale = Vector3(p.rect.size.x, 1.0, p.rect.size.y)
-		p.rim_mi.position = Vector3(0.0, RIM_LIFT, 0.0)
-	else:
-		p.body_mi.mesh = _plane
-		p.body_mi.position = Vector3(0.0, FLAT_Y, 0.0)
-		p.body_mi.scale = Vector3(p.rect.size.x, 1.0, p.rect.size.y)
-		p.rim_mi.scale = Vector3(p.rect.size.x, 1.0, p.rect.size.y)
-		p.rim_mi.position = Vector3(0.0, RIM_Y, 0.0)
+func _crushed(p: Patch, pos: Vector3) -> void:
+	var p2: Vector2 = Vector2(pos.x, pos.z)
+	var body: float = Player.BODY_RADIUS
+	var off: float = body + RESPAWN_MARGIN
+	var lim: float = ARENA_HALF - off
+	var s: float = minf(p2.dot(_dir2), lim)
+	var best: Vector2 = Vector2.INF
+	var best_d: float = INF
+	for side: float in [p.c - p.width * 0.5 - off, p.c + p.width * 0.5 + off]:
+		var q: Vector2 = _dir2 * s + _cross2 * side
+		if not _respawn_ok(q):
+			continue
+		var d: float = q.distance_to(p2)
+		if d < best_d:
+			best_d = d
+			best = q
+	if best == Vector2.INF:
+		best = Vector2(clampf(p2.x, -lim, lim), clampf(p2.y, -lim, lim))
+	_put_back(p, Vector3(best.x, 0.0, best.y))
 
 
-## Extra layer of the active floor (reusing the warning nodes): ramp base outline, hole
-## walls, goo bubbles.
-func _show_detail(p: Patch) -> void:
-	match p.type:
-		TYPE_RAMP:
-			p.warn_mi.mesh = _frame
-			p.warn_mi.material_override = _edge_mats[TYPE_RAMP]
-			p.warn_mi.scale = Vector3(p.outer.size.x, 1.0, p.outer.size.y)
-			p.warn_mi.visible = true
-		TYPE_HOLE:
-			p.progress_mi.mesh = _pit
-			p.progress_mi.material_override = _pit_mat
-			p.progress_mi.position.y = DETAIL_Y
-			p.progress_mi.scale = Vector3(p.rect.size.x, 1.0, p.rect.size.y)
-			p.progress_mi.visible = true
-		TYPE_WET:
-			p.progress_mi.mesh = _ripple
-			p.progress_mi.material_override = _ripple_mat
-			p.progress_mi.position.y = DETAIL_Y
-			p.progress_mi.scale = Vector3(p.rect.size.x, 1.0, p.rect.size.y)
-			p.progress_mi.visible = true
-		TYPE_STICKY:
-			p.progress_mi.mesh = _goo
-			p.progress_mi.material_override = _goo_mat
-			p.progress_mi.position.y = DETAIL_Y
-			p.progress_mi.scale = Vector3(p.rect.size.x, 1.0, p.rect.size.y)
-			p.progress_mi.visible = true
-
-
-func _show_warning(p: Patch) -> void:
-	var c: Vector2 = p.outer.get_center()
-	p.node.position = Vector3(c.x, 0.0, c.y)
-	p.node.visible = true
-	p.warn_mi.visible = true
-	p.warn_mi.mesh = _plane
-	p.warn_mi.material_override = _table.warn_material
-	p.warn_mi.scale = Vector3(p.outer.size.x, 1.0, p.outer.size.y)
-	p.progress_mi.visible = true
-	p.progress_mi.mesh = _plane
-	p.progress_mi.position.y = PROGRESS_Y
-	p.progress_mi.material_override = _progress_mats[p.type]
-	p.progress_mi.scale = Vector3(p.outer.size.x * MIN_SCALE, 1.0, p.outer.size.y * MIN_SCALE)
-	p.body_mi.visible = false
-	p.rim_mi.visible = true
-	p.rim_mi.material_override = _warn_edge
-	p.rim_mi.position = Vector3(0.0, RIM_Y, 0.0)
-	p.rim_mi.scale = Vector3(p.outer.size.x, 1.0, p.outer.size.y)
-
-
-## The player fell in an open hole: back to the nearest walkable floor, stopped, one hit.
+## She is in a hole: back to the nearest walkable point at >= body radius from it that is
+## not in its way (its sides or behind it), stopped; one hit.
 func _fall(pos: Vector3) -> void:
 	var hole: Patch = null
 	for p: Patch in _live:
-		if p.type == TYPE_HOLE and p.state == STATE_ACTIVE and _inside(p.rect, pos.x, pos.z):
+		if p.type == TYPE_HOLE and _inside(p.rect, pos.x, pos.z):
 			hole = p
 			break
 	if hole == null:
 		return
-	var spot: Vector3 = _respawn_point(hole.rect, pos)
-	_player.halt()
-	_player.global_position = Vector3(spot.x, pos.y, spot.z)
-	if _on_hole.is_valid():
-		_on_hole.call(hole.id, spot)
-
-
-## Nearest point at >= body radius outside `r` that is walkable (arena, no other hole).
-func _respawn_point(r: Rect2, pos: Vector3) -> Vector3:
+	var p2: Vector2 = Vector2(pos.x, pos.z)
+	var s: float = p2.dot(_dir2)
+	var c: float = p2.dot(_cross2)
 	var off: float = Player.BODY_RADIUS + RESPAWN_MARGIN
 	var lim: float = ARENA_HALF - off
-	var best: Vector3 = pos
+	var best: Vector2 = Vector2.INF
 	var best_d: float = INF
-	## Edges (left, right, near, far), then the four corners.
-	for k: int in 8:
-		var x: float = pos.x
-		var z: float = pos.z
+	for k: int in 3:
+		var qs: float = s
+		var qc: float = c
 		match k:
-			0: x = r.position.x - off
-			1: x = r.end.x + off
-			2: z = r.position.y - off
-			3: z = r.end.y + off
-			4:
-				x = r.position.x - off
-				z = r.position.y - off
-			5:
-				x = r.end.x + off
-				z = r.position.y - off
-			6:
-				x = r.position.x - off
-				z = r.end.y + off
-			7:
-				x = r.end.x + off
-				z = r.end.y + off
-		if absf(x) > lim or absf(z) > lim or _in_open_hole(x, z, Player.BODY_RADIUS):
+			0: qc = hole.c - hole.width * 0.5 - off
+			1: qc = hole.c + hole.width * 0.5 + off
+			2: qs = hole.s - hole.depth * 0.5 - off
+		var q: Vector2 = _dir2 * qs + _cross2 * qc
+		if not _respawn_ok(q):
 			continue
-		var d: float = Vector2(x - pos.x, z - pos.z).length()
+		var d: float = q.distance_to(p2)
 		if d < best_d:
 			best_d = d
-			best = Vector3(x, 0.0, z)
-	if best_d == INF:
-		best = Vector3(clampf(pos.x, -lim, lim), 0.0, clampf(pos.z, -lim, lim))
-	return best
+			best = q
+	if best == Vector2.INF:
+		best = Vector2(clampf(p2.x, -lim, lim), clampf(p2.y, -lim, lim))
+	_put_back(hole, Vector3(best.x, 0.0, best.y))
 
 
-func _in_open_hole(x: float, z: float, pad: float) -> bool:
+func _put_back(p: Patch, spot: Vector3) -> void:
+	_player.halt()
+	_player.global_position = spot
+	_ramp_id = -1
+	if _on_hit.is_valid():
+		_on_hit.call(p.id, p.type, p.rect, spot)
+
+
+func _respawn_ok(q: Vector2) -> bool:
+	var lim: float = ARENA_HALF - Player.BODY_RADIUS
+	if absf(q.x) > lim or absf(q.y) > lim:
+		return false
+	return not _blocked_at(q.x, q.y, Player.BODY_RADIUS)
+
+
+## Her center left the ramp she was on: over the top or a side = jump; off the front = no.
+func _left_ramp(pos: Vector3) -> void:
+	var ramp: Patch = _find(_ramp_id)
+	_ramp_id = -1
+	var s: float = Vector2(pos.x, pos.z).dot(_dir2)
+	if ramp == null or s > ramp.s + ramp.depth * 0.5:
+		_player.global_position.y = 0.0
+		return
+	_player.jump(_table.jump_seconds, _table.jump_apex, _table.air_control)
+	_was_air = true
+	Log.event("reflexo", "jump", {"id": ramp.id, "pos": [pos.x, pos.z], "seconds": _table.jump_seconds})
+
+
+func _landed() -> void:
+	var pos: Vector3 = _player.global_position
+	Log.event("reflexo", "land", {"pos": [pos.x, pos.z], "floor": floor_type(pos.x, pos.z)})
+
+
+func _ramp_at(x: float, z: float) -> Patch:
 	for p: Patch in _live:
-		if p.type == TYPE_HOLE and p.state == STATE_ACTIVE and _inside(p.rect.grow(pad), x, z):
+		if p.type == TYPE_RAMP and _inside(p.rect, x, z):
+			return p
+	return null
+
+
+func _find(id: int) -> Patch:
+	for p: Patch in _live:
+		if p.id == id:
+			return p
+	return null
+
+
+func _blocked_at(x: float, z: float, pad: float) -> bool:
+	for p: Patch in _live:
+		if (p.type == TYPE_HOLE or p.type == TYPE_BARRIER) and _inside(p.rect.grow(pad), x, z):
 			return true
 	return false
 
 
-# --- automatic placement ----------------------------------------------------------
+# --- schedule and placement ----------------------------------------------------------
+
+func _interval(r: int) -> float:
+	return maxf(_params.spawn_interval * pow(_table.turn_interval_factor, float(r - 1)), _table.min_spawn_interval)
+
 
 func _spawn_auto() -> void:
 	if _bag.is_empty():
 		for t: String in _params.types:
-			_bag.append(t)
+			if TYPES.has(t):
+				_bag.append(t)
 		for i: int in range(_bag.size() - 1, 0, -1):
 			var j: int = _rng.randi_range(0, i)
 			var tmp: String = _bag[i]
@@ -509,107 +541,143 @@ func _spawn_auto() -> void:
 	if _bag.is_empty():
 		return
 	var type: String = _bag.pop_back()
-	var side: float = _size_of(type)
-	var half: float = side * 0.5 + (_table.ramp_length if type == TYPE_RAMP else 0.0)
-	var me: Vector3 = _player.global_position if _player != null else Vector3.ZERO
-	var p2: Vector2 = Vector2(me.x, me.z)
-	var span: float = ARENA_HALF - half
-	var center: Vector2 = Vector2.INF
+	var d: Vector2 = _dims[type]
+	var s: float = -_table.spawn_distance
+	_spawn_at(type, s, _pick_across(type, s, d.x, d.y), d.x, d.y)
+
+
+## Across position of a new element at `s`: inside the road, not touching a live element, and
+## (blockers) leaving the free corridor. Random tries, then a scan; never fails to answer.
+func _pick_across(type: String, s: float, width: float, depth: float) -> float:
+	var lim: float = maxf(ARENA_HALF - width * 0.5, 0.0)
 	for i: int in PLACE_TRIES:
-		var c: Vector2 = Vector2(_rng.randf_range(-span, span), _rng.randf_range(-span, span))
-		if _place_ok(type, c, half, p2, true):
-			center = c
-			break
-	if center == Vector2.INF:
-		center = _grid_place(type, half, p2, true)
-	if center == Vector2.INF:
-		center = _grid_place(type, half, p2, false)
-	if center == Vector2.INF:
-		center = Vector2(span if p2.x < 0.0 else -span, span if p2.y < 0.0 else -span)
-	add(type, Vector3(center.x, 0.0, center.y))
+		var c: float = _rng.randf_range(-lim, lim)
+		if _place_ok(type, s, c, width, depth, true):
+			return c
+	var n: int = floori(2.0 * lim / PLACE_STEP) + 1
+	var start: int = _rng.randi_range(0, maxi(n - 1, 0))
+	for strict: bool in [true, false]:
+		for k: int in n:
+			var c: float = -lim + PLACE_STEP * float((start + k) % n)
+			if _place_ok(type, s, c, width, depth, strict):
+				return c
+	return _rng.randf_range(-lim, lim)
 
 
-func _grid_place(type: String, half: float, p2: Vector2, strict: bool) -> Vector2:
-	var span: float = ARENA_HALF - half
-	var n: int = floori(2.0 * span / PLACE_GRID_STEP)
-	var best: Vector2 = Vector2.INF
-	var best_d: float = INF
-	for i: int in n + 1:
-		for j: int in n + 1:
-			var c: Vector2 = Vector2(-span + PLACE_GRID_STEP * i, -span + PLACE_GRID_STEP * j)
-			if not _place_ok(type, c, half, p2, strict):
+## `strict`: also no element touching (the corridor rule is always kept).
+func _place_ok(type: String, s: float, c: float, width: float, depth: float, strict: bool) -> bool:
+	var r: Rect2 = _rect(s, c, width, depth)
+	if strict:
+		var grown: Rect2 = r.grow(SPAWN_SPACING)
+		for p: Patch in _live:
+			if grown.intersects(p.rect, true):
+				return false
+	if type != TYPE_HOLE and type != TYPE_BARRIER:
+		return true
+	return _widest_gap(c - width * 0.5, c + width * 0.5) >= _table.escape_gap_min + GAP_MARGIN
+
+
+## Widest free interval across the road for the player center, with the live blockers and
+## one more blocker [extra_lo, extra_hi], each grown by the body radius (no allocation).
+func _widest_gap(extra_lo: float, extra_hi: float) -> float:
+	var body: float = Player.BODY_RADIUS
+	var lo: float = -ARENA_HALF + body
+	var hi: float = ARENA_HALF - body
+	var best: float = 0.0
+	var n: int = _live.size()
+	## Candidate gap starts: the low end and every blocker's high end (index n = extra).
+	for k: int in n + 2:
+		var x0: float = lo
+		if k <= n:
+			var a: Vector2 = _blocker_span(k, extra_lo, extra_hi, body)
+			if a == Vector2.INF:
 				continue
-			## Prefer the spot nearest to the safe distance (keeps changes in play).
-			var d: float = c.distance_to(p2)
-			if d < best_d:
-				best_d = d
-				best = c
+			x0 = a.y
+		if x0 >= hi:
+			continue
+		var next: float = hi
+		var covered: bool = false
+		for j: int in n + 1:
+			var b: Vector2 = _blocker_span(j, extra_lo, extra_hi, body)
+			if b == Vector2.INF:
+				continue
+			if b.x < x0 and b.y > x0:
+				covered = true
+				break
+			if b.x >= x0:
+				next = minf(next, b.x)
+		if not covered:
+			best = maxf(best, maxf(next, x0) - x0)
 	return best
 
 
-## `strict`: also no overlap with the changes still alive from the previous round.
-func _place_ok(type: String, c: Vector2, half: float, p2: Vector2, strict: bool) -> bool:
-	var o: Rect2 = Rect2(c.x - half, c.y - half, half * 2.0, half * 2.0)
-	if _rect_dist(p2, o) < _table.safe_radius:
-		return false
-	for p: Patch in _live:
-		if (strict or p.round_number == _round) and o.intersects(p.outer, true):
-			return false
-	if type != TYPE_HOLE and type != TYPE_STICKY:
-		return true
-	return _routes_ok(p2, o)
+## Span across (grown by `body`) of blocker `k` (k < live count: a live element, k == count:
+## the extra one); INF for a live element that is not a blocker.
+func _blocker_span(k: int, extra_lo: float, extra_hi: float, body: float) -> Vector2:
+	if k >= _live.size():
+		return Vector2(extra_lo - body, extra_hi + body)
+	var p: Patch = _live[k]
+	if p.type != TYPE_HOLE and p.type != TYPE_BARRIER:
+		return Vector2.INF
+	return Vector2(p.c - p.width * 0.5 - body, p.c + p.width * 0.5 + body)
 
 
-## Free escape routes from `p2` with the live holes / sticky floors plus `extra`.
-func _routes_ok(p2: Vector2, extra: Rect2) -> bool:
-	var length: float = _table.escape_path_min
-	var lim: float = ARENA_HALF - Player.BODY_RADIUS
-	var reach: float = Player.BODY_RADIUS + ESCAPE_MARGIN
-	var free: int = 0
-	var inside: int = 0
-	for k: int in ESCAPE_DIRS:
-		var a: float = TAU * float(k) / float(ESCAPE_DIRS)
-		var tip: Vector2 = p2 + Vector2(cos(a), sin(a)) * length
-		if absf(tip.x) > lim or absf(tip.y) > lim:
-			continue
-		inside += 1
-		var ok: bool = _seg_rect_dist(p2, tip, extra) > reach
-		if ok:
-			for p: Patch in _live:
-				if (p.type == TYPE_HOLE or p.type == TYPE_STICKY) and _seg_rect_dist(p2, tip, p.outer) <= reach:
-					ok = false
-					break
-		if ok:
-			free += 1
-	return free >= mini(ESCAPE_FREE_MIN, inside)
+func _spawn_at(type: String, s: float, c: float, width: float, depth: float) -> int:
+	var p: Patch = _take_slot()
+	p.id = _next_id
+	_next_id += 1
+	p.type = type
+	p.s = s
+	p.c = c
+	p.width = width
+	p.depth = depth
+	p.rect = _rect(s, c, width, depth)
+	var dims: Vector2 = _dims[type]
+	var center: Vector2 = p.rect.get_center()
+	p.node.mesh = _meshes[type]
+	p.node.transform = Transform3D(_basis.scaled_local(Vector3(width / dims.x, 1.0, depth / dims.y)),
+		Vector3(center.x, 0.0, center.y))
+	p.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if type == TYPE_BARRIER or type == TYPE_RAMP \
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.node.visible = true
+	_live.append(p)
+	Log.event("reflexo", "terrain_spawn", {"id": p.id, "type": type, "rect": _rect_arr(p.rect), "round": _round})
+	return p.id
 
 
-static func _rect_dist(p: Vector2, r: Rect2) -> float:
-	var dx: float = maxf(maxf(r.position.x - p.x, 0.0), p.x - r.end.x)
-	var dz: float = maxf(maxf(r.position.y - p.y, 0.0), p.y - r.end.y)
-	return Vector2(dx, dz).length()
+func _end(index: int) -> void:
+	var p: Patch = _live[index]
+	Log.event("reflexo", "terrain_end", {"id": p.id, "type": p.type})
+	if p.id == _ramp_id:
+		_ramp_id = -1
+	_live.remove_at(index)
+	p.node.visible = false
+	_free.append(p)
 
 
-## Distance between the segment a-b and the rectangle `r` (0 if they touch).
-static func _seg_rect_dist(a: Vector2, b: Vector2, r: Rect2) -> float:
-	if r.has_point(a) or r.has_point(b):
-		return 0.0
-	var c0: Vector2 = r.position
-	var c1: Vector2 = Vector2(r.end.x, r.position.y)
-	var c2: Vector2 = r.end
-	var c3: Vector2 = Vector2(r.position.x, r.end.y)
-	if Geometry2D.segment_intersects_segment(a, b, c0, c1) != null \
-			or Geometry2D.segment_intersects_segment(a, b, c1, c2) != null \
-			or Geometry2D.segment_intersects_segment(a, b, c2, c3) != null \
-			or Geometry2D.segment_intersects_segment(a, b, c3, c0) != null:
-		return 0.0
-	var d: float = minf(_rect_dist(a, r), _rect_dist(b, r))
-	for c: Vector2 in [c0, c1, c2, c3]:
-		d = minf(d, c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)))
-	return d
+func _rect(s: float, c: float, width: float, depth: float) -> Rect2:
+	var center: Vector2 = _dir2 * s + _cross2 * c
+	var ext: Vector2 = Vector2(absf(_dir2.x) * depth + absf(_cross2.x) * width,
+		absf(_dir2.y) * depth + absf(_cross2.y) * width)
+	return Rect2(center - ext * 0.5, ext)
 
 
-# --- pool and meshes ---------------------------------------------------------------
+func _frames(seconds: float) -> int:
+	return maxi(ceili(seconds * float(Engine.physics_ticks_per_second) - 0.0001), 1)
+
+
+## Elements alive at once at the fastest schedule (+ spare), capped.
+func _auto_slots() -> int:
+	var depth: float = 0.0
+	for t: String in _dims:
+		depth = maxf(depth, (_dims[t] as Vector2).y)
+	if _speed <= 0.0:
+		return MAX_SLOTS
+	var travel: float = (_table.spawn_distance + _table.despawn_distance + depth) / _speed
+	return clampi(ceili(travel / maxf(_table.min_spawn_interval, 0.05)) + SLOT_SPARE, 1, MAX_SLOTS)
+
+
+# --- pool, road and meshes ---------------------------------------------------------
 
 func _take_slot() -> Patch:
 	if _free.is_empty():
@@ -617,96 +685,389 @@ func _take_slot() -> Patch:
 	return _free.pop_back()
 
 
-func _release(index: int) -> void:
-	var p: Patch = _live[index]
-	_live.remove_at(index)
-	p.node.visible = false
-	p.state = ""
-	p.height = 0.0
-	p.lift = 0.0
-	_free.append(p)
-
-
 func _new_slot() -> Patch:
 	var p: Patch = Patch.new()
-	p.node = Node3D.new()
-	p.node.name = "Patch%d" % _slots
+	p.node = MeshInstance3D.new()
+	p.node.name = "Elemento%d" % _slots
 	_slots += 1
 	p.node.visible = false
 	add_child(p.node)
-	p.warn_mi = _mesh_child(p.node, "Warn", _plane, _table.warn_material, WARN_Y)
-	p.progress_mi = _mesh_child(p.node, "Progress", _plane, null, PROGRESS_Y)
-	p.body_mi = _mesh_child(p.node, "Body", _plane, null, FLAT_Y)
-	p.rim_mi = _mesh_child(p.node, "Rim", _frame, null, RIM_Y)
 	return p
 
 
-static func _mesh_child(parent: Node3D, label: String, mesh: Mesh, mat: Material, y: float) -> MeshInstance3D:
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.name = label
-	mi.mesh = mesh
-	mi.material_override = mat
-	mi.position = Vector3(0.0, y, 0.0)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	return mi
+func _build_road() -> void:
+	_road_mat = _table.road_material.duplicate() as ShaderMaterial
+	_road_mat.set_shader_parameter(&"tile_length", _table.road_tile_length)
+	_road_mat.set_shader_parameter(&"half_width", ARENA_HALF)
+	_road_mat.set_shader_parameter(&"arena_half", ARENA_HALF)
+	var length: float = 2.0 * (maxf(_table.spawn_distance, _table.despawn_distance) + ROAD_MARGIN)
+	var plane: PlaneMesh = PlaneMesh.new()
+	plane.size = Vector2(2.0 * (ARENA_HALF + SHOULDER), length)
+	_road = MeshInstance3D.new()
+	_road.name = ROAD_NODE
+	_road.mesh = plane
+	_road.material_override = _road_mat
+	_road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_road.transform = Transform3D(_basis, Vector3(0.0, ROAD_Y, 0.0))
+	add_child(_road)
+	## Guard rails: dark low walls with a glowing top along both edges, the whole road long.
+	var rails: ArrayMesh = ArrayMesh.new()
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var gst: SurfaceTool = SurfaceTool.new()
+	gst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hz: float = length * 0.5
+	for side: float in [-1.0, 1.0]:
+		var x0: float = side * (ARENA_HALF + RAIL_OFFSET)
+		var x1: float = side * (ARENA_HALF + RAIL_OFFSET + RAIL_WIDTH)
+		_box(st, Vector3(minf(x0, x1), 0.0, -hz), Vector3(maxf(x0, x1), RAIL_HEIGHT, hz), 1.0, 0.7)
+		_box(gst, Vector3(minf(x0, x1) - 0.02, RAIL_HEIGHT, -hz), Vector3(maxf(x0, x1) + 0.02, RAIL_HEIGHT + 0.06, hz), 1.0, 1.0)
+	st.commit(rails)
+	var rail_mat: StandardMaterial3D = StandardMaterial3D.new()
+	rail_mat.vertex_color_use_as_albedo = true
+	rail_mat.albedo_color = RAIL_SHADE
+	rail_mat.metallic = 0.6
+	rail_mat.roughness = 0.35
+	rails.surface_set_material(0, rail_mat)
+	gst.commit(rails)
+	var rail_glow: StandardMaterial3D = _glow(RAIL_GLOW, RAIL_GLOW_ENERGY)
+	rails.surface_set_material(1, rail_glow)
+	_shadow = MeshInstance3D.new()
+	_shadow.name = SHADOW_NODE
+	_shadow.mesh = _disc()
+	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shadow.visible = false
+	add_child(_shadow)
+	var rail_mi: MeshInstance3D = MeshInstance3D.new()
+	rail_mi.name = RAIL_NODE
+	rail_mi.mesh = rails
+	rail_mi.transform = Transform3D(_basis, Vector3.ZERO)
+	add_child(rail_mi)
+	_extra_mats.append(rail_mat)
+	_extra_mats.append(rail_glow)
 
 
 func _build_shared() -> void:
-	_plane = PlaneMesh.new()
-	_plane.size = Vector2.ONE
-	_frame = _build_frame(FRAME_FRACTION)
-	_ramp_mesh = _build_ramp(_table.ramp_size, _table.ramp_length)
-	_warn_edge = _glow(_table.warn_material.albedo_color, WARN_EDGE_ENERGY)
-	_warn_edge.render_priority = WARNING_PRIORITY
-	_wet_energy = _table.wet_material.emission_energy_multiplier
-	_body_mats = {
-		TYPE_RAMP: _table.ramp_material, TYPE_HOLE: _table.hole_material,
-		TYPE_WET: _table.wet_material, TYPE_STICKY: _table.sticky_material,
-	}
-	var ramp_tint: Color = _table.ramp_material.albedo_color.lerp(Palette.ALCANCE, RAMP_TINT_LIGHTEN)
-	_progress_mats = {
-		TYPE_RAMP: _tint(ramp_tint, PROGRESS_ALPHA),
-		TYPE_HOLE: _tint(_table.hole_material.albedo_color, HOLE_PROGRESS_ALPHA),
-		TYPE_WET: _tint(_table.wet_material.albedo_color, PROGRESS_ALPHA),
-		TYPE_STICKY: _tint(_table.sticky_material.albedo_color, PROGRESS_ALPHA),
-	}
-	for m: StandardMaterial3D in _progress_mats.values():
-		m.render_priority = WARNING_PRIORITY
-	_pit = _build_pit(PIT_WALL_FRACTION, _table.hole_rim_material.emission * PIT_GLOW, _table.hole_material.albedo_color)
-	_pit_mat = StandardMaterial3D.new()
-	_pit_mat.vertex_color_use_as_albedo = true
-	_pit_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_pit_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_pit_mat.render_priority = OVERLAY_PRIORITY
-	_ripple = _build_ripples()
-	_ripple_mat = _tint(_table.wet_material.emission.lerp(Color.WHITE, EDGE_LIGHTEN), RIPPLE_ALPHA)
-	_goo = _build_goo()
-	_goo_mat = _table.sticky_material.duplicate() as StandardMaterial3D
-	_goo_mat.albedo_color = _table.sticky_material.albedo_color.lightened(GOO_LIGHTEN)
-	_goo_mat.roughness = _table.wet_material.roughness * 2.0
-	_goo_mat.render_priority = OVERLAY_PRIORITY
-	_edge_mats = {
-		TYPE_RAMP: _glow(Palette.ALCANCE, RAMP_EDGE_ENERGY),
-		TYPE_HOLE: _table.hole_rim_material,
-		TYPE_WET: _glow(_table.wet_material.emission.lerp(Color.WHITE, EDGE_LIGHTEN), EDGE_ENERGY),
-		TYPE_STICKY: _glow(_table.sticky_material.emission.lerp(Color.WHITE, EDGE_LIGHTEN), EDGE_ENERGY),
-	}
+	var t: TerrenoReflexoTable = _table
+	_ripple_mat = _tint(t.wet_material.emission.lerp(Color.WHITE, EDGE_LIGHTEN), RIPPLE_ALPHA)
+	var pit_mat: StandardMaterial3D = StandardMaterial3D.new()
+	pit_mat.vertex_color_use_as_albedo = true
+	pit_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pit_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pit_mat.render_priority = -1
+	var goo_mat: StandardMaterial3D = t.sticky_material.duplicate() as StandardMaterial3D
+	goo_mat.albedo_color = t.sticky_material.albedo_color.lightened(GOO_LIGHTEN)
+	goo_mat.roughness = 0.25
+	var wet_edge: StandardMaterial3D = _glow(t.wet_material.emission.lerp(Color.WHITE, EDGE_LIGHTEN), EDGE_ENERGY)
+	var sticky_edge: StandardMaterial3D = _glow(t.sticky_material.emission.lerp(Color.WHITE, EDGE_LIGHTEN), EDGE_ENERGY)
+	var stripe_mat: StandardMaterial3D = StandardMaterial3D.new()
+	stripe_mat.albedo_color = STRIPE_COLOR
+	stripe_mat.roughness = 0.6
+	stripe_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_barrier_glow = _glow(BARRIER_GLOW.lightened(BARRIER_GLOW_LIGHTEN), BARRIER_GLOW_ENERGY)
+	_ramp_glow = _glow(Palette.ALCANCE, RAMP_GLOW_ENERGY)
+	_extra_mats.append_array([_ripple_mat, pit_mat, goo_mat, wet_edge, sticky_edge, stripe_mat, _barrier_glow, _ramp_glow])
+	var hole: Vector2 = _dims[TYPE_HOLE]
+	_meshes[TYPE_HOLE] = _flat_mesh(hole, t.hole_material, [
+		[_pit_walls(hole, t.hole_rim_material.emission * PIT_GLOW, t.hole_material.albedo_color), pit_mat],
+		[_frame(hole, RIM_WIDTH, RIM_Y), t.hole_rim_material],
+	])
+	var wet: Vector2 = _dims[TYPE_WET]
+	_meshes[TYPE_WET] = _flat_mesh(wet, t.wet_material, [
+		[_rings(wet), _ripple_mat], [_frame(wet, EDGE_WIDTH, RIM_Y), wet_edge],
+	])
+	var sticky: Vector2 = _dims[TYPE_STICKY]
+	_meshes[TYPE_STICKY] = _flat_mesh(sticky, t.sticky_material, [
+		[_bubbles(sticky), goo_mat], [_frame(sticky, EDGE_WIDTH, RIM_Y), sticky_edge],
+	])
+	_meshes[TYPE_BARRIER] = _barrier_mesh(_dims[TYPE_BARRIER], t.barrier_height, t.barrier_material, stripe_mat, _barrier_glow)
+	_meshes[TYPE_RAMP] = _ramp_mesh(_dims[TYPE_RAMP], t.ramp_height, t.ramp_material, _ramp_glow)
 
 
-func _size_of(type: String) -> float:
-	match type:
-		TYPE_RAMP:
-			return _table.ramp_size
-		TYPE_HOLE:
-			return _table.hole_size
-		TYPE_WET:
-			return _table.wet_size
-	return _table.sticky_size
+## Unit shadow disc (dark, soft edge) with a thin glowing ring: where the jump lands.
+func _disc() -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mid: Color = Palette.NEUTRO_ESCURO
+	mid.a = SHADOW_ALPHA
+	var rim: Color = Palette.NEUTRO_ESCURO
+	rim.a = 0.0
+	for i: int in SEGMENTS * 2:
+		var a0: float = TAU * float(i) / float(SEGMENTS * 2)
+		var a1: float = TAU * float(i + 1) / float(SEGMENTS * 2)
+		var d0: Vector3 = Vector3(cos(a0), 0.0, sin(a0))
+		var d1: Vector3 = Vector3(cos(a1), 0.0, sin(a1))
+		_tri_c(st, Vector3.ZERO, mid, d0 * 0.7, mid, d1 * 0.7, mid, Vector3.UP)
+		_tri_c(st, d0 * 0.7, mid, d0, rim, d1, rim, Vector3.UP)
+		_tri_c(st, d0 * 0.7, mid, d1, rim, d1 * 0.7, mid, Vector3.UP)
+	st.commit(mesh)
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.render_priority = -1
+	mesh.surface_set_material(0, mat)
+	var gst: SurfaceTool = SurfaceTool.new()
+	gst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	gst.set_color(Color.WHITE)
+	for i: int in SEGMENTS * 2:
+		var a0: float = TAU * float(i) / float(SEGMENTS * 2)
+		var a1: float = TAU * float(i + 1) / float(SEGMENTS * 2)
+		var d0: Vector3 = Vector3(cos(a0), 0.0, sin(a0))
+		var d1: Vector3 = Vector3(cos(a1), 0.0, sin(a1))
+		_quad(gst, d0, d1, d1 * 0.88, d0 * 0.88, Vector3.UP)
+	gst.commit(mesh)
+	var ring: StandardMaterial3D = _glow(SHADOW_RING, EDGE_ENERGY)
+	mesh.surface_set_material(1, ring)
+	_extra_mats.append(mat)
+	_extra_mats.append(ring)
+	return mesh
 
 
-func _ramp_base() -> float:
-	return _table.ramp_size + 2.0 * _table.ramp_length
+## Flat element: the body plane (material `mat`) plus [vertex arrays, material] layers.
+static func _flat_mesh(size: Vector2, mat: Material, layers: Array) -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color.WHITE)
+	var hx: float = size.x * 0.5
+	var hz: float = size.y * 0.5
+	_quad(st, Vector3(-hx, FLAT_Y, -hz), Vector3(hx, FLAT_Y, -hz), Vector3(hx, FLAT_Y, hz), Vector3(-hx, FLAT_Y, hz), Vector3.UP)
+	st.commit(mesh)
+	mesh.surface_set_material(0, mat)
+	for layer: Array in layers:
+		var lst: SurfaceTool = layer[0] as SurfaceTool
+		lst.commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, layer[1] as Material)
+	return mesh
+
+
+## Square frame of width `w` inside the footprint, at height `y`.
+static func _frame(size: Vector2, w: float, y: float) -> SurfaceTool:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color.WHITE)
+	var ox: float = size.x * 0.5
+	var oz: float = size.y * 0.5
+	var ix: float = ox - w
+	var iz: float = oz - w
+	var outer: Array[Vector3] = [Vector3(-ox, y, -oz), Vector3(ox, y, -oz), Vector3(ox, y, oz), Vector3(-ox, y, oz)]
+	var inner: Array[Vector3] = [Vector3(-ix, y, -iz), Vector3(ix, y, -iz), Vector3(ix, y, iz), Vector3(-ix, y, iz)]
+	for k: int in 4:
+		var n: int = (k + 1) % 4
+		_quad(st, outer[k], outer[n], inner[n], inner[k], Vector3.UP)
+	return st
+
+
+## Hole walls: a band from the rim (color `edge`) fading to the dark bottom, fake depth.
+static func _pit_walls(size: Vector2, edge: Color, deep: Color) -> SurfaceTool:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var ox: float = size.x * 0.5
+	var oz: float = size.y * 0.5
+	var w: float = minf(PIT_WALL, minf(ox, oz) * 0.5)
+	var ix: float = ox - w
+	var iz: float = oz - w
+	var y: float = DETAIL_Y
+	var outer: Array[Vector3] = [Vector3(-ox, y, -oz), Vector3(ox, y, -oz), Vector3(ox, y, oz), Vector3(-ox, y, oz)]
+	var inner: Array[Vector3] = [Vector3(-ix, y, -iz), Vector3(ix, y, -iz), Vector3(ix, y, iz), Vector3(-ix, y, iz)]
+	var lit: Color = edge
+	lit.a = 1.0
+	var dark: Color = deep
+	dark.a = 0.0
+	for k: int in 4:
+		var n: int = (k + 1) % 4
+		_tri_c(st, outer[k], lit, outer[n], lit, inner[n], dark, Vector3.UP)
+		_tri_c(st, outer[k], lit, inner[n], dark, inner[k], dark, Vector3.UP)
+	return st
+
+
+## Wet floor ripple rings.
+static func _rings(size: Vector2) -> SurfaceTool:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color.WHITE)
+	var k: float = minf(size.x, size.y)
+	for r: Vector3 in RIPPLES:
+		var c: Vector3 = Vector3(r.x * size.x, DETAIL_Y, r.y * size.y)
+		for i: int in SEGMENTS * 2:
+			var a0: float = TAU * float(i) / float(SEGMENTS * 2)
+			var a1: float = TAU * float(i + 1) / float(SEGMENTS * 2)
+			var d0: Vector3 = Vector3(cos(a0), 0.0, sin(a0)) * k
+			var d1: Vector3 = Vector3(cos(a1), 0.0, sin(a1)) * k
+			_quad(st, c + d0 * (r.z + RIPPLE_WIDTH), c + d1 * (r.z + RIPPLE_WIDTH), c + d1 * r.z, c + d0 * r.z, Vector3.UP)
+	return st
+
+
+## Sticky floor goo bubbles (flat discs).
+static func _bubbles(size: Vector2) -> SurfaceTool:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color.WHITE)
+	var k: float = minf(size.x, size.y)
+	for b: Vector3 in GOO_BUBBLES:
+		var c: Vector3 = Vector3(b.x * size.x, DETAIL_Y, b.y * size.y)
+		for i: int in SEGMENTS:
+			var a0: float = TAU * float(i) / float(SEGMENTS)
+			var a1: float = TAU * float(i + 1) / float(SEGMENTS)
+			_tri(st, c, c + Vector3(cos(a0), 0.0, sin(a0)) * b.z * k, c + Vector3(cos(a1), 0.0, sin(a1)) * b.z * k, Vector3.UP)
+	return st
+
+
+## Barrier: a solid block (barrier_material, shaded per face), dark hazard stripes on the
+## faces along the road and a glowing lip on the top edges.
+static func _barrier_mesh(size: Vector2, height: float, mat: Material, stripe: Material, glow: Material) -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var hx: float = size.x * 0.5
+	var hz: float = size.y * 0.5
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_box(st, Vector3(-hx, 0.0, -hz), Vector3(hx, height, hz), BARRIER_TOP_SHADE, BARRIER_SIDE_SHADE)
+	st.commit(mesh)
+	mesh.surface_set_material(0, mat)
+	## Stripes: slanted bands on the front (+z) and back (-z) faces.
+	var sst: SurfaceTool = SurfaceTool.new()
+	sst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	sst.set_color(Color.WHITE)
+	var band: float = size.x / float(STRIPE_COUNT * 2)
+	var y0: float = height * 0.12
+	var y1: float = height * 0.82
+	var slant: float = (y1 - y0) * STRIPE_SLANT
+	for face: float in [1.0, -1.0]:
+		var z: float = (hz + 0.004) * face
+		for i: int in STRIPE_COUNT:
+			var x0: float = -hx + band * (2.0 * float(i) + 0.5)
+			var a: Vector3 = Vector3(clampf(x0, -hx, hx), y0, z)
+			var b: Vector3 = Vector3(clampf(x0 + band, -hx, hx), y0, z)
+			var c: Vector3 = Vector3(clampf(x0 + band + slant, -hx, hx), y1, z)
+			var d: Vector3 = Vector3(clampf(x0 + slant, -hx, hx), y1, z)
+			_quad(sst, a, b, c, d, Vector3(0.0, 0.0, face))
+	sst.commit(mesh)
+	mesh.surface_set_material(1, stripe)
+	## Glowing lip: a thin bar along both long top edges and a band at the base.
+	var gst: SurfaceTool = SurfaceTool.new()
+	gst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lip: float = BARRIER_LIP
+	for face: float in [1.0, -1.0]:
+		var z0: float = face * hz
+		var z1: float = face * (hz + lip * 0.5)
+		_box(gst, Vector3(-hx - lip * 0.5, height - lip, minf(z0, z1) - lip * 0.5),
+			Vector3(hx + lip * 0.5, height + lip * 0.5, maxf(z0, z1)), 1.0, 1.0)
+	gst.commit(mesh)
+	mesh.surface_set_material(2, glow)
+	return mesh
+
+
+## Ramp: a wedge rising from the front (+z, height 0) to the back (-z, `height`), across
+## `size.x`, along `size.y`; glowing chevrons up the slope and glowing slope edges.
+static func _ramp_mesh(size: Vector2, height: float, mat: Material, glow: Material) -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var hx: float = size.x * 0.5
+	var hz: float = size.y * 0.5
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fl: Vector3 = Vector3(-hx, 0.0, hz)
+	var fr: Vector3 = Vector3(hx, 0.0, hz)
+	var bl: Vector3 = Vector3(-hx, 0.0, -hz)
+	var br: Vector3 = Vector3(hx, 0.0, -hz)
+	var tl: Vector3 = Vector3(-hx, height, -hz)
+	var tr: Vector3 = Vector3(hx, height, -hz)
+	var slope_n: Vector3 = Vector3(0.0, size.y, height).normalized()
+	st.set_color(_gray(RAMP_SLOPE_SHADE))
+	_quad(st, fl, fr, tr, tl, slope_n)
+	st.set_color(_gray(RAMP_BACK_SHADE))
+	_quad(st, bl, br, tr, tl, Vector3(0.0, 0.0, -1.0))
+	st.set_color(_gray(RAMP_SIDE_SHADE))
+	_tri(st, fl, bl, tl, Vector3.LEFT)
+	_tri(st, fr, br, tr, Vector3.RIGHT)
+	st.commit(mesh)
+	mesh.surface_set_material(0, mat)
+	var gst: SurfaceTool = SurfaceTool.new()
+	gst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	gst.set_color(Color.WHITE)
+	var lift: Vector3 = slope_n * SURFACE_LIFT
+	## Chevrons pointing up the slope (toward the back).
+	for v: float in CHEVRONS:
+		for side: float in [-1.0, 1.0]:
+			var tip0: Vector2 = Vector2(0.0, v + CHEVRON_RISE)
+			var arm0: Vector2 = Vector2(side * CHEVRON_REACH, v)
+			var a: Vector3 = _on_slope(arm0, hx, hz, height) + lift
+			var b: Vector3 = _on_slope(arm0 + Vector2(0.0, CHEVRON_THICK), hx, hz, height) + lift
+			var c: Vector3 = _on_slope(tip0 + Vector2(0.0, CHEVRON_THICK), hx, hz, height) + lift
+			var d: Vector3 = _on_slope(tip0, hx, hz, height) + lift
+			_quad(gst, a, b, c, d, slope_n)
+	## Edges: both sides of the slope and the top lip.
+	var e: float = EDGE_WIDTH / maxf(size.x, 0.01)
+	for side: float in [-1.0, 1.0]:
+		var u0: float = side * 0.5
+		var u1: float = side * (0.5 - e)
+		_quad(gst, _on_slope(Vector2(u0, 0.0), hx, hz, height) + lift, _on_slope(Vector2(u1, 0.0), hx, hz, height) + lift,
+			_on_slope(Vector2(u1, 1.0), hx, hz, height) + lift, _on_slope(Vector2(u0, 1.0), hx, hz, height) + lift, slope_n)
+	var lip: float = EDGE_WIDTH * 1.5 / maxf(size.y, 0.01)
+	_quad(gst, _on_slope(Vector2(-0.5, 1.0 - lip), hx, hz, height) + lift, _on_slope(Vector2(0.5, 1.0 - lip), hx, hz, height) + lift,
+		_on_slope(Vector2(0.5, 1.0), hx, hz, height) + lift, _on_slope(Vector2(-0.5, 1.0), hx, hz, height) + lift, slope_n)
+	gst.commit(mesh)
+	mesh.surface_set_material(1, glow)
+	return mesh
+
+
+## Point of the ramp slope at (u across in -0.5..0.5 of the width, v 0 front .. 1 top).
+static func _on_slope(uv: Vector2, hx: float, hz: float, height: float) -> Vector3:
+	return Vector3(uv.x * 2.0 * hx, uv.y * height, hz - uv.y * 2.0 * hz)
+
+
+## Closed box from `lo` to `hi` (no bottom), top shaded `top`, sides `side` (vertex color).
+static func _box(st: SurfaceTool, lo: Vector3, hi: Vector3, top: float, side: float) -> void:
+	var t: Color = _gray(top)
+	var s: Color = _gray(side)
+	st.set_color(t)
+	_quad(st, Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3.UP)
+	st.set_color(s)
+	_quad(st, Vector3(lo.x, lo.y, hi.z), Vector3(hi.x, lo.y, hi.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3.BACK)
+	_quad(st, Vector3(lo.x, lo.y, lo.z), Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(lo.x, hi.y, lo.z), Vector3.FORWARD)
+	_quad(st, Vector3(lo.x, lo.y, lo.z), Vector3(lo.x, lo.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3(lo.x, hi.y, lo.z), Vector3.LEFT)
+	_quad(st, Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, lo.y, hi.z), Vector3(hi.x, hi.y, hi.z), Vector3(hi.x, hi.y, lo.z), Vector3.RIGHT)
+
+
+## Quad a-b-c-d (a convex loop in either order) facing `n`.
+static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
+	_tri(st, a, b, c, n)
+	_tri(st, a, c, d, n)
+
+
+## Triangle facing `n` (wound clockwise as seen from that side, Godot's front face).
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> void:
+	st.set_normal(n)
+	st.add_vertex(a)
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		st.add_vertex(c)
+		st.add_vertex(b)
+	else:
+		st.add_vertex(b)
+		st.add_vertex(c)
+
+
+static func _tri_c(st: SurfaceTool, a: Vector3, ca: Color, b: Vector3, cb: Color, c: Vector3, cc: Color, n: Vector3) -> void:
+	st.set_normal(n)
+	st.set_color(ca)
+	st.add_vertex(a)
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		st.set_color(cc)
+		st.add_vertex(c)
+		st.set_color(cb)
+		st.add_vertex(b)
+	else:
+		st.set_color(cb)
+		st.add_vertex(b)
+		st.set_color(cc)
+		st.add_vertex(c)
+
+
+## Opaque gray of brightness `k` (vertex shade).
+static func _gray(k: float) -> Color:
+	return Color.WHITE.darkened(1.0 - clampf(k, 0.0, 1.0))
 
 
 static func _tint(c: Color, alpha: float) -> StandardMaterial3D:
@@ -717,7 +1078,7 @@ static func _tint(c: Color, alpha: float) -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.render_priority = OVERLAY_PRIORITY
+	m.render_priority = -1
 	return m
 
 
@@ -730,116 +1091,49 @@ static func _glow(c: Color, energy: float) -> StandardMaterial3D:
 	m.emission = col
 	m.emission_energy_multiplier = energy
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.render_priority = OVERLAY_PRIORITY
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
 
 
-## Unit square frame (outer side 1) of thickness `w`, flat on y = 0, facing up.
-static func _build_frame(w: float) -> ArrayMesh:
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	var o: float = 0.5
-	var i: float = 0.5 - w
-	var outer: Array[Vector2] = [Vector2(-o, -o), Vector2(o, -o), Vector2(o, o), Vector2(-o, o)]
-	var inner: Array[Vector2] = [Vector2(-i, -i), Vector2(i, -i), Vector2(i, i), Vector2(-i, i)]
-	for k: int in 4:
-		var n: int = (k + 1) % 4
-		_quad(st, Vector3(outer[k].x, 0.0, outer[k].y), Vector3(outer[n].x, 0.0, outer[n].y),
-			Vector3(inner[n].x, 0.0, inner[n].y), Vector3(inner[k].x, 0.0, inner[k].y))
-	return st.commit()
+## Floor priority under a point: hole > barrier > ramp > sticky > wet.
+static func _floor_rank(type: String) -> int:
+	match type:
+		TYPE_HOLE:
+			return 5
+		TYPE_BARRIER:
+			return 4
+		TYPE_RAMP:
+			return 3
+		TYPE_STICKY:
+			return 2
+		TYPE_WET:
+			return 1
+	return 0
 
 
-## Unit hole walls: a frame of width `w` from the edge (color `edge`) to the inner square
-## (color `deep`), drawn over the dark bottom so the hole reads as a pit.
-static func _build_pit(w: float, edge: Color, deep: Color) -> ArrayMesh:
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	var o: float = 0.5
-	var i: float = 0.5 - w
-	var outer: Array[Vector3] = [Vector3(-o, 0, -o), Vector3(o, 0, -o), Vector3(o, 0, o), Vector3(-o, 0, o)]
-	var inner: Array[Vector3] = [Vector3(-i, 0, -i), Vector3(i, 0, -i), Vector3(i, 0, i), Vector3(-i, 0, i)]
-	var dark: Color = deep
-	dark.a = 0.0
-	var lit: Color = edge
-	lit.a = 1.0
-	for k: int in 4:
-		var n: int = (k + 1) % 4
-		for v: Array in [[outer[k], lit], [outer[n], lit], [inner[n], dark], [outer[k], lit], [inner[n], dark], [inner[k], dark]]:
-			st.set_color(v[1])
-			st.add_vertex(v[0])
-	return st.commit()
+## Point `p` moved out of `r` grown by `body` by the shortest way.
+static func _push_out(p: Vector2, r: Rect2, body: float) -> Vector2:
+	var q: Vector2 = Vector2(clampf(p.x, r.position.x, r.end.x), clampf(p.y, r.position.y, r.end.y))
+	if q != p:
+		return q + (p - q).normalized() * body
+	var left: float = p.x - r.position.x
+	var right: float = r.end.x - p.x
+	var top: float = p.y - r.position.y
+	var bottom: float = r.end.y - p.y
+	var m: float = minf(minf(left, right), minf(top, bottom))
+	if m == left:
+		return Vector2(r.position.x - body, p.y)
+	if m == right:
+		return Vector2(r.end.x + body, p.y)
+	if m == top:
+		return Vector2(p.x, r.position.y - body)
+	return Vector2(p.x, r.end.y + body)
 
 
-## Unit ripple rings (RIPPLES) on y = 0.
-static func _build_ripples() -> ArrayMesh:
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	for r: Vector3 in RIPPLES:
-		var c: Vector3 = Vector3(r.x, 0.0, r.y)
-		for k: int in GOO_SEGMENTS * 2:
-			var a0: float = TAU * float(k) / float(GOO_SEGMENTS * 2)
-			var a1: float = TAU * float(k + 1) / float(GOO_SEGMENTS * 2)
-			var d0: Vector3 = Vector3(cos(a0), 0.0, sin(a0))
-			var d1: Vector3 = Vector3(cos(a1), 0.0, sin(a1))
-			_quad(st, c + d0 * (r.z + RIPPLE_WIDTH), c + d1 * (r.z + RIPPLE_WIDTH), c + d1 * r.z, c + d0 * r.z)
-	return st.commit()
-
-
-## Unit goo bubbles: flat discs (GOO_BUBBLES) on y = 0.
-static func _build_goo() -> ArrayMesh:
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	for b: Vector3 in GOO_BUBBLES:
-		var c: Vector3 = Vector3(b.x, 0.0, b.y)
-		for k: int in GOO_SEGMENTS:
-			var a0: float = TAU * float(k) / float(GOO_SEGMENTS)
-			var a1: float = TAU * float(k + 1) / float(GOO_SEGMENTS)
-			st.add_vertex(c)
-			st.add_vertex(c + Vector3(cos(a0), 0.0, sin(a0)) * b.z)
-			st.add_vertex(c + Vector3(cos(a1), 0.0, sin(a1)) * b.z)
-	return st.commit()
-
-
-## Ramp of height 1: plateau of side `top` and a slope of width `slope` on all four sides
-## (base side top + 2 slope), centered on the origin. Scaled in y by the current height.
-static func _build_ramp(top: float, slope: float) -> ArrayMesh:
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var b: float = top * 0.5 + slope
-	var t: float = top * 0.5
-	var base: Array[Vector3] = [Vector3(-b, 0, -b), Vector3(b, 0, -b), Vector3(b, 0, b), Vector3(-b, 0, b)]
-	var up: Array[Vector3] = [Vector3(-t, 1, -t), Vector3(t, 1, -t), Vector3(t, 1, t), Vector3(-t, 1, t)]
-	st.set_color(Color.WHITE)
-	_quad(st, up[0], up[1], up[2], up[3])
-	for k: int in 4:
-		var n: int = (k + 1) % 4
-		var shade: Color = Color.WHITE * RAMP_SIDE_SHADE[k]
-		shade.a = 1.0
-		st.set_color(shade)
-		_quad(st, base[k], base[n], up[n], up[k])
-	st.generate_normals()
-	return st.commit()
-
-
-## Quad a-b-c-d (two triangles, wound so that the face looks up/outward from above).
-static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	st.set_uv(Vector2(0, 0))
-	st.add_vertex(a)
-	st.set_uv(Vector2(1, 0))
-	st.add_vertex(b)
-	st.set_uv(Vector2(1, 1))
-	st.add_vertex(c)
-	st.set_uv(Vector2(0, 0))
-	st.add_vertex(a)
-	st.set_uv(Vector2(1, 1))
-	st.add_vertex(c)
-	st.set_uv(Vector2(0, 1))
-	st.add_vertex(d)
+static func _rect_dist(p: Vector2, r: Rect2) -> float:
+	var dx: float = maxf(maxf(r.position.x - p.x, 0.0), p.x - r.end.x)
+	var dz: float = maxf(maxf(r.position.y - p.y, 0.0), p.y - r.end.y)
+	return Vector2(dx, dz).length()
 
 
 static func _inside(r: Rect2, x: float, z: float) -> bool:
