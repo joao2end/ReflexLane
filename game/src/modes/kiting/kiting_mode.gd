@@ -144,7 +144,9 @@ func scenario_setup(cfg: Dictionary) -> void:
 func _ready() -> void:
 	_params = Difficulty.params(_elo)
 	if _params == null:
-		push_warning("kiting: unknown elo '%s', using %s" % [_elo, DEFAULT_ELO])
+		# D-096: the Survivor has no elo (its result carries none), no warning for it.
+		if _submode != KitingRun.SUBMODE_SURVIVOR:
+			push_warning("kiting: unknown elo '%s', using %s" % [_elo, DEFAULT_ELO])
 		_elo = DEFAULT_ELO
 		_params = Difficulty.params(_elo)
 	if _submode == KitingRun.SUBMODE_SURVIVOR:

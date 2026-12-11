@@ -97,7 +97,7 @@ func _rate(parent: Node, elo: String, reaction_ms: float, accuracy: float, seeds
 
 # --- stepping ------------------------------------------------------------------
 
-func _start(scene_path: String, parent: Node, elo: String, submode: String) -> Node:
+func _start(scene_path: String, parent: Node, elo: String, submode: String = "misto") -> Node:
 	_saved_path = ProgressStore.get_default_path()
 	ProgressStore.set_default_path(SIM_SAVE_PATH)
 	var packed: PackedScene = load(scene_path) as PackedScene
