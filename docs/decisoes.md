@@ -530,3 +530,31 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: arte
 - Decisão: As animações ganham mais detalhe: transições suaves (blend) entre parado, andar e atacar; preparação e recuo no ataque básico; reação ao levar dano; morte; variação de parado; pequenos efeitos (poeira nos passos, brilho nas habilidades) com partículas em pool. Tudo precisa caber no orçamento de performance atual (D-002, `scripts/perf-budget.json`) no PC do usuário; o perf com 25 unidades não pode piorar além do orçamento.
 - Porquê: pedido do usuário ("melhore as animações, traga mais detalhes; o jogo não pode ficar pesado").
+
+### D-073 · Projéteis com chama, rastro e partículas
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Os projéteis (ataque básico e habilidades da heroína, tiros dos inimigos e das torres, projéteis do Reflexo) deixam de ser formas simples: ganham núcleo emissivo (chama/energia), rastro (malha de rastro ou partículas) e um pequeno impacto ao acertar. Cor por dono continua legível (heroína ≠ inimigo). Partículas e rastros em pool, pré-aquecidos (sem travada no primeiro uso), dentro do orçamento de perf (D-002).
+- Porquê: pedido do usuário ("os projéteis estão com uma animação muito básica; poderiam ser chamas ou projéteis que deixassem um rastro ou partículas").
+
+### D-074 · Mapa do Kiting maior e explorável
+- Status: Aceita
+- Data: 2026-12-10
+- Área: arte
+- Decisão: Amplia a D-070. O Kiting deixa de ser um plano fixo: o mapa é maior, com áreas variadas (caminhos, clareiras, obstáculos, plataformas elevadas com rampas), e a câmera segue a heroína. Os inimigos continuam chegando até ela pelo mapa (navegação com os obstáculos), as paredes servem para o E, e o terreno é montado uma vez a partir de dados, no estilo futurista cartunizado.
+- Porquê: pedido do usuário ("o ambiente está apenas com um plano; poderia ser possível mover para mais lugares").
+
+### D-075 · Névoa de guerra
+- Status: Aceita
+- Data: 2026-12-10
+- Área: render
+- Decisão: Áreas fora da visão da heroína ficam cobertas por névoa escura; unidades inimigas fora da visão não são desenhadas, e o que está fora da visão e da câmera não é atualizado visualmente (economia de perf). O raio de visão fica em dados. Vale no Kiting e no Farm; no Reflexo a arena inteira continua visível (os perigos precisam ser vistos para serem desviados).
+- Porquê: pedido do usuário ("uma visão com a neblina das áreas que não é possível ver no momento, que não estão sendo renderizadas").
+
+### D-076 · Iluminação cinematográfica
+- Status: Aceita
+- Data: 2026-12-10
+- Área: render
+- Decisão: Refina a D-063. A iluminação ganha composição cinematográfica: sol baixo com sombras suaves, luz de contorno (rim) nas unidades, neon emissivo no cenário com glow, névoa volumétrica leve, tonemapping filmic/ACES e correção de cor. Cada efeito caro tem chave nas Opções, e o padrão cabe no orçamento de perf no PC do usuário.
+- Porquê: pedido do usuário ("trabalhe a iluminação para trazer uma aparência mais cinemática").
