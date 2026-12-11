@@ -39,10 +39,10 @@ const RAIL_NODE: String = "Guardas"
 const RAIL_OFFSET: float = 0.35
 const RAIL_WIDTH: float = 0.3
 const RAIL_HEIGHT: float = 0.45
-const RAIL_SHADE: Color = Color(0.16, 0.17, 0.24)
+const RAIL_SHADE: Color = Palette.ARENA_CHAO
 const RAIL_GLOW_ENERGY: float = 2.2
-## Same violet as the road edge lines (road.gdshader edge_color).
-const RAIL_GLOW: Color = Color(0.72, 0.32, 1.0)
+## Violet like the road edge lines (road.gdshader edge_color).
+const RAIL_GLOW: Color = Palette.CRISTAL_ACENTO
 ## Heights of the layers: road, flat elements, their details, their rims. All under the
 ## enemy hazard warnings (ReflexoSkill.AREA_HEIGHT = 0.02), which must stay visible on top.
 const ROAD_Y: float = 0.004
@@ -87,8 +87,9 @@ const EDGE_LIGHTEN: float = 0.5
 const EDGE_ENERGY: float = 1.6
 const STRIPE_COUNT: int = 5
 const STRIPE_SLANT: float = 0.35
-const STRIPE_COLOR: Color = Color(0.03, 0.03, 0.05)
-const BARRIER_GLOW: Color = Color(1.0, 0.86, 0.5)
+const STRIPE_COLOR: Color = Palette.NEUTRO_ESCURO
+const BARRIER_GLOW: Color = Palette.CRISTAL_BASE
+const BARRIER_GLOW_LIGHTEN: float = 0.4
 const BARRIER_GLOW_ENERGY: float = 2.6
 const BARRIER_TOP_SHADE: float = 1.0
 const BARRIER_SIDE_SHADE: float = 0.78
@@ -110,7 +111,7 @@ const SHADOW_NODE: String = "SombraSalto"
 const SHADOW_RADIUS: float = 0.55
 const SHADOW_RADIUS_HIGH: float = 0.3
 const SHADOW_ALPHA: float = 0.65
-const SHADOW_RING: Color = Color(0.5, 0.95, 1.0)
+const SHADOW_RING: Color = Palette.ALCANCE
 const GLOW_PULSE_HZ: float = 1.2
 const GLOW_PULSE: float = 0.25
 
@@ -763,7 +764,7 @@ func _build_shared() -> void:
 	stripe_mat.albedo_color = STRIPE_COLOR
 	stripe_mat.roughness = 0.6
 	stripe_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_barrier_glow = _glow(BARRIER_GLOW, BARRIER_GLOW_ENERGY)
+	_barrier_glow = _glow(BARRIER_GLOW.lightened(BARRIER_GLOW_LIGHTEN), BARRIER_GLOW_ENERGY)
 	_ramp_glow = _glow(Palette.ALCANCE, RAMP_GLOW_ENERGY)
 	_extra_mats.append_array([_ripple_mat, pit_mat, goo_mat, wet_edge, sticky_edge, stripe_mat, _barrier_glow, _ramp_glow])
 	var hole: Vector2 = _dims[TYPE_HOLE]
@@ -788,8 +789,10 @@ func _disc() -> ArrayMesh:
 	var mesh: ArrayMesh = ArrayMesh.new()
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mid: Color = Color(0.0, 0.0, 0.02, SHADOW_ALPHA)
-	var rim: Color = Color(0.0, 0.0, 0.02, 0.0)
+	var mid: Color = Palette.NEUTRO_ESCURO
+	mid.a = SHADOW_ALPHA
+	var rim: Color = Palette.NEUTRO_ESCURO
+	rim.a = 0.0
 	for i: int in SEGMENTS * 2:
 		var a0: float = TAU * float(i) / float(SEGMENTS * 2)
 		var a1: float = TAU * float(i + 1) / float(SEGMENTS * 2)
@@ -972,11 +975,11 @@ static func _ramp_mesh(size: Vector2, height: float, mat: Material, glow: Materi
 	var tl: Vector3 = Vector3(-hx, height, -hz)
 	var tr: Vector3 = Vector3(hx, height, -hz)
 	var slope_n: Vector3 = Vector3(0.0, size.y, height).normalized()
-	st.set_color(Color(RAMP_SLOPE_SHADE, RAMP_SLOPE_SHADE, RAMP_SLOPE_SHADE))
+	st.set_color(_gray(RAMP_SLOPE_SHADE))
 	_quad(st, fl, fr, tr, tl, slope_n)
-	st.set_color(Color(RAMP_BACK_SHADE, RAMP_BACK_SHADE, RAMP_BACK_SHADE))
+	st.set_color(_gray(RAMP_BACK_SHADE))
 	_quad(st, bl, br, tr, tl, Vector3(0.0, 0.0, -1.0))
-	st.set_color(Color(RAMP_SIDE_SHADE, RAMP_SIDE_SHADE, RAMP_SIDE_SHADE))
+	st.set_color(_gray(RAMP_SIDE_SHADE))
 	_tri(st, fl, bl, tl, Vector3.LEFT)
 	_tri(st, fr, br, tr, Vector3.RIGHT)
 	st.commit(mesh)
@@ -1017,8 +1020,8 @@ static func _on_slope(uv: Vector2, hx: float, hz: float, height: float) -> Vecto
 
 ## Closed box from `lo` to `hi` (no bottom), top shaded `top`, sides `side` (vertex color).
 static func _box(st: SurfaceTool, lo: Vector3, hi: Vector3, top: float, side: float) -> void:
-	var t: Color = Color(top, top, top)
-	var s: Color = Color(side, side, side)
+	var t: Color = _gray(top)
+	var s: Color = _gray(side)
 	st.set_color(t)
 	_quad(st, Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3.UP)
 	st.set_color(s)
@@ -1060,6 +1063,11 @@ static func _tri_c(st: SurfaceTool, a: Vector3, ca: Color, b: Vector3, cb: Color
 		st.add_vertex(b)
 		st.set_color(cc)
 		st.add_vertex(c)
+
+
+## Opaque gray of brightness `k` (vertex shade).
+static func _gray(k: float) -> Color:
+	return Color.WHITE.darkened(1.0 - clampf(k, 0.0, 1.0))
 
 
 static func _tint(c: Color, alpha: float) -> StandardMaterial3D:
