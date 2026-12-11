@@ -2,6 +2,7 @@ extends Node
 ## Cenario de perf do D-063 + D-076 (sol, ceu, DoF, motion blur, glow e nevoa volumetrica TODOS ligados). NAO e teste GUT
 ## (nao comeca com test_): renderiza de verdade numa area de trabalho invisivel, pelo perf.ps1:
 ##   .\scripts\perf.ps1 -Name efeitos_kiting -Scene res://tests/perf/perf_efeitos_kiting.tscn
+##   .\scripts\perf.ps1 -Name efeitos_reflexo -Scene res://tests/perf/perf_efeitos_reflexo.tscn
 ## As opcoes graficas vao para um arquivo proprio, apagado antes de abrir (padrao = tudo
 ## ligado), para nao depender do user://graficos.cfg do jogador.
 
