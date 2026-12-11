@@ -593,3 +593,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: som
 - Decisão: Refina a D-080. Todas as habilidades e o ataque básico da heroína soam como elementos suaves de bateria eletrônica (ex.: rimshot, clap, hi-hat, tom eletrônico, shaker), um por habilidade, gerados por script (assets são código) e afinados na tonalidade da trilha, em volume abaixo da música, tocando na hora do comando.
 - Porquê: pedido do usuário ("todas as skills do jogador devem ter um som suave de elementos de bateria eletrônica").
+
+### D-082 · Atiradores do Kiting com alcance maior
+- Status: Aceita
+- Data: 2026-12-11
+- Área: balanceamento
+- Decisão: Os inimigos de ataque à distância do Kiting passam a atirar de mais longe: `ranged_attack_range` mínimo de 7 m em todo elo (antes 4,3–5,3 m), sempre maior que o alcance do ataque básico da heroína e pelo menos 3 m menor que o raio de visão (D-075). O balanceamento por bots é refeito com o novo alcance.
+- Porquê: pedido do usuário ("aumente o alcance dos inimigos que atacam de longe"). O número (7 m) é proposta do gerente.
