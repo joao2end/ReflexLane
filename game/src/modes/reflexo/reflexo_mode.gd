@@ -192,6 +192,7 @@ func _ready() -> void:
 	_player.position = _player_start
 	_player.configure(_elo_params)
 	_build_prewarm(_player.position)
+	_build_fog()
 	## D-064 cone: the wedge meshes of this elo are built now, never mid-match.
 	ReflexoSkill.cone_meshes(_params.cone_angle_deg, _params.cone_range)
 	_player.command_issued.connect(_on_player_command)
@@ -312,6 +313,26 @@ func _build_arena() -> void:
 
 func get_arena_id() -> String:
 	return _arena_id
+
+
+## D-078: fog of war over the match arena (same EloParams.vision_radius as the Kiting).
+## Nothing is hidden here; the hazard warnings draw above it (FogOfWar.WARNING_RENDER_PRIORITY).
+var _fog: FogOfWar
+
+
+func get_fog() -> FogOfWar:
+	return _fog
+
+
+## Sight map of the arena: its layout over the ARENA_SIZE square (walls and props in it
+## block the sight, the floor does not).
+func _build_fog() -> void:
+	var layout: Dictionary = TerrainBuilder.load_layout(ReflexoArenas.layout_path(_arena_id)).duplicate()
+	var half: Vector2 = ARENA_SIZE * 0.5
+	layout[TerrainMap.LAYOUT_BOUNDS] = [-half.x, -half.y, ARENA_SIZE.x, ARENA_SIZE.y]
+	layout["id"] = "reflexo_fog_" + _arena_id
+	var map: TerrainMap = TerrainMap.for_layout(layout, ReflexoArenas.library())
+	_fog = FogOfWar.attach(self, map, _elo_params.vision_radius, _player, [])
 
 
 func get_params() -> Resource:

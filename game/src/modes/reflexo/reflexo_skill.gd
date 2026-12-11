@@ -375,6 +375,8 @@ static func _translucent(color: Color, alpha: float) -> StandardMaterial3D:
 	var m: StandardMaterial3D = Arena.material(c, true)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	## D-078: warnings (areas, lines, edges, rings) draw after the fog, never dimmed by it.
+	m.render_priority = FogOfWar.WARNING_RENDER_PRIORITY
 	return m
 
 
