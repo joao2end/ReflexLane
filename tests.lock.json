@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "dica controles reflexo",
-    "locked_at":  "2026-12-11T14:46:22",
+    "item":  "uid dica",
+    "locked_at":  "2026-12-11T14:49:20",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "1C0AA5A53717F3424A78CFC68BA80A634E8F705CC699291E63EF621B65925864",
                   "game/tests/_support/audio_wav.gd":  "4EE7DD10F252A7778801320DDAC30101FE12C73BDA55B0E85834CBC6821AFDAD",
