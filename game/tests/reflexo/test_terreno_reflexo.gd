@@ -21,12 +21,15 @@ const FLYING_TYPES: PackedStringArray = ["skillshot", "dash", "bolha", "leque", 
 
 
 ## Modo "auto" com turnos de `rs` s, jogador parado em `pos`, rodando `seconds`.
+## `extra` sobrescreve a configuracao (D-088: ex. "road_speed" fixa a velocidade).
 func _auto_run(elo: String, seed_value: int, pos: Vector2, seconds: float, rs: float = 30.0,
-		autofree: bool = true) -> Node:
+		autofree: bool = true, extra: Dictionary = {}) -> Node:
 	if not data_ok(elo):
 		return null
-	var m: Node = await mode({"elo": elo, "terrain": "auto", "round_seconds": rs, "seed": seed_value,
-		"player_pos": [pos.x, 0, pos.y]}, autofree)
+	var cfg: Dictionary = {"elo": elo, "terrain": "auto", "round_seconds": rs, "seed": seed_value,
+		"player_pos": [pos.x, 0, pos.y]}
+	cfg.merge(extra, true)
+	var m: Node = await mode(cfg, autofree)
 	if m == null:
 		return null
 	await wait_physics_frames(frames_of(seconds))
@@ -430,6 +433,10 @@ func test_elemento_anda_com_a_estrada_e_some_na_borda() -> void:
 
 
 func test_auto_nasce_no_horizonte_na_agenda_do_elo() -> void:
+	## D-088 (mudou): a largura atravessada agora e de faixas inteiras e a agenda vem dos padroes
+	## no ritmo (test_terreno_reflexo_fluxo.gd). Aqui ficam: primeiro elemento perto de
+	## first_spawn_seconds, tipos do elo, profundidade dos dados, dentro da estrada, nascendo no
+	## horizonte (rampa: presa ao bloqueio dela, inteira fora da arena).
 	var elo: String = "desafiante"
 	if not data_ok(elo):
 		return
@@ -442,9 +449,13 @@ func test_auto_nasce_no_horizonte_na_agenda_do_elo() -> void:
 	var started: Array[Dictionary] = events("started")
 	if started.size() > 0 and sp.size() > 0:
 		var first: int = int(sp[0].get("frame", -1)) - int(started[0].get("frame", -1))
-		assert_almost_eq(first, frames_of(g("first_spawn_seconds")), 2, "primeiro em first_spawn_seconds")
+		assert_gte(first, frames_of(g("first_spawn_seconds")) - 1, "primeiro nao antes de first_spawn_seconds")
+		assert_lte(first, frames_of(g("first_spawn_seconds") + _interval(elo, 1) + 0.5) + 1,
+			"primeiro ate first_spawn_seconds + um intervalo (+ espera da batida)")
 	var d: Vector2 = dir2(m)
 	var c: Vector2 = cross2(m)
+	var top: float = e_num(elo, "road_speed_max") if "road_speed_max" in entry(elo) else road_speed_of(elo)
+	var tol_s: float = top * dt() + 0.05
 	for k: int in sp.size():
 		var e: Dictionary = data_of(sp[k])
 		for key: String in ["id", "type", "rect", "round"]:
@@ -457,15 +468,10 @@ func test_auto_nasce_no_horizonte_na_agenda_do_elo() -> void:
 		var sa: Vector2 = span(r, d)
 		var sc: Vector2 = span(r, c)
 		assert_almost_eq(sa.y - sa.x, dims(t).y, 0.01, "%s: profundidade dos dados" % t)
-		assert_almost_eq(sc.y - sc.x, dims(t).x, 0.01, "%s: largura dos dados" % t)
-		assert_almost_eq((sa.x + sa.y) * 0.5, -g("spawn_distance"), 0.05, "%s: nasce no horizonte" % t)
 		assert_true(sc.x >= -ARENA_HALF - EPS and sc.y <= ARENA_HALF + EPS, "%s: dentro da largura da estrada" % t)
-		if k > 0:
-			var r0: int = int(data_of(sp[k - 1]).get("round", -1))
-			var r1: int = int(e.get("round", -1))
-			if r0 == r1:
-				var gap: int = int(sp[k].get("frame", -1)) - int(sp[k - 1].get("frame", -1))
-				assert_almost_eq(gap, frames_of(_interval(elo, r1)), 1, "turno %d: um elemento a cada %.2f s" % [r1, _interval(elo, r1)])
+		assert_lte(sa.y, -ARENA_HALF + 0.01, "%s: nasce inteiro fora da arena" % t)
+		if t != "rampa":
+			assert_almost_eq((sa.x + sa.y) * 0.5, -g("spawn_distance"), tol_s, "%s: nasce no horizonte" % t)
 
 
 func test_auto_some_depois_de_atravessar_a_estrada() -> void:
@@ -474,7 +480,8 @@ func test_auto_some_depois_de_atravessar_a_estrada() -> void:
 		return
 	var v: float = road_speed_of(elo)
 	var travel: float = (g("spawn_distance") + g("despawn_distance") + max_half_depth()) / v
-	var m: Node = await _auto_run(elo, 7, Vector2(-15, -15), travel + 3.0)
+	## D-088: velocidade fixa (sem curva nem desaceleracao por acerto) para o tempo de viagem ser exato.
+	var m: Node = await _auto_run(elo, 7, Vector2(-15, -15), travel + 3.0, 30.0, true, {"road_speed": v})
 	if m == null:
 		return
 	var ended: int = 0
@@ -491,25 +498,9 @@ func test_auto_some_depois_de_atravessar_a_estrada() -> void:
 	assert_gt(ended, 0, "elementos chegaram ao fim da estrada")
 
 
-func test_auto_saco_tem_cada_tipo_uma_vez_por_bloco() -> void:
-	var elo: String = "desafiante"
-	if not data_ok(elo):
-		return
-	var types: PackedStringArray = e_types(elo)
-	var secs: float = g("first_spawn_seconds") + e_num(elo, "spawn_interval") * float(types.size() * 2) + 1.0
-	var m: Node = await _auto_run(elo, 5, Vector2.ZERO, secs)
-	if m == null:
-		return
-	var seq: Array[String] = []
-	for e: Dictionary in _spawns():
-		seq.append(str(data_of(e).get("type", "")))
-	assert_gte(seq.size(), types.size() * 2, "dois sacos inteiros")
-	var b: int = 0
-	while (b + 1) * types.size() <= seq.size():
-		var block: Array = seq.slice(b * types.size(), (b + 1) * types.size())
-		for t: String in types:
-			assert_eq(block.count(t), 1, "saco %d tem %s uma vez (%s)" % [b, t, block])
-		b += 1
+## D-088: o saco embaralhado (test_auto_saco_tem_cada_tipo_uma_vez_por_bloco) saiu; os elementos
+## vem dos padroes da biblioteca (test_terreno_reflexo_fluxo.gd: test_auto_segue_os_padroes_da_biblioteca
+## e test_auto_introduz_um_tipo_novo_por_vez).
 
 
 func test_auto_deterministico_com_seed() -> void:
@@ -532,39 +523,70 @@ func test_auto_deterministico_com_seed() -> void:
 
 
 func test_auto_nunca_fecha_todos_os_caminhos() -> void:
-	## Em todo quadro: os bloqueios vivos (buraco, barreira), crescidos de um corpo, deixam na
-	## largura da arena um corredor livre >= escape_gap_min. Como tudo anda no mesmo sentido,
-	## um corredor livre continua livre ate um elemento novo nascer no horizonte.
-	## Elementos vivos tambem nunca se sobrepoem.
+	## D-088 (mudou): os padroes trocam a faixa livre de uma linha para outra, entao a uniao de
+	## TODOS os bloqueios vivos nao precisa deixar corredor. Agora, em todo quadro, para cada
+	## bloqueio vivo, a "parede" dele (bloqueios vivos cuja faixa ao longo encosta na dele,
+	## crescida de um corpo) deixa um corredor livre >= escape_gap_min na largura da arena, OU
+	## uma rampa viva na frente de um bloqueio dessa parede (folga 0..ramp_follow_max, faixas
+	## dentro das dele) leva por cima. Elementos vivos nunca se sobrepoem.
 	var elo: String = "desafiante"
 	if not data_ok(elo):
 		return
 	var gap_min: float = g("escape_gap_min")
+	var follow: float = g("ramp_follow_max") if "ramp_follow_max" in table() else 0.0
 	for seed_value: int in [1, 2, 3]:
 		var m: Node = await mode({"elo": elo, "terrain": "auto", "round_seconds": 3.0, "seed": seed_value}, false)
 		if m == null:
 			return
+		var d: Vector2 = dir2(m)
 		var c: Vector2 = cross2(m)
 		var worst: float = INF
+		var closed: int = 0
 		var overlaps: int = 0
 		var seen: int = 0
 		for i: int in frames_of(14.0):
 			await tick_frames(1)
-			var spans: Array[Vector2] = []
 			var rects: Array[Rect2] = []
+			var blockers: Array[Rect2] = []
+			var ramps: Array[Rect2] = []
 			for v: Variant in patches(m):
-				var d: Dictionary = v as Dictionary
-				var r: Rect2 = rect_of(d)
+				var pd: Dictionary = v as Dictionary
+				var r: Rect2 = rect_of(pd)
 				for o: Rect2 in rects:
 					if r.intersects(o, false):
 						overlaps += 1
 				rects.append(r)
-				if str(d.get("type", "")) in BLOCKERS:
-					spans.append(span(r, c))
+				var t: String = str(pd.get("type", ""))
+				if t in BLOCKERS:
+					blockers.append(r)
+				elif t == "rampa":
+					ramps.append(r)
 			seen = maxi(seen, rects.size())
-			worst = minf(worst, widest_gap(spans, body(), -ARENA_HALF + body(), ARENA_HALF - body()))
+			for b: Rect2 in blockers:
+				var ba: Vector2 = span(b, d)
+				var wall: Array[Rect2] = []
+				var spans: Array[Vector2] = []
+				for o: Rect2 in blockers:
+					var oa: Vector2 = span(o, d)
+					if oa.x < ba.y + 2.0 * body() and oa.y > ba.x - 2.0 * body():
+						wall.append(o)
+						spans.append(span(o, c))
+				var gap: float = widest_gap(spans, body(), -ARENA_HALF + body(), ARENA_HALF - body())
+				if gap >= gap_min - 0.01:
+					continue
+				var jump: bool = false
+				for w: Rect2 in wall:
+					for rp: Rect2 in ramps:
+						var fol: float = span(rp, d).x - span(w, d).y
+						var rc: Vector2 = span(rp, c)
+						var wc: Vector2 = span(w, c)
+						if fol >= -0.01 and fol <= follow + 0.01 and rc.x >= wc.x - 0.01 and rc.y <= wc.y + 0.01:
+							jump = true
+				if not jump:
+					closed += 1
+					worst = minf(worst, gap)
 		assert_gt(seen, 3, "seed %d: varios elementos vivos ao mesmo tempo" % seed_value)
-		assert_gte(worst, gap_min - 0.01, "seed %d: corredor livre >= %.2f m em todo quadro (pior %.2f)" % [seed_value, gap_min, worst])
+		assert_eq(closed, 0, "seed %d: toda parede de bloqueios deixa corredor >= %.2f m ou rampa (pior %.2f)" % [seed_value, gap_min, worst])
 		assert_eq(overlaps, 0, "seed %d: elementos vivos nao se sobrepoem" % seed_value)
 		drop(m)
 
