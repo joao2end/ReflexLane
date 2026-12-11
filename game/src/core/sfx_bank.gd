@@ -1,8 +1,8 @@
 class_name SfxBank
 extends Resource
 ## Map of sound event -> audio file (D-034, D-058). Instance lives in res://data/sons.tres.
-## Files are Kenney CC0 recordings copied from art/vendor/kenney/ into res://assets/sons/
-## (one credit line per file in res://assets/sons/CREDITOS.md).
+## Files are built from Kenney CC0 recordings (art/vendor/kenney/) by art/sons/gerar_efeitos.py (D-087)
+## into res://assets/sons/ (one credit line per file in res://assets/sons/CREDITOS.md).
 
 ## Event name -> res:// path of the stream (.wav/.ogg).
 @export var sounds: Dictionary[String, String] = {}

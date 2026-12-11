@@ -8,6 +8,10 @@ extends Node
 ## D-080: every voice plays on the "SFX" bus; the hero events (SfxBank.tunings) are tuned
 ## to the soundtrack (pitch_scale = 2^(s/12), s a note of the current chord, logged as
 ## "semitones"/"pitch_scale") and still play at once, on the command (no beat quantize).
+## D-087: every play() varies a little so repeats do not sound identical: volume_db = bank level
+## + U(-1.5, 1.5) dB and pitch_scale = tuned pitch x (1 + jitter), jitter U(-3%, 3%) (hero
+## tuned events U(-0.6%, 0.6%), so they stay on the chord note; enemy_shot, a rhythm element
+## of the soundtrack, 0). The draws come from an own RNG (seed_variation), not the global one.
 
 const BANK: SfxBank = preload("res://data/sons.tres")
 const POOL_SIZE: int = 24  ## total voices (D-046: at most 32)
@@ -16,6 +20,12 @@ const BUS: StringName = &"SFX"
 const SEMITONES: int = 12
 ## Tuned pitch stays within an octave of the recording (pitch_scale 0.5..2).
 const MAX_SHIFT: int = 12
+## D-087: per-play variation.
+const VOLUME_JITTER_DB: float = 1.5
+const PITCH_JITTER: float = 0.03
+const TUNED_PITCH_JITTER: float = 0.006
+## Events that keep their exact pitch (rhythm elements of the soundtrack, D-080).
+const STEADY_PITCH_EVENTS: PackedStringArray = ["enemy_shot"]
 
 var _streams: Dictionary[String, AudioStream] = {}
 var _db: Dictionary[String, float] = {}  ## effective dB per event (volume_db + optional offset)
@@ -23,10 +33,12 @@ var _flat: Array[AudioStreamPlayer] = []
 var _spatial: Array[AudioStreamPlayer3D] = []
 var _next_flat: int = 0
 var _next_spatial: int = 0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_rng.randomize()
 	for ev: String in BANK.sounds:
 		var s: AudioStream = load(BANK.sounds[ev]) as AudioStream
 		if s == null:
@@ -58,26 +70,43 @@ func play(event: String, position: Vector3 = Vector3.INF) -> void:
 		Log.warn("sfx", "unknown_event", {"event": event})
 		return
 	var semi: int = _semitones(event)
-	var pitch: float = pow(2.0, float(semi) / float(SEMITONES))
+	var pitch_jitter: float = _pitch_jitter(event)
+	var vol_jitter: float = _rng.randf_range(-VOLUME_JITTER_DB, VOLUME_JITTER_DB)
+	var pitch: float = pow(2.0, float(semi) / float(SEMITONES)) * (1.0 + pitch_jitter)
+	var vol: float = _db[event] + vol_jitter
 	if position == Vector3.INF:
 		var p: AudioStreamPlayer = _flat[_next_flat]
 		_next_flat = (_next_flat + 1) % _flat.size()
 		p.stream = s
-		p.volume_db = _db[event]
+		p.volume_db = vol
 		p.pitch_scale = pitch
 		p.play()
 	else:
 		var p3: AudioStreamPlayer3D = _spatial[_next_spatial]
 		_next_spatial = (_next_spatial + 1) % _spatial.size()
 		p3.stream = s
-		p3.volume_db = _db[event]
+		p3.volume_db = vol
 		p3.pitch_scale = pitch
 		p3.global_position = position
 		p3.play()
+	var data: Dictionary = {"positional": position != Vector3.INF, "pitch_scale": pitch,
+		"pitch_jitter": pitch_jitter, "volume_db": vol, "volume_jitter_db": vol_jitter}
 	if BANK.tunings.has(event):
-		Log.event("sfx", event, {"positional": position != Vector3.INF, "semitones": semi, "pitch_scale": pitch})
-	else:
-		Log.event("sfx", event, {"positional": position != Vector3.INF})
+		data["semitones"] = semi
+	Log.event("sfx", event, data)
+
+
+## D-087: seeds the per-play variation (same seed, same sequence; the global RNG is not used).
+func seed_variation(value: int) -> void:
+	_rng.seed = value
+
+
+## Relative pitch variation for one play of `event`.
+func _pitch_jitter(event: String) -> float:
+	if STEADY_PITCH_EVENTS.has(event):
+		return 0.0
+	var amount: float = TUNED_PITCH_JITTER if BANK.tunings.has(event) else PITCH_JITTER
+	return _rng.randf_range(-amount, amount)
 
 
 ## D-080: events tuned to the soundtrack.
