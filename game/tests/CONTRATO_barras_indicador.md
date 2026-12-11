@@ -17,7 +17,7 @@ Hoje a barra é uma caixa deitada no plano do chão e aparece como um traço ver
   - Alternativa aceita: billboard do motor — **todas** as `GeometryInstance3D` da barra (ela e descendentes)
     com `billboard == BILLBOARD_ENABLED` (`Sprite3D`/`Label3D`) ou `material_override` `BaseMaterial3D`
     com `billboard_mode == BILLBOARD_ENABLED`. Billboard só no shader customizado não é visível ao teste.
-  - Precisa continuar valendo: com a câmera centralizada (espaço segurado, D-033) e de volta; depois que o
+  - Precisa continuar valendo: com a câmera centralizada (espaço segurado, D-033; desde a D-086 a câmera travada já segue a heroína, então o teste confere o foco nela em vez de exigir que o espaço mova a câmera) e de volta; depois que o
     jogador anda; depois de dano. A barra não pode herdar a rotação da unidade.
 - **Preenchimento:** `HealthBar.get_fill_ratio() -> float` = `hp / max_hp` (1.0 cheia, 0.0 vazia), atualizado
   no mesmo frame físico do dano: `Unit.take_damage(...)` e `Player.take_hit(...)`.

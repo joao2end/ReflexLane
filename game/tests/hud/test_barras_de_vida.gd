@@ -160,10 +160,14 @@ func test_barra_continua_de_frente_com_a_camera_centralizada() -> void:
 	var cam: Camera3D = _cam(m)
 	if cam == null:
 		return
-	var cam0: Vector3 = cam.global_position
+	# D-086: a camera travada ja segue a heroina (sem a vista fixa da clareira), entao o espaco
+	# nao precisa mais mover a camera; a sanidade e o foco estar nela com o espaco segurado.
 	_space(true)
-	await wait_physics_frames(3)
-	assert_gt(cam.global_position.distance_to(cam0), 1.0, "sanidade: espaco centraliza a camera no jogador (D-033)")
+	await wait_seconds(1.0)
+	var pp: Vector3 = (m.call(&"get_player") as Node3D).global_position
+	var hit: Variant = Plane(Vector3.UP, pp.y).intersects_ray(cam.global_position, -cam.global_transform.basis.z)
+	assert_true(hit != null and Vector2((hit as Vector3).x - pp.x, (hit as Vector3).z - pp.z).length() < 1.5,
+		"sanidade: espaco segurado deixa a camera centralizada no jogador (D-033/D-086)")
 	_check_bar(m.call(&"get_player") as Node3D, cam, "jogador (camera centralizada)")
 	var es: Array = m.call(&"get_enemies") as Array
 	if es.size() > 0:

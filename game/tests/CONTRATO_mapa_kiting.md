@@ -9,6 +9,7 @@ Decisoes: **D-070** (Kiting com o terreno modular futurista; paredes onde o E pr
 | Arquivo | O que prova |
 | --- | --- |
 | `tests/kiting/test_mapa_kiting.gd` | Layout e biblioteca (rampa, altura por celula), tamanho do mapa, clareira central, piso cobrindo todo ponto andavel na altura certa, nada por cima do chao, bloqueios visiveis, plataforma + rampa + penhasco, heroina e inimigo contornando obstaculos, colisao de parede nos obstaculos e na borda (coincidindo com o visual), E atordoando na borda e em obstaculo, camera seguindo e presa ao mapa, visibilidade das unidades, legibilidade do chao, geometria = layout, determinismo, orcamento, sem remontagem por frame, cenario de perf. |
+| `tests/kiting/test_camera_kiting.gd` | Camera no estilo LoL (D-086): sem enquadramento fixo da clareira, regressao do bug (entrar na clareira), Y trava/solta, edge pan com velocidade em dados, arrastar com o botao do meio, espaco segurado, foco preso ao mapa, acoes no Input Map e remapeaveis. |
 | `tests/perf/perf_kiting_mapa.tscn` (+ `.gd`) | Cenario de perf (nao e teste GUT): fase 5, heroina invulneravel atravessando o mapa de canto a canto. |
 
 Rodar: `.\scripts\test.ps1 -Filter test_mapa_kiting` (e `-Filter kiting` para todos os do Kiting, que continuam verdes).
@@ -62,7 +63,7 @@ O quadrado `|x|, |z| <= 15` continua **plano (y = 0), andavel e sem obstaculos**
 - **Paredes x chao**: nenhum ponto andavel esta dentro de colisao da camada 2 (a `chao + 0,5`).
 - **Borda**: nos 4 lados, de um ponto andavel plano a ate 3 m da borda, o raio para fora a 0,5 m de altura bate em colisao da camada 2 em ate 4 m, e a parede **visivel** esta na mesma distancia (+-0,6 m).
 - **E na parede** (D-031): inimigo passivo encostado na borda (+X e −Z) e a heroina 2,5 m para dentro: `cast_e` atordoa e o alvo para em ponto andavel. Idem contra um obstaculo do mapa (alvo a 0,8 m do obstaculo, heroina a 3 m). Os testes antigos do E (`test_kit_jogavel.gd`) continuam verdes.
-- **Camera** (D-074): com a heroina em pontos planos a >= 16 m do centro e a ate `meio-lado − 12 m` dele, depois de 1,5 s o foco da camera (raio para frente da camera no plano da altura da heroina) fica a < 1,5 m dela. Com a heroina nos cantos, o foco fica dentro de `get_map_bounds()`. Angulo isometrico fixo (D-003).
+- **Camera** (D-074, ver tambem a secao "Camera (D-086)" abaixo): com a heroina em pontos planos a >= 16 m do centro e a ate `meio-lado − 12 m` dele, depois de 1,5 s o foco da camera (raio para frente da camera no plano da altura da heroina) fica a < 1,5 m dela. Com a heroina nos cantos, o foco fica dentro de `get_map_bounds()`. Angulo isometrico fixo (D-003).
 - **Visibilidade**: de 1 a cada 2 pontos andaveis, o raio de `chao + 1 m` ate a camera (pitch −55°, yaw 45°, 8 m) passa livre em >= 95% deles (obstaculos altos so escondem uma faixa fina atras de si; decoracao nao tapa nada).
 - **Legibilidade** (D-019): triangulos de chao (normal com |y| >= 0,7) com centro dentro do mapa usam a regra do Reflexo: cor efetiva escura (luminancia >= 0,2 abaixo de `Palette.TIME_INIMIGO`) ou clara com saturacao >= 0,15 e matiz a >= 90° do vermelho; neon de chao cinza ou a >= 90° do vermelho.
 - **Determinismo**: duas partidas dao a mesma geometria e o mesmo mapa andavel/alturas.
@@ -76,3 +77,28 @@ O quadrado `|x|, |z| <= 15` continua **plano (y = 0), andavel e sem obstaculos**
   .\scripts\perf.ps1 -Name kiting_mapa -Scene res://tests/perf/perf_kiting_mapa.tscn -Seconds 15
   ```
   Usa `get_map_bounds()` e `is_walkable()` para montar a rota; sem eles a heroina fica parada.
+
+## Camera (D-086, substitui o enquadramento fixo da clareira)
+
+Antes (D-074) a camera enquadrava o centro (0, 0) enquanto a heroina estava na clareira central e so a seguia fora dela. Bug do usuario: com a heroina na beira da clareira, clicar para entrar levava a camera ao centro e a deixava fixa, e a heroina saia da tela. Agora a camera funciona como no LoL. Testes: `tests/kiting/test_camera_kiting.gd`; o foco e sempre medido pela `Camera3D` ativa (raio central no plano da altura da heroina).
+
+### Acoes (`Rules` + Input Map do `project.godot`)
+- `Rules.KEY_ACTIONS["toggle_camera_lock"] = KEY_Y` (teclado, remapeavel por `KeyBindings`, aparece na tela de controles com botao).
+- `Rules.MOUSE_ACTIONS["camera_drag"] = MOUSE_BUTTON_MIDDLE` (mouse, so leitura; `get_binding_text("camera_drag")` contem "meio", ex.: "Botao do meio (arrastar)").
+- `center_camera` = Espaco continua (D-033).
+
+### Dados: `res://data/camera_kiting.tres`
+- Resource com `edge_pan_speed: float` (m/s, entre 8 e 40) e `edge_pan_margin_px: float` (px da borda que disparam o pan, entre 1 e 40). Pode ter mais campos (taxa de suavizacao, sensibilidade do arrasto).
+- O controlador le o valor do recurso carregado por `load()`/`preload()` (o mesmo objeto em cache) quando o modo entra na arvore: o teste muda `edge_pan_speed` no recurso em cache antes de criar o modo e mede a velocidade nova. Nada de copiar o numero para uma constante.
+
+### Modo: `kiting_mode.gd`
+- `get_camera_controller() -> Node`: o no que controla a camera (pode continuar sendo o `CameraFollow`, sem a area da clareira).
+
+### Controlador
+- `is_locked() -> bool` (comeca `true`), `set_locked(locked: bool)`. A acao `toggle_camera_lock` (Y ou a tecla remapeada, lida do Input Map) alterna.
+- `set_pointer_for_test(pos: Vector2, view_size: Vector2)`: a partir dai o edge pan usa `pos` como posicao do mouse numa viewport de `view_size` e ignora o mouse real, ate `clear_pointer_for_test()`. Sem isso usa o mouse real da viewport.
+- **Travada**: o foco segue a heroina suavemente em todo o mapa, sem nenhuma vista fixa. Parada (mesmo dentro da clareira, ex.: (12, -12)), depois de 1,5 s o foco fica a < 1,5 m dela. Andando (clique direito real de fora da clareira, >= 17 m em |x| ou |z|, ate 8 m do centro): a cada frame de fisica o foco fica a < 2,5 m dela, nunca anda mais de 0,5 m num frame e ela fica dentro da tela (retangulo da viewport encolhido 10% de cada lado). Mouse na borda nao faz nada.
+- **Livre**: o foco nao segue a heroina (anda < 0,3 m com ela andando). Mouse a ate `edge_pan_margin_px` de uma borda desloca o foco a `edge_pan_speed` m/s (+-25%, medido em 24 frames) no eixo do chao que corresponde aquela borda na tela (direita = `basis.x` da camera no plano; cima = `-basis.z` no plano; cos >= 0,95); cantos movem nos dois eixos; mouse longe da borda nao move nada; o angulo da camera nunca muda (D-003). Travar de novo (`set_locked(true)` ou Y) volta a seguir a heroina (< 1,5 m em 1,5 s).
+- **Arrastar com o meio** (camera livre): eventos reais `InputEventMouseButton` (meio) + `InputEventMouseMotion` (`relative`, `button_mask` do meio). 10 passos de 20 px para a direita movem o foco >= 1,5 m para a direita da tela; 10 passos de 20 px para baixo (y da tela crescendo) movem >= 1,5 m para baixo da tela; desvio lateral <= 35% do movimento. A camera vai no mesmo sentido do mouse (como no LoL). Soltou o botao, parou.
+- **Espaco segurado**: centraliza na heroina enquanto segurado (< 1,5 m em 0,5 s, e < 2,5 m a cada frame com ela andando). Ao soltar, a camera fica onde esta (nao salta de volta para onde estava antes) e o modo nao muda; na camera livre, depois de soltar, ela volta a nao seguir. Na travada, segurar e soltar nao muda nada (continua na heroina, continua travada).
+- **Limites**: com o mouse num canto por ate 10 s, o foco nunca sai de `get_map_bounds()` (pode ficar mais para dentro, ex.: a margem `CAMERA_EDGE_MARGIN`), mas chega longe do centro (> 1/4 do lado menor).

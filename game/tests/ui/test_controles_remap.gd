@@ -515,6 +515,34 @@ func test_mouse_e_so_leitura() -> void:
 	assert_false(bool(c.call(&"is_waiting")))
 
 
+## D-086: as acoes da camera do Kiting entram nos controles. Y (toggle_camera_lock) e de
+## teclado e remapeavel; arrastar com a roda do meio (camera_drag) e de mouse, so leitura.
+func test_d086_camera_na_tela_de_controles() -> void:
+	use_tmp_bindings_default()
+	var s: GDScript = bindings_script()
+	if s == null or not need_static(s, "defaults"):
+		return
+	var d: Dictionary = s.call(&"defaults") as Dictionary
+	assert_eq(int(d.get("toggle_camera_lock", -1)), KEY_Y, "padrao de toggle_camera_lock = Y (D-086)")
+	var c: Node = screen()
+	if c == null:
+		return
+	var actions: Array = c.call(&"get_actions") as Array
+	assert_has(actions, "toggle_camera_lock", "a tela lista a trava da camera (Y)")
+	assert_has(actions, "camera_drag", "a tela lista o arrasto da camera (roda do meio)")
+	assert_eq(str(c.call(&"get_binding_text", "toggle_camera_lock")), key_label(KEY_Y), "tecla da trava da camera")
+	var btn: Button = c.call(&"get_action_button", "toggle_camera_lock") as Button
+	assert_not_null(btn, "botao para remapear a trava da camera")
+	if btn != null:
+		assert_true(btn.is_visible_in_tree() and not btn.disabled, "botao da trava da camera visivel e habilitado")
+	assert_string_contains(str(c.call(&"get_binding_text", "camera_drag")).to_lower(), "meio")
+	var mb: Button = c.call(&"get_action_button", "camera_drag") as Button
+	assert_true(mb == null or mb.disabled or not mb.is_visible_in_tree(), "camera_drag e so leitura (mouse)")
+	assert_true(bool(c.call(&"start_rebind", "toggle_camera_lock")), "a trava da camera pode ser remapeada")
+	c.call(&"cancel_rebind")
+	assert_false(bool(c.call(&"start_rebind", "camera_drag")), "o arrasto (mouse) nao remapeia")
+
+
 func test_restaurar_padrao() -> void:
 	var p: String = use_tmp_bindings_default()
 	if p == "":

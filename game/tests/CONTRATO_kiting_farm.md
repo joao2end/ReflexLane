@@ -33,7 +33,7 @@ Decisões cobertas: D-003, D-004, D-006, D-008, D-009, D-010, D-011. **D-077** r
 - Números de balanceamento vêm de `res://data/elos.tres`, nunca soltos no código.
 
 ## Controles (D-033)
-- Ações no Input Map: `stop` = S, `center_camera` = espaço (segurado); também em `Rules.KEY_ACTIONS`. `tests/guardrails/test_controles_d033.gd`.
+- Ações no Input Map: `stop` = S, `center_camera` = espaço (segurado); também em `Rules.KEY_ACTIONS`. `tests/guardrails/test_controles_d033.gd`. D-086: também `toggle_camera_lock` = Y e `camera_drag` = botão do meio (ver `CONTRATO_mapa_kiting.md`, seção Câmera D-086).
 
 ## Leituras que fiz (respondidas pelo usuário em D-023 a D-028)
 1. Acerto no Kiting encerra a partida (`failed`), em vez de só reiniciar a fase.

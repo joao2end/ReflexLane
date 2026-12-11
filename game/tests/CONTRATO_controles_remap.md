@@ -61,6 +61,9 @@ Raiz (Control) com `scene_requested` e `auto_navigate` (como as outras telas). U
 ## No jogo (D-044)
 - Depois de remapear e aplicar, o slot do HUD (`hud.get_slot("q").get_key_label()`) mostra a tecla nova, e a tecla nova dispara a habilidade (`player.cooldown_remaining("q") > 0`); a tecla antiga não dispara mais. Hoje o `player.gd` já lê `is_action_pressed(&"ability_q")`, então basta o Input Map estar certo.
 
+## Câmera do Kiting (D-086)
+- `toggle_camera_lock` (Y) é ação de teclado: padrão em `defaults()`, remapeável, botão na tela. `camera_drag` (botão do meio) é ação de mouse: listada, só leitura, `get_binding_text` contém "meio". Teste: `test_d086_camera_na_tela_de_controles`.
+
 ## Export para Windows (D-052)
 
 ### `game/export_presets.cfg` (versionado)
