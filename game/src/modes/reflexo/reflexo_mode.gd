@@ -90,6 +90,22 @@ const ORB_KNOCKBACK_SECONDS: float = 0.12
 const HUD_SECONDS_STEP: float = 1.0
 ## D-088: extra seconds on each side of the "no stacking" window (one frame of slack).
 const ROAD_AIM_SLACK: float = 0.02
+## D-095: with the road on, an automatic traveller comes from the horizon down the road: its
+## path (from -> to) turns at most this much (degrees) from the road direction.
+const ROAD_TRAVEL_SPREAD_DEG: float = 30.0
+## D-095: with the road on the ground marks are more discreet (alpha x this); terrain off = 1.
+const ROAD_MARK_ALPHA: float = 0.45
+## D-098 road fog (m): clear up to this past the spawn line, then a gradual rise this long to
+## full penumbra (horizon); the shoulders stay clear this far past the road edge and darken
+## over FOG_SIDE_RAMP. The fog rectangle reaches this far past the spawn line, this far behind
+## the arena and this far past each road edge.
+const FOG_CLEAR_PAST_SPAWN: float = 1.0
+const FOG_HORIZON_RAMP: float = 18.0
+const FOG_SIDE_CLEAR: float = 1.5
+const FOG_SIDE_RAMP: float = 6.0
+const FOG_PAST_SPAWN: float = 44.0
+const FOG_BEHIND: float = 10.0
+const FOG_SIDE_PAD: float = 10.0
 const SECONDS_PER_MINUTE: int = 60
 ## D-061/D-062: node holding the terrain of the match arena.
 const ARENA_NODE: String = "Arena3D"
@@ -169,6 +185,8 @@ var _terrain_setting: String = ReflexoTerrain.SETTING_OFF
 var _road_speed_override: float = -1.0
 ## D-088: point the automatic launch under way aims at (logged as `aim`; INF = none).
 var _aim: Vector3 = Vector3.INF
+## D-095: horizon gate and carriers of the hazards (road on only; null with terrain "off").
+var _launchers: ReflexoLaunchers
 
 @onready var _player: Player = $Player
 @onready var _skills_root: Node3D = $Skills
@@ -218,8 +236,10 @@ func _ready() -> void:
 	_build_terrain()
 	if _terrain.get_setting() != ReflexoTerrain.SETTING_OFF:
 		_frame_road(cam)
+		_build_launchers()
 	else:
 		CameraCenter.attach(self, cam, _player, Vector3.ZERO)
+	ReflexoSkill.set_mark_alpha(ROAD_MARK_ALPHA if _launchers != null else 1.0)
 	## D-092: here the E is a dash through obstacles, kept on the road by the terrain.
 	_player.e_dash_enabled = true
 	_player.e_dash_resolver = Callable(_terrain, &"dash_destination")
@@ -317,6 +337,8 @@ func _build_prewarm(at: Vector3) -> void:
 	var list: Array = Prewarm.base_list()
 	Prewarm.add_all(list, ReflexoSkill.shared_materials())
 	Prewarm.add_all(list, TerrainPiece.shared_materials())
+	if _launchers != null:
+		Prewarm.add_all(list, ReflexoLaunchers.shared_materials())
 	if _terrain != null:
 		Prewarm.add_all(list, _terrain.shared_materials())
 	ProjectileVfx.add_prewarm(list, ReflexoSkill.VFX_STYLES)
@@ -361,14 +383,33 @@ func get_fog() -> FogOfWar:
 
 
 ## Sight map of the arena: its layout over the ARENA_SIZE square (walls and props in it
-## block the sight, the floor does not).
+## block the sight, the floor does not). D-098 with the road on: the fog covers the road from
+## behind the camera to past the horizon gate and only rises past the spawn line (horizon).
 func _build_fog() -> void:
 	var layout: Dictionary = TerrainBuilder.load_layout(ReflexoArenas.layout_path(_arena_id)).duplicate()
 	var half: Vector2 = ARENA_SIZE * 0.5
-	layout[TerrainMap.LAYOUT_BOUNDS] = [-half.x, -half.y, ARENA_SIZE.x, ARENA_SIZE.y]
-	layout["id"] = "reflexo_fog_" + _arena_id
+	var bounds: Rect2 = Rect2(-half, ARENA_SIZE)
+	var road: bool = _terrain != null and _terrain.get_setting() != ReflexoTerrain.SETTING_OFF
+	var spawn: float = TerrenoReflexoTable.load_table().spawn_distance
+	if road:
+		bounds = _road_fog_bounds(spawn)
+	layout[TerrainMap.LAYOUT_BOUNDS] = [bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y]
+	layout["id"] = "reflexo_fog_" + _arena_id + ("_road" if road else "")
 	var map: TerrainMap = TerrainMap.for_layout(layout, ReflexoArenas.library())
 	_fog = FogOfWar.attach(self, map, _elo_params.vision_radius, _player, [])
+	if road:
+		_fog.set_road_horizon(ReflexoTerrain.ROAD_DIRECTION, -spawn - FOG_CLEAR_PAST_SPAWN, FOG_HORIZON_RAMP,
+			_terrain.half_road(), FOG_SIDE_CLEAR, FOG_SIDE_RAMP)
+
+
+## D-098: world rectangle of the road fog: across the road and its shoulders, along it from
+## behind the camera to FOG_PAST_SPAWN m past the spawn line (the gate and the horizon).
+func _road_fog_bounds(spawn: float) -> Rect2:
+	var a: Vector3 = _terrain.road_point(-spawn - FOG_PAST_SPAWN, -_terrain.half_road() - FOG_SIDE_PAD)
+	var b: Vector3 = _terrain.road_point(ReflexoTerrain.ARENA_HALF + FOG_BEHIND, _terrain.half_road() + FOG_SIDE_PAD)
+	var lo: Vector2 = Vector2(minf(a.x, b.x), minf(a.z, b.z))
+	var hi: Vector2 = Vector2(maxf(a.x, b.x), maxf(a.z, b.z))
+	return Rect2(lo, hi - lo)
 
 
 func get_params() -> Resource:
@@ -436,6 +477,27 @@ func _frame_road(cam: Camera3D) -> void:
 	for n: Node in get_children():
 		if n is SceneEnvironment:
 			(n as SceneEnvironment).apply_all()
+
+
+## D-095: the gate past the spawn line and the pooled carriers (contract: node "Lancadores").
+func _build_launchers() -> void:
+	_launchers = ReflexoLaunchers.new()
+	add_child(_launchers)
+	_launchers.setup(_terrain, TerrenoReflexoTable.load_table().spawn_distance)
+
+
+## D-095: launch point of hazard `id` (INF with terrain "off" or unknown id).
+func get_hazard_origin(id: int) -> Vector3:
+	if _launchers != null:
+		for s: ReflexoSkill in _active:
+			if s.id == id:
+				return s.launch_origin
+	return Vector3(INF, INF, INF)
+
+
+## D-095: the visible projectile flying from the origin of hazard `id` (null when none).
+func get_hazard_carrier(id: int) -> Node3D:
+	return _launchers.carrier_of(id) if _launchers != null else null
 
 
 func get_road_offset() -> float:
@@ -693,6 +755,9 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 	var warn_data: Dictionary = {
 		"id": id, "type": type, "from": [from.x, from.z], "to": [to.x, to.z], "warn_s": warn, "t": _time,
 	}
+	if _launchers != null:
+		s.launch_origin = _launchers.launch(s)
+		warn_data["origin"] = [s.launch_origin.x, s.launch_origin.y, s.launch_origin.z]
 	if _aim.is_finite():
 		warn_data["aim"] = [_aim.x, _aim.z]
 		_aim = Vector3.INF
@@ -754,6 +819,8 @@ func _physics_process(delta: float) -> void:
 				var g: float = float(_beat.grid_index_at(_time)) * _beat.grid_seconds()
 				MusicDirector.enemy_hit(MusicDirector.enemy_voice(1), g)
 	_tick_skills(delta)
+	if _launchers != null:
+		_launchers.tick(delta)
 	_tick_cone_flashes(delta)
 	if _state != STATE_RUNNING:
 		return
@@ -804,6 +871,9 @@ func _fire_auto() -> void:
 	var a: float = _rng.randf() * TAU
 	var dir: Vector3 = Vector3(cos(a), 0.0, sin(a))
 	if road and not (type in [ReflexoSkill.TYPE_CIRCLE, ReflexoSkill.TYPE_ANEL, ReflexoSkill.TYPE_CONE]):
+		## D-095: from the horizon gate, down the road (the same draw turned into the spread).
+		var turn: float = (a / TAU * 2.0 - 1.0) * deg_to_rad(ROAD_TRAVEL_SPREAD_DEG)
+		dir = (-ReflexoTerrain.ROAD_DIRECTION).rotated(Vector3.UP, turn)
 		dir = _line_dir_in_road(type, dir)
 	var from: Vector3 = me + dir * SPAWN_DISTANCE
 	if type == ReflexoSkill.TYPE_CIRCLE:
@@ -1108,6 +1178,8 @@ func _end(state: String) -> void:
 	_state = state
 	while not _active.is_empty():
 		_recycle(_active.size() - 1)
+	if _launchers != null:
+		_launchers.clear()
 	for mi: MeshInstance3D in _cone_flashes:
 		mi.visible = false
 	_player.set_active(false)

@@ -719,3 +719,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: kit
 - Decisão: Refina a D-092, usando a mecânica do E do Lucian (LoL) só como referência (nome, arte e efeitos continuam originais, D-013). A Investida passa a ser um avanço curto e muito responsivo na direção do cursor: ≈4,25 m em ≈0,18 s com aceleração forte no início e freada suave no fim (ease-out), sai no mesmo quadro do comando, interrompe o movimento atual, e a heroína termina parada e pronta para agir. Recarga base menor (≈4 s), e cada perigo desviado "por pouco" (o perigo resolve como desvio com a heroína a menos de ≈1 m da área/linha) reduz a recarga em ≈1 s. Ganha animação própria de impulso (corpo inclinado para frente), rastro leve de imagens/fitas e o som de escova já existente. Continua atravessando obstáculos e sem sair da estrada.
 - Porquê: pedido do usuário ("o E no modo reflexo deveria dar um salto para frente como o E do Lucian; pode ser o do Lucian mesmo"). Números e a redução de recarga são proposta do gerente.
+
+### D-100 · Teto de altura no salto da rampa
+- Status: Aceita
+- Data: 2026-12-11
+- Área: modos-futuros
+- Decisão: Refina a D-097. Subindo a rampa andando contra a estrada, a velocidade da heroína ao longo da rampa é limitada para que a velocidade vertical de decolagem não passe de um teto (em dados), e o pico do salto fica entre a altura da rampa + folga sobre a barreira e no máximo ≈3,5 m. A física continua contínua (a velocidade vertical na decolagem é a da subida) e a gravidade fixa.
+- Porquê: com a rampa de 45° e a heroína andando a 5 m/s, o salto chegava a ≈9 m de altura, o que não é jogável. Decisão do gerente.

@@ -73,6 +73,18 @@ var _mesh: MeshInstance3D
 var _hero: Vector2 = Vector2.ZERO
 var _last_hero: Vector2 = Vector2.INF
 var _acc: float = 0.0
+## D-098 road horizon (Reflexo with the road on): the density depends only on where a point is
+## on the road, not on the heroine's sight: clear up to `_road_clear` (along the road, the spawn
+## line), then a gradual ramp `_road_ramp` m long to full penumbra; off the road sides the
+## penumbra comes back over `_road_side_ramp` m past `_road_half` + `_road_side_clear`.
+var _road: bool = false
+var _road_dir: Vector2 = Vector2.UP
+var _road_cross: Vector2 = Vector2.RIGHT
+var _road_clear: float = 0.0
+var _road_ramp: float = 1.0
+var _road_half: float = 0.0
+var _road_side_clear: float = 0.0
+var _road_side_ramp: float = 1.0
 
 
 ## Adds the fog under `parent` (named FogOfWar). `hide_lists`: arrays of Node3D (enemies,
@@ -88,6 +100,22 @@ static func attach(parent: Node, map: TerrainMap, radius: float, player: Node3D,
 	f._build(map)
 	parent.add_child(f)
 	return f
+
+
+## D-098: switches to the road horizon fog (see _road). `dir`: road direction (elements come
+## along it), `clear_s`: last clear point along it (negative = up the road), `ramp`: length
+## (m) of the gradual rise past it; `half_road`, `side_clear`, `side_ramp`: across the road.
+func set_road_horizon(dir: Vector3, clear_s: float, ramp: float, half_road: float, side_clear: float,
+		side_ramp: float) -> void:
+	_road = true
+	_road_dir = Vector2(dir.x, dir.z).normalized()
+	_road_cross = Vector2(-_road_dir.y, _road_dir.x)
+	_road_clear = clear_s
+	_road_ramp = maxf(ramp, 0.01)
+	_road_half = half_road
+	_road_side_clear = side_clear
+	_road_side_ramp = maxf(side_ramp, 0.01)
+	refresh()
 
 
 func get_fog_texture() -> Texture2D:
@@ -144,7 +172,9 @@ func _physics_process(delta: float) -> void:
 	if _player == null or not can_process():
 		return
 	var p: Vector3 = _player.global_position
-	if Vector2(p.x, p.z).distance_squared_to(_last_hero) > MOVE_EPS * MOVE_EPS:
+	if _road:
+		_apply_visibility()  # D-098: the road fog does not follow the heroine
+	elif Vector2(p.x, p.z).distance_squared_to(_last_hero) > MOVE_EPS * MOVE_EPS:
 		refresh()
 	else:
 		_apply_visibility()
@@ -215,6 +245,9 @@ func _cast_rays() -> void:
 ## Density of the texels around the heroine (D-078: a smooth ramp edge_width m wide,
 ## centred on the radius); everything else full penumbra.
 func _fill_density() -> void:
+	if _road:
+		_fill_road()
+		return
 	_buffer.fill(255)
 	var reach: float = vision_radius + _edge
 	var reach2: float = reach * reach
@@ -243,6 +276,22 @@ func _fill_density() -> void:
 				k0 = posmod(k0, RAYS)
 				var block: float = lerpf(_rays[k0], _rays[(k0 + 1) % RAYS], t)
 				dens = maxf(dens, smoothstep(block + SHADOW_REACH, block + SHADOW_REACH + SHADOW_SOFT, d))
+			_buffer[row + i] = int(dens * 255.0 + 0.5)
+
+
+## D-098: road horizon density of every texel (smooth ramps, no steps).
+func _fill_road() -> void:
+	var ox: float = _bounds.position.x
+	var oz: float = _bounds.position.y
+	for j: int in _th:
+		var z: float = oz + (float(j) + 0.5) * _texel.y
+		var row: int = j * _tw
+		for i: int in _tw:
+			var q: Vector2 = Vector2(ox + (float(i) + 0.5) * _texel.x, z)
+			var a: float = clampf((_road_clear - q.dot(_road_dir)) / _road_ramp, 0.0, 1.0)
+			var side: float = absf(q.dot(_road_cross)) - _road_half - _road_side_clear
+			var b: float = clampf(side / _road_side_ramp, 0.0, 1.0)
+			var dens: float = maxf(a * a * (3.0 - 2.0 * a), b * b * (3.0 - 2.0 * b))
 			_buffer[row + i] = int(dens * 255.0 + 0.5)
 
 

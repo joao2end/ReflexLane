@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-099 dash rapido",
-    "locked_at":  "2026-12-11T12:49:34",
+    "item":  "D-095 alocacao audio",
+    "locked_at":  "2026-12-11T13:10:27",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "1C0AA5A53717F3424A78CFC68BA80A634E8F705CC699291E63EF621B65925864",
                   "game/tests/_support/audio_wav.gd":  "4EE7DD10F252A7778801320DDAC30101FE12C73BDA55B0E85834CBC6821AFDAD",
@@ -45,7 +45,7 @@
                   "game/tests/CONTRATO_motion_blur_velocidade.md":  "E6F954868551079A841CFBB2F79823081620C62F6E2F145EF4950F9E3CC10C33",
                   "game/tests/CONTRATO_musica.md":  "D5DB7506FFD46CE6F6CF3194B882A58D1BE536C1C2C56376C783921BF41D20B1",
                   "game/tests/CONTRATO_nevoa_guerra.md":  "B71ED9471CB0A859197E7492A53CD225122EB793FA0C8BF287C45B2224AF4154",
-                  "game/tests/CONTRATO_perigos_reflexo.md":  "E51D363B4EE7532AF24C33E19BBA9F1CE75AD114D0CE3E98A8D90C5BC4ADE05C",
+                  "game/tests/CONTRATO_perigos_reflexo.md":  "B04E8C7944E015F1AE00ABD707D244E91E26A1EB1F149E348A230361A487336C",
                   "game/tests/CONTRATO_preaquecimento.md":  "37A592CEF3AA0870416B157230D8A344CF84C70161337EEC6C04934FA362609D",
                   "game/tests/CONTRATO_progressao_historico.md":  "05C382E6021B7EB24D550454DC4B74A618FF70594738C9A83C87483B784CA853",
                   "game/tests/CONTRATO_projeteis_vfx.md":  "80981A5BC9B96703BDB6133A3E7323BEE5D45EB8B5F3A29D99086E0A2A9319CD",
@@ -122,7 +122,7 @@
                   "game/tests/reflexo/test_perigo_leque.gd":  "CD03ADCB8EF9E7D2B773571569038CFC8B0778BCA5C37298D6A0DF5AE2D06D07",
                   "game/tests/reflexo/test_perigo_orbe.gd":  "955E78712E55DDAC980F022ECD565989F071BA1478C439A75FB7CABF719DE7D5",
                   "game/tests/reflexo/test_perigos_escapaveis.gd":  "54ECE245314C070B2D0F2186829030A5BB8293BAB0AE4AC0C48E889D1C7D19A8",
-                  "game/tests/reflexo/test_perigos_origem.gd":  "AFD8790C817B6DBA6E50DC3D737827B601D291E5037014F46E141106A7974145",
+                  "game/tests/reflexo/test_perigos_origem.gd":  "E6D8802A22328989E4C8A1C23E92DD5053723CF44BD96C21863DB5D8B8B44D08",
                   "game/tests/reflexo/test_terreno_reflexo.gd":  "06ECFB964E9F6C59AF1B0A909A3D754ECA46D9EB6EF2B07F93B1ECB87C94852A",
                   "game/tests/reflexo/test_terreno_reflexo_d091.gd":  "B0D73A62914893F7DBD4C7621C3710F3F913C70F63F2CF7EA4469876E8B2AB25",
                   "game/tests/reflexo/test_terreno_reflexo_fluxo.gd":  "D54CC6A266583BF4C44F906D4AB7BB33CFD7A4029E4E622F298718502EFAE8B1",
