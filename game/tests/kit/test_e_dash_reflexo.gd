@@ -1,5 +1,5 @@
 extends "res://tests/_support/terreno_reflexo.gd"
-## D-092: so no Reflexo, o E da heroina e um dash na direcao do cursor (distancia e tempo fixos,
+## D-092/D-099: so no Reflexo, o E da heroina e um dash na direcao do cursor (distancia e tempo fixos,
 ## dos dados), que ignora barreiras e outros solidos no caminho; passar por cima de um buraco nao
 ## conta, terminar dentro de um conta; termina logo depois de um solido em que terminaria dentro;
 ## nunca sai da estrada (trilhos, D-090) nem da arena (estrada desligada); recarga propria nos
@@ -13,12 +13,17 @@ const KIT_PATH: String = "res://data/kit_jogavel.tres"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
 const AUGMENTS: String = "res://data/aprimoramentos.tres"
 const KIT_FIELDS: PackedStringArray = ["e_dash_distance", "e_dash_seconds", "e_dash_cooldown"]
+## D-099: so os testes do reembolso e dos dados exigem estes.
+const GRAZE_FIELDS: PackedStringArray = ["e_dash_graze_refund", "e_dash_graze_distance"]
 const PLAYER_API: PackedStringArray = ["cast_e_dash", "is_e_dashing", "cooldown_remaining", "cooldown_duration"]
 const FLAG: String = "e_dash_enabled"
 ## Tolerancia de posicao (m).
 const POS_TOL: float = 0.05
 ## Parada: deriva maxima depois do dash (m).
 const STILL_TOL: float = 0.001
+## D-099: folga entre o corpo dela e a borda da area do perigo: "por pouco" e longe.
+const GRAZE_NEAR_EXTRA: float = 0.3
+const GRAZE_FAR_EXTRA: float = 3.0
 ## Sons aceitos para o dash (o som da tecla E, ou um proprio do dash).
 const DASH_SOUNDS: PackedStringArray = ["ability_e", "e_dash"]
 
@@ -38,6 +43,13 @@ func kit_ok() -> bool:
 		return false
 	for f: String in KIT_FIELDS:
 		if not need_prop(k, f):
+			return false
+	return true
+
+
+func graze_ok() -> bool:
+	for f: String in GRAZE_FIELDS:
+		if not need_prop(kit(), f):
 			return false
 	return true
 
@@ -152,9 +164,13 @@ func augment(id: String) -> Resource:
 func test_dados_do_dash_no_kit() -> void:
 	if not kit_ok():
 		return
-	assert_between(kv("e_dash_distance"), 4.0, 6.0, "D-092: dash de ~5 m")
-	assert_between(kv("e_dash_seconds"), 0.08, 0.25, "D-092: dash de ~0,15 s")
-	assert_between(kv("e_dash_cooldown"), 3.0, 10.0, "D-092: recarga ~6 s")
+	assert_between(kv("e_dash_distance"), 3.5, 5.0, "D-099: dash de ~4,25 m")
+	assert_between(kv("e_dash_seconds"), 0.12, 0.25, "D-099: dash de ~0,18 s")
+	assert_between(kv("e_dash_cooldown"), 3.0, 6.0, "D-099: recarga ~4 s")
+	if not graze_ok():
+		return
+	assert_between(kv("e_dash_graze_refund"), 0.5, 1.5, "D-099: desvio por pouco devolve ~1 s")
+	assert_between(kv("e_dash_graze_distance"), 0.5, 1.5, "D-099: por pouco = a menos de ~1 m")
 	assert_gt(kv("e_cooldown"), 0.0, "a Lanca da Mare (Kiting) continua com a recarga dela")
 
 
@@ -180,17 +196,54 @@ func test_dash_anda_a_distancia_fixa_no_tempo_dos_dados() -> void:
 	var track: Array[Vector3] = await dash_track(p, far, n + 6)
 	var want: Vector3 = start + at(m, -dash_dist(), 0.0)
 	var end: Vector3 = track[track.size() - 1]
-	assert_lt(ground_dist(end, want), POS_TOL, "D-092: termina a e_dash_distance na direcao do ponto (%s, queria %s)" % [end, want])
-	## Chega em e_dash_seconds (+-1 quadro), sem teleporte: passos uniformes.
+	assert_lt(ground_dist(end, want), 0.01, "D-099: termina exatamente a e_dash_distance na direcao do ponto (%s, queria %s)" % [end, want])
+	## Chega em e_dash_seconds (ease-out: a ponta final e lenta, entao chega a 1 cm um pouco antes).
 	var arrive: int = -1
-	var max_step: float = 0.0
 	for i: int in range(1, track.size()):
-		max_step = maxf(max_step, ground_dist(track[i], track[i - 1]))
-		if arrive < 0 and ground_dist(track[i], want) < POS_TOL:
+		if arrive < 0 and ground_dist(track[i], want) < 0.01:
 			arrive = i
-	assert_between(arrive, n - 1, n + 1, "chega em e_dash_seconds (%d quadros; chegou em %d)" % [n, arrive])
-	assert_lt(max_step, dash_dist() / float(maxi(n, 1)) * 1.1 + 0.01, "sem teleporte: passo por quadro ~ distancia / quadros")
-	assert_lt(ground_dist(track[n + 6], track[n + 1]), STILL_TOL, "depois do dash, sem comando, fica parada")
+	assert_between(arrive, n - 2, n + 1, "chega em e_dash_seconds (%d quadros; chegou em %d)" % [n, arrive])
+	assert_lt(ground_dist(track[n + 6], track[n + 1]), STILL_TOL, "D-099: termina parada (sem comando, nao desliza)")
+
+
+## D-099: ease-out. Passo por quadro nunca cresce, o primeiro e bem maior que o medio, e o
+## movimento comeca no mesmo quadro de fisica do comando (sem atraso).
+func test_dash_e_ease_out_e_comeca_no_mesmo_quadro() -> void:
+	var s: Array = await reflexo()
+	if s.is_empty():
+		return
+	var m: Node = s[0]
+	var p: Player = s[1]
+	var start: Vector3 = p.global_position
+	var n: int = dash_frames()
+	var track: Array[Vector3] = await dash_track(p, start + at(m, -20.0, 0.0), n + 4)
+	var steps: Array[float] = []
+	for i: int in range(1, track.size()):
+		steps.append(ground_dist(track[i], track[i - 1]))
+	var mean: float = dash_dist() / float(n)
+	assert_gt(steps[0], 0.0, "D-099: anda ja no primeiro quadro de fisica depois do comando")
+	assert_gte(steps[0], 1.5 * mean, "D-099: primeiro passo >= 1,5x o passo medio (%.3f vs %.3f)" % [steps[0], mean])
+	for i: int in range(1, steps.size()):
+		assert_lte(steps[i], steps[i - 1] + 0.0001, "D-099: passo %d nao pode crescer (%.4f > %.4f)" % [i, steps[i], steps[i - 1]])
+	assert_lt(steps[n - 1], steps[0] * 0.5, "D-099: o ultimo passo do dash e bem menor que o primeiro (freada)")
+
+
+## D-099: o dash interrompe a ordem de movimento anterior: depois dele ela fica parada.
+func test_dash_cancela_a_ordem_de_movimento() -> void:
+	var s: Array = await reflexo()
+	if s.is_empty():
+		return
+	var m: Node = s[0]
+	var p: Player = s[1]
+	p.command_move(p.global_position + at(m, 0.0, 10.0))
+	await tick_frames(5)
+	var before: Vector3 = p.global_position
+	var track: Array[Vector3] = await dash_track(p, before + at(m, -20.0, 0.0), dash_frames() + 20)
+	var end: Vector3 = track[track.size() - 1]
+	assert_lt(ground_dist(end, before + at(m, -dash_dist(), 0.0)), 0.01,
+		"D-099: o dash anda so a distancia dele (o movimento antigo foi cancelado)")
+	assert_lt(ground_dist(track[track.size() - 1], track[dash_frames() + 2]), STILL_TOL,
+		"D-099: depois do dash fica parada, nao retoma o comando de andar")
 
 
 func test_dash_vai_na_direcao_do_ponto_mesmo_perto() -> void:
@@ -241,6 +294,124 @@ func test_dash_loga_e_toca_som() -> void:
 	assert_true(bool(p.call(&"is_e_dashing")), "is_e_dashing() durante o dash")
 	await tick_frames(dash_frames() + 2)
 	assert_false(bool(p.call(&"is_e_dashing")), "is_e_dashing() falso depois")
+
+
+# --- pose, rastro (D-099) ----------------------------------------------------------------
+
+## Contrato: UnitModel.play_dash(seconds); current() == &"dash" durante o dash; depois acaba.
+func test_modelo_toca_a_pose_de_dash_so_durante_o_dash() -> void:
+	var s: Array = await reflexo()
+	if s.is_empty():
+		return
+	var m: Node = s[0]
+	var p: Player = s[1]
+	var model: UnitModel = p.get_model()
+	if model == null or not need_method(model, "play_dash"):
+		return
+	assert_ne(model.current(), &"dash", "antes do dash nao esta na pose")
+	p.call(&"cast_e_dash", p.global_position + at(m, -5.0, 0.0))
+	await tick_frames(2)
+	assert_eq(model.current(), &"dash", "D-099: durante o dash o modelo toca a pose/animacao dash")
+	await tick_frames(dash_frames() + 20)
+	assert_ne(model.current(), &"dash", "depois do dash a pose acaba")
+
+
+## Contrato: HeroFx.is_dash_trail_visible() (rastro leve em pool, criado no preaquecimento).
+func test_rastro_do_dash_aparece_so_durante_e_e_em_pool() -> void:
+	var s: Array = await reflexo()
+	if s.is_empty():
+		return
+	var m: Node = s[0]
+	var p: Player = s[1]
+	var fx: HeroFx = p.get_fx()
+	if not need_method(fx, "is_dash_trail_visible"):
+		return
+	assert_false(bool(fx.call(&"is_dash_trail_visible")), "sem dash o rastro esta escondido")
+	var nodes_before: int = count_nodes(m)
+	p.call(&"cast_e_dash", p.global_position + at(m, -5.0, 0.0))
+	await tick_frames(3)
+	assert_true(bool(fx.call(&"is_dash_trail_visible")), "D-099: rastro visivel durante o dash")
+	assert_eq(count_nodes(m), nodes_before, "D-002: o rastro vem de um pool (nenhum no novo no dash)")
+	await tick_frames(dash_frames() + 90)
+	assert_false(bool(fx.call(&"is_dash_trail_visible")), "o rastro some depois do dash")
+
+
+# --- desvio por pouco devolve recarga (D-099) -------------------------------------------
+
+## Dispara um circulo parado cuja borda fica a `extra` m do corpo dela; devolve [id, quadros ate
+## o desvio] (-1 se nao desviou). Ela nao se mexe.
+func graze_run(m: Node, p: Player, extra: float) -> Array:
+	var params: Resource = m.call(&"get_params") as Resource
+	var radius: float = float(params.get("circle_radius"))
+	var me: Vector3 = p.global_position
+	var id: int = int(m.call(&"fire_skill", "circle", me + at(m, -12.0, 0.0), me + at(m, -(radius + body() + extra), 0.0)))
+	var frames: int = 0
+	for i: int in frames_of(float(params.get("circle_warn"))) + 30:
+		await tick_frames(1)
+		frames += 1
+		if events("dodge").size() > 0:
+			return [id, frames]
+	return [id, -1]
+
+
+func test_desvio_por_pouco_devolve_recarga_e_loga() -> void:
+	if not graze_ok():
+		return
+	var s: Array = await reflexo()
+	if s.is_empty():
+		return
+	var m: Node = s[0]
+	var p: Player = s[1]
+	p.call(&"cast_e_dash", p.global_position + at(m, 0.0, 1.0))
+	await tick_frames(dash_frames() + 2)
+	var before: float = float(p.call(&"cooldown_remaining", "e"))
+	assert_gt(before, 3.0, "pre-condicao: E em recarga longa")
+	var r: Array = await graze_run(m, p, GRAZE_NEAR_EXTRA)
+	assert_gt(int(r[1]), 0, "pre-condicao: o circulo foi desviado")
+	assert_eq(hits(m), 0, "pre-condicao: nao foi acerto")
+	var want: float = before - float(r[1]) * dt() - kv("e_dash_graze_refund")
+	assert_almost_eq(float(p.call(&"cooldown_remaining", "e")), want, 3.0 * dt(),
+		"D-099: desvio por pouco reduz a recarga do E em e_dash_graze_refund")
+	var logs: Array[Dictionary] = Log.find("combat", "e_refund")
+	assert_eq(logs.size(), 1, "D-021: um log combat/e_refund")
+	if logs.size() == 1:
+		assert_almost_eq(float(data_of(logs[0]).get("seconds", -1.0)), kv("e_dash_graze_refund"), 0.01, "log com seconds = reembolso")
+		assert_eq(int(data_of(logs[0]).get("id", -999)), int(r[0]), "log com o id do perigo")
+
+
+func test_desvio_longe_nao_devolve_recarga() -> void:
+	if not graze_ok():
+		return
+	var s: Array = await reflexo()
+	if s.is_empty():
+		return
+	var m: Node = s[0]
+	var p: Player = s[1]
+	p.call(&"cast_e_dash", p.global_position + at(m, 0.0, 1.0))
+	await tick_frames(dash_frames() + 2)
+	var before: float = float(p.call(&"cooldown_remaining", "e"))
+	var r: Array = await graze_run(m, p, GRAZE_FAR_EXTRA)
+	assert_gt(int(r[1]), 0, "pre-condicao: o circulo foi desviado")
+	var want: float = before - float(r[1]) * dt()
+	assert_almost_eq(float(p.call(&"cooldown_remaining", "e")), want, 3.0 * dt(), "D-099: desvio longe nao devolve recarga")
+	assert_eq(Log.find("combat", "e_refund").size(), 0, "sem log de reembolso")
+
+
+func test_reembolso_nao_deixa_a_recarga_abaixo_de_zero() -> void:
+	if not graze_ok():
+		return
+	var s: Array = await reflexo()
+	if s.is_empty():
+		return
+	var m: Node = s[0]
+	var p: Player = s[1]
+	p.call(&"cast_e_dash", p.global_position + at(m, 0.0, 1.0))
+	var warn: float = float((m.call(&"get_params") as Resource).get("circle_warn"))
+	## Espera ate sobrar so um pouco mais que o aviso: no desvio ainda restam ~0,3 s < reembolso.
+	await wait_until(func() -> bool: return float(p.call(&"cooldown_remaining", "e")) <= warn + 0.3, kv("e_dash_cooldown") + 1.0)
+	var r: Array = await graze_run(m, p, GRAZE_NEAR_EXTRA)
+	assert_gt(int(r[1]), 0, "pre-condicao: desviou")
+	assert_almost_eq(float(p.call(&"cooldown_remaining", "e")), 0.0, 0.0001, "D-099: a recarga para em 0, nunca negativa")
 
 
 # --- recarga, barra e carta ----------------------------------------------------------------
