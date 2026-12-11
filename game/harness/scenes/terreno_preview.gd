@@ -4,11 +4,14 @@ extends Node
 ## "manual", ouro) and a ramp right behind the heroine: she jumps at ~1.1 s and lands at
 ## ~2.3 s (at the 30 fps of the shot: -Frames 48 = near the top of the jump, -Frames 20 =
 ## on the ramp). --auto plays the automatic road (D-088 patterns) of the desafiante instead
-## (--elo=<id> picks another elo); --hazard adds an enemy circle warning around the heroine.
+## (--elo=<id> picks another elo); --hazard adds an enemy circle warning around the heroine
+## (--hazard_type=<type> another hazard: D-095 travellers come from the horizon gate down the
+## road to 10 m in front of her, the area ones fall from the sky).
 
 const ARG_AUTO: String = "--auto"
 const ARG_HAZARD: String = "--hazard"
 const ARG_ELO: String = "--elo="
+const ARG_HAZARD_TYPE: String = "--hazard_type="
 const AUTO_ELO: String = "desafiante"
 const ELO: String = "ouro"
 ## [type, s (along the road, negative = up the road), c (across)]; inside the 4-lane road of
@@ -49,4 +52,15 @@ func _physics_process(delta: float) -> void:
 	_left -= delta
 	if _left <= 0.0:
 		var at: Vector3 = Vector3.ZERO
-		_mode.call(&"fire_skill", "circle", at + Vector3(6, 0, 0), at)
+		var type: String = "circle"
+		for a: String in OS.get_cmdline_user_args():
+			if a.begins_with(ARG_HAZARD_TYPE):
+				type = a.substr(ARG_HAZARD_TYPE.length())
+		var d: Vector3 = _mode.call(&"get_road_direction") as Vector3
+		match type:
+			"circle", "anel":
+				_mode.call(&"fire_skill", type, at + Vector3(6, 0, 0), at)
+			"cone":
+				_mode.call(&"fire_skill", type, at - d * 2.5, at + d * 5.0)
+			_:
+				_mode.call(&"fire_skill", type, at - d * 10.0, at + d * 6.0)
