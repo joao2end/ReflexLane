@@ -8,9 +8,14 @@ extends Node3D
 ## scenario_setup keys: elo, phase, player_pos [x,y,z], enemies: each [x,y,z]
 ## (melee) or {"pos": [x,y,z], "type": "melee" | "ranged"} (the starting phase
 ## spawns exactly these, whatever the phase count), and enemies_passive (bool:
-## enemies neither move nor attack, for ability drills).
+## enemies neither move nor attack, for ability drills), duration_s (D-094) and submode
+## (D-096: "misto" default, "range" only shooters, "melee" only melee, "survivor").
+## D-096 Survivor: no phases, elo or duration; enemies spawn without end outside the
+## heroine's sight (curve in res://data/survivor.tres, units of its base_elo), hits only
+## take hp, and the match ends when she dies (time survived + kills, record saved).
 ## D-093: pickups (bool, default true: collectible weapons/buffs on the map, KitingPickups;
 ## false = none, e.g. BalanceRunner) and pickup_respawn_seconds (float, tests only).
+## The pickups exist in every submode (D-096), the Survivor included.
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
@@ -39,6 +44,16 @@ const LIBRARY_PATH: String = "res://data/terreno/modulos.tres"
 const ARENA_NODE: String = "Arena3D"
 ## The camera focus stays this far (m) inside the map edges (D-074).
 const CAMERA_EDGE_MARGIN: float = 8.0
+## D-096 Survivor spawns: a walkable point between vision + MARGIN and vision + MARGIN + BAND
+## (m, on the ground) from the heroine, so it is never inside her sight but comes soon.
+const SURVIVOR_SPAWN_MARGIN: float = 2.0
+const SURVIVOR_SPAWN_BAND: float = 10.0
+## Random tries for a spawn point (near band first, then anywhere on the map).
+const SURVIVOR_SPAWN_TRIES: int = 48
+## Fixed seed of the spawn points (same map, same run, same places).
+const SURVIVOR_SPAWN_SEED: int = 96
+## How often (s) the Survivor HUD clock is redrawn.
+const SURVIVOR_HUD_PERIOD: float = 0.25
 
 var auto_navigate: bool = true
 var _result: Dictionary = {}
@@ -48,6 +63,17 @@ var _elo: String = DEFAULT_ELO
 ## D-094: training length (scenario_setup "duration_s").
 var _duration_s: float = Rules.MAX_MATCH_SECONDS
 var _start_phase: int = 1
+## D-096: the Kiting submode (KitingRun.SUBMODES).
+var _submode: String = KitingRun.SUBMODE_MISTO
+## D-096 Survivor: the curve, kills by the heroine, time since the last spawn, the
+## shooter accumulator (deterministic mix) and the spawn point RNG.
+var _survivor: SurvivorParams
+var _kills: int = 0
+var _since_spawn: float = 0.0
+var _shooter_acc: float = 0.0
+var _spawn_rng: RandomNumberGenerator
+var _spawned: int = 0
+var _hud_left: float = 0.0
 var _player_start: Vector3 = Vector3.ZERO
 var _custom_enemy_positions: Array[Vector3] = []
 var _custom_enemy_types: Array[String] = []
@@ -96,6 +122,8 @@ func scenario_setup(cfg: Dictionary) -> void:
 	_elo = str(cfg.get("elo", DEFAULT_ELO))
 	_start_phase = int(cfg.get("phase", 1))
 	_duration_s = maxf(float(cfg.get("duration_s", Rules.MAX_MATCH_SECONDS)), 1.0)
+	var sub: String = str(cfg.get("submode", KitingRun.SUBMODE_MISTO))
+	_submode = sub if KitingRun.SUBMODES.has(sub) else KitingRun.SUBMODE_MISTO
 	_player_start = Arena.to_vec3(cfg.get("player_pos", null), Vector3.ZERO)
 	_enemies_passive = bool(cfg.get("enemies_passive", false))
 	_pickups_enabled = bool(cfg.get("pickups", true))
@@ -116,9 +144,22 @@ func scenario_setup(cfg: Dictionary) -> void:
 func _ready() -> void:
 	_params = Difficulty.params(_elo)
 	if _params == null:
-		push_warning("kiting: unknown elo '%s', using %s" % [_elo, DEFAULT_ELO])
+		# D-096: the Survivor has no elo (its result carries none), no warning for it.
+		if _submode != KitingRun.SUBMODE_SURVIVOR:
+			push_warning("kiting: unknown elo '%s', using %s" % [_elo, DEFAULT_ELO])
 		_elo = DEFAULT_ELO
 		_params = Difficulty.params(_elo)
+	if _submode == KitingRun.SUBMODE_SURVIVOR:
+		# D-096: the Survivor ignores the chosen elo (its curve has a base elo).
+		_survivor = SurvivorParams.get_default()
+		var base: EloParams = Difficulty.params(_survivor.base_elo)
+		if base != null:
+			_params = base
+		_spawn_rng = RandomNumberGenerator.new()
+		_spawn_rng.seed = SURVIVOR_SPAWN_SEED
+	else:
+		# D-096: Range/Melee numbers = the elo's times the submode multipliers (Misto: as is).
+		_params = KitingSubmodes.params(_elo, _submode)
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
 	_build_map()
 	_player.terrain = _map
@@ -127,7 +168,7 @@ func _ready() -> void:
 	_dying_root = Node3D.new()
 	_dying_root.name = "Dying"
 	add_child(_dying_root)
-	_run = KitingRun.new(_elo, _start_phase, _duration_s)
+	_run = KitingRun.new(_elo, _start_phase, _duration_s, _submode)
 	_run.ended.connect(_on_run_ended)
 	_run.phase_restarted.connect(_on_phase_restarted)
 	_player.position = _on_ground(_player_start)
@@ -146,11 +187,17 @@ func _ready() -> void:
 	sep.set_bounds(Vector3.ZERO, ARENA_SIZE)
 	sep.terrain = _map
 	_fog = FogOfWar.attach(self, _map, _params.vision_radius, _player, [_enemies, _projectiles])
+	# D-093/D-096: the map collectibles exist in every submode, the Survivor included.
 	if _pickups_enabled:
 		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
 				_pickup_respawn_override)
-	Log.event("kiting", "started", {"elo": _elo, "phase": _run.phase})
-	_spawn_phase()
+	Log.event("kiting", "started", {"elo": _elo, "phase": _run.phase, "submode": _submode})
+	if _run.is_survivor():
+		_custom_enemy_positions.clear()
+		_custom_enemy_types.clear()
+		_update_hud()
+	else:
+		_spawn_phase()
 
 
 func get_player() -> Player:
@@ -243,6 +290,26 @@ func get_run() -> KitingRun:
 	return _run
 
 
+## D-096: "misto", "range", "melee" or "survivor".
+func get_submode() -> String:
+	return _submode
+
+
+## Enemies killed by the heroine in this match.
+func get_kills() -> int:
+	return _kills
+
+
+## D-096: the Survivor curve (res://data/survivor.tres; also outside the Survivor).
+func get_survivor_params() -> SurvivorParams:
+	return _survivor if _survivor != null else SurvivorParams.get_default()
+
+
+## D-096: the Survivor level now (SurvivorParams.at(match time)).
+func get_survivor_level() -> Dictionary:
+	return get_survivor_params().at(_run.clock.elapsed)
+
+
 ## D-080: the attack grid (musica.tres bpm, attack_subdivision).
 func get_beat_clock() -> BeatClock:
 	return _beat
@@ -275,6 +342,9 @@ func _physics_process(delta: float) -> void:
 	MusicDirector.follow_match_time(_run.clock.elapsed)
 	MusicDirector.set_intensity(MusicDirector.intensity_for(_enemies.size()))
 	_tick_projectiles(delta)
+	if _run.is_survivor():
+		_tick_survivor(delta)
+		return
 	if _break_left > 0.0 and _run.is_running():
 		_break_left -= delta
 		if _break_left <= 0.0:
@@ -285,7 +355,7 @@ func _physics_process(delta: float) -> void:
 ## Starts a new phase: records where the enemies start so a restart can reuse it.
 func _spawn_phase() -> void:
 	var n: int = _run.enemy_count()
-	var types: Array[String] = KitingRun.enemy_types_for_phase(_run.phase)
+	var types: Array[String] = KitingRun.enemy_types_for_phase(_run.phase, _submode)
 	if not _custom_enemy_positions.is_empty():
 		n = _custom_enemy_positions.size()
 		types = _custom_enemy_types
@@ -341,19 +411,8 @@ func _place_enemies() -> void:
 		var e: KitingEnemy = _take_spare(kind)
 		var reused: bool = e != null
 		if not reused:
-			if kind == KitingRun.ENEMY_RANGED:
-				var s: KitingShooter = KitingShooter.new()
-				s.fired.connect(_on_shooter_fired.bind(s))
-				e = s
-			else:
-				e = KitingEnemy.new()
-			e.configure(_params, _player)
-			e.died.connect(_on_enemy_died.bind(e))
+			e = _new_enemy(kind)
 		e.name = "Enemy%d" % i
-		e.passive = _enemies_passive
-		e.terrain = _map
-		e.beat = _beat
-		e.match_clock = _run.clock
 		e.position = _on_ground(_phase_enemy_positions[i])
 		if reused:
 			e.reset_state()
@@ -363,6 +422,86 @@ func _place_enemies() -> void:
 	for e: KitingEnemy in _spare:
 		e.queue_free()
 	_spare.clear()
+
+
+## A new configured enemy of type `kind` (not in the tree yet).
+func _new_enemy(kind: String) -> KitingEnemy:
+	var e: KitingEnemy
+	if kind == KitingRun.ENEMY_RANGED:
+		var s: KitingShooter = KitingShooter.new()
+		s.fired.connect(_on_shooter_fired.bind(s))
+		e = s
+	else:
+		e = KitingEnemy.new()
+	e.configure(_params, _player)
+	e.died.connect(_on_enemy_died.bind(e))
+	e.passive = _enemies_passive
+	e.terrain = _map
+	e.beat = _beat
+	e.match_clock = _run.clock
+	return e
+
+
+# --- D-096 Survivor -------------------------------------------------------------
+
+## Spawns one enemy every spawn_interval_s of the current level while fewer than
+## max_alive are alive; redraws the HUD clock.
+func _tick_survivor(delta: float) -> void:
+	if not _run.is_running():
+		return
+	_since_spawn += delta
+	var lv: Dictionary = get_survivor_level()
+	if _since_spawn >= float(lv["spawn_interval_s"]) and _enemies.size() < int(lv["max_alive"]):
+		if _spawn_survivor_enemy(lv):
+			_since_spawn = 0.0
+	_hud_left -= delta
+	if _hud_left <= 0.0:
+		_hud_left = SURVIVOR_HUD_PERIOD
+		_update_hud()
+
+
+## One enemy of level `lv` outside the sight; false when no spawn point was found.
+func _spawn_survivor_enemy(lv: Dictionary) -> bool:
+	var at: Variant = _survivor_spawn_point()
+	if at == null:
+		return false
+	# Deterministic mix: the accumulated shooter share turns into a shooter at 1.
+	_shooter_acc += float(lv["shooter_share"])
+	var kind: String = KitingRun.ENEMY_MELEE
+	if _shooter_acc >= 1.0 - 0.000001:
+		_shooter_acc -= 1.0
+		kind = KitingRun.ENEMY_RANGED
+	var e: KitingEnemy = _new_enemy(kind)
+	e.move_speed = _params.enemy_move_speed * float(lv["enemy_speed_mult"])
+	e.name = "Survivor%d" % _spawned
+	_spawned += 1
+	e.position = _on_ground(at as Vector3)
+	e.visible = false  # outside the sight: the fog shows it when she sees it
+	_enemies_root.add_child(e)
+	e.reset_physics_interpolation()
+	_enemies.append(e)
+	Log.event("kiting", "survivor_spawn", {"type": kind, "alive": _enemies.size(), "t": _run.clock.elapsed})
+	return true
+
+
+## A walkable point (x, z) farther from the heroine than her vision radius; null if none.
+func _survivor_spawn_point() -> Variant:
+	var hero: Vector3 = _player.global_position
+	var near: float = _fog.vision_radius + SURVIVOR_SPAWN_MARGIN
+	for k: int in SURVIVOR_SPAWN_TRIES:
+		var a: float = _spawn_rng.randf() * TAU
+		var d: float = _spawn_rng.randf_range(near, near + SURVIVOR_SPAWN_BAND)
+		var x: float = hero.x + cos(a) * d
+		var z: float = hero.z + sin(a) * d
+		if _map.is_walkable(x, z):
+			return Vector3(x, 0.0, z)
+	var b: Rect2 = _map.bounds
+	for k: int in SURVIVOR_SPAWN_TRIES:
+		var x: float = _spawn_rng.randf_range(b.position.x, b.end.x)
+		var z: float = _spawn_rng.randf_range(b.position.y, b.end.y)
+		if Vector2(x - hero.x, z - hero.z).length() > near and _map.is_walkable(x, z):
+			return Vector3(x, 0.0, z)
+	return null
 
 
 ## A spare (living, off the field) enemy of type `kind`; null when none.
@@ -387,11 +526,13 @@ func _clear_enemies() -> void:
 
 func _on_enemy_died(by_player: bool, e: Unit) -> void:
 	_enemies.erase(e)
+	if by_player:
+		_kills += 1
 	# The body stays until its death animation ends (Unit frees itself), but it leaves
 	# the Enemies container now so counts only see living enemies.
 	e.reparent(_dying_root)
 	Log.event("kiting", "enemy_killed", {"by_player": by_player, "left": _enemies.size()})
-	if _enemies.is_empty() and _run.is_running():
+	if _enemies.is_empty() and _run.is_running() and not _run.is_survivor():
 		_run.on_phase_cleared()
 		if _run.is_running():
 			_break_left = PHASE_BREAK_SECONDS
@@ -452,6 +593,9 @@ func _clear_projectiles() -> void:
 ## Any enemy damage (auto, projectile, ability) counts as a hit (D-025).
 func _on_player_hit(_amount: float, kind: String) -> void:
 	_run.on_player_hit(kind)
+	# D-096: in the Survivor the hit only took hp; at 0 the match is over.
+	if _run.is_survivor() and _player.hp <= 0.0:
+		_run.on_player_died()
 	_update_hud()
 
 
@@ -481,12 +625,22 @@ func _on_run_ended(state: String) -> void:
 	for e: Unit in _enemies:
 		(e as KitingEnemy).active = false
 	_update_hud()
+	if _run.is_survivor():
+		_show_result(MatchResult.survivor(_run.clock.elapsed, _kills))
+		return
 	var cleared: int = KitingRun.LAST_PHASE if state == KitingRun.STATE_WON else _run.phase - 1
-	_show_result(MatchResult.kiting(_elo, state, cleared, _run.phase_restarts, _run.clock.elapsed, _duration_s))
+	_show_result(MatchResult.kiting(_elo, state, cleared, _run.phase_restarts, _run.clock.elapsed, _duration_s,
+		_submode))
 
 
 func _update_hud() -> void:
 	if _hud == null or _run == null:
+		return
+	if _run.is_survivor():
+		var secs: int = int(_run.clock.elapsed)
+		_hud.text = "Survivor  |  Tempo %d:%02d  |  Abates %d  |  Vida %d%s" % [
+			secs / 60, secs % 60, _kills, ceili(_player.hp),
+			"  -  DERROTA" if _run.state == KitingRun.STATE_DEAD else ""]
 		return
 	var status: String = ""
 	match _run.state:
@@ -494,8 +648,9 @@ func _update_hud() -> void:
 			status = "  -  VENCEU"
 		KitingRun.STATE_TIME_UP:
 			status = "  -  TEMPO ESGOTADO"
-	_hud.text = "Kiting  %s  |  Fase %d/%d  |  Acertos %d  |  Reinicios %d%s" % [
-		_elo, _run.phase, KitingRun.LAST_PHASE, _run.hits_taken, _run.phase_restarts, status]
+	var title: String = "Kiting" if _submode == KitingRun.SUBMODE_MISTO else "Kiting " + Flow.submode_name(_submode)
+	_hud.text = "%s  %s  |  Fase %d/%d  |  Acertos %d  |  Reinicios %d%s" % [
+		title, _elo, _run.phase, KitingRun.LAST_PHASE, _run.hits_taken, _run.phase_restarts, status]
 
 
 ## --- D-047: menu / result navigation -----------------------------------------

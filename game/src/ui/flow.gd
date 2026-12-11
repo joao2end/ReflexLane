@@ -57,17 +57,33 @@ static func build_mode(mode: String, elo: String, extra: Dictionary = {}) -> Nod
 ## D-079: setup keys of a real match of `mode` (menu and "Jogar de novo"): the Reflexo
 ## has the dynamic terrain on. Flow.build_mode without extra keeps it off (tests, perf).
 ## D-094: Kiting also gets the training length (`duration_s`, default 300 s).
-static func play_extra(mode: String, duration_s: float = 0.0) -> Dictionary:
+## D-096: and the submode (`submode`, when given); the Survivor has no duration.
+static func play_extra(mode: String, duration_s: float = 0.0, submode: String = "") -> Dictionary:
 	if mode == "reflexo":
 		return {"terrain": "auto"}
-	if mode == "kiting" and duration_s > 0.0:
-		return {"duration_s": duration_s}
-	return {}
+	var out: Dictionary = {}
+	if mode != "kiting":
+		return out
+	if submode != "":
+		out["submode"] = submode
+	if duration_s > 0.0 and submode != KitingRun.SUBMODE_SURVIVOR:
+		out["duration_s"] = duration_s
+	return out
 
 
 static func build_menu() -> Node:
 	var packed: PackedScene = load(MENU_SCENE) as PackedScene
 	return packed.instantiate() if packed != null else null
+
+
+## D-096: display names of the Kiting submodes (menu order).
+const SUBMODE_NAMES: Dictionary = {
+	"misto": "Misto", "range": "Range", "melee": "Melee", "survivor": "Survivor",
+}
+
+
+static func submode_name(submode: String) -> String:
+	return str(SUBMODE_NAMES.get(submode, SUBMODE_NAMES["misto"]))
 
 
 static func elo_name(elo: String) -> String:

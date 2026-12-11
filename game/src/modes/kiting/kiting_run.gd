@@ -8,14 +8,24 @@ const ENEMY_RANGED: String = "ranged"
 ## Shooters in phase n (index n - 1); the rest of the phase is melee (D-024: n enemies).
 const RANGED_PER_PHASE: Array[int] = [0, 0, 1, 1, 2]
 
+## D-096 submodes: Misto (today's Kiting), Range (only shooters), Melee (only melee) and
+## Survivor (endless spawns, ends on death).
+const SUBMODE_MISTO: String = "misto"
+const SUBMODE_RANGE: String = "range"
+const SUBMODE_MELEE: String = "melee"
+const SUBMODE_SURVIVOR: String = "survivor"
+const SUBMODES: Array[String] = [SUBMODE_MISTO, SUBMODE_RANGE, SUBMODE_MELEE, SUBMODE_SURVIVOR]
+
 ## D-023: a hit restarts the current phase (same phase, enemies back to start).
 signal phase_restarted(phase: int)
-## Emitted once, only on win or time up.
+## Emitted once, only on win or time up (Survivor: on death).
 signal ended(state: String)
 
 const STATE_RUNNING: String = "running"
 const STATE_WON: String = "won"
 const STATE_TIME_UP: String = "time_up"
+## D-096: the Survivor ends when the heroine dies.
+const STATE_DEAD: String = "dead"
 
 ## D-025: any enemy damage counts as a hit.
 const HIT_AUTO: String = "auto"
@@ -28,6 +38,8 @@ const HIT_RESTARTS_PHASE: bool = true
 const LAST_PHASE: int = Rules.KITING_MAX_ENEMIES
 
 var elo: String
+## D-096: one of SUBMODES (unknown = misto).
+var submode: String = SUBMODE_MISTO
 var phase: int = 1
 var hits_taken: int = 0
 var phase_restarts: int = 0
@@ -35,20 +47,32 @@ var state: String = STATE_RUNNING
 var clock: MatchClock = MatchClock.new()
 
 
-func _init(p_elo: String = "bronze", start_phase: int = 1, duration_s: float = Rules.MAX_MATCH_SECONDS) -> void:
+func _init(p_elo: String = "bronze", start_phase: int = 1, duration_s: float = Rules.MAX_MATCH_SECONDS,
+		p_submode: String = SUBMODE_MISTO) -> void:
 	elo = p_elo
-	clock.duration = duration_s
+	submode = p_submode if SUBMODES.has(p_submode) else SUBMODE_MISTO
+	# D-096: the Survivor clock never runs out (elapsed = seconds survived).
+	clock.duration = INF if is_survivor() else duration_s
 	phase = clampi(start_phase, 1, LAST_PHASE)
+
+
+func is_survivor() -> bool:
+	return submode == SUBMODE_SURVIVOR
 
 
 static func enemies_for_phase(p: int) -> int:
 	return clampi(p, Rules.KITING_MIN_ENEMIES, Rules.KITING_MAX_ENEMIES)
 
 
-## Enemy types of phase `p`, melee first then shooters (deterministic).
-static func enemy_types_for_phase(p: int) -> Array[String]:
+## Enemy types of phase `p`, melee first then shooters (deterministic). D-096: Range is
+## all shooters, Melee all melee, anything else today's mix.
+static func enemy_types_for_phase(p: int, p_submode: String = SUBMODE_MISTO) -> Array[String]:
 	var n: int = enemies_for_phase(p)
 	var ranged: int = clampi(RANGED_PER_PHASE[clampi(p, 1, RANGED_PER_PHASE.size()) - 1], 0, n)
+	if p_submode == SUBMODE_RANGE:
+		ranged = n
+	elif p_submode == SUBMODE_MELEE:
+		ranged = 0
 	var out: Array[String] = []
 	for i: int in n:
 		out.append(ENEMY_RANGED if i >= n - ranged else ENEMY_MELEE)
@@ -68,13 +92,20 @@ func on_player_hit(_kind: String = HIT_AUTO) -> void:
 	if not is_running():
 		return
 	hits_taken += 1
-	if HIT_RESTARTS_PHASE:
+	if HIT_RESTARTS_PHASE and not is_survivor():
 		phase_restarts += 1
 		phase_restarted.emit(phase)
 
 
+## D-096: the Survivor heroine died (hp 0): the run ends. Nothing outside the Survivor.
+func on_player_died() -> void:
+	if not is_running() or not is_survivor():
+		return
+	_end(STATE_DEAD)
+
+
 func on_phase_cleared() -> void:
-	if not is_running():
+	if not is_running() or is_survivor():
 		return
 	if phase >= LAST_PHASE:
 		_end(STATE_WON)

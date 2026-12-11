@@ -5,12 +5,17 @@ extends RefCounted
 
 const MODE_KITING: String = "kiting"
 const MODE_REFLEXO: String = "reflexo"
+## D-096: Kiting submodes (KitingRun.SUBMODES); the rating never depends on them.
+const SUBMODE_MISTO: String = "misto"
+const SUBMODE_SURVIVOR: String = "survivor"
+const STATE_DEAD: String = "dead"
 
 
 static func kiting(elo_played: String, state: String, phases_cleared: int, restarts: int, seconds: float,
-		duration_s: float = EloScore.KITING_BASE_SECONDS) -> Dictionary:
+		duration_s: float = EloScore.KITING_BASE_SECONDS, submode: String = SUBMODE_MISTO) -> Dictionary:
 	return {
 		"mode": MODE_KITING,
+		"submode": submode,
 		"elo_played": elo_played,
 		"seconds": seconds,
 		"duration_s": duration_s,
@@ -19,6 +24,22 @@ static func kiting(elo_played: String, state: String, phases_cleared: int, resta
 		"restarts": restarts,
 		"rating": EloScore.rate_kiting(phases_cleared, restarts, seconds, duration_s),
 	}
+
+
+## D-096: a Survivor match: time survived and kills, no elo, no rating, no duration.
+static func survivor(seconds: float, kills: int) -> Dictionary:
+	return {
+		"mode": MODE_KITING,
+		"submode": SUBMODE_SURVIVOR,
+		"state": STATE_DEAD,
+		"seconds": seconds,
+		"kills": kills,
+	}
+
+
+## True for a Survivor result or record stats (no rating, D-096).
+static func is_survivor(d: Dictionary) -> bool:
+	return str(d.get("submode", "")) == SUBMODE_SURVIVOR
 
 
 ## D-051: dodge rate is 0 with no skill resolved.

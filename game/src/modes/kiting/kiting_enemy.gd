@@ -28,6 +28,9 @@ var enemy_type: String = KitingRun.ENEMY_MELEE
 var move_speed: float = 0.0
 var attack_damage: float = 0.0
 var attack_cooldown: float = 1.0
+## Seconds between starting a swing and landing it (EloParams.enemy_attack_windup; the
+## Kiting numbers keep ATTACK_WINDUP, the D-096 Melee submode tunes it).
+var attack_windup: float = ATTACK_WINDUP
 var active: bool = true
 ## Test/drill setup (kiting key enemies_passive): never moves nor attacks.
 var passive: bool = false
@@ -51,6 +54,7 @@ func configure(p: EloParams, player: Player) -> void:
 	move_speed = p.enemy_move_speed
 	attack_damage = p.enemy_attack_damage
 	attack_cooldown = p.enemy_attack_cooldown
+	attack_windup = p.enemy_attack_windup
 	_player = player
 
 
@@ -115,8 +119,8 @@ func _unit_physics(delta: float) -> void:
 	else:
 		_model.face(to)
 		if _cooldown_left <= 0.0 and not _player.is_stealthed() and _on_beat(delta):
-			_windup_left = ATTACK_WINDUP
-			_model.play_attack(ATTACK_WINDUP / ATTACK_HIT_FRACTION)
+			_windup_left = attack_windup
+			_model.play_attack(attack_windup / ATTACK_HIT_FRACTION)
 			_log_attack_start()
 
 

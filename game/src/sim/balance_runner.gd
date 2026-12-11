@@ -38,8 +38,11 @@ var _removed: Array = []
 var _saved_path: String = ""
 
 
-func run_kiting(parent: Node, elo: String, reaction_ms: float, accuracy: float, seed: int) -> Dictionary:
-	var mode: Node = _start(KITING_SCENE, parent, elo)
+## D-096: `submode` goes to the mode's scenario_setup ("misto" = today's Kiting); the bot
+## never knows the elo nor the submode.
+func run_kiting(parent: Node, elo: String, reaction_ms: float, accuracy: float, seed: int,
+		submode: String = "misto") -> Dictionary:
+	var mode: Node = _start(KITING_SCENE, parent, elo, submode)
 	var bot: KitingBot = KitingBot.new(reaction_ms, accuracy, seed)
 	bot.attach(mode)
 	var run: KitingRun = mode.call(&"get_run") as KitingRun
@@ -57,6 +60,7 @@ func run_kiting(parent: Node, elo: String, reaction_ms: float, accuracy: float, 
 		"hits": run.hits_taken,
 		"seconds": run.clock.elapsed,
 		"steps": steps,
+		"submode": str(mode.call(&"get_submode")),
 	}
 	_finish(mode, parent)
 	return out
@@ -93,13 +97,13 @@ func _rate(parent: Node, elo: String, reaction_ms: float, accuracy: float, seeds
 
 # --- stepping ------------------------------------------------------------------
 
-func _start(scene_path: String, parent: Node, elo: String) -> Node:
+func _start(scene_path: String, parent: Node, elo: String, submode: String = "misto") -> Node:
 	_saved_path = ProgressStore.get_default_path()
 	ProgressStore.set_default_path(SIM_SAVE_PATH)
 	var packed: PackedScene = load(scene_path) as PackedScene
 	var mode: Node = packed.instantiate()
 	# D-093: the validated balance table is played without the map collectibles.
-	mode.call(&"scenario_setup", {"elo": elo, "pickups": false})
+	mode.call(&"scenario_setup", {"elo": elo, "submode": submode, "pickups": false})
 	mode.set(&"auto_navigate", false)
 	# The runner drives the physics step; the engine must not run it again.
 	mode.process_mode = Node.PROCESS_MODE_DISABLED

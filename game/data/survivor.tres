@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SurvivorParams" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/survivor_params.gd" id="1_params"]
+
+[resource]
+script = ExtResource("1_params")
+base_elo = "ouro"
+times = PackedFloat32Array(0, 60, 150, 300, 480)
+spawn_interval_s = PackedFloat32Array(3, 2.2, 1.6, 1.2, 1)
+enemy_speed_mult = PackedFloat32Array(1, 1.08, 1.18, 1.3, 1.4)
+shooter_share = PackedFloat32Array(0, 0.15, 0.25, 0.35, 0.45)
+max_alive = PackedInt32Array(3, 5, 8, 11, 14)

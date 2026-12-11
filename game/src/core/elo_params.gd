@@ -14,6 +14,9 @@ extends Resource
 @export var enemy_attack_damage: float = 30.0
 @export var enemy_move_speed: float = 3.0
 @export var enemy_attack_cooldown: float = 1.4
+## Melee windup (s) before the swing lands. Not set in elos.tres (every elo = the default,
+## KitingEnemy.ATTACK_WINDUP); D-096 tunes it per elo for the Melee submode only.
+@export var enemy_attack_windup: float = 0.25
 @export_group("Shooter")
 ## D-030: the Kiting shooter (KitingShooter). hp/damage/walk speed use enemy_*.
 ## Distance (m) it fires from.

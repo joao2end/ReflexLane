@@ -15,6 +15,7 @@ const STATE_TITLES: Dictionary = {
 	"won": "Vitória!",
 	"time_up": "Tempo esgotado",
 	"max_hits": "Limite de acertos",
+	"dead": "Fim do Survivor",
 }
 const DEFAULT_TITLE: String = "Fim da partida"
 ## D-060: chosen Reflexo augments, as chips under the tiles.
@@ -41,10 +42,20 @@ func get_rating() -> String:
 	return str(_result.get("rating", ""))
 
 
+## Same mode, elo, duration (D-094) and Kiting submode (D-096) again.
 func play_again() -> void:
 	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")),
-		Flow.play_extra(str(_result.get("mode", "")), float(_result.get("duration_s", 0.0))))
+		Flow.play_extra(str(_result.get("mode", "")), float(_result.get("duration_s", 0.0)), _submode()))
 	_request(next)
+
+
+## D-096: the Kiting submode of the result ("" when none, e.g. the Reflexo).
+func _submode() -> String:
+	return str(_result.get("submode", ""))
+
+
+func _is_survivor() -> bool:
+	return MatchResult.is_survivor(_result)
 
 
 ## D-054: elo unlocked by this result ("" unless a won Kiting below the top).
@@ -60,7 +71,7 @@ func next_elo() -> Node:
 	if elo == "":
 		return null
 	var next: Node = Flow.build_mode(MatchResult.MODE_KITING, elo,
-		Flow.play_extra(MatchResult.MODE_KITING, float(_result.get("duration_s", 0.0))))
+		Flow.play_extra(MatchResult.MODE_KITING, float(_result.get("duration_s", 0.0)), _submode()))
 	_request(next)
 	return next
 
@@ -105,31 +116,19 @@ func _build() -> void:
 	var muted: Color = UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)
 	col.add_child(UiStyle.label(_title(),
 		UiStyle.SIZE_HEADING, Palette.AGUA_BASE))
-	col.add_child(UiStyle.label("%s  ·  jogado no elo %s" % [
-		Flow.mode_name(mode), Flow.elo_name(str(_result.get("elo_played", "")))], UiStyle.SIZE_SMALL, muted))
-
-	var elo_box: VBoxContainer = VBoxContainer.new()
-	elo_box.add_child(UiStyle.label("Seu elo", UiStyle.SIZE_BODY, muted))
-	elo_box.add_child(UiStyle.label(Flow.elo_name(get_rating()), UiStyle.SIZE_TITLE, Palette.CRISTAL_BASE))
-	col.add_child(elo_box)
-
-	var tiles: HBoxContainer = HBoxContainer.new()
-	tiles.alignment = BoxContainer.ALIGNMENT_CENTER
-	tiles.add_theme_constant_override(&"separation", TILE_GAP)
-	col.add_child(tiles)
+	var mode_text: String = Flow.mode_name(mode)
+	var sub: String = _submode()
+	if mode == MatchResult.MODE_KITING and sub != "" and sub != MatchResult.SUBMODE_MISTO:
+		mode_text = "%s  ·  %s" % [mode_text, Flow.submode_name(sub)]
 	var seconds: float = float(_result.get("seconds", 0.0))
-	if mode == MatchResult.MODE_KITING:
-		_tile(tiles, "%d/%d" % [int(_result.get("phases_cleared", 0)), Rules.KITING_MAX_ENEMIES], "Fases vencidas")
-		_tile(tiles, str(int(_result.get("restarts", 0))), "Reinícios")
-		_tile(tiles, "%d min" % roundi(float(_result.get("duration_s", EloScore.KITING_BASE_SECONDS)) / SECONDS_PER_MINUTE), "Duração")
-	elif mode == MatchResult.MODE_REFLEXO:
-		var avg: float = float(_result.get("avg_reaction_ms", -1.0))
-		_tile(tiles, "%d%%" % roundi(float(_result.get("dodge_rate", 0.0)) * PERCENT), "Taxa de desvio")
-		_tile(tiles, "%d ms" % roundi(avg) if avg >= 0.0 else "-", "Reação média")
-		_tile(tiles, "%d / %d" % [int(_result.get("dodged", 0)), int(_result.get("hit", 0))], "Desvios / acertos")
-	_tile(tiles, _clock_text(seconds), "Tempo")
-	if mode == MatchResult.MODE_REFLEXO:
-		_augment_chips(col, muted)
+	if _is_survivor():
+		# D-096: no elo; time survived, kills and the record.
+		col.add_child(UiStyle.label(mode_text, UiStyle.SIZE_SMALL, muted))
+		_survivor_body(col, seconds, muted)
+	else:
+		col.add_child(UiStyle.label("%s  ·  jogado no elo %s" % [
+			mode_text, Flow.elo_name(str(_result.get("elo_played", "")))], UiStyle.SIZE_SMALL, muted))
+		_rated_body(col, mode, seconds, muted)
 
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -149,6 +148,50 @@ func _build() -> void:
 	buttons.add_child(menu_button)
 	col.add_child(buttons)
 	col.add_child(UiStyle.label("Enter: escolher   ·   Esc: menu", UiStyle.SIZE_SMALL, muted))
+
+
+## Elo earned and the numbers behind it (Kiting Misto/Range/Melee, Reflexo).
+func _rated_body(col: Container, mode: String, seconds: float, muted: Color) -> void:
+	var elo_box: VBoxContainer = VBoxContainer.new()
+	elo_box.add_child(UiStyle.label("Seu elo", UiStyle.SIZE_BODY, muted))
+	elo_box.add_child(UiStyle.label(Flow.elo_name(get_rating()), UiStyle.SIZE_TITLE, Palette.CRISTAL_BASE))
+	col.add_child(elo_box)
+
+	var tiles: HBoxContainer = _tiles_row(col)
+	if mode == MatchResult.MODE_KITING:
+		_tile(tiles, "%d/%d" % [int(_result.get("phases_cleared", 0)), Rules.KITING_MAX_ENEMIES], "Fases vencidas")
+		_tile(tiles, str(int(_result.get("restarts", 0))), "Reinícios")
+		_tile(tiles, "%d min" % roundi(float(_result.get("duration_s", EloScore.KITING_BASE_SECONDS)) / SECONDS_PER_MINUTE), "Duração")
+	elif mode == MatchResult.MODE_REFLEXO:
+		var avg: float = float(_result.get("avg_reaction_ms", -1.0))
+		_tile(tiles, "%d%%" % roundi(float(_result.get("dodge_rate", 0.0)) * PERCENT), "Taxa de desvio")
+		_tile(tiles, "%d ms" % roundi(avg) if avg >= 0.0 else "-", "Reação média")
+		_tile(tiles, "%d / %d" % [int(_result.get("dodged", 0)), int(_result.get("hit", 0))], "Desvios / acertos")
+	_tile(tiles, _clock_text(seconds), "Tempo")
+	if mode == MatchResult.MODE_REFLEXO:
+		_augment_chips(col, muted)
+
+
+## D-096 Survivor: time survived, kills and the record (the best of the saved one and this).
+func _survivor_body(col: Container, seconds: float, muted: Color) -> void:
+	var best_s: float = float(ProgressStore.new().survivor_best().get("seconds", 0.0))
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_child(UiStyle.label("Tempo sobrevivido", UiStyle.SIZE_BODY, muted))
+	box.add_child(UiStyle.label(_clock_text(seconds), UiStyle.SIZE_TITLE, Palette.CRISTAL_BASE))
+	if seconds > 0.0 and seconds >= best_s:
+		box.add_child(UiStyle.label("Novo recorde!", UiStyle.SIZE_BODY, Palette.PLANTA_BASE))
+	col.add_child(box)
+	var tiles: HBoxContainer = _tiles_row(col)
+	_tile(tiles, str(int(_result.get("kills", 0))), "Abates")
+	_tile(tiles, _clock_text(maxf(best_s, seconds)), "Recorde")
+
+
+func _tiles_row(col: Container) -> HBoxContainer:
+	var tiles: HBoxContainer = HBoxContainer.new()
+	tiles.alignment = BoxContainer.ALIGNMENT_CENTER
+	tiles.add_theme_constant_override(&"separation", TILE_GAP)
+	col.add_child(tiles)
+	return tiles
 
 
 func _title() -> String:

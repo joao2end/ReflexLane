@@ -17,11 +17,15 @@ const MODE_DESCRIPTIONS: Dictionary = {
 const DURATIONS: Array[int] = [1, 2, 3, 5, 10]
 const DEFAULT_DURATION: int = 5
 const DURATION_BUTTON_SIZE: Vector2 = Vector2(150.0, 60.0)
+## D-096: Kiting submodes (KitingRun.SUBMODES), shown only with the Kiting.
+const SUBMODES: Array[String] = ["misto", "range", "melee", "survivor"]
+const DEFAULT_SUBMODE: String = "misto"
+const SUBMODE_BUTTON_SIZE: Vector2 = Vector2(190.0, 60.0)
 const ELO_COLUMNS: int = 5
 const MODE_BUTTON_SIZE: Vector2 = Vector2(296.0, 76.0)
 const ELO_BUTTON_SIZE: Vector2 = Vector2(220.0, 60.0)
 const PLAY_BUTTON_SIZE: Vector2 = Vector2(420.0, 84.0)
-const SECTION_GAP: int = 28
+const SECTION_GAP: int = 16
 const ROW_GAP: int = 16
 
 var auto_navigate: bool = true
@@ -33,6 +37,10 @@ var _elo_buttons: Dictionary = {}
 var _duration: int = DEFAULT_DURATION
 var _duration_buttons: Dictionary = {}
 var _duration_box: Control
+var _submode: String = DEFAULT_SUBMODE
+var _submode_buttons: Dictionary = {}
+var _submode_box: Control
+var _elo_box: Control
 var _play_button: Button
 
 
@@ -41,6 +49,7 @@ func _ready() -> void:
 	UiStyle.full_rect(self)
 	var store: ProgressStore = ProgressStore.new()
 	_duration = store.kiting_minutes()
+	_submode = store.kiting_submode()
 	var highest: String = store.highest_elo()
 	if highest != "":
 		_elo = highest
@@ -84,8 +93,23 @@ func get_duration() -> int:
 	return _duration
 
 
+## D-096: picks the Kiting submode and saves it right away (unknown ids are ignored).
+func select_submode(id: String) -> void:
+	if not SUBMODES.has(id):
+		return
+	_submode = id
+	ProgressStore.new().set_kiting_submode(id)
+	_refresh()
+
+
+func get_submode() -> String:
+	return _submode
+
+
 func start() -> Node:
-	var next: Node = Flow.build_mode(_mode, _elo, Flow.play_extra(_mode, float(_duration) * 60.0))
+	var extra: Dictionary = Flow.play_extra(_mode, float(_duration) * 60.0,
+		_submode if _mode == "kiting" else "")
+	var next: Node = Flow.build_mode(_mode, _elo, extra)
 	scene_requested.emit(next)
 	if auto_navigate:
 		Flow.go_to(self, next)
@@ -163,6 +187,22 @@ func _build() -> void:
 		_mode_buttons[mode] = b
 	col.add_child(modes)
 
+	_submode_box = VBoxContainer.new()
+	_submode_box.add_child(UiStyle.label("Submodo", UiStyle.SIZE_HEADING))
+	var submodes: HBoxContainer = HBoxContainer.new()
+	submodes.alignment = BoxContainer.ALIGNMENT_CENTER
+	submodes.add_theme_constant_override(&"separation", ROW_GAP)
+	var submode_group: ButtonGroup = ButtonGroup.new()
+	for id: String in SUBMODES:
+		var b: Button = UiStyle.button(Flow.submode_name(id), UiStyle.SIZE_BODY, Palette.CRISTAL_ACENTO, true)
+		b.button_group = submode_group
+		b.custom_minimum_size = SUBMODE_BUTTON_SIZE
+		b.pressed.connect(select_submode.bind(id))
+		submodes.add_child(b)
+		_submode_buttons[id] = b
+	_submode_box.add_child(submodes)
+	col.add_child(_submode_box)
+
 	_duration_box = VBoxContainer.new()
 	_duration_box.add_child(UiStyle.label("Duração do treino", UiStyle.SIZE_HEADING))
 	var durations: HBoxContainer = HBoxContainer.new()
@@ -179,7 +219,9 @@ func _build() -> void:
 	_duration_box.add_child(durations)
 	col.add_child(_duration_box)
 
-	col.add_child(UiStyle.label("Elo", UiStyle.SIZE_HEADING))
+	_elo_box = VBoxContainer.new()
+	_elo_box.add_theme_constant_override(&"separation", SECTION_GAP)
+	_elo_box.add_child(UiStyle.label("Elo", UiStyle.SIZE_HEADING))
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = ELO_COLUMNS
 	grid.add_theme_constant_override(&"h_separation", ROW_GAP)
@@ -192,7 +234,8 @@ func _build() -> void:
 		b.pressed.connect(select_elo.bind(elo))
 		grid.add_child(b)
 		_elo_buttons[elo] = b
-	col.add_child(grid)
+	_elo_box.add_child(grid)
+	col.add_child(_elo_box)
 
 	_play_button = UiStyle.button("Jogar", UiStyle.SIZE_HEADING, Palette.PLANTA_BASE)
 	_play_button.custom_minimum_size = PLAY_BUTTON_SIZE
@@ -248,4 +291,11 @@ func _refresh() -> void:
 		(_elo_buttons[elo] as Button).set_pressed_no_signal(elo == _elo)
 	for minutes: int in _duration_buttons:
 		(_duration_buttons[minutes] as Button).set_pressed_no_signal(minutes == _duration)
-	_duration_box.visible = _mode == "kiting"
+	for id: String in _submode_buttons:
+		(_submode_buttons[id] as Button).set_pressed_no_signal(id == _submode)
+	var kiting: bool = _mode == "kiting"
+	# D-096: the Survivor has neither a duration nor an elo.
+	var survivor: bool = kiting and _submode == KitingRun.SUBMODE_SURVIVOR
+	_submode_box.visible = kiting
+	_duration_box.visible = kiting and not survivor
+	_elo_box.visible = not survivor
