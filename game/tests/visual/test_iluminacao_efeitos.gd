@@ -327,7 +327,8 @@ func check_motion_blur(mode: String, m: Node, on: bool) -> void:
 		return
 	assert_true(e.enabled, "%s: MotionBlurEffect.enabled" % mode)
 	var k: float = num(e, "intensity")
-	assert_true(k > 0.0 and k <= 1.0, "%s: intensity em (0, 1] (veio %s)" % [mode, k])
+	# D-071: a intensidade segue a velocidade da heroina; parada ela e 0 (efeito ligado).
+	assert_true(k >= 0.0 and k <= 1.0, "%s: intensity em [0, 1] (veio %s)" % [mode, k])
 
 
 func check_all(mode: String, m: Node, values: Dictionary) -> void:
