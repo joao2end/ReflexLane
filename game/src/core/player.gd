@@ -965,7 +965,8 @@ func _player_physics(delta: float) -> void:
 		else:
 			_moving = false
 			_attack_moving = false
-	_ground_velocity = Vector3(global_position.x - start.x, 0.0, global_position.z - start.z) / delta
+	if delta > 0.0:
+		_ground_velocity = Vector3(global_position.x - start.x, 0.0, global_position.z - start.z) / delta
 
 
 ## D-079 wet floor: the ground velocity only eases toward the commanded one,

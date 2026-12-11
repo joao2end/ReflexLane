@@ -74,7 +74,7 @@ warn_seconds = 1.1
 types = PackedStringArray("rampa", "molhado", "pegajoso", "buraco")
 
 [sub_resource type="StandardMaterial3D" id="Mat_warn"]
-render_priority = -2
+render_priority = 105
 transparency = 1
 cull_mode = 2
 shading_mode = 0

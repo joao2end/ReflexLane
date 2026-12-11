@@ -47,6 +47,9 @@ const DETAIL_Y: float = 0.032
 const RIM_Y: float = 0.035
 const BODY_PRIORITY: int = -2
 const OVERLAY_PRIORITY: int = -1
+## D-078: the warnings draw above the fog (FogOfWar.RENDER_PRIORITY), still under the enemy
+## hazard warnings (FogOfWar.WARNING_RENDER_PRIORITY); warn_material (data) sits just below.
+const WARNING_PRIORITY: int = FogOfWar.WARNING_RENDER_PRIORITY - 4
 ## Hole: inner walls fading from a dim rim glow to black (fake depth), as a side fraction.
 const PIT_WALL_FRACTION: float = 0.16
 const PIT_GLOW: float = 0.4
@@ -181,7 +184,8 @@ func shared_materials() -> Array:
 	if _setting == SETTING_OFF:
 		return out
 	out.append_array([_table.warn_material, _table.wet_material, _table.sticky_material,
-		_table.hole_material, _table.hole_rim_material, _table.ramp_material, _warn_edge])
+		_table.hole_material, _table.hole_rim_material, _table.ramp_material, _warn_edge,
+		_pit_mat, _goo_mat, _ripple_mat])
 	out.append_array(_progress_mats.values())
 	out.append_array(_edge_mats.values())
 	return out
@@ -654,6 +658,7 @@ func _build_shared() -> void:
 	_frame = _build_frame(FRAME_FRACTION)
 	_ramp_mesh = _build_ramp(_table.ramp_size, _table.ramp_length)
 	_warn_edge = _glow(_table.warn_material.albedo_color, WARN_EDGE_ENERGY)
+	_warn_edge.render_priority = WARNING_PRIORITY
 	_wet_energy = _table.wet_material.emission_energy_multiplier
 	_body_mats = {
 		TYPE_RAMP: _table.ramp_material, TYPE_HOLE: _table.hole_material,
@@ -666,6 +671,8 @@ func _build_shared() -> void:
 		TYPE_WET: _tint(_table.wet_material.albedo_color, PROGRESS_ALPHA),
 		TYPE_STICKY: _tint(_table.sticky_material.albedo_color, PROGRESS_ALPHA),
 	}
+	for m: StandardMaterial3D in _progress_mats.values():
+		m.render_priority = WARNING_PRIORITY
 	_pit = _build_pit(PIT_WALL_FRACTION, _table.hole_rim_material.emission * PIT_GLOW, _table.hole_material.albedo_color)
 	_pit_mat = StandardMaterial3D.new()
 	_pit_mat.vertex_color_use_as_albedo = true
