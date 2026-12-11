@@ -522,7 +522,7 @@ func test_auto_inclui_o_anel_sempre_e_cerca_o_jogador() -> void:
 	assert_true(types.has(TYPE), "ReflexoSkill.TYPES inclui \"anel\"")
 	if not _fields_ok("diamante"):
 		return
-	var warns: Array[Dictionary] = await _auto_warns(-1, int(5.0 * _tps()))
+	var warns: Array[Dictionary] = await _auto_warns(-1, int((1.5 + 0.2 * 3.0 * float(ReflexoSkill.TYPES.size())) * _tps()))
 	assert_true(warns.size() >= 3 * n, "muitos lancamentos (%d)" % warns.size())
 	if warns.size() < 3 * n or n == 0:
 		return

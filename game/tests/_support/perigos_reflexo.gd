@@ -45,6 +45,12 @@ const RULES: Dictionary = {
 	## Regra complementar (anel_start_budget, abaixo): sair do centro (corpo) ainda no aviso.
 	"anel": {"warn": "anel_warn", "size": "anel_max_radius", "size_factor": 1.0, "speed": "",
 		"extra": "anel_expand_seconds"},
+	## Varredura em Cone: detona no lugar (instantaneo no fim de cone_warn). Origem (vertice)
+	## a CONE_ORIGIN_DISTANCE (constante de reflexo_mode.gd) do jogador, eixo mirando nele.
+	## Pior caso = jogador no eixo a essa distancia d; a distancia de escape e a menor entre
+	## sair de lado (perpendicular ao eixo) e sair para tras do alcance (cone_need, abaixo).
+	## "need": formula propria em vez de size * size_factor + corpo.
+	"cone": {"warn": "cone_warn", "size": "cone_range", "size_factor": 1.0, "speed": "", "need": "cone"},
 }
 ## Leque: na distancia do jogador (SPAWN_DISTANCE da origem), a brecha livre entre dois
 ## disparos vizinhos (2 * R * sin(passo/2) - largura, passo = spread / (N - 1)) tem que ser
@@ -112,6 +118,8 @@ static func need(type: String, elo: String, body: float) -> float:
 	var r: Dictionary = RULES.get(type, {}) as Dictionary
 	if r.is_empty():
 		return NAN
+	if str(r.get("need", "")) == "cone":
+		return cone_need(elo, body)
 	return field(elo, str(r["size"])) * float(r["size_factor"]) + body
 
 
@@ -168,6 +176,62 @@ static func leque_gap(elo: String, radius: float) -> float:
 ## borda comeca a crescer do centro. Precisa ser >= corpo (regra complementar do anel, junto de LEQUE_GAP_FACTOR).
 static func anel_start_budget(elo: String) -> float:
 	return player_speed(elo) * (field(elo, "anel_warn") - float(REACTION_S[elo])) * SAFETY
+
+
+## Cone: distancia do vertice ao jogador na mira automatica (reflexo_mode.CONE_ORIGIN_DISTANCE).
+static func cone_origin_distance() -> float:
+	var v: Variant = script_const(MODE_SCRIPT, "CONE_ORIGIN_DISTANCE")
+	return float(v) if v != null else NAN
+
+
+## Cone: metade da abertura (radianos).
+static func cone_half_angle(elo: String) -> float:
+	return deg_to_rad(field(elo, "cone_angle_deg")) * 0.5
+
+
+## Cone: jogador no eixo a `d` do vertice andando de lado (perpendicular ao eixo) ate o corpo
+## sair da cunha: d * tan(meia) + corpo / cos(meia) (o centro precisa ficar a `corpo` da reta
+## da borda; andando perpendicular ao eixo essa distancia cresce a cos(meia) por metro).
+static func cone_side_need(elo: String, body: float, d: float) -> float:
+	var h: float = cone_half_angle(elo)
+	return d * tan(h) + body / cos(h)
+
+
+## Cone: jogador no eixo a `d` do vertice andando para tras (para longe do vertice) ate o corpo
+## passar do alcance: cone_range - d + corpo.
+static func cone_back_need(elo: String, body: float, d: float) -> float:
+	return field(elo, "cone_range") - d + body
+
+
+## Cone: distancia de escape no pior caso (eixo, d = CONE_ORIGIN_DISTANCE): a menor das duas.
+static func cone_need(elo: String, body: float) -> float:
+	var d: float = cone_origin_distance()
+	return minf(cone_side_need(elo, body, d), cone_back_need(elo, body, d))
+
+
+## Cone: true se o caminho mais curto do pior caso e de lado (false = para tras).
+static func cone_escape_sideways(elo: String, body: float) -> bool:
+	var d: float = cone_origin_distance()
+	return cone_side_need(elo, body, d) <= cone_back_need(elo, body, d)
+
+
+## Cone: distancia (no chao, x/z) do ponto `p` a cunha com vertice `apex`, eixo `axis`
+## (nao precisa ser unitario), meia abertura `half` (rad, <= 90 graus) e alcance `reach`.
+## 0 = dentro. O corpo do jogador encosta na cunha se a distancia <= corpo.
+static func cone_distance(p: Vector2, apex: Vector2, axis: Vector2, half: float, reach: float) -> float:
+	var v: Vector2 = p - apex
+	var dist: float = v.length()
+	if dist <= 0.000001:
+		return 0.0
+	var u: Vector2 = axis.normalized()
+	var ang: float = absf(u.angle_to(v))
+	if ang <= half:
+		return maxf(dist - reach, 0.0)
+	var side: float = signf(u.cross(v))
+	if side == 0.0:
+		side = 1.0
+	var edge_end: Vector2 = apex + u.rotated(half * side) * reach
+	return Geometry2D.get_closest_point_to_segment(p, apex, edge_end).distance_to(p)
 
 
 ## Anel: raio da borda (frente) `t` segundos depois do aviso (0 durante o aviso).

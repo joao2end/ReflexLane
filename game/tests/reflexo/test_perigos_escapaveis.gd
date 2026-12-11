@@ -101,6 +101,16 @@ func test_anel_escapavel_andando_com_reacao_do_elo() -> void:
 	_check_type("anel")
 
 
+func test_cone_escapavel_andando_com_reacao_do_elo() -> void:
+	## D-064, perigo 5: varredura em cone; do eixo a CONE_ORIGIN_DISTANCE do vertice, sai de
+	## lado (d * tan(meia) + corpo / cos(meia)) ou para tras do alcance, o que for mais curto.
+	assert_true(Perigos.registered_types().has("cone"), "ReflexoSkill.TYPES inclui \"cone\"")
+	if is_nan(Perigos.cone_origin_distance()):
+		fail_test("contrato: reflexo_mode.gd precisa da constante CONE_ORIGIN_DISTANCE")
+		return
+	_check_type("cone")
+
+
 func test_todo_tipo_registrado_escapavel_andando() -> void:
 	for t: String in Perigos.registered_types():
 		if Perigos.RULES.has(t):

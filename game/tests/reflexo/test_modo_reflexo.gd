@@ -664,6 +664,13 @@ func test_auto_mira_no_jogador_e_varia_os_tipos() -> void:
 				## D-064: anel em expansao; o jogador esta dentro do raio final no aviso.
 				assert_true(to.distance_to(me) <= _p(elo, "anel_max_radius") + 0.01,
 					"anel automatico cerca o jogador no aviso")
+			"cone":
+				## D-064: varredura em cone; o jogador esta dentro da cunha no aviso
+				## (dentro do alcance e da meia abertura em volta do eixo from -> to).
+				var rel: Vector2 = me - from
+				assert_true(rel.length() <= _p(elo, "cone_range") + 0.01
+						and absf((to - from).angle_to(rel)) <= deg_to_rad(_p(elo, "cone_angle_deg")) * 0.5 + 0.01,
+					"cone automatico pega o jogador no aviso")
 			_:
 				fail_test("tipo desconhecido no lancamento automatico: %s" % type)
 	for type: String in TYPES:
