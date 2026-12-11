@@ -13,6 +13,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 
 Log="*res://harness/log.gd"
 PerfProbe="*res://harness/perf_probe.gd"
+MusicDirector="*res://src/core/music_director.gd"
 Sfx="*res://src/core/sfx.gd"
 HeadlessView="*res://harness/headless_view.gd"
 

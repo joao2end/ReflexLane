@@ -5,29 +5,47 @@
 [resource]
 script = ExtResource("1_sfx")
 sounds = Dictionary[String, String]({
-"ability_e": "res://assets/sons/ability_e.ogg",
-"ability_q": "res://assets/sons/ability_q.ogg",
-"ability_r": "res://assets/sons/ability_r.ogg",
-"ability_w": "res://assets/sons/q_dash.ogg",
+"ability_e": "res://assets/sons/hero_tom.wav",
+"ability_q": "res://assets/sons/hero_clap.wav",
+"ability_r": "res://assets/sons/hero_crash.wav",
+"ability_w": "res://assets/sons/hero_shaker.wav",
 "bubble_pop": "res://assets/sons/bubble_pop.ogg",
 "enemy_shot": "res://assets/sons/enemy_shot.ogg",
-"flash": "res://assets/sons/flash.ogg",
-"heal": "res://assets/sons/heal.ogg",
-"hero_shot": "res://assets/sons/hero_shot.ogg",
+"flash": "res://assets/sons/hero_zap.wav",
+"heal": "res://assets/sons/hero_bell.wav",
+"hero_shot": "res://assets/sons/hero_hat.wav",
 "match_end": "res://assets/sons/match_end.ogg",
 "phase_cleared": "res://assets/sons/phase_cleared.ogg",
 "phase_start": "res://assets/sons/phase_start.ogg",
-"player_attack": "res://assets/sons/player_attack.ogg",
+"player_attack": "res://assets/sons/hero_rim.wav",
 "player_hit": "res://assets/sons/player_hit.ogg",
-"q_dash": "res://assets/sons/q_dash.ogg",
+"q_dash": "res://assets/sons/hero_brush.wav",
 "skill_warn": "res://assets/sons/skill_warn.ogg",
 "ui_click": "res://assets/sons/ui_click.ogg"
 })
 volume_db = -6.0
 volumes = Dictionary[String, float]({
-"ability_q": -3.0,
+"ability_e": -9.0,
+"ability_q": -9.0,
+"ability_r": -9.0,
+"ability_w": -9.0,
 "enemy_shot": -5.0,
-"hero_shot": -6.0,
+"flash": -9.0,
+"heal": -9.0,
+"hero_shot": -9.0,
+"player_attack": -9.0,
+"q_dash": -9.0,
 "ui_click": -4.0
+})
+tunings = Dictionary[String, int]({
+"ability_e": -3,
+"ability_q": 0,
+"ability_r": 0,
+"ability_w": 0,
+"flash": 7,
+"heal": 4,
+"hero_shot": 0,
+"player_attack": 0,
+"q_dash": 0
 })
 unit_size = 18.0

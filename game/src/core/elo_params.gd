@@ -17,7 +17,7 @@ extends Resource
 @export_group("Shooter")
 ## D-030: the Kiting shooter (KitingShooter). hp/damage/walk speed use enemy_*.
 ## Distance (m) it fires from.
-@export var ranged_attack_range: float = 5.0
+@export var ranged_attack_range: float = 7.0
 ## Projectile speed (m/s): finite, the shot can be dodged.
 @export var ranged_projectile_speed: float = 8.0
 ## Projectile hit radius (m).

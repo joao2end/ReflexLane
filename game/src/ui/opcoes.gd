@@ -3,7 +3,9 @@ extends Control
 ## (sun shadows, sky, depth of field, motion blur, D-076 glow and volumetric fog);
 ## toggling saves and applies at once
 ## to any open mode. "Voltar" / Esc go back to the menu (D-047).
-## Contract in tests/CONTRATO_iluminacao_efeitos.md.
+## D-080: an audio column with music and effects volume sliders and a mute toggle
+## (AudioSettings: applied to the buses and saved at once).
+## Contracts in tests/CONTRATO_iluminacao_efeitos.md and tests/CONTRATO_musica.md.
 
 signal scene_requested(next: Node)
 
@@ -24,6 +26,13 @@ const OPTION_HINTS: Dictionary = {
 	GraphicsSettings.GLOW: "O neon do cenário brilha; o chão não",
 	GraphicsSettings.VOLUMETRIC_FOG: "Névoa leve com raios de sol; a área de jogo fica visível",
 }
+const VOLUME_NAMES: Dictionary = {
+	AudioSettings.MUSIC: "Volume da música",
+	AudioSettings.SFX: "Volume dos efeitos",
+}
+const MUTE_TEXT: String = "Sem som (mudo)"
+const SLIDER_MAX: float = 100.0
+const SLIDER_SIZE: Vector2 = Vector2(480.0, 40.0)
 const HINT: String = "Mudanças valem na hora e ficam salvas   ·   Esc: voltar ao menu"
 const TOGGLE_SIZE: Vector2 = Vector2(560.0, 64.0)
 const BACK_BUTTON_SIZE: Vector2 = Vector2(320.0, 72.0)
@@ -33,6 +42,8 @@ const ROW_GAP: int = 14
 var auto_navigate: bool = true
 
 var _toggles: Dictionary = {}
+var _sliders: Dictionary = {}
+var _mute: Button
 var _back_button: Button
 
 
@@ -44,6 +55,15 @@ func _ready() -> void:
 
 func get_toggle(key: String) -> CheckButton:
 	return _toggles.get(key, null) as CheckButton
+
+
+## D-080: the volume slider of AudioSettings.MUSIC or AudioSettings.SFX.
+func get_volume_slider(key: String) -> Range:
+	return _sliders.get(key, null) as Range
+
+
+func get_mute_toggle() -> BaseButton:
+	return _mute
 
 
 func go_to_menu() -> void:
@@ -65,6 +85,20 @@ func _on_toggled(on: bool, key: String) -> void:
 	s.save()
 
 
+func _on_volume_changed(value: float, key: String, r: Range) -> void:
+	var a: AudioSettings = AudioSettings.shared()
+	a.set_volume(key, (value - r.min_value) / (r.max_value - r.min_value))
+	a.apply()
+	a.save()
+
+
+func _on_mute_toggled(on: bool) -> void:
+	var a: AudioSettings = AudioSettings.shared()
+	a.set_muted(on)
+	a.apply()
+	a.save()
+
+
 func _build() -> void:
 	var bg: ColorRect = ColorRect.new()
 	bg.color = Palette.NEUTRO_ESCURO
@@ -80,7 +114,14 @@ func _build() -> void:
 	center.add_child(col)
 
 	col.add_child(UiStyle.label("Opções", UiStyle.SIZE_TITLE, Palette.AGUA_BASE))
-	col.add_child(UiStyle.label("Gráficos", UiStyle.SIZE_HEADING))
+	var columns: HBoxContainer = HBoxContainer.new()
+	columns.add_theme_constant_override(&"separation", SECTION_GAP * 2)
+	col.add_child(columns)
+	var gfx: VBoxContainer = VBoxContainer.new()
+	gfx.add_theme_constant_override(&"separation", ROW_GAP)
+	columns.add_child(gfx)
+	gfx.add_child(UiStyle.label("Gráficos", UiStyle.SIZE_HEADING))
+	columns.add_child(_build_audio())
 
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override(&"separation", ROW_GAP)
@@ -97,7 +138,7 @@ func _build() -> void:
 		row.add_child(hint)
 		list.add_child(row)
 		_toggles[key] = b
-	col.add_child(list)
+	gfx.add_child(list)
 
 	col.add_child(UiStyle.label(HINT, UiStyle.SIZE_SMALL, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
 
@@ -106,6 +147,34 @@ func _build() -> void:
 	_back_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_back_button.pressed.connect(go_to_menu)
 	col.add_child(_back_button)
+
+
+## D-080: music/effects volume sliders and the mute toggle, starting at the saved values.
+func _build_audio() -> VBoxContainer:
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_theme_constant_override(&"separation", ROW_GAP)
+	box.add_child(UiStyle.label("Áudio", UiStyle.SIZE_HEADING))
+	var a: AudioSettings = AudioSettings.shared()
+	for key: String in AudioSettings.KEYS:
+		var name_label: Label = UiStyle.label(str(VOLUME_NAMES[key]), UiStyle.SIZE_BODY)
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		box.add_child(name_label)
+		var r: HSlider = HSlider.new()
+		r.min_value = 0.0
+		r.max_value = SLIDER_MAX
+		r.step = 1.0
+		r.focus_mode = Control.FOCUS_ALL
+		r.custom_minimum_size = SLIDER_SIZE
+		r.set_value_no_signal(a.get_volume(key) * SLIDER_MAX)
+		r.value_changed.connect(_on_volume_changed.bind(key, r))
+		box.add_child(r)
+		_sliders[key] = r
+	_mute = UiStyle.button(MUTE_TEXT, UiStyle.SIZE_BODY, Palette.AGUA_BASE, true)
+	_mute.custom_minimum_size = TOGGLE_SIZE
+	_mute.set_pressed_no_signal(a.is_muted())
+	_mute.toggled.connect(_on_mute_toggled)
+	box.add_child(_mute)
+	return box
 
 
 ## A CheckButton in the UiStyle look (same boxes and colors as UiStyle.button).

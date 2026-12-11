@@ -119,6 +119,8 @@ var _clock: MatchClock
 var _state: String = STATE_RUNNING
 var _time: float = 0.0
 var _spawn_left: float = 0.0
+## D-080: beat grid of the soundtrack; automatic launches wait for its next point.
+var _beat: BeatClock = BeatClock.from_params(MusicDirector.get_params())
 var _next_id: int = 0
 var _fired: int = 0
 var _dodged: int = 0
@@ -373,6 +375,16 @@ func get_active_skills() -> Array[ReflexoSkill]:
 
 func get_clock() -> MatchClock:
 	return _clock
+
+
+## D-080: the attack grid (musica.tres bpm, attack_subdivision).
+func get_beat_clock() -> BeatClock:
+	return _beat
+
+
+## D-080: music time = match time (sum of fixed physics deltas).
+func get_music_time() -> float:
+	return _clock.elapsed if _clock != null else 0.0
 
 
 func get_state() -> String:
@@ -664,7 +676,7 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 	_active.append(s)
 	_fired += 1
 	var warn_data: Dictionary = {
-		"id": id, "type": type, "from": [from.x, from.z], "to": [to.x, to.z], "warn_s": warn,
+		"id": id, "type": type, "from": [from.x, from.z], "to": [to.x, to.z], "warn_s": warn, "t": _time,
 	}
 	if type == ReflexoSkill.TYPE_LEQUE:
 		warn_data["count"] = s.bolt_count
@@ -713,14 +725,21 @@ func _physics_process(delta: float) -> void:
 	_launch_scheduled()
 	if _spawn_mode == SPAWN_AUTO:
 		_spawn_left -= delta
-		if _spawn_left <= 0.0:
+		# D-080: the launch due waits for the next point of the beat grid.
+		if _spawn_left <= 0.0 and _beat.crossed_grid(_time, delta):
 			_spawn_left += _params.spawn_interval
+			var fired: int = _fired
 			_fire_auto()
+			if _fired > fired:
+				var g: float = float(_beat.grid_index_at(_time)) * _beat.grid_seconds()
+				MusicDirector.enemy_hit(MusicDirector.enemy_voice(1), g)
 	_tick_skills(delta)
 	_tick_cone_flashes(delta)
 	if _state != STATE_RUNNING:
 		return
 	_clock.tick(delta)
+	MusicDirector.follow_match_time(_clock.elapsed)
+	MusicDirector.set_intensity(MusicDirector.intensity_for(_active.size()))
 	if _state == STATE_RUNNING:
 		_check_rounds()
 	_hud_seconds += delta

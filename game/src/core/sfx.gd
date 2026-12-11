@@ -5,10 +5,17 @@ extends Node
 ## D-002: fixed pool created once in _ready, streams loaded once; play() allocates no nodes.
 ## Full pool: the voice started longest ago is stolen (round-robin = least recently started).
 ## D-021: every play() of a known event logs Log.event("sfx", event).
+## D-080: every voice plays on the "SFX" bus; the hero events (SfxBank.tunings) are tuned
+## to the soundtrack (pitch_scale = 2^(s/12), s a note of the current chord, logged as
+## "semitones"/"pitch_scale") and still play at once, on the command (no beat quantize).
 
 const BANK: SfxBank = preload("res://data/sons.tres")
 const POOL_SIZE: int = 24  ## total voices (D-046: at most 32)
 const POOL_FLAT: int = 8  ## of those, non-positional AudioStreamPlayer; the rest are 3D
+const BUS: StringName = &"SFX"
+const SEMITONES: int = 12
+## Tuned pitch stays within an octave of the recording (pitch_scale 0.5..2).
+const MAX_SHIFT: int = 12
 
 var _streams: Dictionary[String, AudioStream] = {}
 var _db: Dictionary[String, float] = {}  ## effective dB per event (volume_db + optional offset)
@@ -31,6 +38,7 @@ func _ready() -> void:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		p.name = "Voice%d" % i
 		p.volume_db = BANK.volume_db
+		p.bus = BUS
 		add_child(p)
 		_flat.append(p)
 	for i: int in POOL_SIZE - POOL_FLAT:
@@ -38,6 +46,7 @@ func _ready() -> void:
 		p3.name = "Voice3D%d" % i
 		p3.volume_db = BANK.volume_db
 		p3.unit_size = BANK.unit_size
+		p3.bus = BUS
 		add_child(p3)
 		_spatial.append(p3)
 
@@ -48,20 +57,60 @@ func play(event: String, position: Vector3 = Vector3.INF) -> void:
 	if s == null:
 		Log.warn("sfx", "unknown_event", {"event": event})
 		return
+	var semi: int = _semitones(event)
+	var pitch: float = pow(2.0, float(semi) / float(SEMITONES))
 	if position == Vector3.INF:
 		var p: AudioStreamPlayer = _flat[_next_flat]
 		_next_flat = (_next_flat + 1) % _flat.size()
 		p.stream = s
 		p.volume_db = _db[event]
+		p.pitch_scale = pitch
 		p.play()
 	else:
 		var p3: AudioStreamPlayer3D = _spatial[_next_spatial]
 		_next_spatial = (_next_spatial + 1) % _spatial.size()
 		p3.stream = s
 		p3.volume_db = _db[event]
+		p3.pitch_scale = pitch
 		p3.global_position = position
 		p3.play()
-	Log.event("sfx", event, {"positional": position != Vector3.INF})
+	if BANK.tunings.has(event):
+		Log.event("sfx", event, {"positional": position != Vector3.INF, "semitones": semi, "pitch_scale": pitch})
+	else:
+		Log.event("sfx", event, {"positional": position != Vector3.INF})
+
+
+## D-080: events tuned to the soundtrack.
+func tuned_events() -> PackedStringArray:
+	return PackedStringArray(BANK.tunings.keys())
+
+
+## Semitones over the recording for `event`: its preferred shift snapped to the nearest
+## note of the chord playing now (key root + chord tone); 0 for untuned events.
+func _semitones(event: String) -> int:
+	if not BANK.tunings.has(event):
+		return 0
+	var want: int = int(BANK.tunings[event])
+	var params: MusicParams = MusicDirector.get_params()
+	var tones: PackedInt32Array = MusicDirector.current_chord_tones()
+	var best: int = 0
+	var best_d: int = SEMITONES * 4
+	for s: int in range(-MAX_SHIFT, MAX_SHIFT + 1):
+		if not _in_chord(tones, s - params.key_root):
+			continue
+		var d: int = absi(s - want)
+		if d < best_d:
+			best_d = d
+			best = s
+	return best
+
+
+## `rel` semitones over the key root is a chord tone (tones may sit above the octave).
+static func _in_chord(tones: PackedInt32Array, rel: int) -> bool:
+	for t: int in tones:
+		if posmod(t, SEMITONES) == posmod(rel, SEMITONES):
+			return true
+	return false
 
 
 func events() -> PackedStringArray:
