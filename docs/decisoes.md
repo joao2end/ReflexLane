@@ -670,3 +670,17 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: kit
 - Decisão: Só no Reflexo, o E da heroína é um dash na direção do cursor: avança uma distância fixa (≈5 m) em pouco tempo (≈0,15 s), ignorando a colisão com barreiras, paredes e outros sólidos durante o movimento; passar por cima de um buraco durante o dash não conta como queda, mas terminar dentro de um buraco conta. O dash não sai da estrada (é limitado pelos trilhos das bordas) e, se terminaria dentro de um sólido, termina logo depois dele. Recarga própria em dados (≈6 s), mostrada na barra como as outras; a carta de Recarga (D-067) vale para ele. No Kiting o E continua sendo a Lança da Maré (D-031).
 - Porquê: pedido do usuário ("no modo de reflexo, o E deve conseguir dar um dash e atravessar paredes... um avanço que ignora a colisão com objetos"). Números são proposta do gerente.
+
+### D-093 · Armas e aprimoramentos coletáveis no mapa do Kiting
+- Status: Aceita
+- Data: 2026-12-11
+- Área: modos-futuros
+- Decisão: O mapa do Kiting (D-074) passa a ter itens coletáveis espalhados em pontos fixos fora da clareira central (incentivam explorar). Dois tipos: (1) Armas — a heroína usa uma por vez e troca ao pegar outra; a arma muda o ataque básico: Arco Longo (+40% alcance, −15% velocidade de ataque), Besta Rápida (+50% velocidade de ataque, −30% dano), Canhão de Maré (projétil mais lento que causa dano em área pequena, +40% dano, −20% velocidade de ataque); a arma padrão volta ao reiniciar a fase. (2) Aprimoramentos temporários (20 s, pegar de novo renova): +25% velocidade de movimento, −30% recarga das habilidades, +30% velocidade de ataque. Os itens reaparecem um tempo depois de coletados (em dados), giram/brilham para serem vistos, aparecem no minimapa da névoa só quando visíveis, e cada um tem ícone e som. Valores por elo em dados; a simulação de balanceamento roda sem itens (os bots não os coletam) para não mudar as faixas já validadas. No Reflexo não entram por enquanto (a estrada já tem seus elementos).
+- Porquê: pedido do usuário ("espalhe tipos de armas no mapa; também aprimoramentos de velocidade de movimento, tempo de recarga e velocidade de ataque"). Lista de armas, números e regras são proposta do gerente.
+
+### D-094 · Duração do treino do Kiting escolhida pelo jogador
+- Status: Aceita
+- Data: 2026-12-11
+- Área: modos-futuros
+- Decisão: No menu, ao escolher o Kiting, o jogador escolhe a duração do treino: 1, 2, 3, 5 (padrão) ou 10 minutos; a escolha fica salva para a próxima vez e aparece no histórico/resultado. O relógio da partida usa essa duração. A nota por elo (D-036) passa a ser normalizada pelo tempo: fases vencidas e reinícios contam por minuto (equivalente a 5 minutos), para que um treino curto e um longo bem jogados deem o mesmo elo; o bônus de "5 fases em menos de 3 min" vira proporcional à duração. A simulação de balanceamento continua em 5 minutos.
+- Porquê: pedido do usuário ("você também deve possibilitar quanto tempo deve durar o treino do modo kite"). Opções e normalização são proposta do gerente.
