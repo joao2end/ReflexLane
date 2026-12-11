@@ -13,6 +13,9 @@ extends Node3D
 ## D-096 Survivor: no phases, elo or duration; enemies spawn without end outside the
 ## heroine's sight (curve in res://data/survivor.tres, units of its base_elo), hits only
 ## take hp, and the match ends when she dies (time survived + kills, record saved).
+## D-093: pickups (bool, default true: collectible weapons/buffs on the map, KitingPickups;
+## false = none, e.g. BalanceRunner) and pickup_respawn_seconds (float, tests only).
+## The pickups exist in every submode (D-096), the Survivor included.
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
@@ -105,6 +108,10 @@ var _fog: FogOfWar
 var _beat: BeatClock = BeatClock.from_params(MusicDirector.get_params())
 ## D-086: the camera controller.
 var _camera: CameraFollow
+## D-093: collectibles on the map (null when scenario_setup "pickups" is false).
+var _pickups_enabled: bool = true
+var _pickup_respawn_override: float = -1.0
+var _pickups: KitingPickups
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
@@ -119,6 +126,8 @@ func scenario_setup(cfg: Dictionary) -> void:
 	_submode = sub if KitingRun.SUBMODES.has(sub) else KitingRun.SUBMODE_MISTO
 	_player_start = Arena.to_vec3(cfg.get("player_pos", null), Vector3.ZERO)
 	_enemies_passive = bool(cfg.get("enemies_passive", false))
+	_pickups_enabled = bool(cfg.get("pickups", true))
+	_pickup_respawn_override = float(cfg.get("pickup_respawn_seconds", -1.0))
 	var list: Variant = cfg.get("enemies", [])
 	if list is Array:
 		for v: Variant in list:
@@ -176,6 +185,10 @@ func _ready() -> void:
 	sep.set_bounds(Vector3.ZERO, ARENA_SIZE)
 	sep.terrain = _map
 	_fog = FogOfWar.attach(self, _map, _params.vision_radius, _player, [_enemies, _projectiles])
+	# D-093/D-096: the map collectibles exist in every submode, the Survivor included.
+	if _pickups_enabled:
+		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
+				_pickup_respawn_override)
 	Log.event("kiting", "started", {"elo": _elo, "phase": _run.phase, "submode": _submode})
 	if _run.is_survivor():
 		_custom_enemy_positions.clear()
@@ -192,6 +205,11 @@ func get_player() -> Player:
 ## D-086: the node that drives the camera (lock/free, edge pan, drag).
 func get_camera_controller() -> CameraFollow:
 	return _camera
+
+
+## D-093: the collectibles of the map (node "Pickups"), or null without them.
+func get_pickups() -> KitingPickups:
+	return _pickups
 
 
 ## D-075: the fog of war of this match.
@@ -247,6 +265,8 @@ func _build_prewarm(at: Vector3) -> void:
 	Prewarm.add_all(list, KitingProjectile.shared_materials())
 	Prewarm.add_all(list, TerrainPiece.shared_materials())
 	ProjectileVfx.add_prewarm(list, KitingProjectile.VFX_STYLES)
+	if _pickups_enabled:
+		Prewarm.add_all(list, KitingPickups.shared_materials(PickupSet.get_default()))
 	_prewarm_list = list
 	var warm: Prewarm = Prewarm.attach(self, list, at)
 	ProjectileVfx.add_prewarm_copies(warm, KitingProjectile.VFX_STYLES)
@@ -583,6 +603,8 @@ func _on_phase_restarted(phase: int) -> void:
 	_clear_projectiles()
 	_break_left = -1.0
 	_player.reset_to(_phase_player_position)
+	# D-093: default weapon again, buffs over (the items on the map stay as they are).
+	_player.reset_pickups()
 	_player.grant_invulnerability(RESTART_GRACE_SECONDS)
 	_place_enemies()
 	_fog.sync()
