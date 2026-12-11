@@ -1,10 +1,12 @@
 extends "res://tests/_support/terreno_reflexo.gd"
-## D-079: terreno dinamico do Reflexo. A cada turno de 30 s (D-068) o terreno muda a partir de
-## dados por elo (quantas mudancas, aviso, tipos: rampa, buraco, piso molhado, piso pegajoso),
-## sempre com aviso antes, nunca em cima do jogador e sem fechar todas as rotas de fuga.
-## Este arquivo: dados, chave "terrain", virada de turno, log, determinismo, posicionamento,
-## pool, alocacao e visual. O comportamento de cada piso esta em test_terreno_reflexo_piso.gd.
-## Contrato: tests/CONTRATO_terreno_reflexo.md.
+## D-085 (substitui as rampas/plato e a mudanca por turno da D-079): o piso do Reflexo corre
+## como uma estrada num sentido fixo (velocidade por elo). Os elementos (buraco, molhado,
+## pegajoso, barreira, rampa) nascem no horizonte, vem com a estrada ate a heroina e somem na
+## borda de perto; o aviso e ve-los chegando (D-055). Nunca fecham todos os caminhos.
+## Este arquivo: dados, chave "terrain", estrada (deslocamento, sentido, visual), agenda dos
+## elementos, movimento/fim, log, determinismo, corredor livre, pool, alocacao, visual e a
+## marcacao rasteiro/voador dos perigos. O comportamento na estrada (pisos, barreira, rampa e
+## salto) esta em test_terreno_reflexo_piso.gd. Contrato: tests/CONTRATO_terreno_reflexo.md.
 
 ## Escrita estrutural proibida nas funcoes por frame (mesma regra de test_projeteis_sem_alocacao.gd).
 const PER_FRAME_PREFIXES: PackedStringArray = [
@@ -13,38 +15,34 @@ const PER_FRAME_PREFIXES: PackedStringArray = [
 const FORBIDDEN: String = "\\.new\\(|\\.duplicate\\(|\\.instantiate\\(|(?<!pre)load\\(|\\bArray\\(|Packed\\w+Array\\(|\\.append\\(|\\.push_back\\(|\\.push_front\\(|\\.insert\\(|\\.resize\\(|=\\s*\\[\\s*\\]|=\\s*\\{\\s*\\}"
 const MAX_TERRAIN_NODES: int = 64
 const EPS: float = 0.001
+## Perigos rasteiros (o salto escapa) e voadores (acertam no ar). Decisao do testador, D-085.
+const GROUNDED_TYPES: PackedStringArray = ["circle", "anel", "cone"]
+const FLYING_TYPES: PackedStringArray = ["skillshot", "dash", "bolha", "leque", "orbe", "bumerangue"]
 
 
-## Turno curto para ver varias viradas: aviso + subida da rampa + folga.
-func _short_round(elo: String) -> float:
-	return warn_s(elo) + g("ramp_rise_seconds") + 1.5
-
-
-## Modo "auto" com turnos curtos, jogador parado em `pos`, ate o turno `last` comecar.
-func _auto_run(elo: String, seed_value: int, pos: Vector2, last: int, autofree: bool = true) -> Node:
+## Modo "auto" com turnos de `rs` s, jogador parado em `pos`, rodando `seconds`.
+func _auto_run(elo: String, seed_value: int, pos: Vector2, seconds: float, rs: float = 30.0,
+		autofree: bool = true) -> Node:
 	if not data_ok(elo):
 		return null
-	var rs: float = _short_round(elo)
 	var m: Node = await mode({"elo": elo, "terrain": "auto", "round_seconds": rs, "seed": seed_value,
 		"player_pos": [pos.x, 0, pos.y]}, autofree)
 	if m == null:
 		return null
-	if not await wait_round(m, last, rs * float(last) + 5.0):
-		fail_test("turno %d nao chegou (round_seconds %.2f)" % [last, rs])
-	await wait_physics_frames(2)
+	await wait_physics_frames(frames_of(seconds))
 	return m
 
 
-func _warns_of_round(r: int) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for e: Dictionary in events("terrain_warn"):
-		if int(data_of(e).get("round", -1)) == r:
-			out.append(e)
-	return out
+func _spawns() -> Array[Dictionary]:
+	return events("terrain_spawn")
+
+
+func _interval(elo: String, r: int) -> float:
+	return maxf(e_num(elo, "spawn_interval") * pow(g("turn_interval_factor"), float(r - 1)), g("min_spawn_interval"))
 
 
 # =============================================================================
-# Dados por elo (D-010: elo alto nunca mais facil; D-055: aviso >= reacao)
+# Dados por elo (D-010: elo alto nunca mais facil; D-055: ver chegar >= reacao)
 # =============================================================================
 
 func test_dados_existem_para_todo_elo() -> void:
@@ -56,14 +54,12 @@ func test_dados_existem_para_todo_elo() -> void:
 			continue
 		for f: String in ELO_FIELDS:
 			assert_true(f in e, "%s: campo %s" % [elo, f])
-		if not ("types" in e and "changes_per_turn" in e and "warn_seconds" in e):
+		if not ("types" in e and "road_speed" in e and "spawn_interval" in e):
 			continue
-		var n: Variant = e.get("changes_per_turn")
-		assert_eq(typeof(n), TYPE_INT, "%s: changes_per_turn inteiro" % elo)
-		assert_between(int(n), 1, 4, "%s: 1..4 mudancas por turno" % elo)
-		assert_gt(float(e.get("warn_seconds")), 0.0, "%s: aviso > 0" % elo)
+		assert_between(float(e.get("road_speed")), 2.0, 12.0, "%s: road_speed 2..12 m/s" % elo)
+		assert_between(float(e.get("spawn_interval")), 0.4, 6.0, "%s: spawn_interval 0,4..6 s" % elo)
 		var types: PackedStringArray = PackedStringArray(e.get("types"))
-		assert_gt(types.size(), 0, "%s: pelo menos um tipo" % elo)
+		assert_true(types.has("rampa"), "%s: toda estrada tem rampas (forma de desviar, D-085)" % elo)
 		var seen: Dictionary = {}
 		for t: String in types:
 			assert_true(TYPES.has(t), "%s: tipo desconhecido %s" % [elo, t])
@@ -79,46 +75,67 @@ func test_dados_elo_alto_nunca_mais_facil() -> void:
 		if not data_ok(elo):
 			return
 		if prev != "":
-			assert_gte(int(e_num(elo, "changes_per_turn")), int(e_num(prev, "changes_per_turn")),
-				"%s nao tem menos mudancas que %s" % [elo, prev])
-			assert_lte(warn_s(elo), warn_s(prev) + EPS, "%s nao tem aviso maior que %s" % [elo, prev])
+			assert_gte(road_speed_of(elo), road_speed_of(prev) - EPS, "%s: estrada nao mais lenta que %s" % [elo, prev])
+			assert_lte(e_num(elo, "spawn_interval"), e_num(prev, "spawn_interval") + EPS,
+				"%s: elementos nao mais espacados que %s" % [elo, prev])
 			for t: String in e_types(prev):
 				assert_true(e_types(elo).has(t), "%s mantem o tipo %s de %s" % [elo, t, prev])
 		prev = elo
-	assert_gt(int(e_num("desafiante", "changes_per_turn")), int(e_num("ferro", "changes_per_turn")),
-		"desafiante tem mais mudancas por turno que ferro")
-	assert_lt(warn_s("desafiante"), warn_s("ferro"), "desafiante tem aviso menor que ferro")
+	assert_gt(road_speed_of("desafiante"), road_speed_of("ferro"), "desafiante corre mais que ferro")
+	assert_lt(e_num("desafiante", "spawn_interval"), e_num("ferro", "spawn_interval"), "desafiante tem mais elementos")
 	for t: String in TYPES:
 		assert_true(e_types("desafiante").has(t), "desafiante sorteia %s" % t)
 
 
-func test_aviso_do_buraco_cabe_na_reacao_do_elo() -> void:
-	## D-055/D-079: quem esta no centro de um buraco avisado sai andando antes de ele abrir.
+func test_ver_chegar_cabe_na_reacao_do_elo() -> void:
+	## D-055/D-085: com a heroina na borda de longe da arena, um bloqueio que nasce no horizonte
+	## leva `lead` s ate encostar nela; reagindo no tempo do elo, ela sai de lado a tempo.
 	if table() == null:
 		return
 	for elo: String in Rules.ELOS:
 		if not data_ok(elo):
 			return
-		var budget: float = speed(elo) * (warn_s(elo) - reaction(elo)) * Perigos.SAFETY
-		var need: float = g("hole_size") * 0.5 + body()
-		assert_gte(budget, need, "%s: anda %.2f m depois de reagir, precisa %.2f m (aviso %.2f s, reacao %.2f s)" % [
-			elo, budget, need, warn_s(elo), reaction(elo)])
+		var lead: float = (g("spawn_distance") - max_half_depth() - ARENA_HALF) / road_speed_of(elo)
+		var budget: float = speed(elo) * (lead - reaction(elo)) * Perigos.SAFETY
+		var need: float = max_half_blocker() + body()
+		assert_gte(budget, need, "%s: anda %.2f m depois de reagir, precisa %.2f m (chega em %.2f s, reacao %.2f s)" % [
+			elo, budget, need, lead, reaction(elo)])
 
 
-func test_dados_globais_tamanhos_inercia_e_fator() -> void:
+func test_salto_passa_por_cima_de_um_bloqueio() -> void:
+	## Rampa serve para desviar: no ar, a estrada passa um buraco ou uma barreira inteira por baixo.
+	if table() == null:
+		return
+	for elo: String in Rules.ELOS:
+		if not data_ok(elo):
+			return
+		var under: float = road_speed_of(elo) * g("jump_seconds")
+		var need: float = maxf(g("hole_size"), g("barrier_depth")) + 2.0 * body() + 0.5
+		assert_gte(under, need, "%s: no ar passam %.2f m de estrada, precisa %.2f m" % [elo, under, need])
+
+
+func test_dados_globais_estrada_e_elementos() -> void:
 	if not data_ok("bronze"):
 		return
-	assert_between(g("safe_radius"), 2.5, 8.0, "safe_radius")
+	var half_depth: float = max_half_depth()
+	assert_gte(g("spawn_distance"), ARENA_HALF + half_depth, "nasce inteiro fora da arena (horizonte)")
+	assert_lte(g("spawn_distance"), 40.0, "horizonte a no maximo 40 m do centro")
+	assert_gte(g("despawn_distance"), ARENA_HALF + half_depth + body(), "some so depois de passar a arena inteira")
+	assert_lte(g("despawn_distance"), 40.0, "some a no maximo 40 m do centro")
+	assert_between(g("first_spawn_seconds"), 0.0, 5.0, "primeiro elemento em ate 5 s")
+	assert_between(g("turn_interval_factor"), 0.8, 1.0, "a cada turno o intervalo fica igual ou menor (0,8..1)")
+	assert_between(g("min_spawn_interval"), 0.3, e_num("desafiante", "spawn_interval") + EPS, "intervalo minimo")
+	assert_between(g("escape_gap_min"), 3.0 * body(), 6.0, "corredor livre minimo")
+	assert_lte(2.0 * max_half_blocker() + 2.0 * body() + g("escape_gap_min"), 2.0 * ARENA_HALF - 2.0 * body(),
+		"um bloqueio sempre deixa um corredor na largura da estrada")
 	assert_between(g("hole_size"), 2.0, 6.0, "hole_size")
 	assert_between(g("wet_size"), 2.0, 8.0, "wet_size")
 	assert_between(g("sticky_size"), 2.0, 8.0, "sticky_size")
-	assert_between(g("ramp_size"), 2.0, 8.0, "ramp_size")
-	assert_between(g("ramp_length"), 1.0, 4.0, "ramp_length")
-	assert_lte(g("ramp_size") + 2.0 * g("ramp_length"), 10.0 + EPS, "rampa inteira <= 10 m")
-	assert_between(g("ramp_height"), 0.3, 1.5, "ramp_height")
-	assert_lte(g("ramp_height") / g("ramp_length"), 0.5 + EPS, "inclinacao da rampa <= 0,5")
-	assert_gte(g("ramp_rise_seconds"), g("ramp_height") / (MAX_DY * tps()) - EPS, "sobe no maximo 0,12 m por quadro")
-	assert_lte(g("ramp_rise_seconds"), 2.0, "sobe em ate 2 s")
+	assert_between(g("barrier_width"), 2.0, 8.0, "barrier_width (atravessada)")
+	assert_between(g("barrier_depth"), 0.4, 2.0, "barrier_depth (ao longo)")
+	assert_gte(g("barrier_height"), 0.8, "barreira visivelmente solida (>= 0,8 m)")
+	assert_lt(g("barrier_height"), g("jump_apex"), "o salto passa por cima da barreira")
+	assert_between(g("road_tile_length"), 1.0, 10.0, "road_tile_length")
 	var wi: float = g("wet_inertia")
 	assert_between(wi, 0.0001, 0.9999, "0 < wet_inertia < 1")
 	var tau: float = -1.0 / log(wi)
@@ -126,36 +143,43 @@ func test_dados_globais_tamanhos_inercia_e_fator() -> void:
 	assert_between(g("sticky_factor"), 0.3, 0.85, "pegajoso: fator entre 0,3 e 0,85")
 
 
-func test_rotas_de_fuga_cobrem_todo_perigo() -> void:
-	## A rota de fuga livre tem que ser longa o bastante para sair de qualquer perigo registrado.
+func test_dados_rampa_grande_e_ingreme_e_salto() -> void:
+	## Pedido do usuario (D-085): rampa visivelmente maior e mais inclinada que a da D-079.
 	if not data_ok("bronze"):
 		return
-	var length: float = g("escape_path_min")
-	assert_lte(length, 12.0, "escape_path_min <= 12 m")
-	var types: PackedStringArray = Perigos.registered_types()
-	assert_gt(types.size(), 0, "perigos registrados")
-	for elo: String in Rules.ELOS:
-		for t: String in types:
-			var need: float = Perigos.need(t, elo, body())
-			if is_nan(need):
-				continue
-			assert_gte(length, need - EPS, "%s/%s: rota de %.2f m, escape precisa %.2f m" % [t, elo, length, need])
+	var h: float = g("ramp_height")
+	var run: float = g("ramp_length")
+	assert_between(h, 1.2, 3.0, "rampa: topo entre 1,2 e 3 m (%.2f)" % h)
+	assert_between(run, 2.0, 4.0, "rampa: comprimento 2..4 m (%.2f)" % run)
+	assert_gte(h / run, 0.47 - EPS, "rampa: inclinacao >= 25 graus (altura/comprimento %.2f)" % (h / run))
+	assert_gte(rad_to_deg(atan(h / run)), 25.0 - 0.1, "rampa: angulo >= 25 graus")
+	assert_between(g("ramp_width"), 3.0, 8.0, "rampa: largura 3..8 m (%.2f)" % g("ramp_width"))
+	assert_between(g("jump_seconds"), 0.4, 1.5, "salto: 0,4..1,5 s no ar")
+	assert_gte(g("jump_apex"), h, "salto: o pico fica no minimo na altura da rampa")
+	assert_lte(g("jump_apex"), 4.0, "salto: pico <= 4 m")
+	assert_between(g("air_control"), 0.2, 0.8, "salto: controle no ar 0,2..0,8")
 
 
 func test_materiais_legiveis_e_distintos() -> void:
 	if not data_ok("bronze"):
 		return
+	var road: ShaderMaterial = g_res("road_material") as ShaderMaterial
+	assert_not_null(road, "road_material e um ShaderMaterial (o piso corre pelo shader)")
+	if road != null:
+		assert_not_null(road.shader, "road_material tem shader")
+		if road.shader != null:
+			var names: Array[String] = []
+			for u: Dictionary in road.shader.get_shader_uniform_list():
+				names.append(str(u.get("name", "")))
+			assert_true(names.has(ROAD_UNIFORM), "shader da estrada tem o uniform %s (%s)" % [ROAD_UNIFORM, names])
 	var mats: Dictionary = {}
-	for f: String in ["warn_material", "wet_material", "sticky_material", "hole_material", "hole_rim_material", "ramp_material"]:
+	for f: String in ["wet_material", "sticky_material", "hole_material", "hole_rim_material", "barrier_material", "ramp_material"]:
 		var r: Resource = g_res(f)
 		assert_true(r is BaseMaterial3D, "%s e um BaseMaterial3D (%s)" % [f, r])
 		if r is BaseMaterial3D:
 			mats[f] = r
 	if mats.size() < 6:
 		return
-	var warn: BaseMaterial3D = mats["warn_material"]
-	assert_ne(warn.transparency, BaseMaterial3D.TRANSPARENCY_DISABLED, "aviso translucido")
-	assert_lt(warn.albedo_color.a, 1.0, "aviso com alfa < 1")
 	var wet: BaseMaterial3D = mats["wet_material"]
 	var wh: float = wet.albedo_color.h * 360.0
 	assert_between(wh, 180.0, 250.0, "molhado azul (matiz %.0f)" % wh)
@@ -163,8 +187,7 @@ func test_materiais_legiveis_e_distintos() -> void:
 	assert_lte(wet.roughness, 0.2, "molhado brilhante (roughness %.2f)" % wet.roughness)
 	var sticky: BaseMaterial3D = mats["sticky_material"]
 	var sh: float = sticky.albedo_color.h * 360.0
-	assert_true((sh >= 75.0 and sh <= 165.0) or (sh >= 260.0 and sh <= 320.0),
-		"pegajoso verde ou roxo (matiz %.0f)" % sh)
+	assert_true((sh >= 75.0 and sh <= 165.0) or (sh >= 260.0 and sh <= 320.0), "pegajoso verde ou roxo (matiz %.0f)" % sh)
 	assert_gte(sticky.albedo_color.s, 0.3, "pegajoso saturado")
 	assert_gte(sticky.roughness, 0.5, "pegajoso fosco (roughness %.2f)" % sticky.roughness)
 	var hole: BaseMaterial3D = mats["hole_material"]
@@ -172,13 +195,42 @@ func test_materiais_legiveis_e_distintos() -> void:
 	var rim: BaseMaterial3D = mats["hole_rim_material"]
 	assert_true(rim.emission_enabled, "borda do buraco emissiva")
 	assert_gte(rim.emission_energy_multiplier, 1.0, "borda do buraco brilha")
-	assert_gte(hue_from_red_deg(rim.emission), 90.0, "brilho da borda longe do vermelho inimigo (matiz %.0f)" % (rim.emission.h * 360.0))
-	var keys: Array[String] = ["wet_material", "sticky_material", "hole_material", "ramp_material"]
+	assert_gte(hue_from_red_deg(rim.emission), 90.0, "brilho da borda longe do vermelho inimigo")
+	var bar: BaseMaterial3D = mats["barrier_material"]
+	assert_true(bar.emission_enabled, "barreira com detalhe emissivo (legivel de longe)")
+	assert_gte(bar.emission_energy_multiplier, 1.0, "barreira brilha")
+	assert_gte(hue_from_red_deg(bar.emission), 30.0, "brilho da barreira nao e o vermelho inimigo (matiz %.0f)" % (bar.emission.h * 360.0))
+	assert_eq(bar.transparency, BaseMaterial3D.TRANSPARENCY_DISABLED, "barreira opaca (solida)")
+	var keys: Array[String] = ["wet_material", "sticky_material", "hole_material", "barrier_material", "ramp_material"]
 	for i: int in keys.size():
 		for j: int in range(i + 1, keys.size()):
 			var a: Color = (mats[keys[i]] as BaseMaterial3D).albedo_color
 			var b: Color = (mats[keys[j]] as BaseMaterial3D).albedo_color
 			assert_gte(rgb_dist(a, b), 0.2, "%s e %s distintos" % [keys[i], keys[j]])
+
+
+# =============================================================================
+# Perigos rasteiros x voadores (D-085: no ar a heroina escapa dos rasteiros)
+# =============================================================================
+
+func test_cada_perigo_declara_se_e_rasteiro() -> void:
+	var s: GDScript = need_script(SKILL_SCRIPT)
+	if s == null:
+		return
+	var consts: Dictionary = s.get_script_constant_map()
+	assert_true(consts.has("GROUNDED"), "contrato: ReflexoSkill.GROUNDED (Dictionary tipo -> bool)")
+	if not consts.has("GROUNDED"):
+		return
+	var grounded: Dictionary = consts["GROUNDED"] as Dictionary
+	var types: PackedStringArray = Perigos.registered_types()
+	for t: String in types:
+		assert_true(grounded.has(t), "GROUNDED declara o tipo %s (todo tipo novo precisa declarar)" % t)
+	for t: Variant in grounded.keys():
+		assert_true(types.has(str(t)), "GROUNDED so tem tipos registrados (%s)" % t)
+	for t: String in GROUNDED_TYPES:
+		assert_eq(grounded.get(t, null), true, "%s e rasteiro (area no chao)" % t)
+	for t: String in FLYING_TYPES:
+		assert_eq(grounded.get(t, null), false, "%s voa (acerta no ar)" % t)
 
 
 # =============================================================================
@@ -196,8 +248,11 @@ func test_padrao_off_nao_muda_nada() -> void:
 		assert_eq(str(m.call(&"get_terrain_setting")), "off", "padrao do scenario_setup = off (%s)" % [cfg])
 		assert_eq(add(m, "buraco", Vector3(5, 0, 5)), -1, "off: add_terrain devolve -1")
 		await wait_round(m, 4, 6.0)
-		assert_eq(events("terrain_warn").size(), 0, "off: nenhuma mudanca em 3 viradas de turno")
-		assert_eq(patches(m).size(), 0, "off: nenhuma mudanca viva")
+		assert_eq(_spawns().size(), 0, "off: nenhum elemento")
+		assert_eq(patches(m).size(), 0, "off: nenhum elemento vivo")
+		assert_almost_eq(road_offset(m), 0.0, EPS, "off: a estrada nao corre")
+		assert_almost_eq(road_speed(m), 0.0, EPS, "off: velocidade da estrada 0")
+		assert_null(m.find_child(ROAD_NODE, true, false), "off: sem o no %s" % ROAD_NODE)
 		for x: float in [-10.0, 0.0, 5.0, 10.0]:
 			assert_eq(floor_at(m, x, x), "normal", "off: piso normal")
 			assert_almost_eq(ground(m, x, x), 0.0, EPS, "off: chao em 0")
@@ -206,14 +261,17 @@ func test_padrao_off_nao_muda_nada() -> void:
 
 
 func test_add_terrain_recusa_tipo_desconhecido() -> void:
-	var m: Node = await mode({})
+	var m: Node = await mode({"road_speed": 0.0})
 	if m == null:
 		return
 	assert_eq(str(m.call(&"get_terrain_setting")), "manual")
 	assert_eq(add(m, "lava", Vector3(5, 0, 5)), -1, "tipo desconhecido = -1")
 	for t: String in TYPES:
-		assert_gte(add(m, t, Vector3(-12.0 + 8.0 * TYPES.find(t), 0, 10)), 0, "add_terrain(%s) aceito" % t)
-	assert_eq(patches(m).size(), TYPES.size(), "uma mudanca viva por chamada")
+		assert_gte(add(m, t, at(m, -10.0 + 5.0 * TYPES.find(t), 10.0)), 0, "add_terrain(%s) aceito" % t)
+	assert_eq(patches(m).size(), TYPES.size(), "um elemento vivo por chamada")
+	assert_eq(_spawns().size(), TYPES.size(), "manual: log terrain_spawn de cada add_terrain")
+	await wait_physics_frames(frames_of(3.0))
+	assert_eq(patches(m).size(), TYPES.size(), "manual: nenhum elemento automatico")
 
 
 func test_menu_e_jogar_de_novo_ligam_auto() -> void:
@@ -236,8 +294,7 @@ func test_menu_e_jogar_de_novo_ligam_auto() -> void:
 	await wait_physics_frames(2)
 	if not need_method(n, "get_terrain_setting"):
 		return
-	assert_eq(str(n.call(&"get_terrain_setting")), "auto", "D-079: o jogo pelo menu tem terreno dinamico")
-	## "Jogar de novo" da tela de resultado do Reflexo.
+	assert_eq(str(n.call(&"get_terrain_setting")), "auto", "D-085: o jogo pelo menu tem a estrada")
 	var packed: PackedScene = Flow.result_scene()
 	var res: Node = packed.instantiate()
 	res.call(&"setup", {"mode": "reflexo", "elo_played": "ouro", "state": "time_up"})
@@ -251,8 +308,7 @@ func test_menu_e_jogar_de_novo_ligam_auto() -> void:
 	if got.size() == 1 and got[0] != null:
 		add_child_autofree(got[0])
 		await wait_physics_frames(2)
-		assert_eq(str(got[0].call(&"get_terrain_setting")), "auto", "D-079: Jogar de novo mantem o terreno dinamico")
-	## Flow.build_mode sem extra continua desligado (testes e perf antigos).
+		assert_eq(str(got[0].call(&"get_terrain_setting")), "auto", "D-085: Jogar de novo mantem a estrada")
 	var plain: Node = Flow.build_mode("reflexo", "ouro")
 	plain.set("auto_navigate", false)
 	add_child_autofree(plain)
@@ -261,44 +317,178 @@ func test_menu_e_jogar_de_novo_ligam_auto() -> void:
 
 
 # =============================================================================
-# Virada de turno (D-068): quantidade e tipos do elo, aviso, ativacao, fim, log
+# Estrada: deslocamento, velocidade por elo, sentido fixo e visual do piso correndo
 # =============================================================================
 
-func test_auto_muda_so_na_virada_do_turno_na_quantidade_do_elo() -> void:
+func test_estrada_corre_na_velocidade_do_elo() -> void:
 	for elo: String in ["ferro", "desafiante"]:
-		Log.clear_buffer()
-		var m: Node = await _auto_run(elo, 3, Vector2.ZERO, 6, false)
+		var m: Node = await mode({"elo": elo}, false)
 		if m == null:
 			return
-		var n: int = int(e_num(elo, "changes_per_turn"))
-		var wf: int = frames_of(warn_s(elo))
-		var r2: int = round_frame(2)
-		assert_gt(r2, 0, "%s: log reflexo/round do turno 2" % elo)
-		for e: Dictionary in events("terrain_warn"):
-			var d: Dictionary = data_of(e)
-			assert_gte(int(d.get("round", -1)), 2, "%s: o turno 1 e o terreno original" % elo)
-			assert_gte(int(e.get("frame", -1)), r2 - 1, "%s: nada antes da primeira virada" % elo)
-			assert_true(e_types(elo).has(str(d.get("type", ""))), "%s: tipo %s permitido" % [elo, d.get("type")])
-			assert_almost_eq(float(d.get("warn_s", -1.0)), warn_s(elo), EPS, "%s: warn_s = warn_seconds" % elo)
-		for r: int in range(2, 6):
-			var ws: Array[Dictionary] = _warns_of_round(r)
-			assert_eq(ws.size(), n, "%s: turno %d tem %d mudancas" % [elo, r, n])
-			var rf: int = round_frame(r)
-			var next_rf: int = round_frame(r + 1)
-			for e: Dictionary in ws:
-				var id: int = int(data_of(e).get("id", -1))
-				assert_almost_eq(int(e.get("frame", -1)), rf, 1, "%s: aviso no quadro da virada do turno %d" % [elo, r])
-				var act: Dictionary = event_for("terrain_active", id)
-				assert_false(act.is_empty(), "%s: mudanca %d ativou" % [elo, id])
-				if not act.is_empty():
-					assert_almost_eq(int(act.get("frame", -1)) - int(e.get("frame", -1)), wf, 2,
-						"%s: ativa %d quadros depois do aviso" % [elo, wf])
-				if next_rf > 0:
-					var fim: Dictionary = event_for("terrain_end", id)
-					assert_false(fim.is_empty(), "%s: mudanca %d terminou na virada seguinte" % [elo, id])
-					if not fim.is_empty():
-						assert_almost_eq(int(fim.get("frame", -1)), next_rf, 1, "%s: termina na virada do turno %d" % [elo, r + 1])
+		var v: float = road_speed_of(elo)
+		assert_almost_eq(road_speed(m), v, EPS, "%s: get_road_speed() = road_speed do elo" % elo)
+		var bad: int = 0
+		var prev: float = road_offset(m)
+		for i: int in 30:
+			await tick_frames(1)
+			var now: float = road_offset(m)
+			if absf(now - prev - v * dt()) > 0.0005:
+				bad += 1
+			prev = now
+		assert_eq(bad, 0, "%s: get_road_offset() sobe road_speed x dt a cada quadro" % elo)
 		drop(m)
+	var stopped: Node = await mode({"elo": "ouro", "road_speed": 0.0})
+	if stopped == null:
+		return
+	var o0: float = road_offset(stopped)
+	await tick_frames(20)
+	assert_almost_eq(road_offset(stopped), o0, EPS, "chave road_speed 0 para a estrada (testes de piso)")
+
+
+func test_estrada_sentido_fixo_vindo_do_horizonte() -> void:
+	var m: Node = await mode({"elo": "ouro"})
+	if m == null:
+		return
+	var d: Vector3 = m.call(&"get_road_direction") as Vector3
+	assert_almost_eq(d.y, 0.0, EPS, "sentido no chao")
+	assert_almost_eq(Vector2(d.x, d.z).length(), 1.0, EPS, "sentido unitario")
+	assert_true(absf(d.x) < EPS or absf(d.z) < EPS, "sentido alinhado a um eixo da arena (%s)" % d)
+	var cam: Camera3D = m.find_child("Camera", true, false) as Camera3D
+	assert_not_null(cam, "camera do modo")
+	if cam != null:
+		var fwd: Vector3 = -cam.global_transform.basis.z
+		var f2: Vector2 = Vector2(fwd.x, fwd.z).normalized()
+		assert_lt(Vector2(d.x, d.z).dot(f2), -0.1, "a estrada vem do fundo da tela em direcao a camera")
+	await tick_frames(90)
+	var d2: Vector3 = m.call(&"get_road_direction") as Vector3
+	assert_lt(d2.distance_to(d), EPS, "sempre o mesmo sentido")
+
+
+func test_estrada_visual_corre_pelo_shader() -> void:
+	var m: Node = await mode({"elo": "ouro"})
+	if m == null:
+		return
+	var road: MeshInstance3D = m.find_child(ROAD_NODE, true, false) as MeshInstance3D
+	assert_not_null(road, "contrato: MeshInstance3D %s" % ROAD_NODE)
+	if road == null:
+		return
+	var root: Node = m.find_child(NODE_NAME, true, false)
+	assert_true(root != null and root.is_ancestor_of(road), "%s dentro de %s" % [ROAD_NODE, NODE_NAME])
+	assert_true(road.is_visible_in_tree(), "estrada visivel")
+	var b: AABB = world_aabb(road)
+	assert_gte(b.size.x, 2.0 * ARENA_HALF - EPS, "estrada cobre a largura da arena")
+	assert_gte(b.size.z, 2.0 * ARENA_HALF - EPS, "estrada cobre o comprimento da arena")
+	assert_lt(Vector2(b.get_center().x, b.get_center().z).length(), 0.5, "estrada centrada na arena")
+	var mat: ShaderMaterial = road.material_override as ShaderMaterial
+	if mat == null and road.mesh != null and road.mesh.get_surface_count() > 0:
+		mat = road.get_surface_override_material(0) as ShaderMaterial
+		if mat == null:
+			mat = road.mesh.surface_get_material(0) as ShaderMaterial
+	assert_not_null(mat, "estrada usa um ShaderMaterial")
+	if mat == null:
+		return
+	var data: ShaderMaterial = g_res("road_material") as ShaderMaterial
+	if data != null:
+		assert_eq(mat.shader, data.shader, "shader da estrada = o de road_material")
+	var tile: float = g("road_tile_length")
+	var vals: Array[float] = []
+	for i: int in 3:
+		await tick_frames(5)
+		var want: float = fposmod(road_offset(m), tile)
+		var got: float = float(mat.get_shader_parameter(ROAD_UNIFORM))
+		assert_almost_eq(got, want, 0.01, "%s = fposmod(get_road_offset(), road_tile_length)" % ROAD_UNIFORM)
+		vals.append(got)
+	assert_ne(vals[0], vals[2], "o piso se move na tela")
+
+
+# =============================================================================
+# Elementos: nascem no horizonte, vem com a estrada, somem na borda de perto
+# =============================================================================
+
+func test_elemento_anda_com_a_estrada_e_some_na_borda() -> void:
+	var elo: String = "ouro"
+	var m: Node = await mode({"elo": elo})
+	if m == null:
+		return
+	var v: float = road_speed_of(elo)
+	var id: int = add(m, "molhado", at(m, -10.0, 8.0))
+	await tick_frames(1)
+	var prev: Vector2 = rect_of(patch(m, id)).get_center()
+	var bad: int = 0
+	for i: int in 30:
+		await tick_frames(1)
+		var c: Vector2 = rect_of(patch(m, id)).get_center()
+		var step: Vector2 = c - prev
+		if absf(step.dot(dir2(m)) - v * dt()) > 0.001 or absf(step.dot(cross2(m))) > 0.001:
+			bad += 1
+		prev = c
+	assert_eq(bad, 0, "anda road_speed x dt por quadro, so no sentido da estrada")
+	var dist: float = g("despawn_distance") - span(rect_of(patch(m, id)), dir2(m)).x
+	await wait_until(func() -> bool: return patch(m, id).is_empty(), dist / v + 1.0)
+	assert_true(patch(m, id).is_empty(), "sumiu depois de passar a borda de perto")
+	assert_false(event_for("terrain_end", id).is_empty(), "log reflexo/terrain_end")
+
+
+func test_auto_nasce_no_horizonte_na_agenda_do_elo() -> void:
+	var elo: String = "desafiante"
+	if not data_ok(elo):
+		return
+	var rs: float = 4.0
+	var m: Node = await _auto_run(elo, 3, Vector2.ZERO, rs * 3.0 + 1.0, rs)
+	if m == null:
+		return
+	var sp: Array[Dictionary] = _spawns()
+	assert_gt(sp.size(), 3, "nasceram elementos")
+	var started: Array[Dictionary] = events("started")
+	if started.size() > 0 and sp.size() > 0:
+		var first: int = int(sp[0].get("frame", -1)) - int(started[0].get("frame", -1))
+		assert_almost_eq(first, frames_of(g("first_spawn_seconds")), 2, "primeiro em first_spawn_seconds")
+	var d: Vector2 = dir2(m)
+	var c: Vector2 = cross2(m)
+	for k: int in sp.size():
+		var e: Dictionary = data_of(sp[k])
+		for key: String in ["id", "type", "rect", "round"]:
+			assert_true(e.has(key), "terrain_spawn tem %s" % key)
+		var t: String = str(e.get("type", ""))
+		assert_true(e_types(elo).has(t), "tipo %s permitido no elo" % t)
+		if not TYPES.has(t):
+			continue
+		var r: Rect2 = arr_rect(e.get("rect"))
+		var sa: Vector2 = span(r, d)
+		var sc: Vector2 = span(r, c)
+		assert_almost_eq(sa.y - sa.x, dims(t).y, 0.01, "%s: profundidade dos dados" % t)
+		assert_almost_eq(sc.y - sc.x, dims(t).x, 0.01, "%s: largura dos dados" % t)
+		assert_almost_eq((sa.x + sa.y) * 0.5, -g("spawn_distance"), 0.05, "%s: nasce no horizonte" % t)
+		assert_true(sc.x >= -ARENA_HALF - EPS and sc.y <= ARENA_HALF + EPS, "%s: dentro da largura da estrada" % t)
+		if k > 0:
+			var r0: int = int(data_of(sp[k - 1]).get("round", -1))
+			var r1: int = int(e.get("round", -1))
+			if r0 == r1:
+				var gap: int = int(sp[k].get("frame", -1)) - int(sp[k - 1].get("frame", -1))
+				assert_almost_eq(gap, frames_of(_interval(elo, r1)), 1, "turno %d: um elemento a cada %.2f s" % [r1, _interval(elo, r1)])
+
+
+func test_auto_some_depois_de_atravessar_a_estrada() -> void:
+	var elo: String = "ouro"
+	if not data_ok(elo):
+		return
+	var v: float = road_speed_of(elo)
+	var travel: float = (g("spawn_distance") + g("despawn_distance") + max_half_depth()) / v
+	var m: Node = await _auto_run(elo, 7, Vector2(-15, -15), travel + 3.0)
+	if m == null:
+		return
+	var ended: int = 0
+	for e: Dictionary in _spawns():
+		var d: Dictionary = data_of(e)
+		var fim: Dictionary = event_for("terrain_end", int(d.get("id", -1)))
+		if fim.is_empty():
+			continue
+		ended += 1
+		var depth: float = dims(str(d.get("type", "molhado"))).y
+		var want: int = frames_of((g("spawn_distance") + g("despawn_distance") + depth * 0.5) / v)
+		assert_almost_eq(int(fim.get("frame", -1)) - int(e.get("frame", -1)), want, 2,
+			"%s: some quando a borda de tras passa despawn_distance" % d.get("type"))
+	assert_gt(ended, 0, "elementos chegaram ao fim da estrada")
 
 
 func test_auto_saco_tem_cada_tipo_uma_vez_por_bloco() -> void:
@@ -306,13 +496,12 @@ func test_auto_saco_tem_cada_tipo_uma_vez_por_bloco() -> void:
 	if not data_ok(elo):
 		return
 	var types: PackedStringArray = e_types(elo)
-	var n: int = maxi(int(e_num(elo, "changes_per_turn")), 1)
-	var rounds: int = ceili(float(types.size() * 2) / float(n))
-	var m: Node = await _auto_run(elo, 5, Vector2.ZERO, rounds + 2)
+	var secs: float = g("first_spawn_seconds") + e_num(elo, "spawn_interval") * float(types.size() * 2) + 1.0
+	var m: Node = await _auto_run(elo, 5, Vector2.ZERO, secs)
 	if m == null:
 		return
 	var seq: Array[String] = []
-	for e: Dictionary in events("terrain_warn"):
+	for e: Dictionary in _spawns():
 		seq.append(str(data_of(e).get("type", "")))
 	assert_gte(seq.size(), types.size() * 2, "dois sacos inteiros")
 	var b: int = 0
@@ -323,85 +512,61 @@ func test_auto_saco_tem_cada_tipo_uma_vez_por_bloco() -> void:
 		b += 1
 
 
-func test_auto_log_tem_os_campos() -> void:
-	var elo: String = "ouro"
-	var pos: Vector2 = Vector2(3, -4)
-	var m: Node = await _auto_run(elo, 9, pos, 5)
-	if m == null:
-		return
-	var warns: Array[Dictionary] = events("terrain_warn")
-	assert_gt(warns.size(), 0, "houve mudancas")
-	for e: Dictionary in warns:
-		var d: Dictionary = data_of(e)
-		for k: String in ["id", "type", "rect", "outer", "warn_s", "round", "player"]:
-			assert_true(d.has(k), "terrain_warn tem %s" % k)
-		var t: String = str(d.get("type", ""))
-		if not TYPES.has(t):
-			continue
-		var rect: Rect2 = arr_rect(d.get("rect"))
-		var outer: Rect2 = arr_rect(d.get("outer"))
-		assert_almost_eq(rect.size.x, type_size(t), 0.01, "%s: lado do rect = dado" % t)
-		assert_almost_eq(rect.size.y, type_size(t), 0.01, "%s: quadrado" % t)
-		var grow: float = g("ramp_length") if t == "rampa" else 0.0
-		assert_almost_eq(outer.position.x, rect.position.x - grow, 0.01, "%s: outer = rect + rampa" % t)
-		assert_almost_eq(outer.size.x, rect.size.x + 2.0 * grow, 0.01, "%s: outer = rect + rampa" % t)
-		assert_almost_eq(outer.size.y, rect.size.y + 2.0 * grow, 0.01, "%s: outer = rect + rampa" % t)
-		assert_lt(arr_v2(d.get("player")).distance_to(pos), 0.05, "player = posicao do jogador no aviso")
-	for name: String in ["terrain_active", "terrain_end"]:
-		for e: Dictionary in events(name):
-			assert_true(data_of(e).has("id") and data_of(e).has("type"), "%s tem id e type" % name)
-
-
 func test_auto_deterministico_com_seed() -> void:
 	var elo: String = "desafiante"
 	var runs: Array = []
 	for i: int in 2:
 		Log.clear_buffer()
-		var m: Node = await _auto_run(elo, 11, Vector2(2, 2), 5, false)
+		var m: Node = await _auto_run(elo, 11, Vector2(2, 2), 6.0, 3.0, false)
 		if m == null:
 			return
 		var seq: Array[String] = []
-		for e: Dictionary in events("terrain_warn"):
+		var f0: int = int(events("started")[0].get("frame", 0)) if events("started").size() > 0 else 0
+		for e: Dictionary in _spawns():
 			var d: Dictionary = data_of(e)
-			seq.append("%s %s %d" % [d.get("type"), arr_rect(d.get("rect")), int(d.get("round", -1))])
+			seq.append("%s %s %d" % [d.get("type"), arr_rect(d.get("rect")), int(e.get("frame", 0)) - f0])
 		runs.append(seq)
 		drop(m)
-	assert_gt((runs[0] as Array).size(), 0, "houve mudancas")
-	assert_eq(runs[0], runs[1], "mesma seed, jogador parado: mesma sequencia de tipos e retangulos")
+	assert_gt((runs[0] as Array).size(), 0, "houve elementos")
+	assert_eq(runs[0], runs[1], "mesma seed, jogador parado: mesmos tipos, retangulos e quadros")
 
 
-func test_auto_posicionamento_respeita_jogador_e_rotas_de_fuga() -> void:
+func test_auto_nunca_fecha_todos_os_caminhos() -> void:
+	## Em todo quadro: os bloqueios vivos (buraco, barreira), crescidos de um corpo, deixam na
+	## largura da arena um corredor livre >= escape_gap_min. Como tudo anda no mesmo sentido,
+	## um corredor livre continua livre ate um elemento novo nascer no horizonte.
+	## Elementos vivos tambem nunca se sobrepoem.
 	var elo: String = "desafiante"
 	if not data_ok(elo):
 		return
-	var safe: float = g("safe_radius")
-	var length: float = g("escape_path_min")
-	for pos: Vector2 in [Vector2.ZERO, Vector2(12, -12), Vector2(-15, 15)]:
-		for seed_value: int in [1, 2]:
-			Log.clear_buffer()
-			var m: Node = await _auto_run(elo, seed_value, pos, 7, false)
-			if m == null:
-				return
-			for r: int in range(2, 7):
-				var ws: Array[Dictionary] = _warns_of_round(r)
-				var outers: Array[Rect2] = []
-				var blockers: Array[Rect2] = []
-				for e: Dictionary in ws:
-					var d: Dictionary = data_of(e)
-					var o: Rect2 = arr_rect(d.get("outer"))
-					var tag: String = "%s turno %d seed %d em %s" % [d.get("type"), r, seed_value, pos]
-					assert_true(o.position.x >= -ARENA_HALF - EPS and o.end.x <= ARENA_HALF + EPS
-						and o.position.y >= -ARENA_HALF - EPS and o.end.y <= ARENA_HALF + EPS, "%s: dentro da arena (%s)" % [tag, o])
-					assert_gte(rect_dist(pos, o), safe - 0.01, "%s: a >= safe_radius do jogador" % tag)
-					for other: Rect2 in outers:
-						assert_false(o.intersects(other, false), "%s: nao sobrepoe outra do turno" % tag)
-					outers.append(o)
-					if str(d.get("type", "")) in ["buraco", "pegajoso"]:
-						blockers.append(o)
-				var routes: Vector2i = escape_routes(pos, blockers, length)
-				assert_gte(routes.x, mini(ESCAPE_FREE_MIN, routes.y),
-					"turno %d seed %d em %s: %d rotas livres de %d da arena" % [r, seed_value, pos, routes.x, routes.y])
-			drop(m)
+	var gap_min: float = g("escape_gap_min")
+	for seed_value: int in [1, 2, 3]:
+		var m: Node = await mode({"elo": elo, "terrain": "auto", "round_seconds": 3.0, "seed": seed_value}, false)
+		if m == null:
+			return
+		var c: Vector2 = cross2(m)
+		var worst: float = INF
+		var overlaps: int = 0
+		var seen: int = 0
+		for i: int in frames_of(14.0):
+			await tick_frames(1)
+			var spans: Array[Vector2] = []
+			var rects: Array[Rect2] = []
+			for v: Variant in patches(m):
+				var d: Dictionary = v as Dictionary
+				var r: Rect2 = rect_of(d)
+				for o: Rect2 in rects:
+					if r.intersects(o, false):
+						overlaps += 1
+				rects.append(r)
+				if str(d.get("type", "")) in BLOCKERS:
+					spans.append(span(r, c))
+			seen = maxi(seen, rects.size())
+			worst = minf(worst, widest_gap(spans, body(), -ARENA_HALF + body(), ARENA_HALF - body()))
+		assert_gt(seen, 3, "seed %d: varios elementos vivos ao mesmo tempo" % seed_value)
+		assert_gte(worst, gap_min - 0.01, "seed %d: corredor livre >= %.2f m em todo quadro (pior %.2f)" % [seed_value, gap_min, worst])
+		assert_eq(overlaps, 0, "seed %d: elementos vivos nao se sobrepoem" % seed_value)
+		drop(m)
 
 
 # =============================================================================
@@ -410,8 +575,11 @@ func test_auto_posicionamento_respeita_jogador_e_rotas_de_fuga() -> void:
 
 func test_pool_nao_cresce_entre_turnos() -> void:
 	var elo: String = "desafiante"
-	var m: Node = await _auto_run(elo, 4, Vector2.ZERO, 3)
+	var m: Node = await _auto_run(elo, 4, Vector2.ZERO, 0.1, 3.0)
 	if m == null:
+		return
+	if not await wait_round(m, 3, 10.0):
+		fail_test("turno 3 nao chegou")
 		return
 	var root: Node = m.find_child(NODE_NAME, true, false)
 	assert_not_null(root, "contrato: no %s no modo" % NODE_NAME)
@@ -419,10 +587,9 @@ func test_pool_nao_cresce_entre_turnos() -> void:
 		return
 	var n3: int = count_nodes(root)
 	var all3: int = count_nodes(m)
-	if not await wait_round(m, 9, _short_round(elo) * 7.0 + 5.0):
+	if not await wait_round(m, 9, 25.0):
 		fail_test("turno 9 nao chegou")
 		return
-	await wait_physics_frames(2)
 	assert_eq(count_nodes(root), n3, "nos do %s iguais no turno 3 e no 9 (pool)" % NODE_NAME)
 	assert_lte(count_nodes(root), MAX_TERRAIN_NODES, "no maximo %d nos de terreno" % MAX_TERRAIN_NODES)
 	assert_eq(count_nodes(m), all3, "nos do modo nao crescem com os turnos")
@@ -435,39 +602,31 @@ func test_sem_alocacao_nas_funcoes_por_frame() -> void:
 	var consts: Dictionary = s.get_script_constant_map()
 	assert_true(consts.has("TYPES"), "contrato: %s tem TYPES" % TERRAIN_SCRIPT)
 	if consts.has("TYPES"):
-		assert_eq(PackedStringArray(consts["TYPES"]), TYPES, "TYPES = rampa, buraco, molhado, pegajoso")
+		assert_eq(PackedStringArray(consts["TYPES"]), TYPES, "TYPES = buraco, molhado, pegajoso, barreira, rampa")
 	var re: RegEx = RegEx.create_from_string(FORBIDDEN)
 	var funcs: Dictionary = _functions(s.source_code)
 	for fname: String in funcs:
 		if not _per_frame(fname):
 			continue
-		var m: RegExMatch = re.search(str(funcs[fname]))
-		assert_null(m, "%s: %s() aloca por frame (%s)" % [TERRAIN_SCRIPT, fname, m.get_string() if m != null else ""])
+		var mm: RegExMatch = re.search(str(funcs[fname]))
+		assert_null(mm, "%s: %s() aloca por frame (%s)" % [TERRAIN_SCRIPT, fname, mm.get_string() if mm != null else ""])
 
 
-func test_sem_alocacao_com_pisos_ativos_e_jogador_andando() -> void:
-	var elo: String = "ouro"
-	var m: Node = await mode({"elo": elo, "player_pos": [-5, 0, 0]})
+func test_sem_alocacao_com_a_estrada_correndo() -> void:
+	## Estrada "auto" (nascem e somem elementos no meio da janela) e a heroina andando.
+	var elo: String = "desafiante"
+	var m: Node = await _auto_run(elo, 6, Vector2(-5, 0), g("first_spawn_seconds") + 4.0)
 	if m == null:
 		return
-	var wet: int = add(m, "molhado", Vector3(0, 0, 0), 14.0)
-	add(m, "pegajoso", Vector3(12, 0, 12))
-	add(m, "rampa", Vector3(-11, 0, -11))
-	add(m, "buraco", Vector3(12, 0, -12))
-	if not await wait_active(m, wet, elo):
-		fail_test("molhado nao ativou")
-		return
-	await wait_physics_frames(frames_of(g("ramp_rise_seconds")) + 3)
 	var p: Player = player(m)
 	p.command_move(Vector3(5, 0, 0))
-	## Aquecimento (primeiros passos) fora da janela medida.
 	await tick_frames(30)
-	## Um quadro de folga: o retorno do await do GUT ainda solta/cria objetos dele mesmo.
 	await tick_frames(1)
+	var n0: int = _spawns().size()
 	var counts: PackedInt64Array = PackedInt64Array()
-	for i: int in 60:
+	for i: int in 120:
 		await tick_frames(1)
-		if i == 30:
+		if i == 60:
 			p.command_move(Vector3(-5, 0, 0))
 		counts.append(int(Performance.get_monitor(Performance.OBJECT_COUNT)))
 	var lo: int = counts[0]
@@ -475,58 +634,61 @@ func test_sem_alocacao_com_pisos_ativos_e_jogador_andando() -> void:
 	for c: int in counts:
 		lo = mini(lo, c)
 		hi = maxi(hi, c)
-	assert_eq(hi - lo, 0, "Objects do motor estaveis andando no molhado com pisos ativos (%d..%d)" % [lo, hi])
+	assert_gt(_spawns().size(), n0, "nasceram elementos durante a medicao")
+	assert_eq(hi - lo, 0, "Objects do motor estaveis com a estrada correndo (%d..%d)" % [lo, hi])
 
 
 # =============================================================================
-# Visual (dados): aviso e aparencia de cada tipo
+# Visual (dados): aparencia de cada tipo, rampa alta e barreira solida
 # =============================================================================
 
-func test_visual_aviso_e_cada_tipo_com_o_material_dos_dados() -> void:
+func test_visual_cada_tipo_com_o_material_dos_dados() -> void:
 	var elo: String = "ouro"
-	var m: Node = await mode({"elo": elo, "player_pos": [-14, 0, -14]})
+	var m: Node = await mode({"elo": elo, "road_speed": 0.0, "player_pos": [-15, 0, -15]})
 	if m == null:
 		return
-	var warn_mat: Material = g_res("warn_material") as Material
-	var centers: Dictionary = {
-		"rampa": Vector3(6, 0, 6), "buraco": Vector3(-6, 0, 6), "molhado": Vector3(6, 0, -6), "pegajoso": Vector3(-4, 0, -4),
-	}
 	var ids: Dictionary = {}
 	for t: String in TYPES:
-		ids[t] = add(m, t, centers[t])
-	await wait_physics_frames(1)
+		ids[t] = add(m, t, at(m, -8.0 + 4.0 * TYPES.find(t), 6.0 * float(TYPES.find(t) % 2) - 3.0))
+	await tick_frames(2)
+	var root: Node = m.find_child(NODE_NAME, true, false)
+	assert_not_null(root, "contrato: no %s" % NODE_NAME)
 	for t: String in TYPES:
 		var d: Dictionary = patch(m, int(ids[t]))
-		assert_eq(str(d.get("state", "")), "warning", "%s: em aviso" % t)
 		var node: Node3D = d.get("node", null) as Node3D
 		assert_not_null(node, "%s: get_terrain_patches() tem o node" % t)
 		if node == null:
 			continue
-		assert_not_null(m.find_child(NODE_NAME, true, false), "contrato: no %s" % NODE_NAME)
-		var root: Node = m.find_child(NODE_NAME, true, false)
 		if root != null:
 			assert_true(root.is_ancestor_of(node), "%s: node dentro de %s" % [t, NODE_NAME])
-		assert_true(node.is_visible_in_tree(), "%s: visivel no aviso" % t)
-		assert_true(any_covers(meshes_using(node, warn_mat), rect_of(d, "outer")),
-			"%s: malha com warn_material cobrindo a pegada no aviso" % t)
-	await wait_physics_frames(frames_of(warn_s(elo)) + frames_of(g("ramp_rise_seconds")) + 4)
-	for t: String in TYPES:
-		var d: Dictionary = patch(m, int(ids[t]))
-		assert_eq(str(d.get("state", "")), "active", "%s: ativo" % t)
-		var node: Node3D = d.get("node", null) as Node3D
-		if node == null:
-			continue
+		assert_true(node.is_visible_in_tree(), "%s: visivel" % t)
 		var mat: Material = g_res(str(MATERIAL_FIELD[t])) as Material
-		var area: Rect2 = rect_of(d, "outer") if t == "rampa" else rect_of(d, "rect")
 		var list: Array[MeshInstance3D] = meshes_using(node, mat)
-		assert_true(any_covers(list, area), "%s: malha com %s cobrindo a area" % [t, MATERIAL_FIELD[t]])
+		assert_true(any_covers(list, rect_of(d)), "%s: malha com %s cobrindo o retangulo" % [t, MATERIAL_FIELD[t]])
 		if t == "buraco":
 			assert_gt(meshes_using(node, g_res("hole_rim_material") as Material).size(), 0, "buraco: borda brilhante")
 		if t == "rampa":
-			var top: float = -INF
-			for mi: MeshInstance3D in list:
-				top = maxf(top, world_aabb(mi).end.y)
-			assert_almost_eq(top, g("ramp_height"), 0.1, "rampa: placas no alto do plato")
+			assert_gte(top_of(list), g("ramp_height") - 0.05, "rampa: malha chega a %.2f m (topo %.2f)" % [g("ramp_height"), top_of(list)])
+		if t == "barreira":
+			assert_gte(top_of(list), g("barrier_height") - 0.05, "barreira: malha com %.2f m de altura" % g("barrier_height"))
+
+
+func test_visual_rampa_sobe_no_sentido_de_tras() -> void:
+	## A rampa sobe do lado que encontra a heroina (frente, sentido da estrada) para o lado de tras.
+	var m: Node = await mode({"elo": "ouro", "road_speed": 0.0, "player_pos": [-15, 0, -15]})
+	if m == null:
+		return
+	var id: int = add(m, "rampa", at(m, 0.0, 0.0))
+	await tick_frames(2)
+	var r: Rect2 = rect_of(patch(m, id))
+	var sa: Vector2 = span(r, dir2(m))
+	var front: Vector3 = at(m, sa.y - 0.05, 0.0)
+	var back: Vector3 = at(m, sa.x + 0.05, 0.0)
+	var mid: Vector3 = at(m, (sa.x + sa.y) * 0.5, 0.0)
+	assert_lt(ground(m, front.x, front.z), 0.15, "frente da rampa no chao")
+	assert_almost_eq(ground(m, back.x, back.z), g("ramp_height"), 0.15, "tras da rampa no topo")
+	assert_almost_eq(ground(m, mid.x, mid.z), g("ramp_height") * 0.5, 0.15, "meio da rampa na metade")
+	assert_eq(floor_at(m, mid.x, mid.z), "rampa", "piso rampa")
 
 
 # --- apoio: parser das funcoes (igual ao de test_projeteis_sem_alocacao.gd) ------------
@@ -537,12 +699,12 @@ static func _functions(source: String) -> Dictionary:
 	var lines: PackedStringArray = source.split("\n")
 	var i: int = 0
 	while i < lines.size():
-		var m: RegExMatch = re.search(lines[i])
-		if m == null:
+		var mm: RegExMatch = re.search(lines[i])
+		if mm == null:
 			i += 1
 			continue
-		var indent: int = m.get_string(1).length()
-		var fname: String = m.get_string(3)
+		var indent: int = mm.get_string(1).length()
+		var fname: String = mm.get_string(3)
 		var body_lines: PackedStringArray = PackedStringArray()
 		var j: int = i + 1
 		while j < lines.size():

@@ -1,10 +1,10 @@
 extends Node
-## Cenario de perf do D-079 (terreno dinamico do Reflexo). NAO e teste GUT (nao comeca com
+## Cenario de perf da D-085 (estrada do Reflexo; antes D-079). NAO e teste GUT (nao comeca com
 ## test_): renderiza de verdade numa area de trabalho invisivel, pelo perf.ps1:
 ##   .\scripts\perf.ps1 -Name terreno_reflexo -Scene res://tests/perf/perf_terreno_reflexo.tscn -Seconds 15
-## Reflexo em desafiante (mais mudancas por turno), terreno "auto" com turnos curtos (varias
-## viradas em 15 s), perigos automaticos e a heroina andando pelos cantos da arena por cima
-## dos pisos. Efeitos graficos todos ligados (arquivo proprio, como perf_efeitos.gd).
+## Reflexo em desafiante (estrada mais rapida, mais elementos), terreno "auto" com turnos
+## curtos (agenda acelerando), perigos automaticos e a heroina andando pela arena (pisos,
+## barreiras empurrando, saltos nas rampas). Efeitos graficos todos ligados (arquivo proprio, como perf_efeitos.gd).
 ## Contrato: tests/CONTRATO_terreno_reflexo.md.
 
 const SETTINGS: String = "res://src/core/graphics_settings.gd"
