@@ -1,0 +1,21 @@
+# Contrato: duracao do treino do Kiting (D-094)
+
+Escrito pelo agente **testador** antes do codigo (D-018). Constroi sobre `CONTRATO_menu_resultado.md`, `CONTRATO_progressao_historico.md` e `CONTRATO_kiting_farm.md`.
+
+## Testes
+
+| Arquivo | O que prova |
+| --- | --- |
+| `tests/core/test_elo_score_duracao.gd` | `EloScore.rate_kiting` com duracao (tabela, 5 min inalterado, proporcionalidade, bonus 0,6 x duracao); `MatchResult.kiting` registra `duration_s`; Reflexo sem `duration_s`. |
+| `tests/duracao/test_duracao_kiting.gd` | `ProgressStore` (kiting_minutes), menu (escolha, persistencia, repasse), Flow/modo/`KitingRun`, fim da partida na duracao, resultado, historico, simulacao de balanceamento em 5 min. |
+
+## API
+
+- **Menu**: `const DURATIONS = [1, 2, 3, 5, 10]`; `select_duration(minutes: int)` (valor fora da lista e ignorado), `get_duration() -> int` (padrao 5). Botoes `"1 min"`, `"2 min"`, `"3 min"`, `"5 min"`, `"10 min"` em um `ButtonGroup` proprio, visiveis so com o modo Kiting escolhido (invisiveis no Reflexo). Escolher grava no save na hora (`ProgressStore.set_kiting_minutes`); o menu ao abrir restaura `ProgressStore.new().kiting_minutes()`. Nao mexe no elo nem no historico. `start()` com Kiting passa `{"duration_s": minutos * 60.0}` ao `Flow.build_mode` (Reflexo nao recebe).
+- **ProgressStore**: `kiting_minutes() -> int` (padrao 5; arquivo ausente, corrompido, valor fora da lista ou tipo errado = 5), `set_kiting_minutes(m: int) -> bool` (false e nada muda se fora da lista; grava). Chave `"kiting_minutes"` (int) no JSON do save; `append`/`unlock_elo`/`save` a preservam, e ela nao apaga historico nem maior elo.
+- **Modo Kiting**: `scenario_setup` aceita `"duration_s"` (float, padrao `Rules.MAX_MATCH_SECONDS` = 300); `get_duration_s() -> float`; `KitingRun.new(elo, start_phase, duration_s = 300.0)` cria o relogio com essa duracao (`clock.duration`); a partida acaba em `time_up` ao chegar la. O Reflexo ignora `duration_s` (continua 300).
+- **MatchResult**: `kiting(elo_played, state, phases_cleared, restarts, seconds, duration_s = 300.0)`; resultado ganha `duration_s`; `rating = EloScore.rate_kiting(phases, restarts, seconds, duration_s)`. `reflexo()` sem `duration_s`. O registro do historico leva `duration_s` em `stats` (ja sai de `append`).
+- **Elo (D-094)**: `rate_kiting(phases_cleared, restarts, seconds, duration_s = 300.0)`. `k = 300 / duration_s`; `fases' = min(fases * k, 5)`; `reinicios' = reinicios * k`; `faixa = floor(2 * fases' + eps) - floor(reinicios' + eps) / 2` (divisao inteira) `+ 1` se as 5 fases foram vencidas (valor bruto) em `seconds < 0.6 * duration_s`; limitado a escada. Com 300 e identico a D-036. Decisao do testador: "por minuto" e lido sobre a duracao escolhida (nao sobre o tempo decorrido). Consequencia a confirmar com o usuario: vencer as 5 fases em 10 min vale metade das fases de vencer em 5 min (so ha 5 fases).
+- **Resultado**: um bloco com valor `"N min"` e legenda "Duracao" (Kiting). **Historico**: cada linha do Kiting mostra `"N min"`; registro sem `duration_s` (saves antigos) conta como 5 min.
+- **Balanceamento**: `BalanceRunner` nao muda (nao recebe `duration_s`; 5 min).
+- **Jogar de novo / Proximo elo** na tela de resultado mantem a `duration_s` do resultado.
