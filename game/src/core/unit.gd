@@ -89,6 +89,20 @@ func knock_back(dest: Vector3, seconds: float, stun_seconds: float) -> void:
 		_end_knockback()
 
 
+## Back to the start of a phase (D-037) for a living unit its mode places again
+## instead of building a new one (D-002): full hp, no crowd control, model idle.
+func reset_state() -> void:
+	hp = max_hp
+	_stun_left = 0.0
+	_knock_total = 0.0
+	_knock_elapsed = 0.0
+	_knock_stun = 0.0
+	if _stun_mark != null:
+		_stun_mark.visible = false
+	if _model != null:
+		_model.reset()
+
+
 func stun(seconds: float) -> void:
 	_stun_left = maxf(_stun_left, seconds)
 	if _stun_mark != null:
