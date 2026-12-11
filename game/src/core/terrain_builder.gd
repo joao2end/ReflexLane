@@ -1,9 +1,10 @@
 class_name TerrainBuilder
 extends RefCounted
 ## Builds a grid layout of terrain modules (D-062). Layout JSON:
-## {"id", "style", "cells": [{"m": <module id>, "x", "z", "rot": 0|90|180|270}]}.
+## {"id", "style", "cells": [{"m": <module id>, "x", "z", "rot": 0|90|180|270, "y"?}]}.
 ## Cell (x, z) of a module with footprint (fx, fz) covers [x*cs, (x+fx)*cs] x
-## [z*cs, (z+fz)*cs]; floors have their top at y = 0. Each module is baked once into a
+## [z*cs, (z+fz)*cs]; floors have their top at the optional cell "y" (m, default 0:
+## raised platforms, D-074). Each module is baked once into a
 ## single mesh (one surface per material) and all its cells become instances of one
 ## MultiMeshInstance3D, so a layout costs about one draw per module material (D-002).
 ## Contract: tests/CONTRATO_arenas_reflexo.md.
@@ -14,6 +15,7 @@ const FIELD_MODULE: String = "m"
 const FIELD_X: String = "x"
 const FIELD_Z: String = "z"
 const FIELD_ROT: String = "rot"
+const FIELD_Y: String = "y"
 const FLOATS_PER_XFORM: int = 12
 
 ## Baked modules by wrapper scene path: {mesh: ArrayMesh, lights: Array[PackedScene]}.
@@ -55,7 +57,7 @@ static func build(parent: Node3D, layout: Dictionary, library: TerrainLibrary) -
 		if m == null or m.scene == null:
 			push_warning("terreno: modulo desconhecido '%s'" % id)
 			continue
-		var center: Vector3 = Vector3((float(c.get(FIELD_X, 0)) + m.footprint.x * 0.5) * cs, 0.0,
+		var center: Vector3 = Vector3((float(c.get(FIELD_X, 0)) + m.footprint.x * 0.5) * cs, float(c.get(FIELD_Y, 0.0)),
 			(float(c.get(FIELD_Z, 0)) + m.footprint.y * 0.5) * cs)
 		var basis: Basis = Basis(Vector3.UP, deg_to_rad(float(c.get(FIELD_ROT, 0))))
 		if not placed.has(id):
@@ -104,6 +106,11 @@ static func _buffer(xfs: Array) -> PackedFloat32Array:
 			out[k + 3] = xf.origin[row]
 			k += 4
 	return out
+
+
+## Baked module of `scene` ({mesh: ArrayMesh, lights}), cached (also read by TerrainMap).
+static func bake(scene: PackedScene) -> Dictionary:
+	return _bake(scene)
 
 
 ## Bakes a wrapper scene into one mesh (surfaces grouped by final material) plus its

@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/core/terrain_piece.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/terreno/kenney/space-kit/platform_large.glb" id="2"]
+
+[node name="rampa_neon" type="Node3D"]
+script = ExtResource("1")
+recolor = {"metal": &"linha", "metalDark": &"painel", "metalRed": &"neon_ciano"}
+
+[node name="Inclinacao" type="Node3D" parent="."]
+transform = Transform3D(0.894427, -0.447214, 0, 0.447214, 0.894427, 0, 0, 0, 1, 0, 0.5, 0)
+
+[node name="Esticado" type="Node3D" parent="Inclinacao"]
+transform = Transform3D(1.118034, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="Modelo" parent="Inclinacao/Esticado" instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0, 0, 0, 1, -2, -0.025, -1.5)

@@ -18,6 +18,10 @@ const RANGE_EPSILON: float = 0.01
 ## clip is sped up so the swing lands when the windup ends.
 const ATTACK_HIT_FRACTION: float = 0.45
 const MODEL: PackedScene = preload("res://assets/models/imp.glb")
+## D-074 navigation: seconds between path checks toward the player (each enemy staggers
+## its first check), and how close (m) a waypoint counts as reached.
+const REPATH_SECONDS: float = 0.35
+const WAYPOINT_EPSILON: float = 0.15
 
 ## KitingRun.ENEMY_MELEE or KitingRun.ENEMY_RANGED.
 var enemy_type: String = KitingRun.ENEMY_MELEE
@@ -27,10 +31,15 @@ var attack_cooldown: float = 1.0
 var active: bool = true
 ## Test/drill setup (kiting key enemies_passive): never moves nor attacks.
 var passive: bool = false
+## D-074: walkable map of the mode (null = open flat ground: straight chase).
+var terrain: TerrainMap = null
 
 var _player: Player
 var _cooldown_left: float = 0.0
 var _windup_left: float = -1.0
+var _path: PackedVector3Array = PackedVector3Array()
+var _path_i: int = 0
+var _repath_left: float = 0.0
 
 
 func configure(p: EloParams, player: Player) -> void:
@@ -78,6 +87,8 @@ func reset_state() -> void:
 	_cooldown_left = 0.0
 	_cancel_windup()
 	active = true
+	_path.clear()
+	_repath_left = 0.0
 
 
 func _unit_physics(delta: float) -> void:
@@ -96,10 +107,44 @@ func _unit_physics(delta: float) -> void:
 				_player.take_hit(attack_damage, str(name))
 		return
 	if dist > ATTACK_RANGE + RANGE_EPSILON:
-		var step: float = minf(move_speed * delta, dist - ATTACK_RANGE)
-		global_position += to * (step / dist)
+		_chase(minf(move_speed * delta, dist - ATTACK_RANGE), delta)
 	else:
 		_model.face(to)
 		if _cooldown_left <= 0.0 and not _player.is_stealthed():
 			_windup_left = ATTACK_WINDUP
 			_model.play_attack(ATTACK_WINDUP / ATTACK_HIT_FRACTION)
+
+
+## Walks `step` meters toward the player: straight when nothing is in the way, else
+## along a TerrainMap path (rechecked every REPATH_SECONDS); walls and cliffs stop it.
+func _chase(step: float, delta: float) -> void:
+	var before: Vector3 = global_position
+	var goal: Vector3 = _player.global_position
+	if terrain != null:
+		_repath_left -= delta
+		if _repath_left <= 0.0:
+			_repath_left = REPATH_SECONDS
+			_path_i = 0
+			_path.clear()
+			if not terrain.is_clear(before, goal):
+				terrain.find_path(before, goal, _path)
+		while _path_i < _path.size() and Vector2(_path[_path_i].x - before.x, _path[_path_i].z - before.z).length() <= WAYPOINT_EPSILON:
+			_path_i += 1
+		if _path_i < _path.size():
+			goal = _path[_path_i]
+	var to: Vector3 = goal - before
+	to.y = 0.0
+	var d: float = to.length()
+	if d > RANGE_EPSILON:
+		global_position += to * (minf(step, d) / d)
+	if terrain != null:
+		global_position = terrain.settle(before, global_position)
+
+
+## Keeps the body on the ground while pushed (E) or stunned.
+func _tick_crowd_control(delta: float) -> bool:
+	var held: bool = super(delta)
+	if held and terrain != null:
+		var p: Vector3 = global_position
+		global_position = Vector3(p.x, terrain.get_ground_height(p.x, p.z), p.z)
+	return held

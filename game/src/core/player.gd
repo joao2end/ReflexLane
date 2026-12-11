@@ -164,6 +164,11 @@ var _push_velocity: Vector3 = Vector3.ZERO
 var _push_left: float = 0.0
 ## D-060: the mode paused the match (augment choice): no movement, cooldowns or input.
 var _frozen: bool = false
+## D-074: walkable map of the mode (null = open flat ground). Moves follow its paths
+## around obstacles and over ramps, and the body stands on its ground height.
+var terrain: TerrainMap = null
+var _path: PackedVector3Array = PackedVector3Array()
+var _path_i: int = 0
 
 
 func _init() -> void:
@@ -540,6 +545,8 @@ func cast_flash(point: Vector3) -> void:
 	_dash_left = 0.0
 	var from: Vector3 = global_position
 	global_position += to
+	if terrain != null:
+		global_position = terrain.blink_landing(from, global_position)
 	_fx.flash(from, global_position)
 	Log.event("combat", "ability", {"slot": "d", "to": [global_position.x, global_position.z]})
 	Sfx.play("flash", global_position)
@@ -579,6 +586,10 @@ func command_move(point: Vector3) -> void:
 	_attack_target = null
 	_attack_moving = false
 	_move_target = Vector3(point.x, 0.0, point.z)
+	_path_i = 0
+	_path.clear()
+	if terrain != null:
+		_move_target = terrain.find_path(global_position, _move_target, _path)
 	_moving = true
 	_pending_response = true
 	command_issued.emit()
@@ -730,6 +741,8 @@ func _ground_point(screen_pos: Vector2) -> Variant:
 		return null
 	var origin: Vector3 = cam.project_ray_origin(screen_pos)
 	var dir: Vector3 = cam.project_ray_normal(screen_pos)
+	if terrain != null:
+		return terrain.pick(origin, dir)
 	return Plane(Vector3.UP, 0.0).intersects_ray(origin, dir)
 
 
@@ -857,7 +870,10 @@ func _pick_target_within(point: Vector3, radius: float) -> Unit:
 func _physics_process(delta: float) -> void:
 	if _frozen:
 		return
+	var before: Vector3 = global_position
 	_player_physics(delta)
+	if terrain != null:
+		global_position = terrain.settle(before, global_position)
 	if _active:
 		_fx.tick(delta)
 	_model.face(_facing)
@@ -905,9 +921,12 @@ func _player_physics(delta: float) -> void:
 			if _cooldown_left <= 0.0:
 				_attack()
 			return
-	if _moving and _step_towards(_move_target, delta):
-		_moving = false
-		_attack_moving = false
+	if _moving and _step_towards(_path[_path_i] if _path_i < _path.size() else _move_target, delta):
+		if _path_i < _path.size():
+			_path_i += 1
+		else:
+			_moving = false
+			_attack_moving = false
 
 
 ## Moves toward `point` on the ground; returns true when arrived.

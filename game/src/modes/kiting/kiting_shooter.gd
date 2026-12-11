@@ -119,8 +119,7 @@ func _unit_physics(delta: float) -> void:
 			fired.emit(global_position, _player.global_position)
 		return
 	if dist > attack_range + RANGE_EPSILON:
-		var step: float = minf(move_speed * delta, dist - attack_range)
-		global_position += to * (step / dist)
+		_chase(minf(move_speed * delta, dist - attack_range), delta)
 	else:
 		_model.face(to)
 		if _cooldown_left <= 0.0 and not _player.is_stealthed():
