@@ -6,6 +6,10 @@ extends "res://tests/_support/contract_test.gd"
 ## partir de dados (res://data/terreno/decoracao/kiting_futurista.json) pelo DecorationBuilder,
 ## com MultiMesh (poucos nos), deterministica, dentro do orcamento (D-002) e legivel (D-019).
 ## A decoracao e cenario estatico: a nevoa (D-075/D-078) cobre ela como cobre o terreno.
+## D-103: a natureza e do Kiting e aparece de verdade na camera do jogo: de posicoes normais da
+## heroina (centro da clareira, meio de cada rota, perto das plataformas) varias instancias de
+## natureza, dentro dos muros, caem no quadro da camera e com a nevoa clara (dentro/perto da
+## visao). Ilhas e canteiros nao andaveis dentro do mapa valem (obstaculos, cantos, beiradas).
 ## Contrato: tests/CONTRATO_cenario_detalhes.md.
 
 const Deco = preload("res://tests/_support/decoracao.gd")
@@ -65,6 +69,31 @@ const MAX_LUMA: float = 0.8
 const MAX_SAT: float = 0.85
 const MIN_RED_GAP: float = 0.1
 const MAX_EMISSION: float = 1.5
+## D-103: visivel na camera do jogo. Posicoes tipicas da heroina (mundo, no chao andavel).
+const VIEW_SPOTS: Dictionary = {
+	"centro da clareira": Vector3(0, 0, 0),
+	"meio da rota leste": Vector3(24, 0, 0),
+	"meio da rota oeste": Vector3(-24, 0, 0),
+	"meio da rota sul (+Z)": Vector3(0, 0, 24),
+	"meio da rota norte (-Z)": Vector3(0, 0, -24),
+	"perto da plataforma P1": Vector3(15, 0, -23),
+	"perto da plataforma P2": Vector3(-15, 0, 21),
+}
+## Por posicao: instancias de natureza distintas no quadro, tipos distintos, arvores.
+const MIN_VIEW_NATURE: int = 8
+const MIN_VIEW_KINDS: int = 3
+const MIN_VIEW_TREES: int = 1
+## Densidade maxima da nevoa (0 claro, 1 penumbra cheia) na parte mais clara da pegada XZ da
+## instancia (amostra de FOG_STEP m): parte da silhueta dentro ou perto da visao (a borda
+## gradual da D-078 passa por ~0,5 perto do raio de visao; celula bloqueada escurece depois da
+## face que olha a heroina, entao em ilha/obstaculo vale a beirada iluminada).
+const MAX_VIEW_FOG: float = 0.5
+const FOG_STEP: float = 0.5
+## Margem dentro da tela (fracao da meia altura): a instancia aparece, nao so encosta na borda.
+const VIEW_MARGIN: float = 0.03
+## Tela do jogo (o headless roda numa janela minuscula: o quadro e medido na resolucao do projeto).
+const VIEW_W_SETTING: String = "display/window/size/viewport_width"
+const VIEW_H_SETTING: String = "display/window/size/viewport_height"
 
 var _cache: Dictionary = {}
 
@@ -421,3 +450,168 @@ func test_decoracao_legivel_perto_da_area_de_jogo() -> void:
 			problems.append(p)
 	assert_gt(seen.size(), 0, "nenhum material de decoracao perto do mapa")
 	assert_eq(problems.size(), 0, "\n".join(problems))
+
+
+# --- D-103: visivel na camera do jogo ------------------------------------------------------------
+
+## Natureza que a camera do jogo mostra com a heroina em `spot`: instancias de natureza com a
+## origem dentro dos limites do mapa (dentro dos muros), com o centro da caixa no quadro da
+## camera do jogo (_in_game_frame: frustum da Camera3D na resolucao do projeto, com margem) e
+## nevoa clara em parte da pegada (min de FogOfWar.get_density <= MAX_VIEW_FOG). Devolve {n, kinds, trees, ok, why}.
+func _seen_from(spot: Vector3) -> Dictionary:
+	var out: Dictionary = {"ok": false, "n": 0, "kinds": {}, "trees": 0, "why": "", "stages": ""}
+	var m: Node = spawn_mode(SCENE, {"elo": "bronze", "player_pos": [spot.x, spot.y, spot.z],
+		"enemies": [[-10, 0, -10]], "enemies_passive": true})
+	if m == null:
+		out["why"] = "modo nao abriu"
+		return out
+	if "auto_navigate" in m:
+		m.set("auto_navigate", false)
+	await wait_physics_frames(3)
+	var deco: Node3D = _deco(m)
+	if deco == null or not need_method(m, "get_fog") or not need_method(m, "get_camera_controller"):
+		_free_mode(m)
+		out["why"] = "sem Decoracao3D / get_fog / get_camera_controller"
+		return out
+	if not bool(m.call(&"is_walkable", spot.x, spot.z)):
+		out["why"] = "ponto do teste %s nao e andavel no layout atual" % spot
+	var ctl: Node = m.call(&"get_camera_controller") as Node
+	if ctl != null and ctl.has_method(&"snap"):
+		ctl.call(&"snap")
+	var fog: Node = m.call(&"get_fog") as Node
+	if fog == null or not fog.has_method(&"refresh") or not fog.has_method(&"get_density"):
+		_free_mode(m)
+		out["why"] = "sem FogOfWar (get_density/refresh)"
+		return out
+	fog.call(&"refresh")
+	var cams: Array[Node] = m.find_children("*", "Camera3D", true, false)
+	var cam: Camera3D = null
+	for c: Node in cams:
+		if (c as Camera3D).current:
+			cam = c as Camera3D
+	if cam == null and not cams.is_empty():
+		cam = cams[0] as Camera3D
+	if cam == null:
+		_free_mode(m)
+		out["why"] = "sem Camera3D no modo"
+		return out
+	# A medida so vale se a propria heroina aparece no quadro da camera.
+	var hero: Vector3 = (m.call(&"get_player") as Node3D).global_position + Vector3.UP
+	if not _in_game_frame(cam, hero):
+		out["why"] = "medida invalida: a heroina em %s nao esta no quadro da camera" % hero
+	var b: Rect2 = m.call(&"get_map_bounds")
+	var nm: Dictionary = Deco.nature_models()
+	var kinds: Dictionary = {}
+	var n: int = 0
+	var trees: int = 0
+	var total: int = 0
+	var inside: int = 0
+	var framed: int = 0
+	var framed_out: int = 0
+	var near_d: float = INF
+	var near_p: Vector2 = Vector2.ZERO
+	for i: Dictionary in Deco.instances(deco):
+		if not nm.has(str(i["m"])):
+			continue
+		total += 1
+		var xf: Transform3D = i["xf"]
+		var c: Vector3 = xf * (i["aabb"] as AABB).get_center()
+		var in_frame: bool = _in_game_frame(cam, c)
+		if Vector2(xf.origin.x - spot.x, xf.origin.z - spot.z).length() < near_d:
+			near_d = Vector2(xf.origin.x - spot.x, xf.origin.z - spot.z).length()
+			near_p = Vector2(xf.origin.x, xf.origin.z)
+		if not b.has_point(Vector2(xf.origin.x, xf.origin.z)):
+			if in_frame:
+				framed_out += 1
+			continue
+		inside += 1
+		if not in_frame:
+			continue
+		framed += 1
+		if _min_fog(fog, Deco.xz_rect(Deco.corners(i))) > MAX_VIEW_FOG:
+			continue
+		n += 1
+		var kind: String = str((nm[i["m"]] as Dictionary).get("kind", ""))
+		kinds[kind] = true
+		if kind == "arvore":
+			trees += 1
+	_free_mode(m)
+	out["stages"] = "natureza %d, dentro dos muros %d, dentro e no quadro %d, + nevoa clara %d (fora dos muros no quadro: %d); natureza mais perto a %.1f m, em %s" % [
+		total, inside, framed, n, framed_out, near_d, near_p]
+	out["ok"] = true
+	out["n"] = n
+	out["kinds"] = kinds
+	out["trees"] = trees
+	return out
+
+
+## O ponto `p` (mundo) cai no quadro que a Camera3D desenha na tela do jogo (resolucao do
+## projeto, keep_aspect da camera), com margem VIEW_MARGIN, entre near e far.
+func _in_game_frame(cam: Camera3D, p: Vector3) -> bool:
+	var w: float = float(ProjectSettings.get_setting(VIEW_W_SETTING, 1920))
+	var h: float = float(ProjectSettings.get_setting(VIEW_H_SETTING, 1080))
+	var aspect: float = w / maxf(h, 1.0)
+	var l: Vector3 = cam.global_transform.affine_inverse() * p
+	var depth: float = -l.z
+	if depth < cam.near or depth > cam.far:
+		return false
+	var half: float = 0.0
+	if cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		half = cam.size * 0.5
+	else:
+		half = depth * tan(deg_to_rad(cam.fov) * 0.5)
+	var hx: float = half
+	var hy: float = half
+	if cam.keep_aspect == Camera3D.KEEP_HEIGHT:
+		hx = half * aspect
+	else:
+		hy = half / aspect
+	return absf(l.x) <= hx * (1.0 - VIEW_MARGIN) and absf(l.y) <= hy * (1.0 - VIEW_MARGIN)
+
+
+## Menor densidade da nevoa na pegada XZ `r` (grade de FOG_STEP m, bordas incluidas).
+func _min_fog(fog: Node, r: Rect2) -> float:
+	var best: float = INF
+	var nx: int = maxi(1, ceili(r.size.x / FOG_STEP))
+	var nz: int = maxi(1, ceili(r.size.y / FOG_STEP))
+	for a: int in nx + 1:
+		for c: int in nz + 1:
+			var x: float = r.position.x + r.size.x * float(a) / float(nx)
+			var z: float = r.position.y + r.size.y * float(c) / float(nz)
+			best = minf(best, float(fog.call(&"get_density", x, z)))
+	return best
+
+
+func _free_mode(m: Node) -> void:
+	if m != null and is_instance_valid(m):
+		if m.get_parent() != null:
+			m.get_parent().remove_child(m)
+		m.free()
+
+
+func test_natureza_aparece_na_camera_do_jogo() -> void:
+	# D-103: "o cenario de natureza precisa aparecer de verdade na camera atual". Antes, quase
+	# tudo ficava fora dos muros, sob a penumbra ou escondido atras deles.
+	var report: PackedStringArray = []
+	var problems: PackedStringArray = []
+	for spot_name: String in VIEW_SPOTS:
+		var spot: Vector3 = VIEW_SPOTS[spot_name]
+		var r: Dictionary = await _seen_from(spot)
+		if str(r["why"]) != "":
+			problems.append("%s: %s" % [spot_name, r["why"]])
+		if not bool(r["ok"]):
+			continue
+		var kinds: Dictionary = r["kinds"]
+		report.append("%s %s: %d natureza, tipos %s, %d arvores [%s]" % [spot_name, spot, int(r["n"]), kinds.keys(), int(r["trees"]), r["stages"]])
+		if int(r["n"]) < MIN_VIEW_NATURE:
+			problems.append("%s: so %d instancias de natureza no quadro com nevoa <= %.1f (>= %d)" % [spot_name, int(r["n"]), MAX_VIEW_FOG, MIN_VIEW_NATURE])
+		if kinds.size() < MIN_VIEW_KINDS:
+			problems.append("%s: so %d tipos de natureza visiveis %s (>= %d)" % [spot_name, kinds.size(), kinds.keys(), MIN_VIEW_KINDS])
+		if int(r["trees"]) < MIN_VIEW_TREES:
+			problems.append("%s: nenhuma arvore visivel (>= %d, arvores baixas valem)" % [spot_name, MIN_VIEW_TREES])
+	gut.p("D-103 natureza visivel na camera:
+" + "
+".join(report))
+	assert_eq(problems.size(), 0, "D-103: natureza visivel na camera do jogo:
+" + "
+".join(problems))

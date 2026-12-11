@@ -1,19 +1,19 @@
-# Contrato: cenario com mais detalhes (D-101)
+# Contrato: cenario com mais detalhes (D-101, corrigida pela D-103)
 
 Escrito pelo agente **testador** antes do codigo (D-018). O implementador nao edita estes testes; se um teste contradiz `docs/decisoes.md` ou e impossivel, avisa o gerente.
 
-Decisoes: **D-101** (cenario com mais detalhes nos dois modos, MultiMesh, dentro do orcamento, nada bloqueia visao ou caminho), **D-084** (natureza do Ultimate Nature da Quaternius, CC0, FBX em `art/vendor/quaternius/nature/fbx`), D-002 (performance), D-013 (nada de LoL), D-019 (paleta/legibilidade), D-062/D-070/D-074 (terreno modular, mapa do Kiting), D-078 (nevoa), D-085/D-088/D-090/D-091/D-098 (estrada do Reflexo, faixas, trilhos, camera em perspectiva, nevoa so no horizonte). Regra do CLAUDE.md: **assets sao codigo** (modelo importado passa por script versionado).
+Decisoes: **D-103** (natureza so no Kiting e visivel na camera atual; laterais da estrada saem do Reflexo, que volta a ter so os trilhos), **D-101** (cenario com mais detalhes nos dois modos, MultiMesh, dentro do orcamento, nada bloqueia visao ou caminho), **D-084** (natureza do Ultimate Nature da Quaternius, CC0, FBX em `art/vendor/quaternius/nature/fbx`), D-002 (performance), D-013 (nada de LoL), D-019 (paleta/legibilidade), D-062/D-070/D-074 (terreno modular, mapa do Kiting), D-078 (nevoa), D-085/D-088/D-090/D-091/D-098 (estrada do Reflexo, faixas, trilhos, camera em perspectiva, nevoa so no horizonte). Regra do CLAUDE.md: **assets sao codigo** (modelo importado passa por script versionado).
 
 ## Testes
 
 | Arquivo | O que prova |
 | --- | --- |
 | `tests/arte/test_natureza_pipeline.gd` | Manifesto do pipeline da natureza: script versionado + `.ps1` que o roda, origem em `art/vendor/quaternius/nature/`, licenca CC0, tipos (arvore, arbusto, pedra, grama, flor), cada `.glb` existe, carrega, cabe no orcamento do tipo e bate com o manifesto; `docs/arte.md` com a linha de orcamento. |
-| `tests/kiting/test_decoracao_kiting.gd` | Camada `Decoracao3D` do Kiting: dados + gerador, geometria = `DecorationBuilder.build(dados)`, fora de `Arena3D`; quantidade/variedade; escala e giro variados, em pe e no chao; nada sobre ponto andavel; sem colisao; nao tapa a camera; orcamento; montada uma vez e deterministica; legibilidade. |
-| `tests/reflexo/test_laterais_estrada.gd` | Faixa `TerrenoDinamico/Laterais` do Reflexo com estrada: dados; cobertura dos dois lados entre o nascimento e a camera; nada nas faixas/trilhos (3 e 5 faixas); anda junto com a estrada sem surgir na frente da camera; pool fixo (buffers nunca reescritos); deterministica; nao cobre a estrada na tela; orcamento; legibilidade. |
+| `tests/kiting/test_decoracao_kiting.gd` | Camada `Decoracao3D` do Kiting: dados + gerador, geometria = `DecorationBuilder.build(dados)`, fora de `Arena3D`; quantidade/variedade; escala e giro variados, em pe e no chao; nada sobre ponto andavel; sem colisao; nao tapa a camera; orcamento; montada uma vez e deterministica; legibilidade; **D-103: natureza visivel na camera do jogo** em posicoes tipicas da heroina. |
+| `tests/reflexo/test_estrada_sem_laterais.gd` | **D-103**: Reflexo com estrada sem `TerrenoDinamico/Laterais`, sem natureza em nenhum lugar do modo, sem props de decoracao no `TerrenoDinamico` (so os trilhos), sem `reflexo_laterais.json`. Substitui o antigo `test_laterais_estrada.gd` (removido). |
 | `tests/_support/decoracao.gd` | Apoio (nao e teste): manifesto, instancias de MultiMesh, triangulos, draw calls, raios, regra de legibilidade. |
 
-Rodar: `.\scripts\test.ps1 -Filter test_natureza_pipeline`, `-Filter test_decoracao_kiting`, `-Filter test_laterais_estrada`. Os testes antigos (`test_mapa_kiting`, `test_nevoa_guerra`, `test_terreno_reflexo*`, `test_nevoa_estrada_d098`) continuam verdes.
+Rodar: `.\scripts\test.ps1 -Filter test_natureza_pipeline`, `-Filter test_decoracao_kiting`, `-Filter test_estrada_sem_laterais`. Os testes antigos (`test_mapa_kiting`, `test_nevoa_guerra`, `test_terreno_reflexo*`, `test_nevoa_estrada_d098`) continuam verdes.
 
 ## 1. Pipeline da natureza (assets sao codigo)
 
@@ -60,30 +60,34 @@ Rodar: `.\scripts\test.ps1 -Filter test_natureza_pipeline`, `-Filter test_decora
 - **Legibilidade** (D-019): triangulos com centro a ate 6 m dos limites do mapa: material `BaseMaterial3D`; cor efetiva com luminancia <= 0,8 e saturacao <= 0,85; cor saturada (s >= 0,15) com matiz a >= 0,1 (36 graus) do `Palette.TIME_INIMIGO` e do `Palette.DANO` (nada de flor/folha vermelha perto do jogo: troque o modelo, recolora no pipeline ou use longe); emissao (se houver) com energia <= 1,5 (o neon ja aprovado dos `deco_*` e 1,4) e longe do vermelho.
 - **Nevoa**: a decoracao e cenario estatico; a nevoa (plano com shader, D-075/D-078) cobre ela como cobre o terreno. Nada a fazer alem de nao desenhar por cima da nevoa (nada de `render_priority` alto nem `no_depth_test`).
 
-## 3. Reflexo: laterais da estrada
+### D-103: a natureza aparece na camera do jogo
+O D-101 deixou quase toda a natureza fora dos muros (fora do quadro da camera, que fica presa a 8 m das bordas), sob a penumbra ou atras dos muros altos. Agora, alem do que fica fora dos muros, entram **dentro do mapa** arvores baixas, arbustos, pedras, grama e flores em **ilhas e canteiros nao andaveis**: em cima/na beirada dos obstaculos, nos cantos, nas faixas de borda junto aos muros (dentro de `get_map_bounds()`), nas beiradas das rotas. Pode criar celulas novas nao andaveis no layout (`gerar_kiting_futurista.py`) para servir de canteiro, desde que `test_mapa_kiting` e `test_nevoa_guerra` continuem verdes (rotas conectadas, nada bloqueando o caminho dos inimigos).
 
-### Dados
-- **`res://data/terreno/decoracao/reflexo_laterais.json`**: uma faixa que se repete a cada `period` metros ao longo da estrada:
-  ```json
-  {"id": "reflexo_laterais", "period": 24.0,
-   "items": [{"m": "PineTree_2", "side": -1, "s": 3.5, "d": 2.0, "rot": 120.0, "scale": 1.1}, ...]}
-  ```
-  `period` >= 8 m; `m` como no Kiting; `side` -1 ou 1; `s` em [0, period); `d` >= 0 = distancia (m) alem da borda de fora dos trilhos (meia estrada + 0,42); itens nos dois lados.
+Teste `test_natureza_aparece_na_camera_do_jogo`. Para cada posicao tipica da heroina (elo bronze; a camera da partida ja centrada nela com `get_camera_controller().snap()`, nevoa atualizada com `get_fog().refresh()`):
 
-### Construcao
-- Com a estrada ligada, `ReflexoTerrain` monta **uma vez** (no `setup`) o filho **`Laterais`** (Node3D, em `TerrenoDinamico/Laterais`): a faixa repetida o bastante para cobrir de bem antes do nascimento (s <= -spawn_distance - 10) ate atras da camera (s >= hero_line + 9 + period), em MultiMesh (pode usar o `DecorationBuilder`). A posicao atravessada depende da meia estrada do elo (3 a 5 faixas).
-- A cada quadro so o **transform** de `Laterais` (ou de seus filhos) anda: deslocamento = `fposmod(road_offset, period)` no sentido da estrada (com a mesma correcao de quadro desenhado da malha da estrada, se quiser). Como a faixa e periodica, a volta de `period` e invisivel. **Nenhum buffer de MultiMesh e reescrito** durante a partida, nenhum no e criado.
+| Posicao | (x, z) |
+| --- | --- |
+| centro da clareira | (0, 0) |
+| meio das 4 rotas | (24, 0), (-24, 0), (0, 24), (0, -24) |
+| perto das plataformas P1 e P2 | (15, -23), (-15, 21) |
 
-### Regras verificadas
-- **Cobertura** (elo ouro, estrada a 3 m/s, heroina em (0, 0, 0)): entre o nascimento (s = -spawn_distance) e a camera (s = hero_line + 9), em cada lado: >= **12** instancias, >= **2** estruturas futuristas (postes de luz, placas: modulos da biblioteca), >= **4** modelos de natureza, variacao de escala >= 1,2, nenhum trecho > **6 m** sem nada; origem com -0,2 <= y <= 1,0.
-- **Fora das faixas**: para bronze (3 faixas) e desafiante (5 faixas), todos os 8 cantos da caixa de cada instancia ficam do mesmo lado e a |c| >= meia estrada + 0,42 (alem dos trilhos).
-- **Anda com a estrada**: em 30 e em 47 quadros a estrada anda `delta`; toda instancia dentro da janela [nascimento, camera] no fim tem uma igual (mesmo modelo, mesmo c +-0,05, mesma escala) no comeco a `delta` metros atras (+- um passo da estrada + 0,05). Nada surge ou some dentro da vista; o parallax e o da perspectiva (mesma velocidade do piso).
-- **Pool fixo**: em 120 quadros, mesmos nos e buffers de MultiMesh identicos.
-- **Deterministica**: duas partidas, mesmo conjunto (modelo, c, escala).
-- **Nao tapa a estrada**: com a camera da estrada (D-091), a soma das areas de tela em que o casco convexo dos cantos projetados de cada instancia (entre s = -spawn_distance - 10 e a camera) cobre o trapezio da estrada (de -meia estrada a +meia estrada, entre a linha da heroina e a de nascimento) e <= **1%** da area do trapezio, para 3 e 5 faixas. Perto da estrada so coisas baixas; arvores altas mais longe.
-- **Orcamento** (elo desafiante): `Laterais` <= **24 nos**, 1..**16** `MultiMeshInstance3D`, nenhum `MeshInstance3D`, <= **24 draw calls** estimados (sombra conta em dobro), <= **80.000 triangulos** na faixa inteira, nenhuma `Light3D` (postes brilham por emissao), nenhum `CollisionObject3D`.
-- **Legibilidade**: mesma regra do Kiting em todos os triangulos de `Laterais` (emissao <= 1,0: o brilho dos perigos e dos trilhos continua sendo o destaque, D-088).
-- A nevoa da estrada (D-098) continua so alem do nascimento; as laterais la longe ficam no degrade como o resto.
+conta as instancias de natureza (modelos do manifesto) de `Decoracao3D` que:
+1. tem a origem **dentro** de `get_map_bounds()` (dentro dos muros);
+2. tem o centro da caixa no **quadro da camera do jogo**: o frustum da `Camera3D` do modo na resolucao do projeto (`display/window/size/viewport_width/height`, 1920 x 1080; o headless roda numa janela de 64 px, entao a conta e feita no espaco da camera, igual ao `unproject_position`/`is_position_in_frustum` na tela real), com margem de 3% da meia altura;
+3. tem **nevoa clara em parte da pegada**: o menor `FogOfWar.get_density(x, z)` na pegada XZ (grade de 0,5 m) <= **0,5** (dentro ou perto da visao; numa celula bloqueada so a beirada que olha a heroina fica clara, entao em ilha vale a beirada).
+
+Em **cada** posicao: >= **8** instancias, >= **3** tipos (`kind` do manifesto), >= **1** arvore (arvore baixa vale). A medida so vale se a propria heroina cai no quadro (o teste confere). O relatorio do teste (`gut.p`) mostra, por posicao, natureza total / dentro dos muros / no quadro / com nevoa clara.
+
+As regras de antes continuam valendo para tudo o que entrar no mapa: nada sobre ponto andavel, sem colisao propria, nao tapa a visao da camera (<= 1% dos pontos andaveis), legibilidade perto do mapa, orcamento (`<= 48` draw calls, `<= 150.000` triangulos, `<= 40` MultiMesh: mais instancias da mesma MultiMesh nao custam draw call). A nevoa continua com opacidade maxima da D-078 (penumbra clara, silhuetas reconheciveis); nada muda na nevoa.
+
+## 3. Reflexo: sem laterais (D-103)
+
+A D-101 punha vegetacao e estruturas nas laterais da estrada; a D-103 tira tudo isso do Reflexo. A estrada volta a ser so piso + trilhos (D-090):
+- Nenhum filho **`Laterais`** em `TerrenoDinamico` (bronze e desafiante, estrada a 3 m/s, depois de 30 quadros); a `Estrada` continua.
+- Nenhuma geometria de natureza em **nenhum lugar** do modo (id do modelo do manifesto no nome/meta do no, ou malha vinda de `res://assets/natureza/`).
+- Nenhum prop de decoracao da biblioteca (tag `decoracao`/`luz`, sem `natureza`) dentro de `TerrenoDinamico`. O cenario da arena (`Arena3D`) que ja existia antes da D-101 fica como esta.
+- `res://data/terreno/decoracao/reflexo_laterais.json` deixa de existir (dados mortos). O codigo da faixa (`_build_sides`, constantes `SIDES_*`) sai do `ReflexoTerrain`.
+- Os testes antigos da estrada (`test_terreno_reflexo*`, `test_nevoa_estrada_d098`) continuam verdes.
 
 ## 4. Performance (D-002) - passo manual obrigatorio do gerente
 
