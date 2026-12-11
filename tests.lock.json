@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-102 esc reflexo",
-    "locked_at":  "2026-12-11T16:23:15",
+    "item":  "D-103 canto clareira",
+    "locked_at":  "2026-12-11T20:21:27",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "1C0AA5A53717F3424A78CFC68BA80A634E8F705CC699291E63EF621B65925864",
                   "game/tests/_support/audio_wav.gd":  "4EE7DD10F252A7778801320DDAC30101FE12C73BDA55B0E85834CBC6821AFDAD",
@@ -32,7 +32,7 @@
                   "game/tests/CONTRATO_barras_indicador.md":  "23735EC3CE1B87F8D9B9819A34BDCF76F12238DA3D07E2C1A487B84C85F6869C",
                   "game/tests/CONTRATO_bug_aprimoramentos.md":  "7BD2A252AEA0E9F40FA6A8F3B8EDBBA78519F4A9A89D132F13A71959A11C2444",
                   "game/tests/CONTRATO_bugs_usuario_1.md":  "BCCA7B23630D79C4B5FCCAFCD3ABDC0F1BD050C51EC35ADE66CDAF2FE3C79D94",
-                  "game/tests/CONTRATO_cenario_detalhes.md":  "8EFFF954A919D12B90C598524E913C35F680A2B1039600BB1A6BF87ABB6A56D8",
+                  "game/tests/CONTRATO_cenario_detalhes.md":  "EB6AAD4268AA148F2C3876F6B9BDBB425379D4032FDA4310163301A99C109E21",
                   "game/tests/CONTRATO_coletaveis_kiting.md":  "8DDB161597A75097AA45843AB0BE84EA6399C2C575FFCA635CCC1521F40557A5",
                   "game/tests/CONTRATO_controles_remap.md":  "A9F2823AAFA412854598D6EC8CC72D123A916E61D325535E8406A83A1692F52E",
                   "game/tests/CONTRATO_duracao_kiting.md":  "BA2953F038F1B3730B8BEB08529A5398017F4C0503C6B1DB2ECEC0EBC40A62E9",
@@ -88,7 +88,7 @@
                   "game/tests/kiting/test_camera_kiting.gd":  "0FAA5C497623784A84A966D57656480A1A9DD2FD7F4C3C8E12F6ABF71857A97F",
                   "game/tests/kiting/test_camera_kiting_suave.gd":  "0B38290E4147F68CA4969933BD74C546FC66C28AA4EED610E64A146A3DBF8652",
                   "game/tests/kiting/test_coletaveis_kiting.gd":  "9FDA515156949F7B6E45C824C466DD37FE3487B2A6356EE1FBB62808218C6C27",
-                  "game/tests/kiting/test_decoracao_kiting.gd":  "E4ACB311F19A33A2D8FA566938A5573273C48F2206D61B1DB365564E9D954F84",
+                  "game/tests/kiting/test_decoracao_kiting.gd":  "E2BF04502E183C9595C0F7BE6760567FB01BADC7B97D1D87E7B9911F90A78917",
                   "game/tests/kiting/test_inimigo_atirador.gd":  "00F69E9E90CC68DCD28EFEECCE4FBC87F4419CB3257D304A1D839CE393FBB120",
                   "game/tests/kiting/test_kiting_mode.gd":  "0C57D26B00D4A953F99A94F5EFFBE38E787D19DB60DFF57F2C63ADC585F7CFB8",
                   "game/tests/kiting/test_kiting_run.gd":  "4138C7219AD07243E3A51C9A420C35F45DDF976AEEEF4CFF6ECD58F4EC1F15DA",
