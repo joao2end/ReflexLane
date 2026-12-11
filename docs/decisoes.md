@@ -628,3 +628,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: controles
 - Decisão: Substitui o enquadramento fixo da clareira (mapa D-074). A câmera do Kiting funciona como no LoL: sem nenhum salto automático para o centro do mapa; `Y` alterna entre câmera travada (segue a heroína suavemente, padrão) e câmera livre; com a câmera livre, levar o mouse à borda da tela desloca a câmera (edge pan, velocidade em dados) e a roda do meio arrastada também move; segurar `Espaço` centraliza na heroína enquanto estiver pressionado (D-033); a câmera fica limitada aos limites do mapa. As teclas entram no remapeamento de controles.
 - Porquê: bug do usuário ("ao clicar para entrar no palco central, a câmera vai para o centro e fica fixa, e eu perco a visão do personagem; preciso que a movimentação da câmera seja similar à do League of Legends"). Padrão travado é proposta do gerente.
+
+### D-087 · Efeitos sonoros menos artificiais
+- Status: Aceita
+- Data: 2026-12-11
+- Área: som
+- Decisão: Refina a D-081. Os efeitos da heroína e do jogo deixam de soar sintéticos: cada som parte de gravações reais CC0 (pacotes Kenney já no repositório: impact, interface, rpg, sci-fi) recortadas e tratadas com o FFmpeg (programa gratuito, já instalado) por um script versionado: camadas (transiente real + corpo), envelope natural, EQ suave, compressão leve, uma cauda curta de ambiência/reverb, normalização de loudness e variação aleatória pequena de tom e volume a cada disparo (para não repetir igual). Continuam no estilo de bateria eletrônica suave e afinados na trilha (D-080/D-081). A trilha gerada (D-080) também ganha o mesmo tratamento de mixagem (saturação leve, reverb e compressão no barramento de música).
+- Porquê: pedido do usuário ("os efeitos de áudio estão muito artificiais"; "só deixa os sons menos artificiais"). Escolha da ferramenta (FFmpeg + gravações Kenney CC0) é do gerente, sem novos downloads.
