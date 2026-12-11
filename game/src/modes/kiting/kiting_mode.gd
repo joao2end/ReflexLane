@@ -373,7 +373,8 @@ func _tick_projectiles(delta: float) -> void:
 		if not _player.is_invulnerable() and \
 				pr.ground_distance(_player.global_position) <= pr.hit_radius + Player.BODY_RADIUS:
 			_recycle_projectile(i)
-			_impacts.spawn(_player.global_position, KitingProjectile.VFX_STYLE, pr.vfx_size())
+			if can_process():  # nothing to draw in a hand-stepped simulation (BalanceRunner)
+				_impacts.spawn(_player.global_position, KitingProjectile.VFX_STYLE, pr.vfx_size())
 			Log.event("combat", "projectile_hit", {"by": pr.source})
 			_player.take_hit(pr.damage, pr.source, KitingRun.HIT_PROJECTILE)
 			# The hit restarted the phase: the remaining projectiles are already gone.

@@ -145,10 +145,16 @@ func _physics_step(mode: Node, delta: float) -> void:
 		_phys_nodes.clear()
 		_collect(mode)
 	# Nothing is freed while the runner steps (queue_free waits for a frame end), so
-	# a node taken out of the tree mid step is only skipped.
+	# a node taken out of the tree mid step is only skipped. Like the engine, a node that
+	# turned its own physics step off (idle effect pools) is not stepped.
 	for n: Node in _phys_nodes:
-		if n.is_inside_tree():
+		if n.is_inside_tree() and n.is_physics_processing():
 			n.call(&"_physics_process", delta)
+	# Frame end: what the engine would delete now (e.g. a corpse whose death animation
+	# ended, D-072) leaves the tree, so it is not stepped again; freed in _finish.
+	for n: Node in _phys_nodes:
+		if n.is_queued_for_deletion() and n.is_inside_tree():
+			n.get_parent().remove_child(n)
 
 
 func _collect(n: Node) -> void:

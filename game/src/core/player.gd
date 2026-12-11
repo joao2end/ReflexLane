@@ -884,6 +884,10 @@ func _physics_process(delta: float) -> void:
 		global_position = terrain.settle(before, global_position)
 	if _active:
 		_fx.tick(delta)
+	# A hand-stepped simulation (BalanceRunner: mode disabled, can_process() false) skips
+	# the purely visual model animation.
+	if not can_process():
+		return
 	_model.face(_facing)
 	_model.set_running(_w_left > 0.0)
 	_model.tick(delta)
