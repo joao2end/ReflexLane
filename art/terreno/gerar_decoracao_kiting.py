@@ -8,7 +8,8 @@ game/assets/natureza/manifest.json):
     python art/terreno/gerar_decoracao_kiting.py
 
 Rules (tests/CONTRATO_cenario_detalhes.md): nothing on a walkable point (outside the playable
-rect, or on top of the 2x2 obstacle blocks of the layout as flower beds); tall things (trees)
+rect, or inside the obstacle blocks of the layout as planters, D-103: the nature the game
+camera sees from the route midpoints and the platform ramps); tall things (trees)
 only away from the +X/+Z sides, the ones near the camera (pitch -55, yaw 45); no light
 neon/cyan props near the map (readability); variety of scale and yaw. Deterministic.
 """
@@ -26,7 +27,7 @@ TALL_NEAR = 37.8          # near sides (+X, +Z): tall things start this far out
 OUTER = 49.0              # outer floor ring ends at 50 m
 OB_TOP = 1.6              # top of obstaculo_baixo (flower beds on the 2x2 blocks)
 TALL_H = 1.5              # taller than this counts as tall (trees)
-TREE_TRIS_CAP = 60000     # trees in total (budget of the layer: 150k triangles, D-002)
+TREE_TRIS_CAP = 46000     # trees in total (budget of the layer: 150k triangles, D-002)
 ## Futuristic props (library modules, no cyan neon near the map) and their ground radius.
 PROP_R = {"luz_poste": 0.45, "deco_antena": 1.2, "deco_cano": 1.25}
 ## Models with shadows (the trees: few surfaces, the rest stays shadowless, D-002 budget).
@@ -138,14 +139,100 @@ def cluster(cx, cz, spread, n, theme, low_only=False):
         placed += 1
 
 
-# --- flower beds on top of the 2x2 obstacle blocks (inside the map, not walkable) ------
-# Block cells (i0..i1, j0..j1) of gerar_kiting_futurista.py; items stay >= 1.4 m inside.
-for (x0, z0) in [(22, 6), (-26, -10), (-10, 22)]:
-    cx, cz = x0 + 2.0, z0 + 2.0
-    bed = [("Flowers", -0.55, -0.45, 0.9), ("Grass_Short", 0.55, 0.5, 1.0), ("Plant_5", 0.4, -0.5, 0.75),
-           ("Flowers", -0.45, 0.55, 0.8)]
-    for m, dx, dz, s in bed:
-        put(m, cx + dx, cz + dz, rng.uniform(0, 360), s, OB_TOP)
+# --- planters on the obstacles inside the map (D-103: nature seen by the game camera) ----
+# Every obstacle block of gerar_kiting_futurista.py near a typical heroine spot (route
+# midpoints, platform ramps) becomes a raised planter: low trees, bushes, rocks, grass and
+# flowers on its top (y = OB_TOP). The items hug the face that looks at the spot (the fog
+# keeps a blocked cell clear only near the face the heroine sees) and their whole footprint
+# (model radius x scale) stays on the block plus the non-walkable band around it (BAND).
+# Trees go on blocks whose camera side (+X/+Z) is not a walkway, or deep enough on the top,
+# so they never hide the ground from the camera.
+BAND = 0.3                # TerrainMap.MARGIN (0.4) minus a safety gap
+
+
+## The obstacle is an open frame (rim at OB_TOP, hollow inside): the plants grow from inside
+## it, sunk so only the crown shows above the rim (fraction SHOW of the height), the low trees
+## stand on the ground inside. Per kind: scale boost of the recipe and visible fraction.
+BOOST = {"arvore": 1.0, "arbusto": 1.35, "flor": 1.3, "grama": 1.35, "pedra": 1.1, "planta": 1.2}
+SHOW = {"arbusto": 0.7, "flor": 0.8, "grama": 0.8, "pedra": 0.6, "planta": 0.8}
+TREE_Y = 0.15
+
+
+def planter(x0, z0, x1, z1, face, recipe):
+    """Block [x0, x1] x [z0, z1] (m); face in -x/+x/-z/+z (side toward the spot); recipe
+    (model, u, depth, scale): u in 0..1 along the face, depth (m) in from the face. Items
+    are nudged inward so their footprint stays on the block plus BAND."""
+    for m, u, depth, s in recipe:
+        kind = NAT[m]["kind"]
+        s *= BOOST[kind]
+        if face in ("-x", "+x"):
+            z = z0 + u * (z1 - z0)
+            x = x0 + depth if face == "-x" else x1 - depth
+        else:
+            x = x0 + u * (x1 - x0)
+            z = z0 + depth if face == "-z" else z1 - depth
+        r = NAT[m]["radius"] * s
+        lo_x, hi_x, lo_z, hi_z = x0 - BAND + r, x1 + BAND - r, z0 - BAND + r, z1 + BAND - r
+        if lo_x > hi_x or lo_z > hi_z:
+            raise SystemExit("planter item %s (r %.2f) does not fit its block" % (m, r))
+        x, z = min(max(x, lo_x), hi_x), min(max(z, lo_z), hi_z)
+        y = TREE_Y if kind == "arvore" else max(0.0, OB_TOP - SHOW[kind] * NAT[m]["height"] * s)
+        put(m, x, z, rng.uniform(0, 360), s, y)
+
+TREE_S = 0.62             # low trees on the planters ("arvores baixas", D-103)
+# East route midpoint (24, 0): 2x2 block at x 22..26, z 6..10 and the bar at x 26..30, z -6..-4.
+planter(22, 6, 26, 10, "-z", [("CommonTree_3", 0.62, 1.2, TREE_S), ("Bush_2", 0.25, 0.9, 0.75),
+        ("Flowers", 0.1, 0.55, 0.85), ("Rock_Moss_2", 0.88, 0.5, 0.9), ("Grass_Short", 0.42, 0.45, 1.0),
+        ("Flowers", 0.85, 2.6, 0.8), ("Grass", 0.3, 2.9, 0.9)])
+planter(26, -6, 30, -4, "+z", [("Bush_1", 0.22, 0.95, 0.75), ("Flowers", 0.5, 0.6, 0.9),
+        ("Rock_3", 0.72, 0.75, 0.8), ("Grass_Short", 0.9, 0.5, 1.1), ("Plant_5", 0.48, 1.4, 0.6)])
+# West route midpoint (-24, 0): 2x2 block at x -26..-22, z -10..-6 and the bar at x -24..-20, z 8..10.
+planter(-26, -10, -22, -6, "+z", [("PineTree_4", 0.4, 1.3, TREE_S), ("Bush_2", 0.78, 0.9, 0.8),
+        ("Flowers", 0.12, 0.55, 0.85), ("Rock_1", 0.95, 0.4, 1.1), ("Grass_Short", 0.6, 0.45, 1.0),
+        ("Grass", 0.12, 2.8, 0.9)])
+planter(-24, 8, -20, 10, "-z", [("Flowers", 0.2, 0.6, 0.85), ("Rock_Moss_2", 0.45, 0.6, 0.85),
+        ("Bush_1", 0.75, 0.95, 0.7), ("Grass_Short", 0.92, 0.5, 1.0), ("Grass", 0.35, 1.4, 0.8)])
+# South route midpoint (0, 24): 2x2 block at x -10..-6, z 22..26 (east face) and the pillar at x 4..6, z 26..30.
+planter(-10, 22, -6, 26, "+x", [("CommonTree_3", 0.55, 1.25, TREE_S), ("Bush_2", 0.18, 0.9, 0.75),
+        ("Flowers", 0.88, 0.55, 0.85), ("Rock_3", 0.35, 0.5, 0.75), ("Grass_Short", 0.75, 0.5, 1.0)])
+planter(4, 26, 6, 30, "-x", [("Flowers", 0.15, 0.6, 0.8), ("Rock_Moss_2", 0.4, 0.55, 0.85),
+        ("Bush_1", 0.65, 1.0, 0.7), ("Grass_Short", 0.88, 0.5, 1.0)])
+# Near the platform P2 (-15, 21): west face of the same 2x2 block, and the ramp blocks at
+# x -18..-16, z 18..20 and z 22..24 (their east faces look at the spot).
+planter(-10, 22, -6, 26, "-x", [("Flowers", 0.2, 0.55, 0.8), ("Grass", 0.5, 0.5, 0.9), ("Rock_1", 0.82, 0.45, 1.0),
+        ("Bush_1", 0.65, 1.0, 0.65)])
+planter(-18, 18, -16, 20, "+x", [("Bush_1", 0.35, 0.95, 0.7), ("Flowers", 0.78, 0.55, 0.8), ("Grass_Short", 0.2, 1.5, 1.0)])
+planter(-18, 22, -16, 24, "+x", [("PineTree_4", 0.5, 1.0, TREE_S), ("Rock_Moss_2", 0.15, 0.45, 0.8),
+        ("Flowers", 0.85, 0.5, 0.75)])
+# North route midpoint (0, -24): the L block at x 6..12, z -24..-22 (west face) and the pillars at x -12..-10, z -28..-24.
+planter(6, -24, 12, -22, "-x", [("CommonTree_3", 0.5, 1.15, TREE_S), ("Flowers", 0.12, 0.5, 0.8),
+        ("Bush_2", 0.72, 1.6, 0.65), ("Grass_Short", 0.86, 0.45, 1.0), ("Rock_Moss_2", 0.3, 0.4, 0.7)])
+planter(-12, -28, -10, -24, "+x", [("Bush_1", 0.3, 0.95, 0.7), ("Flowers", 0.62, 0.55, 0.85),
+        ("Rock_1", 0.88, 0.45, 1.0), ("Grass", 0.12, 0.5, 0.9), ("Grass_Short", 0.45, 0.4, 1.0),
+        ("Rock_3", 0.78, 0.95, 0.7)])
+# Near the platform P1 (15, -23): ramp blocks at x 16..18 (z -26..-24, z -22..-20; west
+# faces) and the east faces of the L block (x 12, z -24..-22 and x 10..12, z -22..-20).
+planter(16, -26, 18, -24, "-x", [("Bush_2", 0.35, 0.9, 0.7), ("Flowers", 0.8, 0.5, 0.8), ("Grass", 0.15, 1.5, 0.85)])
+planter(16, -22, 18, -20, "-x", [("PineTree_4", 0.55, 1.0, TREE_S), ("Rock_Moss_2", 0.12, 0.45, 0.8),
+        ("Flowers", 0.85, 0.45, 0.75)])
+planter(10, -24, 12, -22, "+x", [("Grass_Short", 0.3, 0.5, 1.0), ("Flowers", 0.7, 0.5, 0.75)])
+planter(10, -22, 12, -20, "+x", [("Bush_1", 0.5, 0.95, 0.7), ("Rock_1", 0.15, 0.4, 1.0)])
+
+# Every other obstacle cell inside the map is a planter too (the obstacles read as one
+# family): a shrub fills each cell that has no planter item near its centre yet.
+layout = json.load(open(os.path.join(ROOT, "game", "data", "terreno", "layouts", "kiting_futurista.json"), encoding="utf-8"))
+CELL = 2.0
+FILL = ["Bush_2", "Bush_1"]
+for c in layout["cells"]:
+    if c["m"] != "obstaculo_baixo":
+        continue
+    cx, cz = (c["x"] + 0.5) * CELL, (c["z"] + 0.5) * CELL
+    if abs(cx) > HALF or abs(cz) > HALF:
+        continue                      # the low border walls (+X, +Z) stay plain
+    if any((it["x"] - cx) ** 2 + (it["z"] - cz) ** 2 < 0.8 ** 2 for it in items if it["m"] in NAT):
+        continue
+    m = FILL[(c["x"] + c["z"]) % 2]
+    planter(cx - 1.0, cz - 1.0, cx + 1.0, cz + 1.0, "-x", [(m, 0.5, 1.0, rng.uniform(0.85, 0.95))])
 
 # --- futuristic props along the borders -------------------------------------------------
 # Low light posts just outside the near walls (+X, +Z) and the far walls (-X, -Z).
