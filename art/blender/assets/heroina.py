@@ -26,6 +26,10 @@ CLIPS = {
     "death": "Death01",
     "cast_q": "Roll",
     "run": "Sprint_Loop",
+    # D-091: jump off a ramp of the Reflexo road (takeoff, in the air, landing).
+    "jump_start": "Jump_Start",
+    "jump_loop": "Jump_Loop",
+    "jump_land": "Jump_Land",
 }
 HEAD_BONES = ("Head", "neck_01")
 

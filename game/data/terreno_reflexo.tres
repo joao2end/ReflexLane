@@ -188,6 +188,7 @@ air_control = 0.5
 wet_inertia = 0.19
 sticky_factor = 0.6
 road_tile_length = 4.0
+road_camera_fov = 65.0
 road_material = SubResource("Mat_road")
 wet_material = SubResource("Mat_wet")
 sticky_material = SubResource("Mat_sticky")
