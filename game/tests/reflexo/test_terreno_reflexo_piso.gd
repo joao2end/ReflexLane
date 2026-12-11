@@ -5,7 +5,8 @@ extends "res://tests/_support/terreno_reflexo.gd"
 ##   proximo fora do caminho do buraco e para; o robo com a reacao do elo escapa vendo chegar;
 ## - molhado (inercia) e pegajoso (fator de velocidade), como na D-079, agora andando na estrada;
 ## - barreira: solida; empurra a heroina no sentido da estrada; prensada na borda = um acerto;
-## - rampa: a heroina sobe a rampa que passa por baixo e salta no topo: fica no ar jump_seconds,
+## - rampa: a heroina sobe a rampa que passa por baixo e salta no topo: fica no ar o tempo da fisica
+##   (D-097: gravidade fixa jump_gravity, decolagem com a velocidade da subida; antes jump_seconds),
 ##   arco ate jump_apex, controle reduzido; no ar ignora buraco, pisos, barreira e perigos
 ##   rasteiros (o rasteiro vira desvio), mas os voadores acertam; cair num buraco conta.
 ## Elementos criados com add_terrain (terrain "manual"); "road_speed": 0 para a estrada nos
@@ -473,14 +474,16 @@ func test_rampa_salta_no_topo_e_cai_adiante() -> void:
 	assert_false(airborne(p), "no chao antes da rampa")
 	var r: Array = _ramp_behind(m)
 	var t_jump: float = float(r[1])
-	var j: Dictionary = await _follow_jump(m, int(r[0]), t_jump + g("jump_seconds") + 1.0)
+	var j: Dictionary = await _follow_jump(m, int(r[0]), t_jump + air_s(road_speed(m)) + 1.0)
 	assert_gte(int(j["jump"]), 0, "saltou (Player.is_airborne())")
 	assert_almost_eq(int(j["jump"]), frames_of(t_jump), 3, "salta quando o topo da rampa passa pelo centro dela")
 	assert_eq(int(j["ramp_bad"]), 0, "subindo a rampa, fica na altura da rampa")
 	assert_gte(int(j["land"]), 0, "caiu")
-	assert_almost_eq(int(j["land"]) - int(j["jump"]), frames_of(g("jump_seconds")), 2, "fica no ar jump_seconds")
+	assert_almost_eq(int(j["land"]) - int(j["jump"]), frames_of(air_s(road_speed(m))), 2,
+		"fica no ar o tempo da fisica (D-097: %.2f s com g fixa e a velocidade da rampa)" % air_s(road_speed(m)))
 	assert_eq(int(j["air_bad"]), 0, "no ar, y > 0")
 	assert_gte(float(j["top"]), g("jump_apex") - Y_TOL, "pico do arco >= jump_apex (%.2f)" % float(j["top"]))
+	assert_almost_eq(float(j["top"]), air_peak(road_speed(m)), Y_TOL, "D-097: pico da fisica (ramp_height + v0^2 / 2g)")
 	assert_gte(float(j["top"]), g("ramp_height") - Y_TOL, "pico acima da rampa")
 	assert_lt(float(j["moved"]), 0.01, "sem comando, nao sai do lugar na arena (nao e arrastada)")
 	assert_almost_eq(p.global_position.y, 0.0, 0.01, "de volta ao chao")
@@ -496,8 +499,8 @@ func test_rampa_salta_no_topo_e_cai_adiante() -> void:
 		var d: Dictionary = data_of(lands[0])
 		assert_true(d.has("pos") and d.has("floor"), "land: pos e floor")
 		if jumps.size() == 1:
-			assert_almost_eq(int(lands[0].get("frame", 0)) - int(jumps[0].get("frame", 0)), frames_of(g("jump_seconds")), 2,
-				"log: land jump_seconds depois do jump")
+			assert_almost_eq(int(lands[0].get("frame", 0)) - int(jumps[0].get("frame", 0)), frames_of(air_s(road_speed(m))), 2,
+				"log: land no tempo da fisica depois do jump")
 
 
 func test_salto_controle_reduzido_no_ar() -> void:
@@ -515,7 +518,7 @@ func test_salto_controle_reduzido_no_ar() -> void:
 	p.command_move(p.global_position + Vector3(cross2(m).x, 0, cross2(m).y) * 20.0)
 	await tick_frames(2)
 	var c0: float = _c(m, p)
-	var n: int = maxi(frames_of(g("jump_seconds")) / 3, 3)
+	var n: int = maxi(frames_of(air_s(road_speed(m))) / 3, 3)
 	await tick_frames(n)
 	var v: float = (_c(m, p) - c0) / (float(n) * dt())
 	assert_true(airborne(p), "ainda no ar")
@@ -537,7 +540,7 @@ func test_salto_passa_por_cima_de_buraco_e_barreira() -> void:
 		## Logo atras da rampa, sem encostar no corpo dela antes do salto.
 		add(m, t, at(m, ramp_back - body() - 0.2 - depth * 0.5, 0.0))
 		var s0: float = _s(m, p)
-		var j: Dictionary = await _follow_jump(m, int(r[0]), float(r[1]) + g("jump_seconds") + 1.0)
+		var j: Dictionary = await _follow_jump(m, int(r[0]), float(r[1]) + air_s(road_speed(m)) + 1.0)
 		assert_gte(int(j["jump"]), 0, "%s: saltou" % t)
 		assert_eq(hits(m), 0, "%s: no ar a estrada passou o %s por baixo sem acerto" % [t, t])
 		assert_almost_eq(_s(m, p), s0, 0.01, "%s: nao foi empurrada" % t)
@@ -553,9 +556,9 @@ func test_cair_no_buraco_conta() -> void:
 	var r: Array = _ramp_behind(m)
 	var ramp_back: float = span(rect_of(patch(m, int(r[0]))), dir2(m)).x
 	## O buraco chega embaixo dela exatamente no pouso.
-	var center: float = ramp_back - road_speed(m) * g("jump_seconds")
+	var center: float = ramp_back - road_speed(m) * air_s(road_speed(m))
 	var hid: int = add(m, "buraco", at(m, center, 0.0))
-	await wait_until(func() -> bool: return hits(m) >= 1, float(r[1]) + g("jump_seconds") + 1.0)
+	await wait_until(func() -> bool: return hits(m) >= 1, float(r[1]) + air_s(road_speed(m)) + 1.0)
 	assert_eq(hits(m), 1, "pousar no buraco = um acerto")
 	var hh: Array[Dictionary] = _hits_of("buraco")
 	var lands: Array[Dictionary] = events("land")
@@ -573,7 +576,7 @@ func _hazard_mid_jump(m: Node, type: String, from: Vector3, to: Vector3, contact
 	var length: float = g("ramp_length")
 	var gap: float = 1.0
 	var t_jump: float = (body() + gap + length) / road_speed(m)
-	var t_fire: float = t_jump + g("jump_seconds") * 0.5 - contact_s
+	var t_fire: float = t_jump + air_s(road_speed(m)) * 0.5 - contact_s
 	var id: int = -1
 	if t_fire >= 0.0:
 		_ramp_behind(m, gap)
@@ -583,7 +586,7 @@ func _hazard_mid_jump(m: Node, type: String, from: Vector3, to: Vector3, contact
 		id = int(m.call(&"fire_skill", type, from, to))
 		await wait_physics_frames(frames_of(-t_fire))
 		_ramp_behind(m, gap)
-	await wait_until(func() -> bool: return events("land").size() > 0, t_jump + g("jump_seconds") + 2.0)
+	await wait_until(func() -> bool: return events("land").size() > 0, t_jump + air_s(road_speed(m)) + 2.0)
 	await wait_physics_frames(10)
 	return id
 

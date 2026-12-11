@@ -273,11 +273,12 @@ func test_estrada_e_elementos_andam_lisos_em_cada_quadro_desenhado() -> void:
 # (3) Rampa -> salto continuo
 # =============================================================================
 
-## Maior velocidade vertical "natural" (m/s): o arco (descida ate o chao em jump_seconds a
-## partir da rampa) e a subida da rampa (inclinacao x (heroina + estrada)).
+## Maior velocidade vertical "natural" (m/s): o arco (D-097: gravidade fixa, chega ao chao a
+## sqrt(v0^2 + 2 g ramp_height)) e a subida da rampa (inclinacao x (heroina + estrada)).
+## Mudou com a D-097: antes o arco era 4 (jump_apex + ramp_height) / jump_seconds.
 func _vy_max(p: Player, road: float) -> float:
-	var arc: float = 4.0 * (g("jump_apex") + g("ramp_height")) / g("jump_seconds")
 	var climb: float = g("ramp_height") / g("ramp_length") * (p.current_move_speed() + road)
+	var arc: float = sqrt(climb * climb + 2.0 * g("jump_gravity") * g("ramp_height"))
 	return maxf(arc, climb)
 
 
@@ -319,7 +320,7 @@ func test_subindo_a_rampa_salta_em_arco_continuo() -> void:
 	p.command_move(at(m, -17.0, 0.0))
 	var dy_max: float = _vy_max(p, FIXED_ROAD) * DY_FACTOR * dt()
 	var air_step: float = p.current_move_speed() * g("air_control") * dt() * AIR_STEP_MIN_FRAC
-	var rec: Array[Dictionary] = await _record(m, p, frames_of(4.0 / (p.current_move_speed() + FIXED_ROAD) + g("jump_seconds") + 0.5))
+	var rec: Array[Dictionary] = await _record(m, p, frames_of(4.0 / (p.current_move_speed() + FIXED_ROAD) + air_s(FIXED_ROAD, p.current_move_speed()) + 0.5))
 	var take: int = -1
 	var land: int = -1
 	var climbed: int = 0
@@ -364,7 +365,7 @@ func test_parada_a_rampa_a_levanta_e_decola_sem_travar() -> void:
 	var length: float = g("ramp_length")
 	add(m, "rampa", at(m, -1.0 - length * 0.5, 0.0))
 	var dy_max: float = _vy_max(p, FIXED_ROAD) * DY_FACTOR * dt()
-	var rec: Array[Dictionary] = await _record(m, p, frames_of((length + 1.0 + body()) / FIXED_ROAD + g("jump_seconds") + 0.5))
+	var rec: Array[Dictionary] = await _record(m, p, frames_of((length + 1.0 + body()) / FIXED_ROAD + air_s(FIXED_ROAD) + 0.5))
 	var take: int = -1
 	for i: int in range(1, rec.size()):
 		if rec[i]["air"]:

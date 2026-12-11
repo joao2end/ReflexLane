@@ -79,7 +79,7 @@ func test_d088_salto_alcanca_o_bloqueio_depois_da_rampa() -> void:
 	if not d088_ok("bronze"):
 		return
 	for elo: String in Rules.ELOS:
-		var under: float = e_num(elo, "road_speed") * g("jump_seconds")
+		var under: float = e_num(elo, "road_speed") * air_s(e_num(elo, "road_speed"))  # D-097
 		var need: float = g("ramp_follow_max") + maxf(g("hole_size"), g("barrier_depth")) + 2.0 * body() + 0.5
 		assert_gte(under, need, "%s: no ar passam %.2f m de estrada, precisa %.2f m" % [elo, under, need])
 

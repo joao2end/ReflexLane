@@ -175,6 +175,8 @@ var elapsed: float = 0.0
 ## Physics frame of the warning and of the player's first command after it (-1 = none).
 var warn_frame: int = 0
 var reaction_frame: int = -1
+## D-095: launch point of the hazard with the road on (ReflexoLaunchers); INF = none.
+var launch_origin: Vector3 = Vector3.INF
 
 var _dir: Vector3 = Vector3.FORWARD
 var _length: float = 0.0
@@ -283,6 +285,25 @@ static func shared_materials() -> Array[Material]:
 		_bubble_area_material, _bubble_fill_material, _bubble_edge_material, _orb_material,
 		_orb_core_material, _orb_area_material, _orb_fill_material, _orb_edge_material,
 		_wave_material, _outline_material, _ring_area_material, _blade_material]
+
+
+## D-095: ground marks (areas, lines, edges, outlines) at alpha x `k` of their base (the
+## mode sets it in _ready: more discreet with the road on, 1 with terrain "off").
+static func set_mark_alpha(k: float) -> void:
+	if _box_mesh == null:
+		_build_shared()
+	var marks: Array = [
+		[_area_material, AREA_ALPHA], [_fill_material, FILL_ALPHA], [_edge_material, EDGE_ALPHA],
+		[_bubble_area_material, BUBBLE_PATH_AREA_ALPHA], [_bubble_fill_material, BUBBLE_PATH_FILL_ALPHA],
+		[_bubble_edge_material, EDGE_ALPHA], [_orb_area_material, ORB_PATH_AREA_ALPHA],
+		[_orb_fill_material, ORB_PATH_FILL_ALPHA], [_orb_edge_material, EDGE_ALPHA],
+		[_outline_material, RING_OUTLINE_ALPHA], [_ring_area_material, RING_AREA_ALPHA],
+	]
+	for pair: Array in marks:
+		var m: StandardMaterial3D = pair[0] as StandardMaterial3D
+		var c: Color = m.albedo_color
+		c.a = float(pair[1]) * k
+		m.albedo_color = c
 
 
 ## Glowing enemy red of the cone strike flash (shared; in shared_materials for prewarm).
@@ -464,6 +485,7 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 	elapsed = 0.0
 	warn_frame = frame
 	reaction_frame = -1
+	launch_origin = Vector3.INF
 	_traveled = 0.0
 	band_width = ring_band
 	front = 0.0

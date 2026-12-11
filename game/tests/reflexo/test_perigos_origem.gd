@@ -588,5 +588,8 @@ func test_sem_alocacao_com_portadores_voando() -> void:
 		await tick_frames(1)
 		hi = maxi(hi, int(Performance.get_monitor(Performance.OBJECT_COUNT)))
 		hi_nodes = maxi(hi_nodes, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
-	assert_lte(hi, base, "Objects nao crescem com os portadores voando (base %d, pico %d)" % [base, hi])
+	## Nodes: igualdade estrita (portador novo seria um Node). Objects: folga de +2, pois o som do
+	## perigo (Sfx.play, ex.: estouro do anel) cria um AudioStreamPlayback (RefCounted, nao Node);
+	## o mesmo +1 ocorre com o terreno "off". Alocar portadores estouraria Nodes e passaria da folga.
+	assert_lte(hi, base + 2, "Objects nao crescem alem dos playbacks de audio com os portadores voando (base %d, pico %d)" % [base, hi])
 	assert_lte(hi_nodes, nodes0, "Nodes nao crescem com os portadores voando (base %d, pico %d)" % [nodes0, hi_nodes])

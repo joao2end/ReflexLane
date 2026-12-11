@@ -30,7 +30,7 @@ const ELO_FIELDS: PackedStringArray = ["road_speed", "spawn_interval", "types"]
 const GLOBAL_FIELDS: PackedStringArray = [
 	"spawn_distance", "despawn_distance", "first_spawn_seconds", "turn_interval_factor", "min_spawn_interval",
 	"escape_gap_min", "hole_size", "wet_size", "sticky_size", "barrier_width", "barrier_depth", "barrier_height",
-	"ramp_width", "ramp_length", "ramp_height", "jump_seconds", "jump_apex", "air_control",
+	"ramp_width", "ramp_length", "ramp_height", "jump_apex", "air_control",
 	"wet_inertia", "sticky_factor", "road_tile_length",
 	"road_material", "wet_material", "sticky_material", "hole_material", "hole_rim_material",
 	"barrier_material", "ramp_material",
@@ -101,6 +101,15 @@ func g(field: String) -> float:
 	return num(t, field) if t != null else NAN
 
 
+## Como `g`, mas devolve NAN sem falhar o teste se o dado nao existir (dados da D-100 ainda por
+## implementar: so o teste de dados da D-100 cobra a falta).
+func g_opt(field: String) -> float:
+	var t: Resource = table()
+	if t == null or not (field in t):
+		return NAN
+	return float(t.get(field))
+
+
 func g_res(field: String) -> Resource:
 	var t: Resource = table()
 	if t == null or not need_prop(t, field):
@@ -151,6 +160,41 @@ func max_half_blocker() -> float:
 	for t: String in BLOCKERS:
 		m = maxf(m, dims(t).x * 0.5)
 	return m
+
+
+# --- salto com gravidade fixa (D-097) ----------------------------------------------------
+
+## Espera usada quando falta jump_gravity (o teste ja falhou pela falta do dado).
+const AIR_FALLBACK_SECONDS: float = 3.0
+
+
+## D-097: a decolagem sai do topo da rampa (altura ramp_height) com a velocidade vertical da
+## subida: inclinacao x (estrada + quanto ela anda contra a estrada); depois so a gravidade
+## fixa jump_gravity (m/s^2); D-100: limitada por jump_vy_max. Tempo no ar e pico saem da fisica (substituem jump_seconds).
+func takeoff_vy(road: float, hero: float = 0.0) -> float:
+	var v: float = g("ramp_height") / g("ramp_length") * (road + hero)
+	## D-100: teto da velocidade vertical (dado jump_vy_max). Sem o dado ainda, sem teto (o teste
+	## de dados `test_d100_dados_do_teto_do_salto` mostra a falta).
+	var cap: float = g_opt("jump_vy_max")
+	return v if is_nan(cap) else minf(v, cap)
+
+
+## Tempo no ar (s) de um salto do topo da rampa com a estrada a `road` e a heroina andando
+## `hero` m/s contra a estrada.
+func air_s(road: float, hero: float = 0.0) -> float:
+	var v0: float = takeoff_vy(road, hero)
+	var gg: float = g("jump_gravity")
+	var h: float = g("ramp_height")
+	if is_nan(gg) or gg <= 0.0 or is_nan(v0) or is_nan(h):
+		## sem o dado o teste ja falhou (g); devolve uma espera finita para nao travar
+		return AIR_FALLBACK_SECONDS
+	return (v0 + sqrt(v0 * v0 + 2.0 * gg * h)) / gg
+
+
+## Pico (m, acima do chao) do mesmo salto.
+func air_peak(road: float, hero: float = 0.0) -> float:
+	var v0: float = takeoff_vy(road, hero)
+	return g("ramp_height") + v0 * v0 / (2.0 * g("jump_gravity"))
 
 
 ## Dados completos (sem eles as esperas viram NAN).
