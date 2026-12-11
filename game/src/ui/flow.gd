@@ -56,9 +56,12 @@ static func build_mode(mode: String, elo: String, extra: Dictionary = {}) -> Nod
 
 ## D-079: setup keys of a real match of `mode` (menu and "Jogar de novo"): the Reflexo
 ## has the dynamic terrain on. Flow.build_mode without extra keeps it off (tests, perf).
-static func play_extra(mode: String) -> Dictionary:
+## D-094: Kiting also gets the training length (`duration_s`, default 300 s).
+static func play_extra(mode: String, duration_s: float = 0.0) -> Dictionary:
 	if mode == "reflexo":
 		return {"terrain": "auto"}
+	if mode == "kiting" and duration_s > 0.0:
+		return {"duration_s": duration_s}
 	return {}
 
 

@@ -13,6 +13,10 @@ const MODE_DESCRIPTIONS: Dictionary = {
 	"kiting": "Fuja e ataque sem ser atingido: 5 fases",
 	"reflexo": "Desvie das habilidades: mede desvios e tempo de reação",
 }
+## D-094: Kiting training length options, in minutes.
+const DURATIONS: Array[int] = [1, 2, 3, 5, 10]
+const DEFAULT_DURATION: int = 5
+const DURATION_BUTTON_SIZE: Vector2 = Vector2(150.0, 60.0)
 const ELO_COLUMNS: int = 5
 const MODE_BUTTON_SIZE: Vector2 = Vector2(296.0, 76.0)
 const ELO_BUTTON_SIZE: Vector2 = Vector2(220.0, 60.0)
@@ -26,13 +30,18 @@ var _mode: String = DEFAULT_MODE
 var _elo: String = DEFAULT_ELO
 var _mode_buttons: Dictionary = {}
 var _elo_buttons: Dictionary = {}
+var _duration: int = DEFAULT_DURATION
+var _duration_buttons: Dictionary = {}
+var _duration_box: Control
 var _play_button: Button
 
 
 func _ready() -> void:
 	KeyBindings.new().apply()  # M6: saved controls apply from the main scene on
 	UiStyle.full_rect(self)
-	var highest: String = ProgressStore.new().highest_elo()
+	var store: ProgressStore = ProgressStore.new()
+	_duration = store.kiting_minutes()
+	var highest: String = store.highest_elo()
 	if highest != "":
 		_elo = highest
 	_build()
@@ -62,8 +71,21 @@ func get_elo() -> String:
 	return _elo
 
 
+## D-094: picks the Kiting training length and saves it right away.
+func select_duration(minutes: int) -> void:
+	if not DURATIONS.has(minutes):
+		return
+	_duration = minutes
+	ProgressStore.new().set_kiting_minutes(minutes)
+	_refresh()
+
+
+func get_duration() -> int:
+	return _duration
+
+
 func start() -> Node:
-	var next: Node = Flow.build_mode(_mode, _elo, Flow.play_extra(_mode))
+	var next: Node = Flow.build_mode(_mode, _elo, Flow.play_extra(_mode, float(_duration) * 60.0))
 	scene_requested.emit(next)
 	if auto_navigate:
 		Flow.go_to(self, next)
@@ -141,6 +163,22 @@ func _build() -> void:
 		_mode_buttons[mode] = b
 	col.add_child(modes)
 
+	_duration_box = VBoxContainer.new()
+	_duration_box.add_child(UiStyle.label("Duração do treino", UiStyle.SIZE_HEADING))
+	var durations: HBoxContainer = HBoxContainer.new()
+	durations.alignment = BoxContainer.ALIGNMENT_CENTER
+	durations.add_theme_constant_override(&"separation", ROW_GAP)
+	var duration_group: ButtonGroup = ButtonGroup.new()
+	for minutes: int in DURATIONS:
+		var b: Button = UiStyle.button("%d min" % minutes, UiStyle.SIZE_BODY, Palette.PLANTA_BASE, true)
+		b.button_group = duration_group
+		b.custom_minimum_size = DURATION_BUTTON_SIZE
+		b.pressed.connect(select_duration.bind(minutes))
+		durations.add_child(b)
+		_duration_buttons[minutes] = b
+	_duration_box.add_child(durations)
+	col.add_child(_duration_box)
+
 	col.add_child(UiStyle.label("Elo", UiStyle.SIZE_HEADING))
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = ELO_COLUMNS
@@ -208,3 +246,6 @@ func _refresh() -> void:
 		(_mode_buttons[mode] as Button).set_pressed_no_signal(mode == _mode)
 	for elo: String in _elo_buttons:
 		(_elo_buttons[elo] as Button).set_pressed_no_signal(elo == _elo)
+	for minutes: int in _duration_buttons:
+		(_duration_buttons[minutes] as Button).set_pressed_no_signal(minutes == _duration)
+	_duration_box.visible = _mode == "kiting"

@@ -11,6 +11,10 @@ const MAX_RECORDS: int = 500
 const KEY_VERSION: String = "version"
 const KEY_HIGHEST: String = "highest_elo"
 const KEY_HISTORY: String = "history"
+## D-094: Kiting training length in minutes (menu choice).
+const KEY_KITING_MINUTES: String = "kiting_minutes"
+const KITING_MINUTES: Array[int] = [1, 2, 3, 5, 10]
+const DEFAULT_KITING_MINUTES: int = 5
 ## Result keys that become record fields; the rest goes to "stats".
 const RECORD_KEYS: Array[String] = ["mode", "elo_played", "rating"]
 
@@ -18,6 +22,7 @@ static var _default_path: String = DEFAULT_PATH
 
 var _path: String = ""
 var _highest: String = ""
+var _kiting_minutes: int = DEFAULT_KITING_MINUTES
 var _history: Array[Dictionary] = []
 ## Compact JSON of each record, parallel to _history: append serializes only the
 ## new record and save joins the cached strings (D-002, no full re-serialize).
@@ -54,6 +59,7 @@ func get_path() -> String:
 ## Missing, empty, invalid or wrongly shaped file = empty progress.
 func reload() -> void:
 	_highest = ""
+	_kiting_minutes = DEFAULT_KITING_MINUTES
 	_history.clear()
 	_history_json.clear()
 	if not FileAccess.file_exists(_path):
@@ -69,6 +75,9 @@ func reload() -> void:
 	var highest: String = str(data.get(KEY_HIGHEST, ""))
 	if Rules.ELOS.has(highest):
 		_highest = highest
+	var minutes: Variant = data.get(KEY_KITING_MINUTES, null)
+	if (minutes is int or minutes is float) and float(minutes) == float(int(minutes)) and KITING_MINUTES.has(int(minutes)):
+		_kiting_minutes = int(minutes)
 	var hist: Variant = data.get(KEY_HISTORY, [])
 	if not (hist is Array):
 		return
@@ -89,9 +98,9 @@ func save() -> bool:
 			return false
 	# Same compact, sorted-key JSON as JSON.stringify of the whole save.
 	_file.seek(0)
-	var ok: bool = _file.store_string('{"%s":%s,"%s":[%s],"%s":%d}' % [
+	var ok: bool = _file.store_string('{"%s":%s,"%s":[%s],"%s":%d,"%s":%d}' % [
 		KEY_HIGHEST, JSON.stringify(_highest), KEY_HISTORY, ",".join(_history_json),
-		KEY_VERSION, FORMAT_VERSION])
+		KEY_KITING_MINUTES, _kiting_minutes, KEY_VERSION, FORMAT_VERSION])
 	if ok:
 		ok = _file.resize(_file.get_position()) == OK
 	if not ok:
@@ -151,6 +160,18 @@ func rating_indices(mode: String) -> Array:
 		if mode == "" or str(rec.get("mode", "")) == mode:
 			out.append(maxi(Rules.ELOS.find(str(rec.get("rating", ""))), 0))
 	return out
+
+
+func kiting_minutes() -> int:
+	return _kiting_minutes
+
+
+## D-094: remembers the Kiting length; false (nothing changes) when not an option.
+func set_kiting_minutes(minutes: int) -> bool:
+	if not KITING_MINUTES.has(minutes):
+		return false
+	_kiting_minutes = minutes
+	return save()
 
 
 func highest_elo() -> String:
