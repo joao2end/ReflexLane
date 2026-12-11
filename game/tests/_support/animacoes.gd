@@ -21,9 +21,8 @@ extends "res://tests/_support/contract_test.gd"
 
 const MODELS: String = "res://assets/models"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const FARM: String = "res://src/modes/farm/farm_mode.tscn"
 const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
-const UNIT_MODELS: PackedStringArray = ["heroina", "imp", "puglin"]
+const UNIT_MODELS: PackedStringArray = ["heroina", "imp"]
 const MODEL_API: PackedStringArray = [
 	"blend_seconds", "last_blend_seconds", "attack_phase", "attack_strike_seconds",
 	"hit_reaction_weight", "idle_variants", "breathing_amplitude",

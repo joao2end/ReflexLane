@@ -8,7 +8,7 @@ extends "res://tests/_support/animacoes.gd"
 ##    _follow, advance, _advance, _play) nao contem .new( .duplicate( .instantiate( load(
 ##    (preload ok), construtor de Array/Packed*Array, .append( .push_back( .push_front(
 ##    .insert( .resize( nem literais [] / {} (mesma regra do CONTRATO_projeteis_vfx.md).
-## 2) Dinamico: 12 modelos andando, atacando e levando dano, e a heroina andando com poeira,
+## 2) Dinamico: 12 modelos (Imp) andando, atacando e levando dano, e a heroina andando com poeira,
 ##    nao criam Objects frame a frame depois do aquecimento.
 ## Contrato: tests/CONTRATO_animacoes.md.
 
@@ -70,11 +70,11 @@ func test_d072_animacoes_e_efeitos_nao_alocam_por_frame_estrutural() -> void:
 	assert_eq(problems.size(), 0, "alocacao por frame nas animacoes/efeitos:\n  %s" % "\n  ".join(problems))
 
 
-## 12 rigs (Imp/Puglin) andando, parando, atacando e levando dano: Objects estaveis.
+## 12 rigs do Imp andando, parando, atacando e levando dano: Objects estaveis.
 func test_d072_modelos_animados_nao_criam_objetos() -> void:
 	var rigs: Array = []
 	for i: int in RIGS:
-		var r: Array = rig("imp" if i % 2 == 0 else "puglin")
+		var r: Array = rig("imp")
 		(r[0] as Node3D).position = Vector3(float(i) * 2.0, 0, 0)
 		rigs.append(r)
 	if not model_api(rigs[0][1]):

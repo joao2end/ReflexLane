@@ -158,14 +158,20 @@ func test_d072_morte_do_inimigo_do_kiting() -> void:
 	await _check_corpse(e, func() -> bool: return (m.call(&"get_enemies") as Array).has(e))
 
 
-func test_d072_morte_do_minion_do_farm() -> void:
-	var m: Node = spawn_mode(FARM, {"elo": "bronze", "first_wave_delay": 0.0, "wave_damage_enabled": false})
+## Atirador do Kiting (D-030, mesmo modelo Imp, outra classe).
+func test_d072_morte_do_atirador_do_kiting() -> void:
+	var m: Node = spawn_mode(KITING, {
+		"elo": "ouro", "player_pos": [0, 0, 0], "enemies_passive": true,
+		"enemies": [{"pos": [8, 0, 0], "type": "ranged"}, [-6, 0, -6]],
+	})
 	if m == null:
 		return
-	await wait_until(func() -> bool: return (m.call(&"get_minions") as Array).size() > 0, 3.0)
-	var ms: Array = m.call(&"get_minions") as Array
-	if ms.is_empty():
-		fail_test("sem minions")
+	await tick_frames(2)
+	var e: Node3D = null
+	for u: Variant in m.call(&"get_enemies") as Array:
+		if str((u as Node).get("enemy_type")) == "ranged":
+			e = u as Node3D
+	if e == null:
+		fail_test("sem atirador")
 		return
-	var mn: Node3D = ms[0] as Node3D
-	await _check_corpse(mn, func() -> bool: return (m.call(&"get_minions") as Array).has(mn))
+	await _check_corpse(e, func() -> bool: return (m.call(&"get_enemies") as Array).has(e))

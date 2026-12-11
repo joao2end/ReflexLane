@@ -46,10 +46,6 @@ func test_d072_fases_do_ataque_do_imp() -> void:
 	await _check_phases("imp")
 
 
-func test_d072_fases_do_ataque_do_puglin() -> void:
-	await _check_phases("puglin")
-
-
 ## Andar cancela o ataque visual: sem fase pendurada.
 func test_d072_andar_cancela_a_fase_do_ataque() -> void:
 	var r: Array = rig("imp")
