@@ -37,6 +37,7 @@ Proposta até o usuário aprovar; ao aprovar, registre em `decisoes.md`.
 | Inimigo (Imp, D-042) | ≤ 8.000 | rig da Quaternius | ≤ 3 |
 | Minion (Puglin, D-042) | ≤ 4.000 | rig da Quaternius | ≤ 2 |
 | Projétil / efeito em malha | ≤ 300 | 0 | 1 |
+| Natureza (Ultimate Nature, D-101): árvore / arbusto / pedra / grama / flor / planta | ≤ 2.000 / 800 / 200 / 300 / 500 / 800 | 0 | ≤ 4 |
 
 O build de assets (`scripts/assets.ps1`) falha se um asset passar do orçamento declarado no seu script.
 

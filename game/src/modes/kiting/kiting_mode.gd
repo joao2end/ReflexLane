@@ -42,6 +42,10 @@ const ACTION_MENU_BACK: StringName = &"menu_back"
 const LAYOUT_PATH: String = "res://data/terreno/layouts/kiting_futurista.json"
 const LIBRARY_PATH: String = "res://data/terreno/modulos.tres"
 const ARENA_NODE: String = "Arena3D"
+## D-101: scenery decoration (nature + props around the map), built once from data by
+## DecorationBuilder into its own node, outside Arena3D (tests/CONTRATO_cenario_detalhes.md).
+const DECORATION_PATH: String = "res://data/terreno/decoracao/kiting_futurista.json"
+const DECORATION_NODE: String = "Decoracao3D"
 ## The camera focus stays this far (m) inside the map edges (D-074).
 const CAMERA_EDGE_MARGIN: float = 8.0
 ## D-096 Survivor spawns: a walkable point between vision + MARGIN and vision + MARGIN + BAND
@@ -245,6 +249,7 @@ func _build_map() -> void:
 	var layout: Dictionary = TerrainBuilder.load_layout(LAYOUT_PATH)
 	var library: TerrainLibrary = load(LIBRARY_PATH) as TerrainLibrary
 	TerrainBuilder.build(self, layout, library).name = ARENA_NODE
+	DecorationBuilder.build(self, DecorationBuilder.load_data(DECORATION_PATH), library).name = DECORATION_NODE
 	_map = TerrainMap.for_layout(layout, library)
 	_map.build_collision(self, Player.WALL_LAYER)
 
