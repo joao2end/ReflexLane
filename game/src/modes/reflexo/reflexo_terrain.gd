@@ -132,11 +132,23 @@ const SURFACE_LIFT: float = 0.012
 const SHADOW_NODE: String = "SombraSalto"
 const SHADOW_RADIUS: float = 0.55
 const SHADOW_RADIUS_HIGH: float = 0.3
-const SHADOW_ALPHA: float = 0.5
+const SHADOW_ALPHA: float = 0.85
+## D-091: the shadow fades with the height (opacity multiplier at the apex; 1 on the ground)
+## and grows back / sharpens as she comes down.
+const SHADOW_FADE_HIGH: float = 0.35
+const SHADOW_CORE: Color = Color.BLACK
 const SHADOW_RING: Color = Palette.ALCANCE
 ## Thin, dim ring (fraction of the radius kept inside it; emission under the glow threshold).
-const SHADOW_RING_INNER: float = 0.93
+const SHADOW_RING_INNER: float = 0.88
 const SHADOW_RING_ENERGY: float = 0.6
+## D-091 landing dust: a soft light ring on the ground that spreads from DUST_RADIUS to
+## DUST_RADIUS_END (m) and fades out over DUST_SECONDS.
+const DUST_NODE: String = "PoeiraPouso"
+const DUST_RADIUS: float = 0.35
+const DUST_RADIUS_END: float = 1.4
+const DUST_SECONDS: float = 0.35
+const DUST_ALPHA: float = 0.55
+const DUST_COLOR: Color = Palette.NEUTRO_CLARO
 const GLOW_PULSE_HZ: float = 1.2
 const GLOW_PULSE: float = 0.25
 
@@ -190,9 +202,16 @@ var _ripple_mat: StandardMaterial3D
 var _barrier_glow: StandardMaterial3D
 var _ramp_glow: StandardMaterial3D
 var _shadow: MeshInstance3D
+var _shadow_mat: StandardMaterial3D
+var _shadow_ring: StandardMaterial3D
+var _dust: MeshInstance3D
+var _dust_mat: StandardMaterial3D
+var _dust_left: float = 0.0
 ## Heroine state: ramp under her (-1 = none) and whether she was in the air last frame.
 var _ramp_id: int = -1
 var _was_air: bool = false
+## D-091: her ground position at the end of the last frame (ramp walls only stop her walking in).
+var _prev_p2: Vector2 = Vector2.INF
 ## D-088 lanes: count, width and half width of the road (m).
 var _lanes: int = 3
 var _lane_w: float = 4.0
@@ -534,6 +553,8 @@ func _physics_process(delta: float) -> void:
 	if _setting == SETTING_AUTO:
 		_advance_auto(step)
 	_update_player()
+	if _player != null:
+		_prev_p2 = Vector2(_player.global_position.x, _player.global_position.z)
 	_apply_hit()
 	if _setting == SETTING_AUTO and not _ring_ok:
 		_refresh_ring()
@@ -567,6 +588,7 @@ func _update_player() -> void:
 	var air: bool = _player.is_airborne()
 	if _was_air and not air:
 		_landed()
+	_tick_dust()
 	_was_air = air
 	_shadow.visible = air
 	if air:
@@ -576,8 +598,12 @@ func _update_player() -> void:
 		var pos_air: Vector3 = _player.global_position
 		var k: float = clampf(pos_air.y / maxf(_table.jump_apex, 0.01), 0.0, 1.0)
 		var r: float = lerpf(SHADOW_RADIUS, SHADOW_RADIUS_HIGH, k)
-		_shadow.position = Vector3(pos_air.x, RIM_Y, pos_air.z)
+		var floor_y: float = ground_height(pos_air.x, pos_air.z)
+		_shadow.position = Vector3(pos_air.x, floor_y + RIM_Y, pos_air.z)
 		_shadow.scale = Vector3(r, 1.0, r)
+		var fade: float = lerpf(1.0, SHADOW_FADE_HIGH, clampf((pos_air.y - floor_y) / maxf(_table.jump_apex, 0.01), 0.0, 1.0))
+		_shadow_mat.albedo_color.a = fade
+		_shadow_ring.albedo_color.a = fade
 		return
 	var dashing: bool = _player.is_e_dashing()
 	if not dashing:
@@ -762,13 +788,14 @@ func _unblock_player() -> void:
 		_player.global_position = Vector3(out.x, pos.y, out.y)
 
 
-## D-091: her center got onto ramp `p` (not the one she is on) where it is higher than a step:
-## back out over the nearest side or back edge (her height never jumps).
+## D-091: her center walked onto ramp `p` (not the one she is on; she was off it last frame)
+## where it is higher than a step: back out over the nearest side or back edge (her height
+## never jumps). A ramp put right under her is not a wall (she rides it as before).
 func _ramp_wall(p: Patch) -> void:
 	if p.id == _ramp_id:
 		return
 	var pos: Vector3 = _player.global_position
-	if not _inside(p.rect, pos.x, pos.z):
+	if not _inside(p.rect, pos.x, pos.z) or _inside(p.rect, _prev_p2.x, _prev_p2.y):
 		return
 	var p2: Vector2 = Vector2(pos.x, pos.z)
 	var s: float = p2.dot(_dir2)
@@ -908,7 +935,24 @@ func _left_ramp(pos: Vector3) -> void:
 
 func _landed() -> void:
 	var pos: Vector3 = _player.global_position
+	_dust_left = DUST_SECONDS
+	_dust.position = Vector3(pos.x, RIM_Y, pos.z)
+	_dust.visible = true
+	_dust.reset_physics_interpolation()
 	Log.event("reflexo", "land", {"pos": [pos.x, pos.z], "floor": floor_type(pos.x, pos.z)})
+
+
+## D-091 landing dust: spreads and fades, then hides (one pooled node).
+func _tick_dust() -> void:
+	if _dust_left <= 0.0:
+		return
+	_dust_left = maxf(_dust_left - _dt, 0.0)
+	var u: float = 1.0 - _dust_left / DUST_SECONDS
+	var r: float = lerpf(DUST_RADIUS, DUST_RADIUS_END, 1.0 - (1.0 - u) * (1.0 - u))
+	_dust.scale = Vector3(r, 1.0, r)
+	_dust_mat.albedo_color.a = DUST_ALPHA * (1.0 - u)
+	if _dust_left <= 0.0:
+		_dust.visible = false
 
 
 func _ramp_at(x: float, z: float) -> Patch:
@@ -1349,6 +1393,12 @@ func _build_road() -> void:
 	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shadow.visible = false
 	add_child(_shadow)
+	_dust = MeshInstance3D.new()
+	_dust.name = DUST_NODE
+	_dust.mesh = _dust_ring()
+	_dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dust.visible = false
+	add_child(_dust)
 	var rail_mi: MeshInstance3D = MeshInstance3D.new()
 	rail_mi.name = RAIL_NODE
 	rail_mi.mesh = rails
@@ -1400,9 +1450,9 @@ func _disc() -> ArrayMesh:
 	var mesh: ArrayMesh = ArrayMesh.new()
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mid: Color = Palette.NEUTRO_ESCURO
+	var mid: Color = SHADOW_CORE
 	mid.a = SHADOW_ALPHA
-	var rim: Color = Palette.NEUTRO_ESCURO
+	var rim: Color = SHADOW_CORE
 	rim.a = 0.0
 	for i: int in SEGMENTS * 2:
 		var a0: float = TAU * float(i) / float(SEGMENTS * 2)
@@ -1430,9 +1480,41 @@ func _disc() -> ArrayMesh:
 		_quad(gst, d0, d1, d1 * SHADOW_RING_INNER, d0 * SHADOW_RING_INNER, Vector3.UP)
 	gst.commit(mesh)
 	var ring: StandardMaterial3D = _glow(SHADOW_RING, SHADOW_RING_ENERGY)
+	## Faded with the height (alpha): transparent from the start, no pipeline change later.
+	ring.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mesh.surface_set_material(1, ring)
 	_extra_mats.append(mat)
 	_extra_mats.append(ring)
+	_shadow_mat = mat
+	_shadow_ring = ring
+	return mesh
+
+
+## D-091 unit landing dust ring (soft inner and outer edges), faded by its material alpha.
+func _dust_ring() -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var solid: Color = Color.WHITE
+	var clear: Color = Color.TRANSPARENT
+	for i: int in SEGMENTS * 2:
+		var a0: float = TAU * float(i) / float(SEGMENTS * 2)
+		var a1: float = TAU * float(i + 1) / float(SEGMENTS * 2)
+		var d0: Vector3 = Vector3(cos(a0), 0.0, sin(a0))
+		var d1: Vector3 = Vector3(cos(a1), 0.0, sin(a1))
+		_tri_c(st, d0 * 0.5, clear, d0 * 0.8, solid, d1 * 0.8, solid, Vector3.UP)
+		_tri_c(st, d0 * 0.5, clear, d1 * 0.8, solid, d1 * 0.5, clear, Vector3.UP)
+		_tri_c(st, d0 * 0.8, solid, d0, clear, d1, clear, Vector3.UP)
+		_tri_c(st, d0 * 0.8, solid, d1, clear, d1 * 0.8, solid, Vector3.UP)
+	st.commit(mesh)
+	_dust_mat = StandardMaterial3D.new()
+	_dust_mat.vertex_color_use_as_albedo = true
+	_dust_mat.albedo_color = DUST_COLOR
+	_dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_dust_mat.render_priority = -1
+	mesh.surface_set_material(0, _dust_mat)
+	_extra_mats.append(_dust_mat)
 	return mesh
 
 

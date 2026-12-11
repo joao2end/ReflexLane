@@ -15,6 +15,9 @@
     "death",
     "hit",
     "idle",
+    "jump_land",
+    "jump_loop",
+    "jump_start",
     "run",
     "walk"
   ],
@@ -27,7 +30,10 @@
     "hit": {},
     "death": {},
     "cast_q": {},
-    "run": {}
+    "run": {},
+    "jump_start": {},
+    "jump_loop": {},
+    "jump_land": {}
   },
   "fps": 30,
   "height": 1.798,

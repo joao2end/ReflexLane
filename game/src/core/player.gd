@@ -1027,6 +1027,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_model.face(_facing)
 	_model.set_running(_w_left > 0.0)
+	_model.set_airborne(_air_total > 0.0)
 	_model.tick(delta)
 
 

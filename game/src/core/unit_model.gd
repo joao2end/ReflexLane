@@ -3,7 +3,8 @@ extends RefCounted
 ## Animated model of a unit (D-014, D-040, D-041, D-042): instances a Quaternius
 ## .glb (res://assets/models, built by art/blender/assets/*.py), adds the team
 ## ring on the ground and drives the AnimationPlayer by state:
-##   death (dying) > special (e.g. cast_q dash) > walk/run (moving) > attack > hit > idle.
+##   death (dying) > special (e.g. cast_q dash) > jump (airborne, D-091) > landing >
+##   walk/run (moving) > attack > hit > idle.
 ## The model faces +Z (playbook/blender.md); face() turns it toward a ground direction.
 ## No allocations per frame: tick() only compares positions and StringNames.
 ## D-072 (tests/CONTRATO_animacoes.md): every clip change blends by blend_seconds(from, to);
@@ -20,8 +21,21 @@ const ANIM_HIT: StringName = &"hit"
 const ANIM_DEATH: StringName = &"death"
 ## D-072: heroine's W (Current) locomotion; units without it keep walking.
 const ANIM_RUN: StringName = &"run"
-const LOOPING: Array[StringName] = [&"idle", &"walk", &"run"]
-const ONE_SHOTS: Array[StringName] = [&"attack", &"hit", &"death"]
+## D-091: jump off a ramp (takeoff, in the air, landing; UAL Jump_Start/Loop/Land).
+const ANIM_JUMP_START: StringName = &"jump_start"
+const ANIM_JUMP_LOOP: StringName = &"jump_loop"
+const ANIM_JUMP_LAND: StringName = &"jump_land"
+const LOOPING: Array[StringName] = [&"idle", &"walk", &"run", &"jump_loop"]
+const ONE_SHOTS: Array[StringName] = [&"attack", &"hit", &"death", &"jump_start", &"jump_land"]
+## D-091 jump: the takeoff clip is played in this long (then the air loop), the landing clip
+## in this long; procedural stretch at takeoff and squash at landing (relative Y of "Model",
+## the XZ widen by half of it), fading over their times.
+const JUMP_START_SECONDS: float = 0.3
+const JUMP_LAND_SECONDS: float = 0.3
+const TAKEOFF_STRETCH: float = 0.1
+const TAKEOFF_STRETCH_SECONDS: float = 0.18
+const LAND_SQUASH: float = 0.2
+const LAND_SQUASH_SECONDS: float = 0.22
 ## Clips used while standing still (the first one is the default idle).
 const IDLE_VARIANTS: PackedStringArray = ["idle"]
 ## D-072 blend table (seconds), see blend_seconds().
@@ -95,6 +109,10 @@ var _death_end: float = 0.0
 ## Per mesh (same order as _meshes), per surface: the stealth variant material.
 var _ghost: Array[Array] = []
 var _ghost_materials: Array[Material] = []
+## D-091 jump state: in the air, seconds since the takeoff, landing time left.
+var _air: bool = false
+var _air_time: float = 0.0
+var _land_left: float = 0.0
 
 
 ## Instances `scene` under `owner` (child "Model") with a `team` colored ring of `ring_radius`.
@@ -261,6 +279,33 @@ func reset() -> void:
 	_apply_pose()
 
 
+## D-091: the owner is in the air (jump off a ramp) or not; call every physics frame before
+## tick(). Takeoff starts the jump clips and a stretch; touching down plays the landing and a
+## squash.
+func set_airborne(on: bool) -> void:
+	if on == _air or _dead:
+		return
+	_air = on
+	## The team ring stays a ground mark: hidden in the air (the jump shadow marks the ground).
+	_ring_node.visible = not on
+	if on:
+		_air_time = 0.0
+		_land_left = 0.0
+		_play_once(ANIM_JUMP_START, JUMP_START_SECONDS)
+	else:
+		_land_left = LAND_SQUASH_SECONDS
+		_play_once(ANIM_JUMP_LAND, JUMP_LAND_SECONDS)
+
+
+func is_airborne() -> bool:
+	return _air
+
+
+## D-091 landing squash weight (1 at touchdown, 0 when over).
+func landing_weight() -> float:
+	return _land_left / LAND_SQUASH_SECONDS if not _dead else 0.0
+
+
 ## D-072: heroine with W (Current) active runs instead of walking (when the model has run).
 func set_running(on: bool) -> void:
 	_running = on
@@ -401,12 +446,20 @@ func tick(delta: float) -> void:
 	_hit_left = maxf(_hit_left - delta, 0.0)
 	_special_left = maxf(_special_left - delta, 0.0)
 	_react_left = maxf(_react_left - delta, 0.0)
+	_land_left = maxf(_land_left - delta, 0.0)
+	if _air:
+		_air_time += delta
 	_breath_time = fmod(_breath_time + delta, BREATH_PERIOD)
 	var moving: bool = step.length() > MOVE_EPSILON
 	if moving:
 		face(step)
 	if _special_left > 0.0:
 		_play(_special)
+	elif _air:
+		if _air_time >= JUMP_START_SECONDS or player == null or not player.has_animation(ANIM_JUMP_START):
+			_play(ANIM_JUMP_LOOP)
+	elif _land_left > 0.0 and player != null and player.has_animation(ANIM_JUMP_LAND):
+		_play(ANIM_JUMP_LAND)
 	elif moving:
 		_attack_left = 0.0
 		_play(ANIM_RUN if _running and _has_run else ANIM_WALK)
@@ -434,6 +487,13 @@ func _apply_pose() -> void:
 			lean = maxf(lean, RECOIL_TILT_DEG * (1.0 - since / RECOIL_TILT_SECONDS))
 	var sy: float = 1.0 + BREATH_AMPLITUDE * sin(_breath_time * TAU / BREATH_PERIOD) - HIT_SQUASH * w
 	var sxz: float = 1.0 + HIT_SQUASH * 0.5 * w
+	## D-091: stretch right after the takeoff, squash at the landing.
+	var jump_k: float = 0.0
+	if _air and _air_time < TAKEOFF_STRETCH_SECONDS:
+		jump_k = TAKEOFF_STRETCH * (1.0 - _air_time / TAKEOFF_STRETCH_SECONDS)
+	jump_k -= LAND_SQUASH * landing_weight()
+	sy += jump_k
+	sxz -= jump_k * 0.5
 	if _dead:
 		lean = 0.0
 		sy = 1.0
