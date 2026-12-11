@@ -63,7 +63,7 @@ func get_elo() -> String:
 
 
 func start() -> Node:
-	var next: Node = Flow.build_mode(_mode, _elo)
+	var next: Node = Flow.build_mode(_mode, _elo, Flow.play_extra(_mode))
 	scene_requested.emit(next)
 	if auto_navigate:
 		Flow.go_to(self, next)

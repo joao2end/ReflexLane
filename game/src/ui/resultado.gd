@@ -42,7 +42,8 @@ func get_rating() -> String:
 
 
 func play_again() -> void:
-	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")))
+	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")),
+		Flow.play_extra(str(_result.get("mode", ""))))
 	_request(next)
 
 
