@@ -614,3 +614,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: arte
 - Decisão: Elementos da natureza do cenário (árvores, arbustos, pedras, grama, flores) vêm do pacote Ultimate Nature da Quaternius (CC0), baixado em `art/vendor/quaternius/nature/` (FBX). Usados no trabalho de mais detalhes no cenário, combinando com o estilo cartunizado e respeitando o orçamento de performance.
 - Porquê: indicação do usuário ("para elementos da natureza, utilize essa biblioteca de assets").
+
+### D-085 · Reflexo como estrada em movimento, com rampas de salto
+- Status: Aceita
+- Data: 2026-12-11
+- Área: modos-futuros
+- Decisão: Substitui a parte de rampas e a forma de "terreno que muda" da D-079. O piso do Reflexo passa a se mover de verdade, como uma estrada correndo em uma direção (velocidade em dados por elo, sempre com o mesmo sentido). Os elementos do terreno (buracos, pisos molhados e pegajosos, e novos obstáculos sólidos como barreiras) surgem no horizonte da estrada e vêm junto com ela em direção à heroína, visíveis desde longe (o aviso é vê-los chegando; a regra de reação da D-055 continua). As rampas também vêm pela estrada: ao passar por uma rampa, a heroína salta, fica no ar por um tempo curto (dados) e, no ar, não é atingida por obstáculos do chão, buracos, pisos nem pelos perigos rasteiros; ela continua podendo se deslocar no ar com controle reduzido e cai adiante. A heroína não é empurrada pela estrada: o jogador continua controlando a posição dela na arena; só os elementos do terreno se movem. Os perigos (habilidades) da D-064 continuam vindo como hoje, e saltar de uma rampa é uma forma de desviar dos rasteiros. Valores em dados, a balancear.
+- Porquê: pedido do usuário ("as rampas no modo de reflexo não fazem muito sentido; o terreno deveria estar se movendo, como uma estrada; a rampa faria sentido se possibilitasse o personagem saltar de algum lugar alto para desviar de obstáculos que vêm na estrada e de habilidades"). Detalhes (heroína não é arrastada, imunidade no ar, quais perigos são "rasteiros") são proposta do gerente.
