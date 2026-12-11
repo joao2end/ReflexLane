@@ -1,137 +1,102 @@
-[gd_resource type="Resource" script_class="AugmentSet" load_steps=17 format=3]
+[gd_resource type="Resource" script_class="AugmentSet" load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://src/core/augment_set.gd" id="1_set"]
 [ext_resource type="Script" path="res://src/core/augment.gd" id="2_aug"]
 
 [sub_resource type="Resource" id="a01"]
 script = ExtResource("2_aug")
-id = "corrente_veloz"
-name = "Corrente Veloz"
-description = "Uma corrente fria empurra seus passos: +15% de velocidade de movimento."
+id = "velocidade_comum"
+category = "velocidade"
+name = "+15% Velocidade de movimento"
+description = "Você anda 15% mais rápido."
 rarity = "comum"
 effects = Array[Dictionary]([{"stat": "move_speed", "op": "mul", "value": 1.15}])
-max_stacks = 2
+max_stacks = 3
 
 [sub_resource type="Resource" id="a02"]
 script = ExtResource("2_aug")
-id = "bolha_coralina"
-name = "Bolha Coralina"
-description = "Uma bolha de água pressurizada envolve você e absorve o próximo acerto."
+id = "velocidade_rara"
+category = "velocidade"
+name = "+25% Velocidade de movimento"
+description = "Você anda 25% mais rápido."
 rarity = "rara"
-effects = Array[Dictionary]([{"stat": "shield_hits", "op": "add", "value": 1.0}])
-max_stacks = 3
+effects = Array[Dictionary]([{"stat": "move_speed", "op": "mul", "value": 1.25}])
+max_stacks = 2
 
 [sub_resource type="Resource" id="a03"]
 script = ExtResource("2_aug")
-id = "sonar_preditivo"
-name = "Sonar Preditivo"
-description = "Pulsos de sonar revelam as ameaças antes: avisos inimigos duram +0,2 s."
-rarity = "rara"
-effects = Array[Dictionary]([{"stat": "warn_bonus_seconds", "op": "add", "value": 0.2}])
+id = "velocidade_epica"
+category = "velocidade"
+name = "+35% Velocidade de movimento"
+description = "Você anda 35% mais rápido."
+rarity = "épica"
+effects = Array[Dictionary]([{"stat": "move_speed", "op": "mul", "value": 1.35}])
 max_stacks = 2
 
 [sub_resource type="Resource" id="a04"]
 script = ExtResource("2_aug")
-id = "salto_quantico"
-name = "Salto Quântico"
-description = "Bobinas de hidrogênio recarregam o salto: -30% de recarga do Flash."
+id = "recarga_comum"
+category = "recarga"
+name = "-20% Recarga das habilidades"
+description = "Q, E, R, D e F recarregam em 20% menos tempo."
 rarity = "comum"
-effects = Array[Dictionary]([{"stat": "flash_cooldown", "op": "mul", "value": 0.7}])
-max_stacks = 2
+effects = Array[Dictionary]([{"stat": "cooldown_mult", "op": "mul", "value": 0.8}])
+max_stacks = 3
 
 [sub_resource type="Resource" id="a05"]
 script = ExtResource("2_aug")
-id = "jato_hidraulico"
-name = "Jato Hidráulico"
-description = "Bocais de alta pressão alongam o Deslize: +1 m de distância."
-rarity = "comum"
-effects = Array[Dictionary]([{"stat": "q_dash_distance", "op": "add", "value": 1.0}])
+id = "recarga_rara"
+category = "recarga"
+name = "-30% Recarga das habilidades"
+description = "Q, E, R, D e F recarregam em 30% menos tempo."
+rarity = "rara"
+effects = Array[Dictionary]([{"stat": "cooldown_mult", "op": "mul", "value": 0.7}])
 max_stacks = 2
 
 [sub_resource type="Resource" id="a06"]
 script = ExtResource("2_aug")
-id = "turbina_de_mare"
-name = "Turbina de Maré"
-description = "Uma turbina gira com cada onda: -30% de recarga do Deslize."
-rarity = "comum"
-effects = Array[Dictionary]([{"stat": "q_cooldown", "op": "mul", "value": 0.7}])
+id = "recarga_epica"
+category = "recarga"
+name = "-40% Recarga das habilidades"
+description = "Q, E, R, D e F recarregam em 40% menos tempo."
+rarity = "épica"
+effects = Array[Dictionary]([{"stat": "cooldown_mult", "op": "mul", "value": 0.6}])
 max_stacks = 2
 
 [sub_resource type="Resource" id="a07"]
 script = ExtResource("2_aug")
-id = "forma_fluida"
-name = "Forma Fluida"
-description = "Seu corpo de água se comprime: raio de acerto 25% menor."
-rarity = "rara"
-effects = Array[Dictionary]([{"stat": "body_radius", "op": "mul", "value": 0.75}])
-max_stacks = 2
+id = "vida_comum"
+category = "vida"
+name = "+1 Vida (acertos)"
+description = "Aguenta 1 acerto a mais e recupera 1 na hora."
+rarity = "comum"
+effects = Array[Dictionary]([{"stat": "max_hits_bonus", "op": "add", "value": 1.0}])
+max_stacks = 3
 
 [sub_resource type="Resource" id="a08"]
 script = ExtResource("2_aug")
-id = "mare_revigorante"
-name = "Maré Revigorante"
-description = "Curar também impulsiona: +1,5 de velocidade extra e o bônus dura +1 s."
-rarity = "comum"
-effects = Array[Dictionary]([{"stat": "heal_speed_bonus", "op": "add", "value": 1.5}, {"stat": "heal_speed_seconds", "op": "add", "value": 1.0}])
+id = "vida_rara"
+category = "vida"
+name = "+2 Vida (acertos)"
+description = "Aguenta 2 acertos a mais e recupera 2 na hora."
+rarity = "rara"
+effects = Array[Dictionary]([{"stat": "max_hits_bonus", "op": "add", "value": 2.0}])
 max_stacks = 2
 
 [sub_resource type="Resource" id="a09"]
 script = ExtResource("2_aug")
-id = "fenda_abissal"
-name = "Fenda Abissal"
-description = "Você atravessa uma fenda mais longa no espaço: Flash alcança +1,5 m."
-rarity = "comum"
-effects = Array[Dictionary]([{"stat": "flash_distance", "op": "add", "value": 1.5}])
+id = "vida_epica"
+category = "vida"
+name = "+3 Vida (acertos)"
+description = "Aguenta 3 acertos a mais e recupera 3 na hora."
+rarity = "épica"
+effects = Array[Dictionary]([{"stat": "max_hits_bonus", "op": "add", "value": 3.0}])
 max_stacks = 2
-
-[sub_resource type="Resource" id="a10"]
-script = ExtResource("2_aug")
-id = "nascente_perene"
-name = "Nascente Perene"
-description = "Uma fonte interna nunca seca: -30% de recarga do Curar e +60 de cura."
-rarity = "comum"
-effects = Array[Dictionary]([{"stat": "heal_cooldown", "op": "mul", "value": 0.7}, {"stat": "heal_amount", "op": "add", "value": 60.0}])
-max_stacks = 2
-
-[sub_resource type="Resource" id="a11"]
-script = ExtResource("2_aug")
-id = "propulsor_abissal"
-name = "Propulsor Abissal"
-description = "Hélices nas botas: +15% de velocidade e Deslize +1 m mais longo."
-rarity = "épica"
-effects = Array[Dictionary]([{"stat": "move_speed", "op": "mul", "value": 1.15}, {"stat": "q_dash_distance", "op": "add", "value": 1.0}])
-max_stacks = 1
-
-[sub_resource type="Resource" id="a12"]
-script = ExtResource("2_aug")
-id = "casco_nanocristal"
-name = "Casco Nanocristal"
-description = "Placas de cristal líquido: absorve um acerto e o corpo fica 25% menor."
-rarity = "épica"
-effects = Array[Dictionary]([{"stat": "shield_hits", "op": "add", "value": 1.0}, {"stat": "body_radius", "op": "mul", "value": 0.75}])
-max_stacks = 1
-
-[sub_resource type="Resource" id="a13"]
-script = ExtResource("2_aug")
-id = "instinto_bioluminescente"
-name = "Instinto Bioluminescente"
-description = "Seu corpo brilha ao sentir perigo: avisos +0,2 s e +15% de velocidade."
-rarity = "épica"
-effects = Array[Dictionary]([{"stat": "warn_bonus_seconds", "op": "add", "value": 0.2}, {"stat": "move_speed", "op": "mul", "value": 1.15}])
-max_stacks = 1
-
-[sub_resource type="Resource" id="a14"]
-script = ExtResource("2_aug")
-id = "sobrecarga_de_mare"
-name = "Sobrecarga de Maré"
-description = "O núcleo de maré entra em sobrecarga: -30% de recarga do Flash e do Deslize."
-rarity = "épica"
-effects = Array[Dictionary]([{"stat": "flash_cooldown", "op": "mul", "value": 0.7}, {"stat": "q_cooldown", "op": "mul", "value": 0.7}])
-max_stacks = 1
 
 [resource]
 script = ExtResource("1_set")
-offer_interval_seconds = 30.0
-offer_every_dodges = 10
+round_seconds = 30.0
+offer_every_rounds = 2
 offer_count = 3
-augments = Array[ExtResource("2_aug")]([SubResource("a01"), SubResource("a02"), SubResource("a03"), SubResource("a04"), SubResource("a05"), SubResource("a06"), SubResource("a07"), SubResource("a08"), SubResource("a09"), SubResource("a10"), SubResource("a11"), SubResource("a12"), SubResource("a13"), SubResource("a14")])
+rarity_weights = {"comum": 3.0, "rara": 2.0, "épica": 1.0}
+augments = Array[ExtResource("2_aug")]([SubResource("a01"), SubResource("a02"), SubResource("a03"), SubResource("a04"), SubResource("a05"), SubResource("a06"), SubResource("a07"), SubResource("a08"), SubResource("a09")])

@@ -9,9 +9,12 @@ extends Node3D
 ## scenario_setup keys: elo, spawn ("auto" | "manual"), player_pos [x,y,z],
 ## spawn_interval, max_hits (overrides), skills [{type, from, to, at}];
 ## D-060 augments ("auto" | "manual" | "off"), seed (offer draw and arena,
-## ReflexoArenas.pick), augment_interval (tests/CONTRATO_aprimoramentos.md, offers in
-## ReflexoAugments); D-061 arena (id; wins over the seed). The seed also fixes the
-## automatic launch sequence (D-064).
+## ReflexoArenas.pick), D-068 round_seconds (overrides the data; tests); D-061 arena
+## (id; wins over the seed). The seed also fixes the automatic launch sequence (D-064).
+## D-068: the match runs in rounds of round_seconds of match clock (RoundLabel shows the
+## round and its countdown); with augments "auto" an offer opens at the end of every
+## offer_every_rounds rounds (never at the start, never from dodges, never at the end of
+## the last round). D-067: life cards raise the hit limit (get_max_hits) and heal as much.
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
@@ -55,6 +58,14 @@ const HUD_SECONDS_STEP: float = 1.0
 const SECONDS_PER_MINUTE: int = 60
 ## D-061/D-062: node holding the terrain of the match arena.
 const ARENA_NODE: String = "Arena3D"
+## D-068 round label (tests/CONTRATO_aprimoramentos.md).
+const ROUND_LABEL_NODE: String = "RoundLabel"
+const ROUND_FONT: int = 36
+## Below the HUD line (top left), centered.
+const ROUND_TOP: float = 52.0
+const ROUND_OUTLINE: int = 6
+## Round ends compare the clock with this slack (float accumulation of the clock).
+const ROUND_EPSILON: float = 0.0001
 
 var auto_navigate: bool = true
 
@@ -95,7 +106,20 @@ var _arena_id: String = ""
 var _augments: ReflexoAugments
 var _augment_setting: String = ReflexoAugments.SETTING_AUTO
 var _augment_seed: int = -1
-var _augment_interval: float = -1.0
+var _round_override: float = -1.0
+## D-068 rounds: current round (from 1), its end on the match clock, and whether the
+## offer of its end is waiting for the choice (the round only turns after it).
+var _round: int = 1
+var _round_seconds: float = 30.0
+var _round_end: float = 30.0
+var _rounds_total: int = 10
+var _offer_every_rounds: int = 2
+var _round_pending: bool = false
+var _round_label: Label
+var _shown_round: int = -1
+var _shown_round_seconds: int = -1
+## D-067: life-card hits already turned into max hp.
+var _bonus_hits: int = 0
 var _blocked: int = 0
 ## Physics frame the open offer started (its frames do not count as reaction, D-060).
 var _offer_frame: int = 0
@@ -121,8 +145,8 @@ func scenario_setup(cfg: Dictionary) -> void:
 	_augment_setting = str(cfg.get("augments", ReflexoAugments.SETTING_AUTO))
 	if cfg.has("seed"):
 		_augment_seed = int(cfg["seed"])
-	if cfg.has("augment_interval"):
-		_augment_interval = float(cfg["augment_interval"])
+	if cfg.has("round_seconds"):
+		_round_override = float(cfg["round_seconds"])
 
 
 func _ready() -> void:
@@ -145,20 +169,41 @@ func _ready() -> void:
 	_hit_damage = _player.max_hp / float(maxi(_params.max_hits, 1))
 	_spawn_left = _params.spawn_interval
 	Log.event("reflexo", "started", {"elo": _elo, "spawn": _spawn_mode})
-	_update_hud()
 	_setup_augments()
+	_build_round_label()
+	_update_hud()
 
 
-## D-060: offers node; with "auto" the first offer opens right away.
+## D-060/D-068: offers node (no offer at the start) and the round timing.
 func _setup_augments() -> void:
 	_augments = ReflexoAugments.new()
 	_augments.name = ReflexoAugments.NODE_NAME
 	add_child(_augments)
-	_augments.setup(_player, _augment_setting, _augment_seed, _augment_interval)
+	_augments.setup(_player, _augment_setting, _augment_seed, get_max_hits)
 	_augments.offer_opened.connect(_on_offer_opened)
 	_augments.augment_chosen.connect(_on_augment_chosen)
-	if _augment_setting == ReflexoAugments.SETTING_AUTO:
-		_open_offer(ReflexoAugments.REASON_START)
+	var data: AugmentSet = _augments.get_data()
+	_round_seconds = _round_override if _round_override > 0.0 else data.round_seconds
+	_offer_every_rounds = maxi(data.offer_every_rounds, 1)
+	_round = 1
+	_round_end = _round_seconds
+	_rounds_total = ceili(_clock.duration / _round_seconds - ROUND_EPSILON)
+
+
+func _build_round_label() -> void:
+	_round_label = Label.new()
+	_round_label.name = ROUND_LABEL_NODE
+	_round_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_round_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_round_label.add_theme_font_size_override(&"font_size", ROUND_FONT)
+	_round_label.add_theme_color_override(&"font_color", Palette.AGUA_ACENTO)
+	_round_label.add_theme_color_override(&"font_outline_color", Palette.NEUTRO_ESCURO)
+	_round_label.add_theme_constant_override(&"outline_size", ROUND_OUTLINE)
+	_round_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_round_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_round_label.offset_top = ROUND_TOP
+	_hud.get_parent().add_child(_round_label)
+	_refresh_round_label()
 
 
 func _load_params() -> void:
@@ -278,14 +323,83 @@ func choose_augment(index: int) -> bool:
 
 
 func open_augment_offer() -> bool:
-	return _open_offer(ReflexoAugments.REASON_MANUAL)
+	return _open_offer(ReflexoAugments.REASON_MANUAL, _round)
 
 
-## D-066: `reason` goes to augment/offered (start, time, dodges, manual).
-func _open_offer(reason: String) -> bool:
+## D-068: `reason` (round, manual) and `round_number` go to augment/offered.
+func _open_offer(reason: String, round_number: int) -> bool:
 	if _augments == null or _state != STATE_RUNNING:
 		return false
-	return _augments.open(_clock.elapsed, reason)
+	var opened: bool = _augments.open(_clock.elapsed, reason, round_number)
+	if opened:
+		_refresh_round_label()
+		_update_hud()
+	return opened
+
+
+# --- D-068 rounds / D-067 life ----------------------------------------------------
+
+func get_round() -> int:
+	return _round
+
+
+func get_round_time_left() -> float:
+	if _round_pending or _clock == null:
+		return 0.0
+	return maxf(_round_end - _clock.elapsed, 0.0)
+
+
+## D-067: hit limit of the match = max_hits of the elo (or override) + life cards.
+func get_max_hits() -> int:
+	var bonus: int = roundi(_player.get_stat("max_hits_bonus")) if _player != null else 0
+	return _params.max_hits + bonus
+
+
+## Turns every round whose end the clock reached; at the end of every
+## offer_every_rounds rounds ("auto") the offer opens and the round waits for the choice.
+func _check_rounds() -> void:
+	while not _round_pending and _state == STATE_RUNNING and _clock.elapsed + ROUND_EPSILON >= _round_end:
+		if _round_end >= _clock.duration - ROUND_EPSILON:
+			break  # the end of the last round is the end of the match
+		if _augment_setting == ReflexoAugments.SETTING_AUTO and _round % _offer_every_rounds == 0:
+			if _open_offer(ReflexoAugments.REASON_ROUND, _round):
+				_round_pending = true
+				break
+		_next_round()
+	_refresh_round_label()
+
+
+func _next_round() -> void:
+	_round += 1
+	_round_end += _round_seconds
+	Log.event("reflexo", "round", {"round": _round, "at_s": _clock.elapsed})
+
+
+## Text only changes when the round or the whole second changes (no per-frame strings).
+func _refresh_round_label() -> void:
+	if _round_label == null:
+		return
+	var secs: int = ceili(get_round_time_left() - ROUND_EPSILON)
+	if secs == _shown_round_seconds and _round == _shown_round:
+		return
+	_shown_round_seconds = secs
+	_shown_round = _round
+	var offer_round: bool = _augment_setting == ReflexoAugments.SETTING_AUTO \
+		and _round % _offer_every_rounds == 0 and _round < _rounds_total
+	_round_label.text = "Turno %d/%d  ·  %d s%s" % [_round, _rounds_total, secs,
+		"  ·  carta no fim" if offer_round else ""]
+
+
+## D-067: life cards turn their hits into max hp and heal the same amount.
+func _apply_life_bonus() -> void:
+	var bonus: int = roundi(_player.get_stat("max_hits_bonus"))
+	var extra: int = bonus - _bonus_hits
+	_bonus_hits = bonus
+	if extra <= 0:
+		return
+	var gain: float = float(extra) * _hit_damage
+	_player.max_hp += gain
+	_player.hp = _player.hp + gain
 
 
 func get_chosen_augments() -> Array:
@@ -310,6 +424,12 @@ func _on_augment_chosen(_id: String, _index: int) -> void:
 	for s: ReflexoSkill in _active:
 		if s.reaction_frame < 0:
 			s.warn_frame += paused
+	_apply_life_bonus()
+	if _round_pending:
+		_round_pending = false
+		_next_round()
+	_refresh_round_label()
+	_update_hud()
 
 
 ## Launches a skill now; returns its id, or -1 (unknown type / match over).
@@ -391,9 +511,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_clock.tick(delta)
 	if _state == STATE_RUNNING:
-		var reason: String = _augments.offer_due(_clock.elapsed)
-		if reason != ReflexoAugments.REASON_NONE:
-			_open_offer(reason)
+		_check_rounds()
 	_hud_seconds += delta
 	if _hud_seconds >= HUD_SECONDS_STEP:
 		_hud_seconds = 0.0
@@ -495,7 +613,7 @@ func _resolve_hit(index: int) -> void:
 		_knock_back_player(s.travel_dir(), _params.orbe_knockback)
 		Sfx.play(SFX_ORB_HIT, _player.global_position)
 	_update_hud()
-	if _hit >= _params.max_hits:
+	if _hit >= get_max_hits():
 		_end(STATE_MAX_HITS)
 
 
@@ -534,8 +652,6 @@ func _resolve_dodge(index: int) -> void:
 		_reaction_sum_ms += reaction
 		_reaction_count += 1
 	_dodged += 1
-	if _augments != null:
-		_augments.note_dodge()
 	Log.event("reflexo", "dodge", {"id": s.id, "type": s.type, "reaction_ms": reaction})
 	_recycle(index)
 	_update_hud()
@@ -572,6 +688,9 @@ func _end(state: String) -> void:
 		"seconds": _clock.elapsed, "elo": _elo,
 	})
 	_update_hud()
+	if _round_label != null:
+		var last: int = clampi(ceili(_clock.elapsed / _round_seconds - ROUND_EPSILON), 1, _rounds_total)
+		_round_label.text = "Turno %d/%d  ·  fim" % [last, _rounds_total]
 	_result = MatchResult.reflexo(_elo, state, _dodged, _hit, _avg_reaction_ms(), _clock.elapsed)
 	ProgressStore.record_match(_result)
 	_result["augments"] = get_chosen_augments()
@@ -617,7 +736,7 @@ func _update_hud() -> void:
 			status = "  -  LIMITE DE ACERTOS"
 	_hud.text = "Reflexo  %s  |  %d:%02d  |  Desvios %d  |  Acertos %d/%d  |  Reação média %s%s" % [
 		Flow.elo_name(_elo), left / SECONDS_PER_MINUTE, left % SECONDS_PER_MINUTE,
-		_dodged, _hit, _params.max_hits, reaction, status]
+		_dodged, _hit, get_max_hits(), reaction, status]
 
 
 # --- D-047: menu / result navigation -------------------------------------------
