@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CameraKitingParams" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/camera_kiting_params.gd" id="1_params"]
+
+[resource]
+script = ExtResource("1_params")
+edge_pan_speed = 20.0
+edge_pan_margin_px = 12.0
+follow_rate = 7.0
+drag_sensitivity = 1.0
