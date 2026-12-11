@@ -552,6 +552,7 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 	elif is_boomerang():
 		_shape_blade()
 	_update_fill()
+	reset_physics_interpolation()
 
 
 ## Travelers (skillshot, dash, bolha, leque, orbe) move along from -> to; the circle detonates

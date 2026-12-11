@@ -261,6 +261,7 @@ func show_r(on: bool) -> void:
 	_r_fx.visible = on
 	if on:
 		_follow(_r_fx, R_RING_HEIGHT)
+		_r_fx.reset_physics_interpolation()
 
 
 func flash(from: Vector3, to: Vector3) -> void:
@@ -271,6 +272,8 @@ func flash(from: Vector3, to: Vector3) -> void:
 	_flash_to.scale = Vector3.ONE * FLASH_START_SCALE
 	_flash_from.visible = true
 	_flash_to.visible = true
+	_flash_from.reset_physics_interpolation()
+	_flash_to.reset_physics_interpolation()
 
 
 func heal() -> void:
@@ -360,6 +363,7 @@ func _tick_dust(delta: float) -> void:
 			n.position = Vector3(p.x, p.y + DUST_HEIGHT, p.z)
 			n.scale = Vector3.ONE * DUST_START_SCALE
 			n.visible = true
+			n.reset_physics_interpolation()
 			_dust_next = (_dust_next + 1) % DUST_POOL
 	else:
 		_dust_step_left = 0.0
@@ -481,6 +485,7 @@ func _launch(s: Shot, target: Unit, speed: float) -> void:
 	s.speed = maxf(speed, 0.1)
 	s.active = true
 	s.node.visible = true
+	s.node.reset_physics_interpolation()
 	if s.kind == KIND_E:
 		_orient(s.node, dir)
 	var anchor: Node3D = s.core if s.kind == KIND_E else s.node

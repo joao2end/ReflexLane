@@ -294,6 +294,7 @@ func stop() -> void:
 ## pending move, cooldowns and kit effects. Hit count and invulnerability are kept.
 func reset_to(pos: Vector3) -> void:
 	position = Vector3(pos.x, 0.0, pos.z)
+	reset_physics_interpolation()
 	hp = max_hp
 	_moving = false
 	_attack_target = null
@@ -625,6 +626,8 @@ func cast_flash(point: Vector3) -> void:
 	global_position += to
 	if terrain != null:
 		global_position = terrain.blink_landing(from, global_position)
+	# A blink is a jump: no interpolated smear between the two points.
+	reset_physics_interpolation()
 	_fx.flash(from, global_position)
 	Log.event("combat", "ability", {"slot": "d", "to": [global_position.x, global_position.z]})
 	Sfx.play("flash", global_position)

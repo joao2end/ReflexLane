@@ -161,6 +161,7 @@ func launch(anchor: Node3D, style: int, size: float, start: Vector3) -> void:
 	_pts[0] = at
 	_ribbon.clear_surfaces()
 	visible = true
+	reset_physics_interpolation()
 	_sparks.emitting = true
 	_sparks.restart()
 	set_physics_process(true)

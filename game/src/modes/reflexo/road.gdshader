@@ -10,6 +10,9 @@ shader_type spatial;
 render_mode cull_back;
 
 uniform float road_offset = 0.0;
+// Drawn lag (m, per instance) behind road_offset: with physics interpolation the road
+// elements are drawn up to one physics frame behind; ReflexoTerrain sets it every frame.
+instance uniform float road_lag = 0.0;
 uniform float tile_length = 4.0;
 // Half width of the road (across) and of the play area (along).
 uniform float half_width = 18.0;
@@ -32,9 +35,11 @@ uniform float outside_dim = 0.8;
 uniform vec4 shoulder_color : source_color = vec4(0.022, 0.024, 0.034, 1.0);
 
 varying vec3 local_pos;
+varying float lag;
 
 void vertex() {
 	local_pos = VERTEX;
+	lag = road_lag;
 }
 
 // 1 inside a band of half width `w` around d = 0, antialiased.
@@ -44,7 +49,7 @@ float band(float d, float w) {
 }
 
 void fragment() {
-	float s = local_pos.z - road_offset;
+	float s = local_pos.z - road_offset + lag;
 	float c = local_pos.x;
 	float t = fract(s / tile_length);
 	// Thin dashed lane lines between the lanes (|c| < half_width - lane_spacing / 2).
