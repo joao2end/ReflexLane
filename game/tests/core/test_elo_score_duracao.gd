@@ -1,9 +1,10 @@
 extends "res://tests/_support/contract_test.gd"
 ## D-094: elo do Kiting normalizado pela duracao do treino.
 ## EloScore.rate_kiting(phases_cleared, restarts, seconds, duration_s = 300.0).
-## Com k = 300 / duration_s: fases' = min(fases * k, 5); reinicios' = reinicios * k;
+## k_reinicios = 300 / duration_s; k_fases = max(1, 300 / duration_s) (treino longo nao e penalizado);
+## fases' = min(fases * k_fases, 5); reinicios' = reinicios * k_reinicios;
 ## faixa = floor(2 * fases' + eps) - floor(reinicios' + eps) / 2 (divisao inteira) + bonus;
-## bonus +1 so com as 5 fases vencidas (valor bruto) em seconds < 0.6 * duration_s. Limitado a escada.
+## bonus +1 so com as 5 fases vencidas (valor bruto) em seconds < min(0.6 * duration_s, 180). Limitado a escada.
 ## Duracao 300 (ou omitida) = formula antiga da D-036, sem mudanca (tabela de test_elo_score_tabela.gd).
 
 const SCORE: String = "res://src/core/elo_score.gd"
@@ -22,16 +23,16 @@ const CASES: Array = [
 	[2, 4, 120.0, 120.0, "esmeralda"],   # fases 5 -> faixa 10; reinicios 10 -> 5; faixa 5
 	[0, 0, 120.0, 120.0, "ferro"],
 	# 10 min (k = 0.5)
-	[5, 10, 600.0, 600.0, "ouro"],       # fases 2.5 -> faixa 5; reinicios 5 -> 2; faixa 3
-	[3, 6, 600.0, 600.0, "prata"],       # fases 1.5 -> faixa 3; reinicios 3 -> 1; faixa 2
+	[5, 10, 600.0, 600.0, "grao_mestre"], # fases 5 -> faixa 10; reinicios 5 -> 2; faixa 8
+	[3, 6, 600.0, 600.0, "esmeralda"],    # fases 3 -> faixa 6; reinicios 3 -> 1; faixa 5
 	# 1 min (k = 5): 1 fase em 1 min = 5 fases em 5 min
 	[1, 0, 60.0, 60.0, "desafiante"],
 	[0, 3, 60.0, 60.0, "ferro"],
 	# bonus proporcional: 0,6 x duracao
 	[5, 4, 71.0, 120.0, "diamante"],     # faixa 5 + 1
 	[5, 4, 72.0, 120.0, "esmeralda"],    # faixa 5, sem bonus
-	[5, 10, 359.0, 600.0, "platina"],    # faixa 3 + 1
-	[5, 10, 360.0, 600.0, "ouro"],       # faixa 3, sem bonus
+	[5, 10, 179.0, 600.0, "desafiante"], # limite min(360, 180) = 180: faixa 8 + 1
+	[5, 10, 180.0, 600.0, "grao_mestre"], # faixa 8, sem bonus
 ]
 
 
@@ -84,9 +85,11 @@ func test_d094_desempenho_proporcional_da_o_mesmo_elo() -> void:
 	var s: GDScript = _script()
 	if s == null:
 		return
-	var a: String = _rate4(s, 1, 2, 120.0, 120.0)
+	var a: String = _rate4(s, 5, 5, 300.0, 300.0)
 	var b: String = _rate4(s, 5, 10, 600.0, 600.0)
-	assert_eq(a, b, "2 min (1 fase, 2 reinicios) == 10 min (5 fases, 10 reinicios)")
+	assert_eq(a, b, "5 min (5 fases, 5 reinicios) == 10 min (5 fases, 10 reinicios)")
+	assert_eq(_rate4(s, 5, 4, 300.0, 300.0), _rate4(s, 5, 8, 600.0, 600.0), "10 min com o dobro de reinicios == 5 min")
+	assert_eq(_rate4(s, 1, 2, 120.0, 120.0), "ouro", "2 min (1 fase, 2 reinicios)")
 	var c: String = _rate4(s, 2, 4, 120.0, 120.0)
 	var d: String = _rate4(s, 5, 10, 300.0, 300.0)
 	var e: String = _rate4(s, 1, 2, 60.0, 60.0)
@@ -131,7 +134,9 @@ func test_d094_match_result_registra_duracao_e_nota() -> void:
 	assert_eq(str(r.get("mode", "")), "kiting")
 	var r10: Dictionary = mr.call(&"kiting", "bronze", "time_up", 5, 10, 600.0, 600.0) as Dictionary
 	assert_almost_eq(float(r10.get("duration_s", -1.0)), 600.0, 0.001)
-	assert_eq(str(r10.get("rating", "")), str(r.get("rating", "")), "mesmo desempenho proporcional, mesmo elo")
+	var r5: Dictionary = mr.call(&"kiting", "bronze", "time_up", 5, 5, 300.0, 300.0) as Dictionary
+	assert_eq(str(r10.get("rating", "")), str(r5.get("rating", "")), "10 min com o dobro de reinicios == 5 min")
+	assert_eq(str(r10.get("rating", "")), "grao_mestre")
 
 
 func test_d094_match_result_sem_duracao_e_5_min() -> void:
