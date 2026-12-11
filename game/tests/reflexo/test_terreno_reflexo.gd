@@ -660,13 +660,13 @@ func test_sem_alocacao_com_a_estrada_correndo() -> void:
 		if i == 60:
 			p.command_move(Vector3(-NARROW_C, 0, 0))
 		counts.append(int(Performance.get_monitor(Performance.OBJECT_COUNT)))
-	var lo: int = counts[0]
+	var base: int = counts[0]
 	var hi: int = counts[0]
 	for c: int in counts:
-		lo = mini(lo, c)
 		hi = maxi(hi, c)
 	assert_gt(_spawns().size(), n0, "nasceram elementos durante a medicao")
-	assert_eq(hi - lo, 0, "Objects do motor estaveis com a estrada correndo (%d..%d)" % [lo, hi])
+	# Sem crescimento (quedas por audio de testes anteriores terminando nao contam).
+	assert_lte(hi, base, "Objects do motor nao crescem com a estrada correndo (base %d, pico %d)" % [base, hi])
 
 
 # =============================================================================

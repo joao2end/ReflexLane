@@ -168,6 +168,8 @@ func test_padroes_validos_com_saida_garantida() -> void:
 			var used: int = 0
 			for ch: Variant in in_row:
 				var mask: int = int(pget(ch, "lanes", 0))
+				if str(pget(ch, "type", "")) == "rampa":
+					continue  # a rampa divide faixas com um bloqueio da mesma linha
 				assert_eq(used & mask, 0, "%s linha %s: dois pedacos na mesma faixa" % [id, r])
 				used |= mask
 			var mk: Vector2i = row_masks(in_row)

@@ -349,6 +349,7 @@ func test_auto_introduz_um_tipo_novo_por_vez() -> void:
 		for t: String in news:
 			seen[t] = true
 	assert_gte(seen.size(), 3, "apareceram pelo menos 3 tipos em 28 s (%s)" % [seen.keys()])
+	drop(m)
 
 
 # =============================================================================
