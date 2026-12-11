@@ -186,23 +186,32 @@ var _elo_range_marker: bool = true
 ## kept after 1 s (wet floor; 0 = normal grip, the body goes at the commanded velocity).
 var floor_speed_factor: float = 1.0
 var floor_inertia: float = 0.0
+## D-097: speed (m/s) of the Reflexo road running under her (0 = no road / stopped): on the
+## ground she runs in place at that pace (purely visual, see UnitModel.set_road_speed).
+var road_run_speed: float = 0.0
 ## Ground velocity of the last step (carried into wet floor).
 var _ground_velocity: Vector3 = Vector3.ZERO
 ## D-079: below this speed (m/s) a body sliding with no command rests.
 const SLIDE_REST_SPEED: float = 0.02
-## D-085: jump off a ramp of the Reflexo road. The body flies on a parabola from the takeoff
-## height to the ground (peak at the apex) for _air_total seconds, moving at
-## current_move_speed() x _air_control toward the move command (0 = on the ground).
-var _air_total: float = 0.0
+## D-085 / D-097: jump off a ramp of the Reflexo road. The body flies a ballistic arc from the
+## takeoff height: y(t) = base + vy0 t - gravity t^2 / 2 (constant gravity, the takeoff speed is
+## the climb speed of the ramp), until it reaches the ground; meanwhile it moves at
+## current_move_speed() x _air_control toward the move command.
+var _in_air: bool = false
 var _air_t: float = 0.0
-var _air_a: float = 0.0
-var _air_b: float = 0.0
+var _air_vy0: float = 0.0
+var _air_g: float = 9.8
 var _air_base: float = 0.0
 var _air_control: float = 1.0
+## Ground (m) under the arc: she lands when the arc gets down to it.
+var _air_floor: float = 0.0
 ## D-091: physics frames walked since the takeoff (the ground speed eases to the air speed over
 ## AIR_EASE_FRAMES frames instead of halving at once).
 var _air_frames: int = 0
 const AIR_EPSILON: float = 0.000001
+## D-097: touching down, the last step stays a step of the arc: she lands on the frame the
+## arc is less than this fraction of its own step above the ground (instead of a tiny step).
+const LAND_STEP_FRACTION: float = 0.5
 ## D-091: frames the ground speed takes to ease to the air speed after a takeoff (<= 2).
 const AIR_EASE_FRAMES: int = 2
 ## D-093: weapon id when no collectible weapon is equipped.
@@ -578,44 +587,48 @@ func is_pushed() -> bool:
 	return _push_left > 0.0
 
 
-## D-085: takes off now from the current height: `seconds` in the air, arc peak at `apex` m,
-## `control` = fraction of the move speed kept in the air. D-091: `lead` s of the arc are flown
-## at once (the takeoff frame already rises: no frame stopped in the air).
-func jump(seconds: float, apex: float, control: float, lead: float = 0.0) -> void:
-	_air_total = maxf(seconds, AIR_EPSILON * 10.0)
-	_air_t = 0.0
+## D-097: takes off now on a ballistic arc: from `base` m (the top of the ramp) with a vertical
+## speed `vy0` (m/s, the climb speed of the ramp) under a constant `gravity` (m/s^2);
+## `control` = fraction of the move speed kept in the air. `lead` s of the arc are flown at
+## once (she crossed the top of the ramp that long ago, inside this frame).
+func jump(vy0: float, gravity: float, control: float, lead: float = 0.0, base: float = NAN) -> void:
+	_in_air = true
+	_air_t = maxf(lead, 0.0)
 	_air_frames = 0
-	_air_base = maxf(global_position.y, 0.0)
-	var k: float = maxf(apex - _air_base, 0.0)
-	## y(u) = a u^2 + b u + base: y(1) = 0 and max y = apex.
-	_air_b = 2.0 * k + 2.0 * sqrt(k * k + k * _air_base)
-	_air_a = -(_air_base + _air_b)
+	_air_vy0 = vy0
+	_air_g = maxf(gravity, 0.01)
+	_air_base = maxf(global_position.y if is_nan(base) else base, 0.0)
+	_air_floor = 0.0
 	_air_control = control
-	if lead > 0.0:
-		_air_t = minf(lead, _air_total * 0.5)
-		var u: float = _air_t / _air_total
-		global_position.y = _air_a * u * u + _air_b * u + _air_base
+	global_position.y = maxf(_arc_y(_air_t), 0.0)
 
 
 func is_airborne() -> bool:
-	return _air_total > 0.0
+	return _in_air
+
+
+## Height of the arc `t` s after the takeoff.
+func _arc_y(t: float) -> float:
+	return _air_base + _air_vy0 * t - 0.5 * _air_g * t * t
 
 
 func _tick_air(delta: float) -> void:
-	if _air_total <= 0.0:
+	if not _in_air:
 		return
+	var prev: float = global_position.y
 	_air_t += delta
 	_air_frames += 1
-	if _air_t >= _air_total - AIR_EPSILON:
-		_air_total = 0.0
-		global_position.y = 0.0
+	var y: float = _arc_y(_air_t)
+	var fall: float = maxf(prev - y, 0.0)
+	if y - _air_floor <= fall * LAND_STEP_FRACTION + AIR_EPSILON:
+		_in_air = false
+		global_position.y = _air_floor
 		return
-	var u: float = _air_t / _air_total
-	global_position.y = _air_a * u * u + _air_b * u + _air_base
+	global_position.y = y
 
 
 func _air_factor() -> float:
-	if _air_total <= 0.0:
+	if not _in_air:
 		return 1.0
 	return lerpf(1.0, _air_control, minf(float(_air_frames + 1) / float(AIR_EASE_FRAMES + 1), 1.0))
 
@@ -1171,7 +1184,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_model.face(_facing)
 	_model.set_running(_w_left > 0.0)
-	_model.set_airborne(_air_total > 0.0)
+	_model.set_airborne(_in_air)
+	_model.set_road_speed(road_run_speed)
 	_model.tick(delta)
 
 

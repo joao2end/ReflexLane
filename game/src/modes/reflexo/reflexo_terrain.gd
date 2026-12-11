@@ -292,7 +292,9 @@ func setup(player: Player, setting: String, elo: String, seed_value: int, speed_
 	_lanes = clampi(_params.lane_count, 1, MAX_LANES)
 	_lane_w = _table.lane_width
 	_half_road = float(_lanes) * _lane_w * 0.5
-	_ramp_gap = _table.ramp_follow_max * 0.5
+	## D-097: the blocker sits ramp_follow_max behind the top of its ramp (she is above it on
+	## the ramp: it never pushes her; she takes off from the top).
+	_ramp_gap = _table.ramp_follow_max
 	_speed = _speed_at(0.0)
 	var x_axis: Vector3 = Vector3.UP.cross(ROAD_DIRECTION).normalized()
 	_basis = Basis(x_axis, Vector3.UP, ROAD_DIRECTION)
@@ -507,11 +509,18 @@ func _on_drawn_frame() -> void:
 	if get_tree().physics_interpolation:
 		lag = _last_step * (1.0 - Engine.get_physics_interpolation_fraction())
 	_road.position = ROAD_DIRECTION * -lag + Vector3(0.0, ROAD_Y, 0.0)
+	## D-097: the jump shadow is put under the heroine as she is drawn (not interpolated on its
+	## own: no slide from an old spot, never a step behind her).
+	if _shadow.visible and _player != null:
+		var hp: Vector3 = _player.get_global_transform_interpolated().origin
+		_shadow.global_position = Vector3(hp.x, ground_height(hp.x, hp.z) + RIM_Y, hp.z)
 
 
 func _physics_process(delta: float) -> void:
 	_last_step = 0.0
 	if _gate.is_valid() and not bool(_gate.call()):
+		if _player != null:
+			_player.road_run_speed = 0.0
 		return
 	_time += delta
 	## Frame index of the match: the first tick counts the frames since the setup (the mode may
@@ -591,6 +600,7 @@ func _update_player() -> void:
 	_tick_dust()
 	_was_air = air
 	_shadow.visible = air
+	_player.road_run_speed = _speed
 	if air:
 		_ramp_id = -1
 		_player.floor_speed_factor = 1.0
@@ -612,6 +622,12 @@ func _update_player() -> void:
 	if not dashing and floor_type(pos.x, pos.z) == TYPE_HOLE:
 		_fall(pos)
 		pos = _player.global_position
+	## D-100: on a ramp since last frame (still on it or leaving over its top now), her climb
+	## this frame is capped first.
+	if _ramp_id >= 0:
+		var was_on: Patch = _find(_ramp_id)
+		if was_on != null:
+			pos = _cap_climb(was_on, pos)
 	var ramp: Patch = _ramp_at(pos.x, pos.z)
 	if ramp != null:
 		_ramp_id = ramp.id
@@ -695,24 +711,6 @@ func _apply_hit() -> void:
 	_ring_ok = false
 
 
-## Seconds in the air off a ramp: jump_seconds, longer while the road is slowed by a hit so at
-## least (round speed x jump_seconds) of road passes under her (at most jump_seconds /
-## hit_slow_factor).
-func _air_seconds() -> float:
-	var js: float = _table.jump_seconds
-	if _fixed >= 0.0:
-		return js
-	var now: float = float(_rf) * _dt
-	var want: float = _turn_speed_at(now) * js
-	var cap: int = ceili(js / maxf(_table.hit_slow_factor, 0.05) / _dt - 0.0001)
-	var dist: float = 0.0
-	var k: int = 0
-	while k < cap and dist < want - 0.000001:
-		k += 1
-		dist += _speed_at(now + float(k) * _dt) * _dt
-	return maxf(js, float(k) * _dt)
-
-
 # --- heroine on the road -------------------------------------------------------------
 
 ## D-090: the guard rails keep her center inside the road (walking, dashing or flashing).
@@ -782,7 +780,7 @@ func _unblock_player() -> void:
 			continue
 		var pos: Vector3 = _player.global_position
 		var p2: Vector2 = Vector2(pos.x, pos.z)
-		if _rect_dist(p2, p.rect) >= body - TOUCH_EPS:
+		if _rect_dist(p2, p.rect) >= body - TOUCH_EPS or _above_barrier(pos):
 			continue
 		var out: Vector2 = _push_out(p2, p.rect, body)
 		_player.global_position = Vector3(out.x, pos.y, out.y)
@@ -827,7 +825,7 @@ func _road_push() -> void:
 			continue
 		var pos: Vector3 = _player.global_position
 		var p2: Vector2 = Vector2(pos.x, pos.z)
-		if _rect_dist(p2, p.rect) >= body - TOUCH_EPS:
+		if _rect_dist(p2, p.rect) >= body - TOUCH_EPS or _above_barrier(pos):
 			continue
 		var s_new: float = p.s + p.depth * 0.5 + body
 		if s_new > ARENA_HALF - body:
@@ -836,6 +834,35 @@ func _road_push() -> void:
 		var c: float = p2.dot(_cross2)
 		var to: Vector2 = _dir2 * s_new + _cross2 * c
 		_player.global_position = Vector3(to.x, pos.y, to.y)
+
+
+## D-100: fastest she goes up ramp `p` (road + her walking, m/s along the road): the climb
+## speed (slope x this) never passes jump_vy_max, so the takeoff off the top does not either.
+func _climb_max(p: Patch) -> float:
+	var slope: float = _table.ramp_height / maxf(p.depth, 0.001)
+	return _table.jump_vy_max / maxf(slope, 0.001)
+
+
+## D-100: walking up the ramp she is on, her own speed against the road is cut so the climb
+## stays under _climb_max (standing still the road alone never passes it).
+func _cap_climb(p: Patch, pos: Vector3) -> Vector3:
+	if _prev_p2 == Vector2.INF:
+		return pos
+	var p2: Vector2 = Vector2(pos.x, pos.z)
+	var s_prev: float = _prev_p2.dot(_dir2)
+	var s_now: float = p2.dot(_dir2)
+	var allowed: float = maxf(_climb_max(p) - _speed, 0.0) * _dt
+	if s_prev - s_now <= allowed:
+		return pos
+	var to: Vector2 = p2 + _dir2 * ((s_prev - allowed) - s_now)
+	_player.global_position = Vector3(to.x, pos.y, to.y)
+	return _player.global_position
+
+
+## D-097: high on a ramp she is above the barriers (one right behind the ramp never pushes,
+## carries or crushes her while she climbs).
+func _above_barrier(pos: Vector3) -> bool:
+	return pos.y >= _table.barrier_height - TOUCH_EPS
 
 
 func _crushed(p: Patch, pos: Vector3) -> void:
@@ -926,10 +953,25 @@ func _left_ramp(pos: Vector3) -> void:
 	if ramp == null or s > ramp.s + ramp.depth * 0.5:
 		_player.global_position.y = 0.0
 		return
-	var secs: float = _air_seconds()
-	## D-091: the takeoff frame already flies one frame of the arc (no frame stopped in the air).
-	_player.jump(secs, _table.jump_apex, _table.air_control, _dt)
+	## D-097: a ballistic arc under the constant jump_gravity, launched with the climb speed
+	## of the ramp (slope x her speed up it: the road plus her own walking against it). Over the
+	## top she crossed it inside this frame: that part of the arc is flown at once (no frame
+	## stopped, no kick up); off a side she leaves at the height she was at.
+	var slope: float = _table.ramp_height / maxf(ramp.depth, 0.001)
+	var walked: float = 0.0
+	if _prev_p2 != Vector2.INF:
+		walked = (_prev_p2.dot(_dir2) - s) / _dt
+	var climb: float = clampf(_speed + walked, 0.0, _climb_max(ramp))
+	var vy0: float = slope * climb
+	var top: float = ramp.s - ramp.depth * 0.5
+	var base: float = clampf((ramp.s + ramp.depth * 0.5 - s) / maxf(ramp.depth, 0.001), 0.0, 1.0) * _table.ramp_height
+	var lead: float = 0.0
+	if s < top and climb > 0.0:
+		lead = clampf((top - s) / climb, 0.0, _dt)
+	var gravity: float = _table.jump_gravity
+	_player.jump(vy0, gravity, _table.air_control, lead, base)
 	_was_air = true
+	var secs: float = (vy0 + sqrt(vy0 * vy0 + 2.0 * gravity * base)) / maxf(gravity, 0.01) - lead
 	Log.event("reflexo", "jump", {"id": ramp.id, "pos": [pos.x, pos.z], "seconds": secs})
 
 
@@ -1043,9 +1085,16 @@ func _pick_pattern() -> Dictionary:
 				break
 		if not intro.is_empty():
 			break
+	## D-097: no ramp while the road is slowed by a hit (launched slower, the jump would fall
+	## short of the blocker behind the ramp): its introduction waits, normals without ramps.
+	var slowed: bool = _hit_mult(float(_rf) * _dt) < 1.0 - ROUND_EPS
+	if slowed and not intro.is_empty() and (intro["types"] as PackedStringArray).has(TYPE_RAMP):
+		intro = {}
 	var normals: Array[Dictionary] = []
 	for p: Dictionary in _patterns:
 		if str(p["intro"]) != "":
+			continue
+		if slowed and (p["types"] as PackedStringArray).has(TYPE_RAMP):
 			continue
 		var known: bool = true
 		for pt: String in p["types"] as PackedStringArray:
@@ -1392,6 +1441,8 @@ func _build_road() -> void:
 	_shadow.mesh = _disc()
 	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shadow.visible = false
+	## D-097: placed on every drawn frame under the drawn heroine (see _on_drawn_frame).
+	_shadow.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_shadow)
 	_dust = MeshInstance3D.new()
 	_dust.name = DUST_NODE

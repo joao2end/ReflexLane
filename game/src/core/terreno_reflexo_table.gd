@@ -30,8 +30,10 @@ const DATA_PATH: String = "res://data/terreno_reflexo.tres"
 @export var hit_slow_factor: float = 0.6
 @export var hit_slow_seconds: float = 2.0
 @export var hit_recover_seconds: float = 1.5
-## Most free road (m) between the back (top) of a ramp and the front of its blocker.
-@export var ramp_follow_max: float = 0.2
+## Most free road (m) between the back (top) of a ramp and the front of its blocker. D-097: the
+## "auto" puts the blocker this far behind the ramp; more than the body radius, so she takes
+## off from the top (she is above the blocker by then, it never pushes her).
+@export var ramp_follow_max: float = 0.1
 ## Along coordinate of the heroine line: obstacles arrive (front edge) there on the beat.
 @export var hero_line: float = 0.0
 ## An automatic hazard never takes the lane of an obstacle arriving this close in time (s).
@@ -47,13 +49,19 @@ const DATA_PATH: String = "res://data/terreno_reflexo.tres"
 @export var barrier_height: float = 1.1
 ## Ramp: across, along (slope run) and top height (m); rises toward the back (s min).
 @export var ramp_width: float = 4.0
-@export var ramp_length: float = 3.0
-@export var ramp_height: float = 1.5
+@export var ramp_length: float = 2.0
+@export var ramp_height: float = 1.7
 @export_group("Jump")
-## Seconds in the air after leaving the top of a ramp, apex of the arc (m) and the
-## fraction of the move speed kept in the air.
-@export var jump_seconds: float = 1.2
-@export var jump_apex: float = 2.6
+## D-097: constant gravity of the jump off a ramp (m/s^2): the arc starts at the top with the
+## climb speed of the ramp, so the time in the air and the apex come from the speed she went
+## up at. jump_apex: lowest apex of a jump standing still at the start speed of any elo (m).
+## air_control: fraction of the move speed kept in the air.
+@export var jump_gravity: float = 4.4
+@export var jump_apex: float = 2.1
+## D-100: highest vertical speed (m/s) climbing a ramp and at the takeoff (walking up the ramp
+## against the road is slowed to it) and highest apex it allows (m, <= 3.5).
+@export var jump_vy_max: float = 3.9
+@export var jump_apex_max: float = 3.45
 @export var air_control: float = 0.5
 @export_group("Floors")
 ## Fraction of the speed difference left after 1 s on wet floor (tau = -1 / ln).
