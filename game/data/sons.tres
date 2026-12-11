@@ -14,7 +14,6 @@ sounds = Dictionary[String, String]({
 "flash": "res://assets/sons/flash.ogg",
 "heal": "res://assets/sons/heal.ogg",
 "hero_shot": "res://assets/sons/hero_shot.ogg",
-"last_hit": "res://assets/sons/last_hit.ogg",
 "match_end": "res://assets/sons/match_end.ogg",
 "phase_cleared": "res://assets/sons/phase_cleared.ogg",
 "phase_start": "res://assets/sons/phase_start.ogg",
@@ -22,7 +21,6 @@ sounds = Dictionary[String, String]({
 "player_hit": "res://assets/sons/player_hit.ogg",
 "q_dash": "res://assets/sons/q_dash.ogg",
 "skill_warn": "res://assets/sons/skill_warn.ogg",
-"tower_shot": "res://assets/sons/tower_shot.ogg",
 "ui_click": "res://assets/sons/ui_click.ogg"
 })
 volume_db = -6.0
@@ -30,7 +28,6 @@ volumes = Dictionary[String, float]({
 "ability_q": -3.0,
 "enemy_shot": -5.0,
 "hero_shot": -6.0,
-"tower_shot": -3.0,
 "ui_click": -4.0
 })
 unit_size = 18.0
