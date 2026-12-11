@@ -7,7 +7,9 @@ extends Node3D
 ## N thin bolts fanned out from `from` around the direction to `to`, one telegraph line each,
 ## resolved as ONE hazard (the mode checks every bolt's swept segment). D-064 "orbe": a wide,
 ## slow translucent void-violet orb waits at `from` over a wide ground corridor, then rolls
-## to `to` (the mode pushes the player on a hit). Pure state + visuals:
+## to `to` (the mode pushes the player on a hit). D-064 "anel": the warning outlines the final
+## radius around `to`, then a translucent enemy-red band (anel_width wide) grows from the
+## center to that radius; only the band hurts (the mode checks it). Pure state + visuals:
 ## the mode advances it, checks hits against the player and pools the nodes
 ## (no allocation per skill after the first ones, D-002).
 
@@ -17,7 +19,9 @@ const TYPE_DASH: String = "dash"
 const TYPE_BOLHA: String = "bolha"
 const TYPE_LEQUE: String = "leque"
 const TYPE_ORBE: String = "orbe"
-const TYPES: PackedStringArray = [TYPE_SKILLSHOT, TYPE_CIRCLE, TYPE_DASH, TYPE_BOLHA, TYPE_LEQUE, TYPE_ORBE]
+const TYPE_ANEL: String = "anel"
+const TYPES: PackedStringArray = [TYPE_SKILLSHOT, TYPE_CIRCLE, TYPE_DASH, TYPE_BOLHA, TYPE_LEQUE, TYPE_ORBE,
+	TYPE_ANEL]
 ## Leque: most bolts one fan holds (parts are built once per pooled node).
 const LEQUE_MAX_BOLTS: int = 5
 
@@ -69,6 +73,23 @@ const ORB_PATH_AREA_ALPHA: float = 0.1
 const ORB_PATH_FILL_ALPHA: float = 0.16
 const ORB_SEGMENTS: int = 32
 const ORB_RINGS: int = 16
+## Anel band: a TorusMesh with outer radius 1 scaled by the front radius R. Its hole has to
+## stay anel_width wide while R grows, so the band picks (per frame, no allocation) the shared
+## torus whose thickness ratio (outer - inner) / outer is closest to anel_width / R:
+## WAVE_LEVELS meshes from ratio 1 (a full disc) down by WAVE_LEVEL_STEP each.
+const WAVE_LEVELS: int = 16
+const WAVE_LEVEL_STEP: float = 0.86
+const WAVE_ALPHA: float = 0.5
+const WAVE_GLOW_ENERGY: float = 0.8
+const WAVE_HEIGHT: float = 0.05
+const WAVE_SIDES: int = 4
+## Thin bright line on the front of the band, and the final-radius outline (dimmer while
+## the band grows: it marks where safety starts).
+const WAVE_EDGE_HEIGHT: float = 0.06
+const RING_OUTLINE_ALPHA: float = 0.55
+## Anel warning (unlike the circle, the inside is not where it hits): a faint area, the
+## bright final-radius outline and a center core that fills up to the band width.
+const RING_AREA_ALPHA: float = 0.08
 ## Seconds the end of the warning counts as reached (float accumulation).
 const TIME_EPSILON: float = 0.0001
 
@@ -91,6 +112,11 @@ static var _orb_core_material: StandardMaterial3D
 static var _orb_area_material: StandardMaterial3D
 static var _orb_fill_material: StandardMaterial3D
 static var _orb_edge_material: StandardMaterial3D
+static var _wave_meshes: Array[TorusMesh] = []
+static var _wave_ratios: PackedFloat32Array = PackedFloat32Array()
+static var _wave_material: StandardMaterial3D
+static var _outline_material: StandardMaterial3D
+static var _ring_area_material: StandardMaterial3D
 
 var id: int = -1
 var type: String = TYPE_SKILLSHOT
@@ -132,6 +158,14 @@ var _bolt_areas: Array[MeshInstance3D] = []
 var _bolt_fills: Array[MeshInstance3D] = []
 var _bolt_cores: Array[MeshInstance3D] = []
 var _bolt_darts: Array[MeshInstance3D] = []
+## Anel: width of the band behind the front, front radius now and at the previous step,
+## and whether the expansion started on the last advance (the mode plays its sound).
+var band_width: float = 0.0
+var front: float = 0.0
+var front_before: float = 0.0
+var burst_now: bool = false
+var _wave: MeshInstance3D
+var _wave_edge: MeshInstance3D
 
 
 func _init() -> void:
@@ -150,6 +184,8 @@ func _init() -> void:
 	_bubble = _part("Bubble", _bubble_mesh, _bubble_material)
 	_orb = _part("Orb", _orb_mesh, _orb_material)
 	_orb_core = _part("OrbCore", _orb_mesh, _orb_core_material)
+	_wave = _part("Wave", _wave_meshes[0], _wave_material)
+	_wave_edge = _part("WaveEdge", _ring_mesh, _edge_material)
 	_bolt_angles.resize(LEQUE_MAX_BOLTS)
 	_bolt_dirs.resize(LEQUE_MAX_BOLTS)
 	for i: int in LEQUE_MAX_BOLTS:
@@ -169,7 +205,8 @@ static func shared_materials() -> Array[Material]:
 		_build_shared()
 	return [_area_material, _fill_material, _edge_material, _body_material, _bubble_material,
 		_bubble_area_material, _bubble_fill_material, _bubble_edge_material, _orb_material,
-		_orb_core_material, _orb_area_material, _orb_fill_material, _orb_edge_material]
+		_orb_core_material, _orb_area_material, _orb_fill_material, _orb_edge_material,
+		_wave_material, _outline_material, _ring_area_material]
 
 
 static func _build_shared() -> void:
@@ -223,6 +260,20 @@ static func _build_shared() -> void:
 	_orb_area_material = _translucent(Palette.VAZIO_BASE, ORB_PATH_AREA_ALPHA)
 	_orb_fill_material = _translucent(Palette.VAZIO_BASE, ORB_PATH_FILL_ALPHA)
 	_orb_edge_material = _translucent(Palette.VAZIO_ACENTO, EDGE_ALPHA)
+	_wave_material = _glowing(Palette.TIME_INIMIGO, WAVE_ALPHA, Palette.TIME_INIMIGO, WAVE_GLOW_ENERGY)
+	_wave_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_outline_material = _translucent(Palette.TIME_INIMIGO, RING_OUTLINE_ALPHA)
+	_ring_area_material = _translucent(Palette.TIME_INIMIGO, RING_AREA_ALPHA)
+	var ratio: float = 1.0
+	for i: int in WAVE_LEVELS:
+		var t: TorusMesh = TorusMesh.new()
+		t.outer_radius = 1.0
+		t.inner_radius = 1.0 - ratio
+		t.rings = RING_SEGMENTS
+		t.ring_segments = WAVE_SIDES
+		_wave_meshes.append(t)
+		_wave_ratios.append(ratio)
+		ratio *= WAVE_LEVEL_STEP
 
 
 ## Translucent body material with its own glow (bubble/orb style).
@@ -258,9 +309,10 @@ func _part(part_name: String, mesh: Mesh, mat: Material, parent: Node = self) ->
 
 ## Sets up a skill (call before add_child). `skill_size`: width or radius. Leque:
 ## `fan_count` bolts spread over `fan_spread_deg` degrees (ignored by the other types).
+## Anel: `skill_size` = final radius, `skill_speed` = front speed (m/s), `ring_band` = band width.
 func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn: float,
 		skill_speed: float, skill_size: float, frame: int, fan_count: int = 0,
-		fan_spread_deg: float = 0.0) -> void:
+		fan_spread_deg: float = 0.0, ring_band: float = 0.0) -> void:
 	id = skill_id
 	type = skill_type
 	origin = Vector3(from.x, 0.0, from.z)
@@ -272,6 +324,15 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 	warn_frame = frame
 	reaction_frame = -1
 	_traveled = 0.0
+	band_width = ring_band
+	front = 0.0
+	front_before = 0.0
+	burst_now = false
+	var ring: bool = type == TYPE_ANEL
+	_wave.visible = false
+	_wave_edge.visible = false
+	_ring.material_override = _edge_material
+	_area_disc.material_override = _ring_area_material if ring else _area_material
 	var fan: bool = type == TYPE_LEQUE
 	bolt_count = clampi(fan_count, 1, LEQUE_MAX_BOLTS) if fan else 0
 	var line: bool = is_line()
@@ -333,14 +394,24 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 	_update_fill()
 
 
-## Travelers (skillshot, dash, bolha, leque, orbe) move along from -> to; the circle detonates in place.
+## Travelers (skillshot, dash, bolha, leque, orbe) move along from -> to; the circle detonates
+## in place and the anel grows in place.
 func is_line() -> bool:
-	return type != TYPE_CIRCLE
+	return type != TYPE_CIRCLE and type != TYPE_ANEL
+
+
+func is_ring() -> bool:
+	return type == TYPE_ANEL
+
+
+## Anel: true once the front reached the final radius.
+func finished_expanding() -> bool:
+	return is_ring() and not is_warning() and front >= size
 
 
 ## Distance from the hazard center (line axis / circle or bubble center) that touches.
 func contact_radius() -> float:
-	return size if type == TYPE_CIRCLE or type == TYPE_BOLHA or type == TYPE_ORBE else size * 0.5
+	return size if type == TYPE_CIRCLE or type == TYPE_BOLHA or type == TYPE_ORBE or type == TYPE_ANEL 		else size * 0.5
 
 
 ## Width of the telegraphed path on the ground.
@@ -358,6 +429,9 @@ func advance(delta: float, swept: PackedVector3Array) -> void:
 	swept.clear()
 	elapsed += delta
 	_update_fill()
+	if is_ring():
+		_advance_ring()
+		return
 	if is_warning() or not is_line():
 		return
 	var before: float = _traveled
@@ -394,6 +468,33 @@ func advance(delta: float, swept: PackedVector3Array) -> void:
 	else:
 		body.scale = Vector3(size * CHARGE_WIDTH_FACTOR, CHARGE_HEIGHT, CHARGE_LENGTH)
 		body.position = Vector3(0.0, CHARGE_HEIGHT * 0.5, maxf(_traveled - CHARGE_LENGTH * 0.5, 0.0))
+
+
+## Anel: the front grows at `speed` up to `size` after the warning; the band follows it.
+func _advance_ring() -> void:
+	burst_now = false
+	if is_warning():
+		return
+	if not _wave.visible:
+		burst_now = true
+		_wave.visible = true
+		_wave_edge.visible = true
+		_area_disc.visible = false
+		_fill_disc.visible = false
+		_ring.material_override = _outline_material
+	front_before = front
+	front = minf((elapsed - warn_seconds) * speed, size)
+	var r: float = maxf(front, MIN_SCALE)
+	var want: float = minf(band_width / r, 1.0)
+	var best: int = 0
+	for i: int in WAVE_LEVELS:
+		if absf(_wave_ratios[i] - want) < absf(_wave_ratios[best] - want):
+			best = i
+	_wave.mesh = _wave_meshes[best]
+	_wave.position = Vector3(0.0, WAVE_HEIGHT, 0.0)
+	_wave.scale = Vector3(r, LAYER_THICKNESS, r)
+	_wave_edge.position = Vector3(0.0, WAVE_EDGE_HEIGHT, 0.0)
+	_wave_edge.scale = Vector3(r, LAYER_THICKNESS, r)
 
 
 ## Leque: bolt angles evenly spaced from -spread/2 to +spread/2 (center = direction to
@@ -452,7 +553,8 @@ func _update_fill() -> void:
 	elif is_line():
 		_place_strip(_fill_line, 0.0, maxf(_length * t, MIN_SCALE), line_width(), FILL_HEIGHT)
 	else:
-		var r: float = maxf(size * t, MIN_SCALE)
+		var full: float = band_width if is_ring() else size
+		var r: float = maxf(full * t, MIN_SCALE)
 		_fill_disc.position = Vector3(0.0, FILL_HEIGHT, 0.0)
 		_fill_disc.scale = Vector3(r, 1.0, r)
 

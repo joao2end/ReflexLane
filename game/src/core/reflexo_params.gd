@@ -46,6 +46,14 @@ extends Resource
 @export var orbe_speed: float = 4.6
 @export var orbe_radius: float = 1.8
 @export var orbe_knockback: float = 1.4
+@export_group("Anel")
+## D-064 expanding ring: warning (center and final-radius outline shown), final radius of
+## the edge (m), seconds for the edge to grow from 0 to the final radius, and width of the
+## band behind the front that hurts (m). Escape rule: tests/CONTRATO_perigos_reflexo.md.
+@export var anel_warn: float = 0.75
+@export var anel_max_radius: float = 4.2
+@export var anel_expand_seconds: float = 1.2
+@export var anel_width: float = 0.6
 @export_group("Match")
 ## Hits that end the match.
 @export var max_hits: int = 8
