@@ -29,7 +29,7 @@ Reflex Lane é um treinador de mecânicas de MOBA para uso pessoal. Ele isola ha
 | S | Parar (D-033) |
 | Espaço (segurado) | Centraliza a câmera no personagem (D-033) |
 
-Kit do jogável (D-031): mecânicas da Vayne com nomes e visual originais. Q rolamento + ataque fortalecido; W 3 acertos seguidos = dano verdadeiro; E empurrão que atordoa na parede; R bônus de dano e invisibilidade no Q.
+Kit do jogável (D-031): mecânicas da Vayne com nomes e visual originais. Q rolamento + ataque fortalecido; W ativo "Correnteza" = +40% de velocidade por 2 s (D-069); passiva inata: 3 acertos seguidos = dano verdadeiro; E empurrão que atordoa na parede; R bônus de dano e invisibilidade no Q.
 
 Os bindings ficam no Input Map do projeto, nunca hardcoded.
 
