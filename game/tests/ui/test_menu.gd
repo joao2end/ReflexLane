@@ -292,8 +292,10 @@ func test_cada_elo_chega_ao_modo() -> void:
 	_adopt(got)
 
 
-# --- Esc volta ao menu ------------------------------------------------------
+# --- Esc pausa; voltar ao menu pela pausa (D-102) -----------------------------
 
+## D-102: ESC pausa a partida; a volta ao menu e pela confirmacao do menu de pausa
+## (contrato: tests/CONTRATO_pausa_esc.md; o resto da pausa em tests/pausa/).
 func _esc_volta_ao_menu(path: String) -> void:
 	var mode: Node = _spawn_nav(path, {"elo": "prata"})
 	if mode == null:
@@ -301,7 +303,18 @@ func _esc_volta_ao_menu(path: String) -> void:
 	await wait_physics_frames(3)
 	var got: Array[Node] = _capture(mode)
 	await _esc()
-	assert_eq(got.size(), 1, "Esc em %s deveria pedir o menu" % path)
+	assert_eq(got.size(), 0, "Esc em %s pausa, nao pede o menu (D-102)" % path)
+	if not need_method(mode, "get_pause_menu"):
+		_adopt(got)
+		return
+	var pause_menu: Node = mode.call(&"get_pause_menu") as Node
+	if pause_menu == null or not need_method(pause_menu, "press_quit") or not need_method(pause_menu, "confirm_quit"):
+		_adopt(got)
+		return
+	pause_menu.call(&"press_quit")
+	assert_eq(got.size(), 0, "pedir para sair so abre a confirmacao em %s" % path)
+	pause_menu.call(&"confirm_quit")
+	assert_eq(got.size(), 1, "sair confirmado em %s deveria pedir o menu" % path)
 	if got.size() >= 1:
 		assert_eq(got[0].scene_file_path, MENU)
 	_adopt(got)

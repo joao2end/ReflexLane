@@ -31,6 +31,12 @@ Fim de partida segue igual: resultado gravado uma vez, tela de resultado aberta,
 
 `tests/pausa/test_pausa_esc.gd`, para Kiting misto, Kiting survivor e Reflexo com estrada (`terrain = "auto"`): estado inicial, ESC pausa sem pedir menu, os três botões, congelamento por 60 quadros (relógio, estrada, inimigos/perigos, heroina), retomar por ESC e por Continuar, idempotência, confirmação (pedir/cancelar/ESC), confirmar sem gravar resultado, Opções, música, guardas de fim de partida.
 
-## Fora do contrato (perguntas)
+## Decisões do gerente
 
-ESC durante a escolha de aprimoramento do Reflexo; ESC dentro das Opções aberta pela pausa (sugestão: volta ao menu de pausa); pausa durante a contagem de preaquecimento.
+- ESC durante a escolha de aprimoramento do Reflexo não faz nada: não pausa, a tela de cartas continua (já está congelada).
+- ESC dentro das Opções abertas pela pausa fecha as Opções e volta ao menu de pausa (segue pausado, sem sair).
+- `tests/ui/test_menu.gd`: `test_esc_no_kiting_volta_ao_menu` e `test_esc_no_reflexo_volta_ao_menu` foram atualizados: ESC pausa e o menu só é pedido por `press_quit()` + `confirm_quit()`.
+
+## Fora do contrato
+
+Pausa durante a contagem de preaquecimento.

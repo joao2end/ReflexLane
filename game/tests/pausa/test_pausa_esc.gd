@@ -372,6 +372,62 @@ func test_opcoes_abre_sem_sair_da_partida() -> void:
 	_free_captured(got)
 
 
+func test_esc_dentro_das_opcoes_volta_ao_menu_de_pausa() -> void:
+	var m: Node = await _running("misto")
+	if m == null:
+		return
+	var got: Array[Node] = _capture(m)
+	await _esc()
+	var menu: Node = _menu_of(m)
+	if menu == null:
+		return
+	menu.call(&"press_options")
+	await wait_physics_frames(2)
+	await _esc()
+	assert_true(bool(m.call(&"is_paused")), "ESC nas Opcoes nao retoma a partida")
+	assert_eq(got.size(), 0, "ESC nas Opcoes nao sai da partida")
+	assert_true(menu.is_visible_in_tree(), "ESC nas Opcoes fecha as Opcoes e volta ao menu de pausa")
+	var open_options: bool = false
+	var stack: Array[Node] = [m]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n.scene_file_path == OPCOES and n.is_visible_in_tree():
+			open_options = true
+		stack.append_array(n.get_children())
+	assert_false(open_options, "as Opcoes foram fechadas")
+	_free_captured(got)
+
+
+# --- ESC durante a escolha de aprimoramento (Reflexo) -------------------------------
+
+func test_esc_na_escolha_de_aprimoramento_nao_faz_nada() -> void:
+	var packed: PackedScene = need_scene(REFLEXO)
+	if packed == null:
+		return
+	var m: Node = packed.instantiate()
+	m.set("auto_navigate", false)
+	m.call(&"scenario_setup", {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0],
+			"augments": "manual", "seed": 1})
+	add_child_autofree(m)
+	for meth: String in MODE_METHODS:
+		if not need_method(m, meth):
+			return
+	await wait_physics_frames(3)
+	if not need_method(m, "open_augment_offer") or not need_method(m, "is_choosing_augment"):
+		return
+	m.call(&"open_augment_offer")
+	assert_true(bool(m.call(&"is_choosing_augment")), "pre-condicao: a escolha esta aberta")
+	var got: Array[Node] = _capture(m)
+	await _esc()
+	assert_false(bool(m.call(&"is_paused")), "ESC na escolha de aprimoramento nao pausa")
+	assert_true(bool(m.call(&"is_choosing_augment")), "a tela de cartas continua aberta")
+	assert_eq(got.size(), 0, "ESC na escolha de aprimoramento nao sai da partida")
+	var menu: Node = m.call(&"get_pause_menu") as Node
+	if menu != null:
+		assert_false(menu.is_visible_in_tree(), "nenhum menu de pausa sobre as cartas")
+	_free_captured(got)
+
+
 # --- musica -------------------------------------------------------------------------
 
 func test_musica_abaixa_na_pausa_e_volta_ao_continuar() -> void:
