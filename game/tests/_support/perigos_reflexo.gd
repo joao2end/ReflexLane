@@ -38,11 +38,24 @@ const RULES: Dictionary = {
 	## Orbe Pesado: largo e lento; pior caso = caminho centrado no jogador. Anda de lado
 	## orbe_radius + corpo antes de a frente chegar (mesma formula de quem viaja).
 	"orbe": {"warn": "orbe_warn", "size": "orbe_radius", "size_factor": 1.0, "speed": "orbe_speed"},
+	## Anel em Expansao: detona no lugar (centro = `to`) e a borda cresce de 0 a
+	## anel_max_radius em anel_expand_seconds depois do aviso. Pior caso = jogador no centro:
+	## andando para fora, precisa passar de anel_max_radius + corpo antes de a borda chegar
+	## ao raio final (aviso + expansao). "extra": campos somados ao tempo disponivel.
+	## Regra complementar (anel_start_budget, abaixo): sair do centro (corpo) ainda no aviso.
+	"anel": {"warn": "anel_warn", "size": "anel_max_radius", "size_factor": 1.0, "speed": "",
+		"extra": "anel_expand_seconds"},
 }
 ## Leque: na distancia do jogador (SPAWN_DISTANCE da origem), a brecha livre entre dois
 ## disparos vizinhos (2 * R * sin(passo/2) - largura, passo = spread / (N - 1)) tem que ser
 ## >= 2 * corpo * LEQUE_GAP_FACTOR.
 const LEQUE_GAP_FACTOR: float = 1.2
+## Anel: quem esta no centro toma o acerto no primeiro quadro da expansao se ainda estiver
+## a menos de um corpo do centro. Regra complementar, para todo elo:
+##     velocidade * (anel_warn - reacao) * SAFETY >= corpo
+## (Perigos.anel_start_budget). Com as duas regras, andar reto para fora escapa de qualquer
+## ponto de partida dentro do anel: a distancia borda-jogador e linear no tempo depois que os
+## dois comecam a andar, entao basta valer no comeco da expansao e no raio final.
 
 
 static func script_const(path: String, name: String) -> Variant:
@@ -111,6 +124,9 @@ static func available(type: String, elo: String, body: float) -> float:
 	var speed_field: String = str(r["speed"])
 	if speed_field != "":
 		t += maxf(spawn_distance() - need(type, elo, body), 0.0) / field(elo, speed_field)
+	var extra: String = str(r.get("extra", ""))
+	if extra != "":
+		t += field(elo, extra)
 	return t
 
 
@@ -146,3 +162,17 @@ static func leque_gap(elo: String, radius: float) -> float:
 		return NAN
 	var step: float = deg_to_rad(field(elo, "leque_spread_deg")) / float(n - 1)
 	return 2.0 * radius * sin(step * 0.5) - field(elo, "leque_width")
+
+
+## Anel: distancia que o jogador anda (com a folga) entre reagir e o fim do aviso, quando a
+## borda comeca a crescer do centro. Precisa ser >= corpo (regra complementar do anel, junto de LEQUE_GAP_FACTOR).
+static func anel_start_budget(elo: String) -> float:
+	return player_speed(elo) * (field(elo, "anel_warn") - float(REACTION_S[elo])) * SAFETY
+
+
+## Anel: raio da borda (frente) `t` segundos depois do aviso (0 durante o aviso).
+static func anel_front(elo: String, t: float) -> float:
+	var warn: float = field(elo, "anel_warn")
+	var expand: float = field(elo, "anel_expand_seconds")
+	var max_r: float = field(elo, "anel_max_radius")
+	return max_r * clampf((t - warn) / expand, 0.0, 1.0)

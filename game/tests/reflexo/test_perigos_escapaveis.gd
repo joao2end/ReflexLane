@@ -94,6 +94,13 @@ func test_orbe_escapavel_andando_com_reacao_do_elo() -> void:
 	_check_type("orbe")
 
 
+func test_anel_escapavel_andando_com_reacao_do_elo() -> void:
+	## D-064, perigo 4: anel em expansao; do centro, sai do raio final andando reto para fora
+	## antes de a borda chegar a anel_max_radius (aviso + expansao).
+	assert_true(Perigos.registered_types().has("anel"), "ReflexoSkill.TYPES inclui \"anel\"")
+	_check_type("anel")
+
+
 func test_todo_tipo_registrado_escapavel_andando() -> void:
 	for t: String in Perigos.registered_types():
 		if Perigos.RULES.has(t):

@@ -36,6 +36,7 @@ velocidade_do_jogador(elo) * (tempo_disponivel - reacao(elo)) * 0.85 >= distanci
 | `bolha` | `bolha_warn` | `bolha_radius` | `bolha_speed` |
 | `leque` | `leque_warn` | `leque_width / 2` (de **um** disparo; ver regra da brecha) | `leque_speed` |
 | `orbe` | `orbe_warn` | `orbe_radius` | `orbe_speed` |
+| `anel` | `anel_warn` **+ `anel_expand_seconds`** (campo `extra` em `RULES`) | `anel_max_radius` | — (detona no lugar; a borda cresce) |
 
 Robô de ponta a ponta (sem a folga de 15%): dispara o perigo no pior caso, espera `ceil(reacao * 60)` frames de física e anda reto para longe (perpendicular). Precisa **desviar** em ferro, ouro e desafiante, para círculo, skillshot, avanço e bolha.
 
@@ -120,6 +121,41 @@ Comportamento:
 - **Lançamento automático**: o saco embaralhado tem todos os tipos de `ReflexoSkill.TYPES` (agora 6): cada bloco de N lançamentos tem cada tipo uma vez. Orbe automático: `from` a pelo menos `SPAWN_DISTANCE` do jogador e o caminho passando por ele (distância jogador–segmento `<= orbe_radius`).
 - **Determinístico** com `seed` (inclui o orbe na sequência). **Pool** (D-002): orbes resolvidos voltam ao pool; o número de nós não cresce.
 
+## Perigo 4: Anel em Expansão (`"anel"`)
+
+Um anel aparece num ponto; o aviso mostra o centro e o raio final. Depois a borda cresce do centro até o raio final. Só a **borda** machuca: dá para escapar ficando longe o bastante (fora do raio final) ou pulando para dentro da área já varrida (Flash por cima da faixa).
+
+Campos por elo (`reflexo.tres`):
+
+| Campo | Significado | Regras testadas |
+| --- | --- | --- |
+| `anel_warn` | segundos de aviso (nada cresce) | > 0; não sobe com o elo; regra de saída do centro |
+| `anel_max_radius` | raio final da borda (m) | > 0; `> circle_radius`; regra de escape |
+| `anel_expand_seconds` | segundos para a borda ir de 0 ao raio final | > 0; não sobe com o elo |
+| `anel_width` | largura da faixa da borda (m) | > 0; `<= 0,25 × anel_max_radius` (fina) |
+
+Geometria (centro = `to` do `fire_skill`; `from` só enfeita, como no círculo):
+- Frente da borda `t` s depois do aviso: `R(t) = anel_max_radius × clamp((t - anel_warn) / anel_expand_seconds, 0, 1)` (apoio: `Perigos.anel_front`). Faixa = raios `[R - anel_width, R]`.
+- **Acerto**: o corpo do jogador (distância `d` do centro no chão, raio `corpo`) encosta na faixa, varrendo a frente no quadro: existe `R` em `[R_antes, R_agora]` com `d - corpo <= R` e `R - anel_width <= d + corpo`. Usa a posição do jogador no quadro (não varre o caminho dele). Resolve **uma vez**: `hit` +1, um log `reflexo/hit` com `type = "anel"`, `kind = "ability"` (D-025), um `take_hit(..., "ability")`, e sai de `get_active_skills`. Nada resolve durante o aviso.
+- Instante: parado a `r` do centro, o acerto sai `ceil((anel_warn + max(r - corpo, 0) / (anel_max_radius / anel_expand_seconds)) × 60)` quadros depois do quadro do aviso, ± 2. No **centro** (`r = 0 < corpo`) o acerto sai no primeiro quadro da expansão. Corpo encostando no raio final (`d = anel_max_radius + corpo/2`) também é acerto (no fim).
+- **Seguro**: fora do raio final (`d - corpo > anel_max_radius`) ou dentro do disco já varrido (`d + corpo < R - anel_width`). Flash do jogador de `0,9 × anel_max_radius` para o centro quando a frente está a 0,3 m de encostar = desvio.
+- **Desvio**: a frente chega a `anel_max_radius` sem encostar → `dodged` +1, log `reflexo/dodge` com `type = "anel"` e a reação. Não resolve antes disso.
+
+**Regra de escape** (entrada `anel` em `RULES`, com `"extra": "anel_expand_seconds"`, que `Perigos.available` soma ao tempo): pior caso = jogador no centro. Andando reto para fora ele precisa passar de `anel_max_radius + corpo` antes de a frente chegar ao raio final:
+
+```
+velocidade * (anel_warn + anel_expand_seconds - reacao) * 0,85 >= anel_max_radius + corpo
+```
+
+Regra complementar (sair de cima do centro antes de a borda nascer): `velocidade * (anel_warn - reacao) * 0,85 >= corpo` (`Perigos.anel_start_budget`). Como a distância frente–jogador é linear no tempo depois que os dois começam a andar, valer no começo da expansão e no raio final basta, e o centro é o pior ponto de partida. Robô: anel centrado nele, espera `ceil(reacao × 60)` quadros e anda reto para fora → desvio em ferro, ouro e desafiante.
+
+Comportamento:
+- `fire_skill("anel", from, to)`: **um** perigo (um id, `fired` +1). Aviso no mesmo frame: log `reflexo/warn` com `type = "anel"`, `from`, `to` (centro), `warn_s = anel_warn` e **`radius = anel_max_radius`**.
+- **Visual**: durante o aviso, um círculo no chão do raio final (`MeshInstance3D` com `TorusMesh` — raio externo — ou `CylinderMesh`, raio no mundo ≈ `anel_max_radius` ± 5% + 0,05 m, centro em `to` ± 0,15 m). Durante a expansão, um aro (`TorusMesh`) visível e **translúcido**, **vermelho inimigo** (distância RGB de `albedo_color` a `Palette.TIME_INIMIGO` `<= 0,35`), centrado em `to`, cujo raio externo no mundo (`basis.x.length() × outer_radius`) acompanha a frente (no meio da expansão ≈ `anel_max_radius / 2`, tolerância 0,2 m + 2 quadros da frente) e cresce.
+- **Lançamento automático**: o saco embaralhado tem todos os tipos de `ReflexoSkill.TYPES` (agora 7): cada bloco de N lançamentos tem cada tipo uma vez. Anel automático: o jogador fica dentro do raio final no aviso (distância centro–jogador `<= anel_max_radius`).
+- **Determinístico** com `seed` (inclui o anel). **Pool** (D-002): anéis resolvidos voltam ao pool; o número de nós não cresce.
+- Escudo (D-060): igual aos outros — sem teste específico.
+
 ## Testes
 
 | Arquivo | O que prova |
@@ -128,8 +164,9 @@ Comportamento:
 | `tests/reflexo/test_perigo_bolha.gd` | Dados da bolha; registro e regra de escape; warn + visual translúcido + trajeto; parado = acerto `ability` + lentidão medida andando; lentidão passa; não acumula; escudo bloqueia sem lentidão; sair do caminho = desvio sem lentidão; bolha longe só resolve em `to`; robô escapa (ferro, desafiante); pool; sorteio automático com bolha sempre e mirando no jogador; determinismo com seed. |
 | `tests/reflexo/test_perigo_leque.gd` | Dados do leque (N de 3 a 5, fino, rápido, monotônico); regra da brecha; registro e regra de escape; warn com `count` + N linhas de telegrafo; parado no disparo central = 1 acerto `projectile`; disparos sobrepostos = 1 acerto; passo para a brecha, parado na brecha e sair pela ponta = desvio; só resolve no fim; robô escapa (ferro, desafiante); pool; saco automático com o leque e mirando no jogador; determinismo com seed. |
 | `tests/reflexo/test_perigo_orbe.gd` | Dados do orbe (largo, lento, aviso claro, empurrão pequeno, monotônico); registro e regra de escape; warn + esfera translúcida do raio do orbe, cor distinta do vermelho inimigo, corredor largo no chão + trajeto; parado = 1 acerto `projectile` + empurrão `orbe_knockback` na direção do orbe; escudo bloqueia sem empurrão; andar de lado = desvio; só resolve em `to`; robô escapa (ferro, desafiante); pool; saco automático com o orbe e mirando no jogador; determinismo com seed. |
+| `tests/reflexo/test_perigo_anel.gd` | Dados do anel (fino, maior que o círculo, monotônico); registro, regra de escape e de saída do centro; warn com `radius` + círculo do raio final + aro vermelho translúcido crescendo; parado dentro do raio final = 1 acerto `ability` na hora em que a frente chega (±2 quadros), inclusive no centro e com o corpo encostando no raio final; fora do raio final = desvio só no fim; Flash para dentro do disco varrido = desvio; robô escapa (ferro, ouro, desafiante); pool; saco automático com o anel cercando o jogador; determinismo com seed. |
 | `tests/_support/perigos_reflexo.gd` | Tabela de reação (D-055), `RULES` por tipo e cálculo da regra (apoio, não é teste). |
 
-`tests/reflexo/test_modo_reflexo.gd` (`test_auto_mira_no_jogador_e_varia_os_tipos`) aceita os tipos `bolha`, `leque` e `orbe` no lançamento automático. `test_perigo_bolha.gd` (`test_auto_inclui_a_bolha_sempre_e_mira_no_jogador`) usa blocos do tamanho de `ReflexoSkill.TYPES` (o saco cresce a cada tipo novo).
+`tests/reflexo/test_modo_reflexo.gd` (`test_auto_mira_no_jogador_e_varia_os_tipos`) aceita os tipos `bolha`, `leque`, `orbe` e `anel` no lançamento automático. `test_perigo_bolha.gd` (`test_auto_inclui_a_bolha_sempre_e_mira_no_jogador`) usa blocos do tamanho de `ReflexoSkill.TYPES` (o saco cresce a cada tipo novo).
 
 Rodar: `.\scripts\test.ps1 -Filter test_perigo` (pega os arquivos `test_perigo_*` e `test_perigos_escapaveis`).

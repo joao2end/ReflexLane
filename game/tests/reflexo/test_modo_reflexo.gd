@@ -660,6 +660,10 @@ func test_auto_mira_no_jogador_e_varia_os_tipos() -> void:
 				## D-064: orbe pesado, largo; o caminho passa pelo jogador.
 				assert_true(_dist_point_segment(me, from, to) <= _p(elo, "orbe_radius") + 0.01,
 					"orbe automatico passa pelo jogador no aviso")
+			"anel":
+				## D-064: anel em expansao; o jogador esta dentro do raio final no aviso.
+				assert_true(to.distance_to(me) <= _p(elo, "anel_max_radius") + 0.01,
+					"anel automatico cerca o jogador no aviso")
 			_:
 				fail_test("tipo desconhecido no lancamento automatico: %s" % type)
 	for type: String in TYPES:
