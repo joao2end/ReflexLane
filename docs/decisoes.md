@@ -684,3 +684,24 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: modos-futuros
 - Decisão: No menu, ao escolher o Kiting, o jogador escolhe a duração do treino: 1, 2, 3, 5 (padrão) ou 10 minutos; a escolha fica salva para a próxima vez e aparece no histórico/resultado. O relógio da partida usa essa duração. A nota por elo (D-036) passa a ser normalizada pelo tempo: fases vencidas e reinícios contam por minuto (equivalente a 5 minutos), para que um treino curto e um longo bem jogados deem o mesmo elo; o bônus de "5 fases em menos de 3 min" vira proporcional à duração. A simulação de balanceamento continua em 5 minutos.
 - Porquê: pedido do usuário ("você também deve possibilitar quanto tempo deve durar o treino do modo kite"). Opções e normalização são proposta do gerente.
+
+### D-095 · Perigos do Reflexo com origem visível (lançadores fora da tela)
+- Status: Aceita
+- Data: 2026-12-11
+- Área: modos-futuros
+- Decisão: Com a estrada ligada, os perigos do Reflexo deixam de surgir do nada. Cada tipo tem uma origem coerente com a perspectiva: os que viajam pela pista (skillshot/laser, leque, bumerangue, orbe, bolha, investida) saem de lançadores no horizonte, à frente, e chegam pela estrada; os que atingem uma área (círculo, anel, cone) caem do céu, vindos de pontos acima e fora do campo de visão, com um projétil visível descendo em arco até a marca no chão. O aviso no chão (marca de onde vai cair/passar) continua, mas mais discreto e sincronizado com o voo. O tempo do aviso até o impacto segue as regras de reação por elo (D-055/D-064) e o balanceamento atual; nada fica mais difícil. Integra com faixas, padrões e a regra de não empilhar ameaças (D-088). Lançadores e projéteis em pool, sem custo extra relevante.
+- Porquê: pedido do usuário ("os disparos para desviar estão vindo do nada; um laser deve vir da frente, do horizonte; projéteis deveriam cair do céu; crie pontos de lançamento fora do campo de visão e a animação saindo desse ponto e chegando na pista").
+
+### D-096 · Submodos do Kiting: Misto, Range, Melee e Survivor
+- Status: Aceita
+- Data: 2026-12-11
+- Área: modos-futuros
+- Decisão: Ao escolher o Kiting no menu, o jogador escolhe o submodo: Misto (o Kiting de hoje, corpo a corpo + atiradores), Range (só inimigos que atacam de longe), Melee (só corpo a corpo) e Survivor. Misto, Range e Melee usam as fases, a duração escolhida (D-094) e a nota por elo; Range e Melee reaproveitam os parâmetros por elo, mantendo a regra de nunca ficar mais fácil no elo mais alto, e o balanceamento por bots ganha casos para eles. Survivor não tem elo nem duração: os inimigos surgem sem parar pelo mapa (fora da visão), com dificuldade que sobe com o tempo (mais inimigos, mais rápidos, mais atiradores) até um teto, e a partida acaba quando a heroína morre; a pontuação é tempo sobrevivido e abates, com recorde salvo e mostrado no resultado e no histórico. As armas e aprimoramentos do mapa (D-093) valem em todos os submodos.
+- Porquê: pedido do usuário ("no modo de kiting eu preciso que exista outros modos de jogo dentro: kiting de range, kiting de melee e o modo survivor, que sempre vai ficar surgindo inimigos e a dificuldade vai ser progressiva, independente de elo"). Detalhes do Survivor são proposta do gerente.
+
+### D-097 · Salto da rampa com física contínua e heroína correndo na estrada
+- Status: Aceita
+- Data: 2026-12-11
+- Área: modos-futuros
+- Decisão: Corrige o salto do Reflexo (D-091). (1) A barreira atrás da rampa nunca empurra nem trava quem está subindo a rampa; a decolagem acontece no topo e o arco passa a barreira com folga, e os padrões deixam espaço para pousar. (2) Física contínua: a velocidade vertical na decolagem é a da subida da rampa e a gravidade é constante (o tempo no ar depende da velocidade de entrada); a altura máxima de dados é ajustada a isso. (3) Sombra do salto sempre embaixo dela desde o primeiro quadro; animação de ar tocando o tempo todo; impulso e pouso sem estalo. (4) Estilo runner: com a estrada ligada, a heroína faz animação de corrida no lugar, sincronizada à velocidade da estrada, enquanto está no chão (também quando parada), em vez de deslizar parada.
+- Porquê: feedback do usuário ("o salto permanece com aspecto estranho, parece teleporte, a física não está fazendo sentido"; "quando estou subindo na rampa estou ficando travado pois tem um obstáculo logo após"). Física com gravidade fixa e corrida no lugar são decisões do gerente a partir das medições (e da opção 1, runner, que segue como padrão).
