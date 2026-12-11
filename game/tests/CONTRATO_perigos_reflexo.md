@@ -303,7 +303,7 @@ Ponto de pouso (a marca): `to` (centro) para `circle` e `anel`; `from` (vértice
 
 - `Lancadores` nasce cheio no `_ready` (mais de 1 nó, no máximo 96 contando ele) e o número de nós dentro dele **não muda** durante a partida automática (desafiante, ~14 s, pelo menos um bloco de tipos lançado): nada criado no primeiro uso.
 - Todo material das `MeshInstance3D` dentro de `Lancadores` está em `get_prewarm_list()`.
-- Com os pools já usados (uma rodada de todos os tipos resolvida), lançar todos os tipos de novo e deixá-los voar 60 quadros não aumenta `OBJECT_COUNT` nem `OBJECT_NODE_COUNT`.
+- Com os pools já usados (uma rodada de todos os tipos resolvida), lançar todos os tipos de novo e deixá-los voar 60 quadros não aumenta `OBJECT_NODE_COUNT` (igualdade estrita) nem `OBJECT_COUNT` além de +2: o som do perigo (`Sfx.play`, ex.: estouro do anel) cria um `AudioStreamPlayback` (não é nó; o mesmo +1 ocorre com o terreno `"off"`), então os portadores são pegos pelos nós e pela folga de 2 objetos.
 
 ### Log (D-021)
 
