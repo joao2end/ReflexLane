@@ -50,6 +50,7 @@ static func attach(owner: Node3D, scene: PackedScene, team: Color, ring_radius: 
 	m.model = scene.instantiate() as Node3D
 	m.model.name = MODEL_NODE
 	owner.add_child(m.model)
+	UnitRim.apply(m.model)  # D-076: rim light by the material (shared, once per material)
 	var found: Array[Node] = m.model.find_children("*", "AnimationPlayer", true, false)
 	if not found.is_empty():
 		m.player = found[0] as AnimationPlayer

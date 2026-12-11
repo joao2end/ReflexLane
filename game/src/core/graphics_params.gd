@@ -1,6 +1,7 @@
 class_name GraphicsParams
 extends Resource
-## D-063 look numbers (sun, sky, depth of field, motion blur). The instance lives in
+## D-063 look numbers (sun, sky, depth of field, motion blur) and the D-076 cinematic
+## lighting (low sun, rim on units, neon glow, volumetric fog, tonemap, color correction). The instance lives in
 ## res://data/graficos.tres; SceneEnvironment and MotionBlurEffect read it.
 
 const PATH: String = "res://data/graficos.tres"
@@ -21,6 +22,12 @@ static var _cached: GraphicsParams
 ## Soft edge (DirectionalLight3D.shadow_blur).
 @export var shadow_blur: float = 1.5
 @export var shadow_opacity: float = 0.8
+
+@export_group("Rim")
+## D-076: rim light on the unit materials (BaseMaterial3D.rim, (0, 1]).
+@export var rim_amount: float = 0.5
+## BaseMaterial3D.rim_tint: 0 = white rim, 1 = rim tinted by the albedo.
+@export var rim_tint: float = 0.3
 
 @export_group("Sky")
 @export var sky_top_color: Color = Color.SKY_BLUE
@@ -47,6 +54,41 @@ static var _cached: GraphicsParams
 @export var dof_quality: int = RenderingServer.DOF_BLUR_QUALITY_LOW
 ## RenderingServer.DOFBokehShape (0 box: cheapest, 1 hexagon, 2 circle).
 @export var dof_bokeh_shape: int = RenderingServer.DOF_BOKEH_BOX
+
+@export_group("Glow")
+## D-076: only what passes the HDR threshold blooms (neon), never the floor.
+@export var glow_intensity: float = 0.8
+@export var glow_strength: float = 1.0
+## Environment.glow_bloom: [0, 0.2] (bloom applies to everything, keep it small).
+@export var glow_bloom: float = 0.0
+@export var glow_hdr_threshold: float = 1.0
+## Environment.GlowBlendMode (0 additive, 1 screen, 2 softlight, 3 replace, 4 mix).
+@export var glow_blend_mode: int = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+
+@export_group("Volumetric fog")
+## D-076: light fog; light reaching the ground from the camera stays >= 60 %.
+@export var volumetric_fog_density: float = 0.012
+@export var volumetric_fog_albedo: Color = Color.WHITE
+@export var volumetric_fog_emission: Color = Color.BLACK
+## Froxel depth (m) from the camera: just past the arena.
+@export var volumetric_fog_length: float = 48.0
+## How much the sun lights the fog (god rays).
+@export var volumetric_fog_light_energy: float = 1.0
+## > 0: the fog leans toward the light (forward scattering).
+@export var volumetric_fog_anisotropy: float = 0.3
+## Contribution of the fog to the ambient light on objects (0 = none).
+@export var volumetric_fog_ambient_inject: float = 0.0
+
+@export_group("Tonemap")
+## Environment.ToneMapper (FILMIC or ACES).
+@export var tonemap_mode: int = Environment.TONE_MAPPER_ACES
+@export var tonemap_exposure: float = 1.0
+@export var tonemap_white: float = 6.0
+
+@export_group("Color correction")
+@export var adjustment_brightness: float = 1.0
+@export var adjustment_contrast: float = 1.1
+@export var adjustment_saturation: float = 1.1
 
 @export_group("Motion blur")
 ## (0, 1]: fraction of a reference frame the "shutter" stays open. D-071: this is the
