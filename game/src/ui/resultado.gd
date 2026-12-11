@@ -1,5 +1,5 @@
 extends Control
-## Result screen (D-009, D-036, D-047): overlay shown by a mode when the match
+## Result screen (D-009, D-036, D-047, D-077: Kiting and Reflexo): overlay shown by a mode when the match
 ## ends, with the elo earned and the numbers behind it. setup() before the tree.
 
 signal scene_requested(next: Node)
@@ -17,15 +17,6 @@ const STATE_TITLES: Dictionary = {
 	"max_hits": "Limite de acertos",
 }
 const DEFAULT_TITLE: String = "Fim da partida"
-const WAVE_MET_TITLE: String = "Objetivo cumprido!"
-const WAVE_NOT_MET_TITLE: String = "Tempo esgotado"
-const WAVE_MET_TEXT: String = "Cumprido"
-const WAVE_NOT_MET_TEXT: String = "Não cumprido"
-## D-065: Farm objectives, one line each with a mark (these marks appear nowhere else here).
-const OBJECTIVES_CAPTION: String = "Objetivos"
-const MARK_DONE: String = "✓"
-const MARK_NOT_DONE: String = "✗"
-const OBJECTIVE_GAP: int = 4
 ## D-060: chosen Reflexo augments, as chips under the tiles.
 const AUGMENTS_CAPTION: String = "Aprimoramentos escolhidos"
 const CHIP_GAP: int = 12
@@ -51,12 +42,7 @@ func get_rating() -> String:
 
 
 func play_again() -> void:
-	var extra: Dictionary = {}
-	if _result.has("objective"):
-		extra["objective"] = str(_result.get("objective"))
-	if _result.has("exercise"):
-		extra["exercise"] = str(_result.get("exercise"))
-	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")), extra)
+	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")))
 	_request(next)
 
 
@@ -115,7 +101,7 @@ func _build() -> void:
 
 	var mode: String = str(_result.get("mode", ""))
 	var muted: Color = UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)
-	col.add_child(UiStyle.label(_title(mode),
+	col.add_child(UiStyle.label(_title(),
 		UiStyle.SIZE_HEADING, Palette.AGUA_BASE))
 	col.add_child(UiStyle.label("%s  ·  jogado no elo %s" % [
 		Flow.mode_name(mode), Flow.elo_name(str(_result.get("elo_played", "")))], UiStyle.SIZE_SMALL, muted))
@@ -130,22 +116,9 @@ func _build() -> void:
 	tiles.add_theme_constant_override(&"separation", TILE_GAP)
 	col.add_child(tiles)
 	var seconds: float = float(_result.get("seconds", 0.0))
-	if mode == MatchResult.MODE_FARM:
-		var cpm: String = ("%.1f" % float(_result.get("cs_per_min", 0.0))).replace(".", ",")
-		var hp: int = roundi(float(_result.get("hp_ratio", 0.0)) * PERCENT)
-		_tile(tiles, cpm, "CS/min")
-		_tile(tiles, str(int(_result.get("cs", 0))), "CS")
-		_tile(tiles, "%d%%" % hp, "Vida restante")
-	elif mode == MatchResult.MODE_KITING:
+	if mode == MatchResult.MODE_KITING:
 		_tile(tiles, "%d/%d" % [int(_result.get("phases_cleared", 0)), Rules.KITING_MAX_ENEMIES], "Fases vencidas")
 		_tile(tiles, str(int(_result.get("restarts", 0))), "Reinícios")
-	elif mode == MatchResult.MODE_WAVE:
-		_tile(tiles, WaveObjectives.display_name(str(_result.get("objective", ""))), "Objetivo")
-		_tile(tiles, WAVE_MET_TEXT if bool(_result.get("met", false)) else WAVE_NOT_MET_TEXT, "Status")
-	elif mode == MatchResult.MODE_COMBOS:
-		_tile(tiles, ComboTable.display_name_of(str(_result.get("exercise", ""))), "Exercício")
-		_tile(tiles, "%d/%d" % [int(_result.get("successes", 0)), int(_result.get("attempts", 0))], "Acertos")
-		_tile(tiles, "%s s" % ("%.1f" % float(_result.get("avg_seconds", 0.0))).replace(".", ","), "Tempo médio")
 	elif mode == MatchResult.MODE_REFLEXO:
 		var avg: float = float(_result.get("avg_reaction_ms", -1.0))
 		_tile(tiles, "%d%%" % roundi(float(_result.get("dodge_rate", 0.0)) * PERCENT), "Taxa de desvio")
@@ -154,8 +127,6 @@ func _build() -> void:
 	_tile(tiles, _clock_text(seconds), "Tempo")
 	if mode == MatchResult.MODE_REFLEXO:
 		_augment_chips(col, muted)
-	if mode == MatchResult.MODE_FARM:
-		_objective_list(col, muted)
 
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -177,9 +148,7 @@ func _build() -> void:
 	col.add_child(UiStyle.label("Enter: escolher   ·   Esc: menu", UiStyle.SIZE_SMALL, muted))
 
 
-func _title(mode: String) -> String:
-	if mode == MatchResult.MODE_WAVE:
-		return WAVE_MET_TITLE if bool(_result.get("met", false)) else WAVE_NOT_MET_TITLE
+func _title() -> String:
 	return str(STATE_TITLES.get(str(_result.get("state", "")), DEFAULT_TITLE))
 
 
@@ -224,25 +193,6 @@ func _augment_chips(parent: Container, muted: Color) -> void:
 		chip.add_theme_stylebox_override(&"panel", style)
 		chip.add_child(UiStyle.label(text, UiStyle.SIZE_SMALL, Palette.AGUA_ACENTO))
 		flow.add_child(chip)
-	parent.add_child(box)
-
-
-## D-065: "✓ name" / "✗ name" for each Farm objective (nothing without objectives).
-func _objective_list(parent: Container, muted: Color) -> void:
-	var objs: Variant = _result.get("objectives", [])
-	if not objs is Array or (objs as Array).is_empty():
-		return
-	var box: VBoxContainer = VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", OBJECTIVE_GAP)
-	box.add_child(UiStyle.label(OBJECTIVES_CAPTION, UiStyle.SIZE_SMALL, muted))
-	for v: Variant in objs as Array:
-		if not v is Dictionary:
-			continue
-		var d: Dictionary = v as Dictionary
-		var ok: bool = bool(d.get("done", false))
-		var line: Label = UiStyle.label("%s  %s" % [MARK_DONE if ok else MARK_NOT_DONE, str(d.get("name", ""))],
-			UiStyle.SIZE_BODY, Palette.VIDA if ok else Palette.DANO)
-		box.add_child(line)
 	parent.add_child(box)
 
 

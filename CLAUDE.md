@@ -1,6 +1,6 @@
 # Reflex Lane — harness de desenvolvimento
 
-Treinador de mecânicas de MOBA (kiting, last hit) em **Godot 4.7.2 + GDScript**, para Windows e uso pessoal. Este repositório é um harness: o Claude constrói e verifica o jogo por meio dos documentos, scripts e skills abaixo, ao longo de várias sessões. Responda ao usuário em **português do Brasil**.
+Treinador de mecânicas de MOBA (kiting e desvio de habilidades no modo Reflexo) em **Godot 4.7.2 + GDScript**, para Windows e uso pessoal. Este repositório é um harness: o Claude constrói e verifica o jogo por meio dos documentos, scripts e skills abaixo, ao longo de várias sessões. Responda ao usuário em **português do Brasil**.
 
 ## Antes de qualquer trabalho
 

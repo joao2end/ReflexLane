@@ -107,7 +107,7 @@ var attack_cooldown: float = 1.0
 ## Units that can be targeted by a right click (shared array owned by the mode).
 var targets: Array[Unit] = []
 ## Extra units a right click (and E) can pick, never auto-picked by attack-move
-## (e.g. the Farm opponent: A + click keeps going for minions).
+## (A + click keeps going for the regular targets).
 var click_targets: Array[Unit] = []
 @export var kit: KitParams
 

@@ -16,7 +16,7 @@ Agentes diferentes, contextos diferentes: quem escreve o teste não implementa, 
 | Guardrail | Onde | Pega |
 | --- | --- | --- |
 | Regras fixadas por decisão | `game/data/rules.gd` + `tests/guardrails/test_decisoes.gd` | Alguém muda 5 min, 5 inimigos, teclas do LoL, vsync |
-| Cenários determinísticos | `tests/scenarios/**.json` | Mudança que quebra comportamento de kiting/farm |
+| Cenários determinísticos | `tests/scenarios/**.json` | Mudança que quebra comportamento do Kiting ou do Reflexo |
 | Trava dos testes | `tests.lock.json` + `tests-guard.ps1` | Implementação que "ajusta" o teste para passar |
 | Lint | `scripts/lint.ps1` | Números mágicos, teclas cruas, cores soltas, lookup por frame, script que não compila |
 | Log estruturado | `Log` + `expect_log` nos cenários | Evento de jogo que deixou de acontecer |
