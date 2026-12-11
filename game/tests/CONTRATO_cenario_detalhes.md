@@ -67,9 +67,11 @@ Teste `test_natureza_aparece_na_camera_do_jogo`. Para cada posicao tipica da her
 
 | Posicao | (x, z) |
 | --- | --- |
-| centro da clareira | (0, 0) |
+| canto da clareira (dentro da clareira, na beirada) | (-13, 13) |
 | meio das 4 rotas | (24, 0), (-24, 0), (0, 24), (0, -24) |
 | perto das plataformas P1 e P2 | (15, -23), (-15, 21) |
+
+O centro da clareira (0, 0) **nao** e uma posicao medida: a clareira `|x|,|z| <= 15` e travada (D-074) como piso plano e andavel, e o raio de visao da heroina e 12 m, entao nenhuma natureza com nevoa clara cabe ali. No lugar entra um ponto da **beirada da clareira** que a heroina alcanca naturalmente, onde os canteiros a ~16 m ja entram na visao. (-13, 13) foi escolhido por medicao: com os canteiros atuais da D-103 da 11 instancias, 5 tipos e 1 arvore; (8, 8) da 0 e (10, 10) da 1, longe demais dos canteiros.
 
 conta as instancias de natureza (modelos do manifesto) de `Decoracao3D` que:
 1. tem a origem **dentro** de `get_map_bounds()` (dentro dos muros);

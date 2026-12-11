@@ -71,7 +71,7 @@ const MIN_RED_GAP: float = 0.1
 const MAX_EMISSION: float = 1.5
 ## D-103: visivel na camera do jogo. Posicoes tipicas da heroina (mundo, no chao andavel).
 const VIEW_SPOTS: Dictionary = {
-	"centro da clareira": Vector3(0, 0, 0),
+	"canto da clareira": Vector3(-13, 0, 13),
 	"meio da rota leste": Vector3(24, 0, 0),
 	"meio da rota oeste": Vector3(-24, 0, 0),
 	"meio da rota sul (+Z)": Vector3(0, 0, 24),
