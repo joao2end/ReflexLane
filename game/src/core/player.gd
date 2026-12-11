@@ -138,6 +138,8 @@ var _dash_speed: float = 0.0
 var e_dash_enabled: bool = false
 var e_dash_resolver: Callable = Callable()
 var _e_dash_active: bool = false
+var _e_dash_total: float = 0.0
+var _e_dash_t: float = 0.0
 var _empowered_left: float = 0.0
 var _w_target: Unit = null
 var _w_stacks: int = 0
@@ -394,6 +396,17 @@ func cooldown_remaining(slot: String) -> float:
 
 
 ## Seconds until the next basic attack can fire; 0 = ready.
+## D-099: takes up to `seconds` off the remaining cooldown of `slot` (never below 0);
+## returns what was actually taken off.
+func refund_cooldown(slot: String, seconds: float) -> float:
+	var i: int = _slot_index(slot)
+	if i < 0 or seconds <= 0.0:
+		return 0.0
+	var taken: float = minf(_cooldowns[i], seconds)
+	_cooldowns[i] -= taken
+	return taken
+
+
 func attack_cooldown_remaining() -> float:
 	return _cooldown_left
 
@@ -779,8 +792,13 @@ func cast_e_dash(point: Vector3) -> void:
 	_e_dash_active = true
 	_dash_dir = move.normalized() if move.length() > ARRIVE_EPSILON else dir
 	_dash_left = move.length()
-	_dash_speed = _dash_left / maxf(kit.e_dash_seconds, ARRIVE_EPSILON)
-	_model.play_special(ANIM_CAST_Q, kit.e_dash_seconds)
+	_e_dash_total = _dash_left
+	_e_dash_t = 0.0
+	_dash_speed = 0.0
+	# D-099: the dash cancels the current order; she ends still and ready to act.
+	stop()
+	_model.play_dash(kit.e_dash_seconds)
+	_fx.dash_trail(true)
 	_fx.flash(from, to)
 	Log.event("combat", "ability", {"slot": "e", "kind": "dash", "dir": [dir.x, dir.z]})
 	Sfx.play("e_dash", from)
@@ -1206,7 +1224,17 @@ func _player_physics(delta: float) -> void:
 		_ground_velocity = Vector3.ZERO
 		return
 	if _dash_left > 0.0:
-		var step: float = minf(_dash_speed * delta, _dash_left)
+		var step: float
+		if _e_dash_active:
+			# D-099: cubic ease-out, exact total: position(t) = total * (1 - (1 - t)^3).
+			var prev: float = _e_dash_t
+			_e_dash_t = minf(_e_dash_t + delta, kit.e_dash_seconds)
+			step = _e_dash_total * (_ease_out(_e_dash_t / kit.e_dash_seconds) - _ease_out(prev / kit.e_dash_seconds))
+			if _e_dash_t >= kit.e_dash_seconds:
+				step = _dash_left
+			step = minf(step, _dash_left)
+		else:
+			step = minf(_dash_speed * delta, _dash_left)
 		global_position += _dash_dir * step
 		_dash_left -= step
 		_ground_velocity = Vector3.ZERO
@@ -1244,6 +1272,11 @@ func _player_physics(delta: float) -> void:
 			_attack_moving = false
 	if delta > 0.0:
 		_ground_velocity = Vector3(global_position.x - start.x, 0.0, global_position.z - start.z) / delta
+
+
+static func _ease_out(k: float) -> float:
+	var r: float = 1.0 - clampf(k, 0.0, 1.0)
+	return 1.0 - r * r * r
 
 
 ## D-079 wet floor: the ground velocity only eases toward the commanded one,

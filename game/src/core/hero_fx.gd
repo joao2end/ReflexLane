@@ -74,6 +74,14 @@ const W_WAKE_ALPHA: float = 0.5
 const W_WAKE_INTERVAL: float = 0.05
 const W_WAKE_SECONDS: float = 0.45
 const W_WAKE_END_SCALE: float = 0.15
+## D-099 dash trail: afterimages (capsules) left along the path, pooled, that shrink and fade.
+const DASH_TRAIL_POOL: int = 20
+const DASH_TRAIL_SECONDS: float = 0.28
+const DASH_TRAIL_RADIUS: float = 0.2
+const DASH_TRAIL_HEIGHT: float = 1.4
+const DASH_TRAIL_Y: float = 0.9
+const DASH_TRAIL_ALPHA: float = 0.2
+const DASH_TRAIL_END_SCALE: float = 0.25
 ## Prewarm: rendered frames the tiny copies stay on screen at load (shader/pipeline compile).
 const PREWARM_SCALE: float = 0.01
 ## D-072 footstep dust (group "footstep_dust"): a small flat puff left at her feet every
@@ -149,6 +157,12 @@ var _glow_mesh: SphereMesh
 var _glow_water_mat: StandardMaterial3D
 var _glow_heal_mat: StandardMaterial3D
 
+var _dash_trail: Array[MeshInstance3D] = []
+var _dash_trail_left: PackedFloat32Array = PackedFloat32Array()
+var _dash_trail_next: int = 0
+var _dash_trail_mesh: CapsuleMesh
+var _dash_trail_mat: StandardMaterial3D
+
 var _lance_mesh: CylinderMesh
 var _lance_head_mesh: SphereMesh
 var _lance_mat: StandardMaterial3D
@@ -198,6 +212,7 @@ func _init(player: Player) -> void:
 		effects_root.add_child(mi)
 		_wakes.append(mi)
 	_build_dust_and_glow()
+	_build_dash_trail()
 
 
 ## Puts the containers under `parent` (the mode). Call from the mode's _ready.
@@ -252,6 +267,9 @@ func clear() -> void:
 		_dust_left[i] = 0.0
 		_dusts[i].visible = false
 	_dust_step_left = 0.0
+	for i: int in DASH_TRAIL_POOL:
+		_dash_trail_left[i] = 0.0
+		_dash_trail[i].visible = false
 	for i: int in GLOW_POOL:
 		_glow_left[i] = 0.0
 		_glows[i].visible = false
@@ -369,8 +387,66 @@ func tick(delta: float) -> void:
 		if _splash_left <= 0.0:
 			_splash_fx.visible = false
 	_tick_w(delta)
+	_tick_dash_trail(delta)
 	_tick_dust(delta)
 	_tick_glow(delta)
+
+
+## D-099: true while any afterimage of the dash trail is on screen.
+func is_dash_trail_visible() -> bool:
+	for n: MeshInstance3D in _dash_trail:
+		if n.visible:
+			return true
+	return false
+
+
+## D-099: leaves the first afterimage at her feet (call when the dash starts); the rest are
+## left each frame by tick() while she dashes.
+func dash_trail(on: bool) -> void:
+	if on:
+		_drop_afterimage()
+
+
+func _drop_afterimage() -> void:
+	var n: MeshInstance3D = _dash_trail[_dash_trail_next]
+	_dash_trail_left[_dash_trail_next] = DASH_TRAIL_SECONDS
+	var p: Vector3 = _player.global_position
+	n.position = Vector3(p.x, DASH_TRAIL_Y, p.z)
+	n.scale = Vector3.ONE
+	n.visible = true
+	n.reset_physics_interpolation()
+	_dash_trail_next = (_dash_trail_next + 1) % DASH_TRAIL_POOL
+
+
+func _tick_dash_trail(delta: float) -> void:
+	if _player.is_e_dashing():
+		_drop_afterimage()
+	for i: int in DASH_TRAIL_POOL:
+		if _dash_trail_left[i] <= 0.0:
+			continue
+		_dash_trail_left[i] = maxf(_dash_trail_left[i] - delta, 0.0)
+		var k: float = _dash_trail_left[i] / DASH_TRAIL_SECONDS
+		var sc: float = lerpf(DASH_TRAIL_END_SCALE, 1.0, k)
+		_dash_trail[i].scale = Vector3(sc, 1.0, sc)
+		if _dash_trail_left[i] <= 0.0:
+			_dash_trail[i].visible = false
+
+
+func _build_dash_trail() -> void:
+	_dash_trail_mesh = CapsuleMesh.new()
+	_dash_trail_mesh.radius = DASH_TRAIL_RADIUS
+	_dash_trail_mesh.height = DASH_TRAIL_HEIGHT
+	_dash_trail_mesh.radial_segments = 8
+	_dash_trail_mesh.rings = 3
+	_dash_trail_mat = _alpha_material(Palette.AGUA_ACENTO, DASH_TRAIL_ALPHA)
+	_dash_trail_left.resize(DASH_TRAIL_POOL)
+	_dash_trail_left.fill(0.0)
+	for i: int in DASH_TRAIL_POOL:
+		var mi: MeshInstance3D = _mesh(_dash_trail_mesh, _dash_trail_mat)
+		mi.name = "DashTrail%d" % i
+		mi.visible = false
+		effects_root.add_child(mi)
+		_dash_trail.append(mi)
 
 
 ## Puffs at alternating feet while the model walks/runs; none while standing.
@@ -460,6 +536,7 @@ func build_prewarm() -> Node3D:
 		[_ring_mesh_of(_r_fx), _r_mat], [_ring_mesh_of(_flash_from), _flash_mat],
 		[_ring_mesh_of(_heal_fx), _heal_mat], [_ring_mesh_of(_w_ring), _w_mat],
 		[_wake_mesh, _wake_mat],
+		[_dash_trail_mesh, _dash_trail_mat],
 		[_dust_mesh, _dust_mat], [_glow_mesh, _glow_water_mat], [_glow_mesh, _glow_heal_mat],
 	]
 	for pair: Array in pairs:

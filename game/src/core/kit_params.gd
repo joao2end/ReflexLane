@@ -35,9 +35,13 @@ extends Resource
 @export var e_stun_seconds: float = 1.5
 @export var e_cooldown: float = 8.0
 ## D-092: the E of the Reflexo is a dash toward the cursor (distance m, seconds, cooldown s).
-@export var e_dash_distance: float = 5.0
-@export var e_dash_seconds: float = 0.15
-@export var e_dash_cooldown: float = 6.0
+## D-099: fast ease-out dash; a dodged hazard that grazes her refunds e_dash_graze_refund s of
+## the cooldown when its area edge is within e_dash_graze_distance m of her body.
+@export var e_dash_distance: float = 4.25
+@export var e_dash_seconds: float = 0.18
+@export var e_dash_cooldown: float = 4.0
+@export var e_dash_graze_refund: float = 1.0
+@export var e_dash_graze_distance: float = 1.0
 @export_group("R - Flood Hour")
 @export var r_duration: float = 6.0
 @export var r_bonus_ad: float = 30.0

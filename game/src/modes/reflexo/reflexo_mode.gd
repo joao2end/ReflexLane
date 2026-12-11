@@ -1150,8 +1150,35 @@ func _resolve_dodge(index: int, airborne: bool = false) -> void:
 	if airborne:
 		dodge_data["airborne"] = true
 	Log.event("reflexo", "dodge", dodge_data)
+	if not airborne:
+		_graze_refund(s)
 	_recycle(index)
 	_update_hud()
+
+
+## D-099: a hazard dodged by a hair (area edge within body + e_dash_graze_distance of her
+## center) takes e_dash_graze_refund seconds off the E dash cooldown.
+func _graze_refund(s: ReflexoSkill) -> void:
+	var kit: KitParams = _player.kit
+	if not _player.e_dash_enabled or kit == null or _player.cooldown_remaining("e") <= 0.0:
+		return
+	var body: float = _player.get_stat("body_radius")
+	if _edge_distance(s, _player.global_position) > body + kit.e_dash_graze_distance:
+		return
+	var taken: float = _player.refund_cooldown("e", kit.e_dash_graze_refund)
+	if taken > 0.0:
+		Log.event("combat", "e_refund", {"seconds": taken, "id": s.id})
+
+
+## Ground distance from `p` to the edge of the hazard's area (0 inside).
+func _edge_distance(s: ReflexoSkill, p: Vector3) -> float:
+	if s.is_cone():
+		return _cone_distance(p, s.origin, s.axis_dir(), s.cone_angle * 0.5, s.size)
+	if s.is_ring():
+		return maxf(absf(_ground_dist(p, s.target) - s.size) - s.band_width * 0.5, 0.0)
+	if s.is_line():
+		return maxf(_ground_dist_to_segment(p, s.origin, s.target) - s.contact_radius(), 0.0)
+	return maxf(_ground_dist(p, s.target) - s.contact_radius(), 0.0)
 
 
 func _recycle(index: int) -> void:
