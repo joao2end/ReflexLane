@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-100 teto salto",
-    "locked_at":  "2026-12-11T13:30:35",
+    "item":  "dica controles reflexo",
+    "locked_at":  "2026-12-11T14:46:22",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "1C0AA5A53717F3424A78CFC68BA80A634E8F705CC699291E63EF621B65925864",
                   "game/tests/_support/audio_wav.gd":  "4EE7DD10F252A7778801320DDAC30101FE12C73BDA55B0E85834CBC6821AFDAD",
@@ -72,6 +72,7 @@
                   "game/tests/guardrails/test_projeteis_tempo.gd":  "57E974467B57CE208306CC20A06286A6C4434647F50EC3E6DACF1CAEE91569BB",
                   "game/tests/guardrails/test_remocao_d077.gd":  "60843ED8C2A3E49E825A6AF9D01CEB1EFDB15997DF8DBA8531B4A06B32C1D594",
                   "game/tests/hud/test_barras_de_vida.gd":  "8C49D61699C3ADA184EE3781B5A36CDB8CBAAAFECB018BFB5BCF548415ADB8F6",
+                  "game/tests/hud/test_dica_controles_reflexo.gd":  "7F891F4DE8C43F46C0369CC5E3D1C987937C836D65588A54717DEC1E0F2C99F1",
                   "game/tests/hud/test_hud_habilidades.gd":  "1BED9DCF8ACDBFB52F335BAF31A7AAAAFB2A562A7C64355AD1059A38CA8D7D94",
                   "game/tests/hud/test_indicador_attack_move.gd":  "48F0236E74E9B99E1A04AD0DDEC1A7DEC81841B262A5E1883CAE2C6E2E97EE01",
                   "game/tests/hud/test_reflexo_sem_alcance.gd":  "9772905A6BE492BBE0EEF4CB74F376F2EEAB541040148572260CC69CA41AFB9A",
