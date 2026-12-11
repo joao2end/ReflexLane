@@ -111,6 +111,28 @@ func test_cone_escapavel_andando_com_reacao_do_elo() -> void:
 	_check_type("cone")
 
 
+func test_bumerangue_escapavel_andando_com_reacao_do_elo() -> void:
+	## D-064, perigo 6: bumerangue; na ida, sai de lado largura/2 + corpo antes de a frente chegar.
+	assert_true(Perigos.registered_types().has("bumerangue"), "ReflexoSkill.TYPES inclui \"bumerangue\"")
+	_check_type("bumerangue")
+
+
+func test_volta_do_bumerangue_escapavel_andando_com_reacao_do_elo() -> void:
+	## D-064, perigo 6: quem entra na linha (a SPAWN_DISTANCE da origem) logo depois da ida ainda
+	## sai de lado antes da volta: velocidade * (folga_da_volta - reacao) * 0.85 >= largura/2 + corpo.
+	if not _data_ok():
+		return
+	for elo: String in Rules.ELOS:
+		var need: float = Perigos.need("bumerangue", elo, _body())
+		var budget: float = Perigos.bumerangue_return_budget(elo, _body())
+		if is_nan(need) or is_nan(budget):
+			fail_test("contrato: reflexo.tres/%s sem os campos do bumerangue" % elo)
+			continue
+		assert_true(budget >= need, "D-064 volta do bumerangue escapavel: %s precisa andar %.2f m, da para andar %.2f m (folga da volta %.3f s, reacao %.3f s)" % [
+			elo, need, budget, Perigos.bumerangue_return_gap(elo, _body(), Perigos.spawn_distance()),
+			float(Perigos.REACTION_S[elo])])
+
+
 func test_todo_tipo_registrado_escapavel_andando() -> void:
 	for t: String in Perigos.registered_types():
 		if Perigos.RULES.has(t):

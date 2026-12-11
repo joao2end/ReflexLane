@@ -38,6 +38,7 @@ velocidade_do_jogador(elo) * (tempo_disponivel - reacao(elo)) * 0.85 >= distanci
 | `orbe` | `orbe_warn` | `orbe_radius` | `orbe_speed` |
 | `anel` | `anel_warn` **+ `anel_expand_seconds`** (campo `extra` em `RULES`) | `anel_max_radius` | — (detona no lugar; a borda cresce) |
 | `cone` | `cone_warn` | fórmula própria (`"need": "cone"`; ver Perigo 5) | — (detona no lugar) |
+| `bumerangue` | `bumerangue_warn` | `bumerangue_width / 2` (ida; a volta tem regra complementar, ver Perigo 6) | `bumerangue_speed` |
 
 Robô de ponta a ponta (sem a folga de 15%): dispara o perigo no pior caso, espera `ceil(reacao * 60)` frames de física e anda reto para longe (perpendicular). Precisa **desviar** em ferro, ouro e desafiante, para círculo, skillshot, avanço e bolha.
 
@@ -193,6 +194,45 @@ Comportamento:
 - **Determinístico** com `seed` (inclui o cone). **Pool** (D-002): cones resolvidos voltam ao pool; o número de nós não cresce.
 - Escudo (D-060): igual aos outros — sem teste específico.
 
+## Perigo 6: Bumerangue (`"bumerangue"`)
+
+Um projétil sai de `from`, vai em linha reta até a **ponta**, a `bumerangue_range` de `from` na direção `from -> to` (`to` só dá a direção), e **volta pelo mesmo caminho** até `from` — duas passagens pela mesma linha, na mesma velocidade. O aviso mostra a linha inteira antes do lançamento, e ela continua visível até o projétil voltar (o aviso da volta).
+
+Campos por elo (`reflexo.tres`):
+
+| Campo | Significado | Regras testadas |
+| --- | --- | --- |
+| `bumerangue_warn` | segundos de aviso (linha inteira no chão, nada se move) | > 0; não sobe com o elo; regra de escape |
+| `bumerangue_speed` | m/s do projétil (ida e volta) | > 0; não desce com o elo; regra de escape e da volta |
+| `bumerangue_range` | distância de `from` à ponta (m) | > 0; `>= SPAWN_DISTANCE + bumerangue_width/2 + corpo` (na mira automática a ida passa inteira pelo jogador); regra da volta |
+| `bumerangue_width` | largura do projétil/linha (m) | > 0; regra de escape |
+
+Geometria (apoio: `Perigos.bumerangue_tip`): `dir = (to - from).normalized()`, `ponta = from + dir × bumerangue_range`. Com `t` = segundos depois do aviso e `T = bumerangue_range / bumerangue_speed`:
+- ida (`0 <= t <= T`): centro em `from + dir × speed × t`;
+- volta (`T <= t <= 2T`): centro em `ponta - dir × speed × (t - T)`;
+- em `t = 2T` o projétil está de volta em `from` e o perigo termina.
+
+- **Acerto**: na ida **ou** na volta, o trecho varrido pelo centro no quadro fica a `<= bumerangue_width/2 + corpo` do jogador. Resolve **uma vez**: `hit` +1, um log `reflexo/hit` com `type = "bumerangue"`, `kind = "projectile"` (D-025), **`pass = "ida"` ou `"volta"`**, um `take_hit(..., "projectile")`, e sai de `get_active_skills` (a volta não acerta de novo quem já foi acertado na ida). Instante: parado na linha a `x` de `from`, a ida acerta `ceil((warn + (x - need)/speed) × 60)` quadros depois do aviso (± 2); quem entra na linha (a `x` de `from`) depois de a ida passar toma o acerto da volta em `ceil((warn + (2 × range - x - need)/speed) × 60)` (± 2). `need = bumerangue_width/2 + corpo`.
+- **Desvio**: o projétil volta a `from` sem encostar → `dodged` +1, log `reflexo/dodge` com `type = "bumerangue"` e a reação. **Não resolve antes da volta terminar** (nem na ponta). Andar de lado e ficar fora = desvio; na linha além da ponta (`> range + need`) = desvio.
+- Nada resolve durante o aviso. Escudo (D-060): igual aos outros — sem teste específico.
+
+**Regra de escape** (entrada `bumerangue` em `RULES`): a ida é igual à de quem viaja — pior caso = linha centrada no jogador a `SPAWN_DISTANCE`; `tempo_disponivel = bumerangue_warn + max(SPAWN_DISTANCE - need, 0) / bumerangue_speed`. Coberta por `test_todo_tipo_registrado_escapavel_andando` e `test_bumerangue_escapavel_andando_com_reacao_do_elo`.
+
+**Regra da volta** (`Perigos.bumerangue_return_budget`): quem está na linha a `d = SPAWN_DISTANCE` de `from` logo depois de a ida passar (entrou de volta, foi empurrado) ainda sai de lado antes da volta. A ida libera o ponto quando o centro passa de `d + need`; a volta encosta quando o centro, vindo da ponta, chega a `d + need`:
+
+```
+folga_da_volta = 2 × (bumerangue_range - d - need) / bumerangue_speed        (Perigos.bumerangue_return_gap)
+velocidade × (folga_da_volta - reacao) × 0,85 >= need
+```
+
+Robô: linha centrada nele a `SPAWN_DISTANCE`, espera `ceil(reacao × 60)` quadros e anda reto de lado → desvio (das duas passagens) em ferro, ouro e desafiante.
+
+Comportamento:
+- `fire_skill("bumerangue", from, to)`: **um** perigo (um id, `fired` +1, uma entrada em `get_active_skills`). Aviso no mesmo frame: log `reflexo/warn` com `type = "bumerangue"`, `from`, `to` (o alvo passado), `warn_s = bumerangue_warn`, **`range = bumerangue_range`** e **`tip = [x, z]`** da ponta.
+- **Visual**: no aviso e **até o projétil voltar** (na ida e na volta), uma faixa translúcida no chão (`MeshInstance3D` com `BoxMesh`, material com transparência) paralela à linha, de comprimento `>= 95%` de `bumerangue_range`, largura `>= 90%` de `bumerangue_width`, centro perto do meio entre `from` e a ponta (± 10% do alcance + 0,3 m). Projétil: malha visível (`MeshInstance3D`) voando a `>= 0,3 m` do chão, na posição da geometria acima (tolerância 0,3 m + 2 quadros), medida no meio da ida e no meio da volta.
+- **Lançamento automático**: o saco embaralhado tem todos os tipos de `ReflexoSkill.TYPES` (agora 9): cada bloco de N lançamentos tem cada tipo uma vez. Bumerangue automático: `from` a pelo menos `SPAWN_DISTANCE` do jogador e a linha `from -> ponta` passando por ele (distância jogador–segmento `<= bumerangue_width/2`; a ponta logada a `bumerangue_range` de `from`).
+- **Determinístico** com `seed` (inclui o bumerangue). **Pool** (D-002): bumerangues resolvidos voltam ao pool; o número de nós não cresce.
+
 As janelas dos testes de lançamento automático (`test_auto_inclui_*`) crescem com o número de tipos: `(1,5 + 0,2 × 3 × |TYPES|)` s.
 
 ## Testes
@@ -205,8 +245,9 @@ As janelas dos testes de lançamento automático (`test_auto_inclui_*`) crescem 
 | `tests/reflexo/test_perigo_orbe.gd` | Dados do orbe (largo, lento, aviso claro, empurrão pequeno, monotônico); registro e regra de escape; warn + esfera translúcida do raio do orbe, cor distinta do vermelho inimigo, corredor largo no chão + trajeto; parado = 1 acerto `projectile` + empurrão `orbe_knockback` na direção do orbe; escudo bloqueia sem empurrão; andar de lado = desvio; só resolve em `to`; robô escapa (ferro, desafiante); pool; saco automático com o orbe e mirando no jogador; determinismo com seed. |
 | `tests/reflexo/test_perigo_anel.gd` | Dados do anel (fino, maior que o círculo, monotônico); registro, regra de escape e de saída do centro; warn com `radius` + círculo do raio final + aro vermelho translúcido crescendo; parado dentro do raio final = 1 acerto `ability` na hora em que a frente chega (±2 quadros), inclusive no centro e com o corpo encostando no raio final; fora do raio final = desvio só no fim; Flash para dentro do disco varrido = desvio; robô escapa (ferro, ouro, desafiante); pool; saco automático com o anel cercando o jogador; determinismo com seed. |
 | `tests/reflexo/test_perigo_cone.gd` | Dados do cone (abertura `<= 120`, alcance passa do jogador na mira automática, aviso monotônico); registro, `CONE_ORIGIN_DISTANCE` e regra de escape; warn com `angle_deg`/`range` + cunha translúcida vermelha do vértice ao alcance que se enche; parado dentro (eixo, perto da borda) e corpo encostando na borda ou no alcance = 1 acerto `ability` no quadro da batida (±2); fora da abertura (dos dois lados), além do alcance e atrás do vértice = desvio só na batida; andar para fora da borda = desvio; robô escapa (ferro, ouro, desafiante); pool; saco automático com o cone pegando o jogador a `CONE_ORIGIN_DISTANCE`; determinismo com seed. |
+| `tests/reflexo/test_perigo_bumerangue.gd` | Dados do bumerangue (alcance passa do jogador na mira automática, monotônico); registro, regra de escape da ida e da volta; warn com `range`/`tip` + faixa da linha inteira visível do aviso até a volta + projétil na ida e na volta (`to` só dá a direção); parado na linha = 1 acerto `projectile` na ida (`pass = "ida"`, ±2 quadros) e nada na volta; alcance vem dos dados; além da ponta = desvio; desviou da ida e voltou para a linha = acerto na volta (`pass = "volta"`, ±2 quadros); andar de lado = desvio só quando volta a `from`; robô escapa (ferro, ouro, desafiante); pool; saco automático com a linha passando pelo jogador; determinismo com seed. |
 | `tests/_support/perigos_reflexo.gd` | Tabela de reação (D-055), `RULES` por tipo e cálculo da regra (apoio, não é teste). |
 
-`tests/reflexo/test_modo_reflexo.gd` (`test_auto_mira_no_jogador_e_varia_os_tipos`) aceita os tipos `bolha`, `leque`, `orbe`, `anel` e `cone` no lançamento automático (cone: jogador dentro do alcance e da meia abertura). `test_perigo_bolha.gd` (`test_auto_inclui_a_bolha_sempre_e_mira_no_jogador`) usa blocos do tamanho de `ReflexoSkill.TYPES` (o saco cresce a cada tipo novo).
+`tests/reflexo/test_modo_reflexo.gd` (`test_auto_mira_no_jogador_e_varia_os_tipos`) aceita os tipos `bolha`, `leque`, `orbe`, `anel`, `cone` e `bumerangue` no lançamento automático (cone: jogador dentro do alcance e da meia abertura; bumerangue: segmento `from -> tip` do warn passando pelo jogador). `test_perigo_bolha.gd` (`test_auto_inclui_a_bolha_sempre_e_mira_no_jogador`) usa blocos do tamanho de `ReflexoSkill.TYPES` (o saco cresce a cada tipo novo).
 
 Rodar: `.\scripts\test.ps1 -Filter test_perigo` (pega os arquivos `test_perigo_*` e `test_perigos_escapaveis`).

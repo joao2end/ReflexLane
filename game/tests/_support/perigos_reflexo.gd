@@ -51,6 +51,14 @@ const RULES: Dictionary = {
 	## sair de lado (perpendicular ao eixo) e sair para tras do alcance (cone_need, abaixo).
 	## "need": formula propria em vez de size * size_factor + corpo.
 	"cone": {"warn": "cone_warn", "size": "cone_range", "size_factor": 1.0, "speed": "", "need": "cone"},
+	## Bumerangue: projetil de largura bumerangue_width que sai de `from`, vai ate
+	## bumerangue_range na direcao `from -> to` e VOLTA pelo mesmo caminho ate `from`. A ida e
+	## igual a de um skillshot: pior caso = linha centrada no jogador a SPAWN_DISTANCE; sai de
+	## lado largura/2 + corpo antes de a frente chegar (mesma formula de quem viaja).
+	## A volta tem regra complementar (bumerangue_return_budget, abaixo): a linha fica visivel ate
+	## o projetil voltar, e quem entra na linha logo depois da ida ainda tem tempo de sair.
+	"bumerangue": {"warn": "bumerangue_warn", "size": "bumerangue_width", "size_factor": 0.5,
+		"speed": "bumerangue_speed"},
 }
 ## Leque: na distancia do jogador (SPAWN_DISTANCE da origem), a brecha livre entre dois
 ## disparos vizinhos (2 * R * sin(passo/2) - largura, passo = spread / (N - 1)) tem que ser
@@ -240,3 +248,30 @@ static func anel_front(elo: String, t: float) -> float:
 	var expand: float = field(elo, "anel_expand_seconds")
 	var max_r: float = field(elo, "anel_max_radius")
 	return max_r * clampf((t - warn) / expand, 0.0, 1.0)
+
+
+## Bumerangue: ponta da linha (onde o projetil vira): from + direcao(from -> to) * alcance.
+static func bumerangue_tip(from: Vector2, to: Vector2, reach: float) -> Vector2:
+	var d: Vector2 = to - from
+	if d.length_squared() < 1e-9:
+		return from
+	return from + d.normalized() * reach
+
+
+## Bumerangue: segundos entre a ida deixar de encostar num ponto da linha a `d` m de `from` e a
+## volta comecar a encostar nele (corpo + largura/2 = `need`):
+##     2 * (bumerangue_range - d - need) / bumerangue_speed
+## (a ida libera o ponto quando o centro passa de d + need; a volta encosta quando o centro,
+## voltando da ponta, chega a d + need).
+static func bumerangue_return_gap(elo: String, body: float, d: float) -> float:
+	var need_m: float = need("bumerangue", elo, body)
+	return 2.0 * (field(elo, "bumerangue_range") - d - need_m) / field(elo, "bumerangue_speed")
+
+
+## Bumerangue, regra da volta: quem esta na linha a SPAWN_DISTANCE de `from` logo depois de a
+## ida passar (entrou na linha, foi empurrado, voltou ao lugar) reage e sai de lado antes da volta:
+##     velocidade * (bumerangue_return_gap(SPAWN_DISTANCE) - reacao) * SAFETY >= largura/2 + corpo
+## Devolve a distancia que da para andar (comparar com need("bumerangue", ...)).
+static func bumerangue_return_budget(elo: String, body: float) -> float:
+	var gap: float = bumerangue_return_gap(elo, body, spawn_distance())
+	return player_speed(elo) * (gap - float(REACTION_S[elo])) * SAFETY

@@ -671,6 +671,11 @@ func test_auto_mira_no_jogador_e_varia_os_tipos() -> void:
 				assert_true(rel.length() <= _p(elo, "cone_range") + 0.01
 						and absf((to - from).angle_to(rel)) <= deg_to_rad(_p(elo, "cone_angle_deg")) * 0.5 + 0.01,
 					"cone automatico pega o jogador no aviso")
+			"bumerangue":
+				## D-064: bumerangue; a linha de from ate a ponta (bumerangue_range) passa pelo jogador.
+				var tip: Vector2 = _v(d.get("tip"))
+				assert_true(_dist_point_segment(me, from, tip) <= _p(elo, "bumerangue_width") * 0.5 + 0.01,
+					"bumerangue automatico passa pelo jogador no aviso")
 			_:
 				fail_test("tipo desconhecido no lancamento automatico: %s" % type)
 	for type: String in TYPES:
