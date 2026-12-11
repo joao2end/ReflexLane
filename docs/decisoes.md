@@ -649,3 +649,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: escopo
 - Decisão: O jogo passa a ser distribuído publicamente: cada build do `.exe` (export Windows da D-052, `.pck` embutido) é publicado como release no GitHub (`joao2end/ReflexLane`), com tag `v<versão>` e o commit do `main` empacotado nas notas. O `README.md` vira a vitrine do jogo para quem vai baixar (o que é, modos, controles, capturas, requisitos, botão de download apontando para `releases/latest`), e as instruções do harness ficam numa seção recolhida no fim. Primeira release: `v0.1.0`, do commit `ad075be`. O build da release é gerado numa cópia separada do repositório, sem tocar no `out/export` nem nos atalhos do jogo local.
 - Porquê: pedido do usuário ("no github gere o build atualizado do .exe e crie um readme explicativo do jogo e moderno que atraia os usuários a baixar"). Tag, formato das notas e organização do README são escolhas do Claude.
+
+### D-090 · Faixas da estrada com largura fixa e trilhos nas bordas
+- Status: Aceita
+- Data: 2026-12-11
+- Área: modos-futuros
+- Decisão: Detalha a D-088. Cada faixa tem largura fixa (3,5–4,5 m, em dados) e a estrada tem `faixas × largura` (3 faixas ≈ 12 m, 5 ≈ 20 m), centrada na arena. Fora da estrada não se anda: há trilhos nas bordas. Os perigos automáticos do Reflexo miram de forma que a fuga caiba dentro da estrada. Depois de um acerto, o salto dura o tempo necessário para ainda passar o obstáculo atrás da rampa.
+- Porquê: com faixas dividindo a arena inteira (36 m), cada faixa teria 7–12 m e trocar de faixa seria lento demais. Decisão do gerente para tornar a D-088 jogável.
