@@ -335,6 +335,22 @@ func check_all(mode: String, m: Node, values: Dictionary) -> void:
 	check_motion_blur(mode, m, bool(values["motion_blur"]))
 
 
+## So as 4 opcoes do D-063 (D-076 acrescenta outras; elas tem teste proprio).
+func pick(d: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if d is Dictionary:
+		for k: String in KEYS:
+			if (d as Dictionary).has(k):
+				out[k] = (d as Dictionary)[k]
+	return out
+
+
+func _settings_keys() -> Array:
+	var s: GDScript = settings_script()
+	var k: Variant = s.get(&"KEYS") if s != null else null
+	return k as Array if k is Array else KEYS
+
+
 func all_on() -> Dictionary:
 	return {"sun_shadows": true, "sky": true, "dof": true, "motion_blur": true}
 
@@ -350,7 +366,7 @@ func test_padroes_tudo_ligado() -> void:
 	if s == null or not need_static(s, "defaults"):
 		return
 	var d: Dictionary = s.call(&"defaults") as Dictionary
-	assert_eq(d.size(), KEYS.size(), "exatamente as 4 opcoes graficas")
+	assert_true(d.size() >= KEYS.size(), "as 4 opcoes graficas do D-063 (D-076 acrescenta glow e volumetric_fog)")
 	for k: String in KEYS:
 		assert_eq(d.get(k, null), true, "%s ligado por padrao (D-063)" % k)
 	assert_eq(str(s.get(&"DEFAULT_PATH")), DEFAULT_FILE, "DEFAULT_PATH")
@@ -377,7 +393,7 @@ func test_sem_arquivo_tudo_ligado() -> void:
 		return
 	for k: String in KEYS:
 		assert_true(bool(o.call(&"is_enabled", k)), "%s ligado sem arquivo" % k)
-	assert_eq(o.call(&"get_all"), all_on(), "get_all() = as 4 opcoes")
+	assert_eq(pick(o.call(&"get_all")), all_on(), "get_all() tem as 4 opcoes do D-063")
 
 
 func test_set_enabled_e_save_persistem() -> void:
@@ -397,11 +413,11 @@ func test_set_enabled_e_save_persistem() -> void:
 	var again: Object = new_settings(p)
 	if again == null:
 		return
-	assert_eq(again.call(&"get_all"),
+	assert_eq(pick(again.call(&"get_all")),
 		{"sun_shadows": true, "sky": true, "dof": false, "motion_blur": false}, "outra sessao le o que foi salvo")
 	write_cfg(p, all_off())
 	again.call(&"reload")
-	assert_eq(again.call(&"get_all"), all_off(), "reload() rele o arquivo")
+	assert_eq(pick(again.call(&"get_all")), all_off(), "reload() rele o arquivo")
 
 
 func test_arquivo_corrompido_ou_invalido() -> void:
@@ -410,10 +426,10 @@ func test_arquivo_corrompido_ou_invalido() -> void:
 	var o: Object = new_settings(p)
 	if o == null:
 		return
-	assert_eq(o.call(&"get_all"), all_on(), "arquivo corrompido = padrao")
+	assert_eq(pick(o.call(&"get_all")), all_on(), "arquivo corrompido = padrao")
 	write_cfg(p, {"sky": "talvez", "dof": 3, "bloom": false, "sun_shadows": false})
 	o.call(&"reload")
-	assert_eq(o.call(&"get_all"), {"sun_shadows": false, "sky": true, "dof": true, "motion_blur": true},
+	assert_eq(pick(o.call(&"get_all")), {"sun_shadows": false, "sky": true, "dof": true, "motion_blur": true},
 		"valores nao booleanos e chaves desconhecidas sao ignorados")
 
 
@@ -567,7 +583,7 @@ func test_tela_tem_quatro_checkbuttons_com_o_estado_salvo() -> void:
 	if o == null:
 		return
 	var all: Array = all_of(o, func(n: Node) -> bool: return n is CheckButton)
-	assert_eq(all.size(), KEYS.size(), "4 CheckButtons, um por opcao")
+	assert_eq(all.size(), _settings_keys().size(), "um CheckButton por opcao de GraphicsSettings.KEYS")
 	for k: String in KEYS:
 		var b: CheckButton = toggle(o, k)
 		if b == null:
@@ -611,7 +627,7 @@ func test_alternar_na_tela_salva_e_aplica_no_modo() -> void:
 		values[k] = true
 	var last: Object = new_settings(p)
 	if last != null:
-		assert_eq(last.call(&"get_all"), all_on(), "religar tudo na tela tambem grava")
+		assert_eq(pick(last.call(&"get_all")), all_on(), "religar tudo na tela tambem grava")
 	check_all("kiting (tela: tudo religado)", m, all_on())
 
 
