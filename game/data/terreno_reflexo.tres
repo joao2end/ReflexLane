@@ -7,80 +7,110 @@
 [sub_resource type="Resource" id="Terreno_ferro"]
 script = ExtResource("2_params")
 elo = "ferro"
-road_speed = 2.3
-spawn_interval = 4.55
-types = PackedStringArray("rampa", "molhado")
+road_speed = 2.4
+road_speed_step = 0.15
+road_speed_max = 3.6
+lane_count = 3
+spawn_interval = 3.2
+types = PackedStringArray("molhado", "barreira", "rampa")
 
 [sub_resource type="Resource" id="Terreno_bronze"]
 script = ExtResource("2_params")
 elo = "bronze"
 road_speed = 2.55
-spawn_interval = 4.15
-types = PackedStringArray("rampa", "molhado")
+road_speed_step = 0.15
+road_speed_max = 3.8
+lane_count = 3
+spawn_interval = 3.0
+types = PackedStringArray("molhado", "barreira", "rampa")
 
 [sub_resource type="Resource" id="Terreno_prata"]
 script = ExtResource("2_params")
 elo = "prata"
 road_speed = 2.8
-spawn_interval = 3.8
-types = PackedStringArray("rampa", "molhado", "pegajoso")
+road_speed_step = 0.18
+road_speed_max = 4.1
+lane_count = 3
+spawn_interval = 2.8
+types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso")
 
 [sub_resource type="Resource" id="Terreno_ouro"]
 script = ExtResource("2_params")
 elo = "ouro"
 road_speed = 3.05
-spawn_interval = 3.45
-types = PackedStringArray("rampa", "molhado", "pegajoso", "barreira")
+road_speed_step = 0.2
+road_speed_max = 4.4
+lane_count = 4
+spawn_interval = 2.6
+types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso")
 
 [sub_resource type="Resource" id="Terreno_platina"]
 script = ExtResource("2_params")
 elo = "platina"
 road_speed = 3.3
-spawn_interval = 3.1
-types = PackedStringArray("rampa", "molhado", "pegajoso", "barreira", "buraco")
+road_speed_step = 0.2
+road_speed_max = 4.7
+lane_count = 4
+spawn_interval = 2.4
+types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
 [sub_resource type="Resource" id="Terreno_esmeralda"]
 script = ExtResource("2_params")
 elo = "esmeralda"
 road_speed = 3.55
-spawn_interval = 2.75
-types = PackedStringArray("rampa", "molhado", "pegajoso", "barreira", "buraco")
+road_speed_step = 0.22
+road_speed_max = 5.0
+lane_count = 4
+spawn_interval = 2.25
+types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
 [sub_resource type="Resource" id="Terreno_diamante"]
 script = ExtResource("2_params")
 elo = "diamante"
 road_speed = 3.8
-spawn_interval = 2.5
-types = PackedStringArray("rampa", "molhado", "pegajoso", "barreira", "buraco")
+road_speed_step = 0.24
+road_speed_max = 5.4
+lane_count = 5
+spawn_interval = 2.1
+types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
 [sub_resource type="Resource" id="Terreno_mestre"]
 script = ExtResource("2_params")
 elo = "mestre"
 road_speed = 4.05
-spawn_interval = 2.25
-types = PackedStringArray("rampa", "molhado", "pegajoso", "barreira", "buraco")
+road_speed_step = 0.25
+road_speed_max = 5.8
+lane_count = 5
+spawn_interval = 2.0
+types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
 [sub_resource type="Resource" id="Terreno_grao_mestre"]
 script = ExtResource("2_params")
 elo = "grao_mestre"
 road_speed = 4.3
-spawn_interval = 2.05
-types = PackedStringArray("rampa", "molhado", "pegajoso", "barreira", "buraco")
+road_speed_step = 0.25
+road_speed_max = 6.1
+lane_count = 5
+spawn_interval = 1.9
+types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
 [sub_resource type="Resource" id="Terreno_desafiante"]
 script = ExtResource("2_params")
 elo = "desafiante"
 road_speed = 4.5
+road_speed_step = 0.25
+road_speed_max = 6.4
+lane_count = 5
 spawn_interval = 1.8
-types = PackedStringArray("rampa", "molhado", "pegajoso", "barreira", "buraco")
+types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
 [sub_resource type="ShaderMaterial" id="Mat_road"]
 shader = ExtResource("3_road")
 shader_parameter/road_offset = 0.0
 shader_parameter/tile_length = 4.0
-shader_parameter/half_width = 18.0
 shader_parameter/arena_half = 18.0
-shader_parameter/lane_spacing = 9.0
+shader_parameter/lane_count = 3
+shader_parameter/lane_width = 4.0
 
 [sub_resource type="StandardMaterial3D" id="Mat_wet"]
 albedo_color = Color(0.12, 0.46, 0.95, 1)
@@ -132,9 +162,17 @@ entries = Array[ExtResource("2_params")]([SubResource("Terreno_ferro"), SubResou
 spawn_distance = 30.0
 despawn_distance = 22.0
 first_spawn_seconds = 1.5
-turn_interval_factor = 0.95
+turn_interval_factor = 1.0
 min_spawn_interval = 1.4
 escape_gap_min = 3.0
+lane_width = 4.0
+speed_ease_seconds = 0.6
+hit_slow_factor = 0.6
+hit_slow_seconds = 2.0
+hit_recover_seconds = 1.5
+ramp_follow_max = 0.2
+hero_line = 0.0
+no_stack_seconds = 0.5
 hole_size = 2.0
 wet_size = 5.0
 sticky_size = 4.0
@@ -144,7 +182,7 @@ barrier_height = 1.1
 ramp_width = 4.0
 ramp_length = 3.0
 ramp_height = 1.5
-jump_seconds = 1.45
+jump_seconds = 1.5
 jump_apex = 2.6
 air_control = 0.5
 wet_inertia = 0.19

@@ -15,11 +15,27 @@ const DATA_PATH: String = "res://data/terreno_reflexo.tres"
 @export var despawn_distance: float = 22.0
 ## First element of the "auto" road, after the match start (s).
 @export var first_spawn_seconds: float = 1.5
-## Interval of round r = max(spawn_interval * factor ^ (r - 1), min_spawn_interval).
+## Interval (between arrivals) of round r = max(spawn_interval * factor ^ (r - 1), min_spawn_interval).
 @export var turn_interval_factor: float = 0.95
 @export var min_spawn_interval: float = 0.8
 ## Free corridor (m) always left for the player center across the live blockers.
 @export var escape_gap_min: float = 3.0
+@export_group("Lanes and speed (D-088)")
+## Width of one lane (m); the road is lane_count x lane_width, centered (D-090).
+@export var lane_width: float = 4.0
+## Seconds to reach a new speed (round step, slowdown after a hit), linear.
+@export var speed_ease_seconds: float = 0.6
+## After a hit the road slows to this fraction of the round speed until hit_slow_seconds
+## after the hit, then comes back in hit_recover_seconds.
+@export var hit_slow_factor: float = 0.6
+@export var hit_slow_seconds: float = 2.0
+@export var hit_recover_seconds: float = 1.5
+## Most free road (m) between the back (top) of a ramp and the front of its blocker.
+@export var ramp_follow_max: float = 0.2
+## Along coordinate of the heroine line: obstacles arrive (front edge) there on the beat.
+@export var hero_line: float = 0.0
+## An automatic hazard never takes the lane of an obstacle arriving this close in time (s).
+@export var no_stack_seconds: float = 0.5
 @export_group("Sizes")
 ## Side of the square hole / wet floor / sticky floor (m).
 @export var hole_size: float = 3.0

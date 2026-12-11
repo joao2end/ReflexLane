@@ -4,9 +4,16 @@ extends Resource
 ## res://data/terreno_reflexo.tres. Contract: tests/CONTRATO_terreno_reflexo.md.
 
 @export var elo: String = ""
-## Speed of the road (m/s, always the same direction). Never slower at a higher elo.
+## D-088: speed of the road in round 1 (m/s, always the same direction). Never slower at a
+## higher elo.
 @export var road_speed: float = 5.0
-## Seconds between road elements in round 1 (the schedule speeds up per round).
+## D-088: the road speeds up by this much every round (m/s per round) up to road_speed_max.
+@export var road_speed_step: float = 0.2
+@export var road_speed_max: float = 6.0
+## D-088/D-090: lanes of the road (3..5), each TerrenoReflexoTable.lane_width wide.
+@export var lane_count: int = 3
+## D-088: least time between two rows arriving at the heroine in round 1 (s).
 @export var spawn_interval: float = 2.0
-## Types that may come out of the bag ("buraco", "molhado", "pegajoso", "barreira", "rampa").
+## Types of the elo ("buraco", "molhado", "pegajoso", "barreira", "rampa"), in the order they
+## are introduced (D-088: one new type at a time).
 @export var types: PackedStringArray = PackedStringArray()

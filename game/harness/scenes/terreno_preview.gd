@@ -3,16 +3,19 @@ extends Node
 ## shows the moving road of the Reflexo with one of each element coming down it (terrain
 ## "manual", ouro) and a ramp right behind the heroine: she jumps at ~1.1 s and lands at
 ## ~2.3 s (at the 30 fps of the shot: -Frames 48 = near the top of the jump, -Frames 20 =
-## on the ramp). --auto plays the automatic road of the desafiante instead; --hazard adds
-## an enemy circle warning around the heroine.
+## on the ramp). --auto plays the automatic road (D-088 patterns) of the desafiante instead
+## (--elo=<id> picks another elo); --hazard adds an enemy circle warning around the heroine.
 
 const ARG_AUTO: String = "--auto"
 const ARG_HAZARD: String = "--hazard"
+const ARG_ELO: String = "--elo="
+const AUTO_ELO: String = "desafiante"
 const ELO: String = "ouro"
-## [type, s (along the road, negative = up the road), c (across)].
+## [type, s (along the road, negative = up the road), c (across)]; inside the 4-lane road of
+## the ouro (D-090: 16 m wide).
 const ELEMENTS: Array = [
-	["rampa", -4.0, 0.0], ["pegajoso", -7.0, 9.0], ["barreira", -12.0, -8.0], ["buraco", -17.0, 7.0],
-	["molhado", -22.0, -4.0], ["rampa", -27.0, 10.0], ["barreira", -30.0, 1.0], ["buraco", -6.0, -11.0],
+	["rampa", -4.0, 0.0], ["pegajoso", -7.0, 5.0], ["barreira", -12.0, -4.0], ["buraco", -17.0, 4.0],
+	["molhado", -22.0, -4.0], ["rampa", -27.0, 4.0], ["barreira", -30.0, 1.0], ["buraco", -6.0, -5.0],
 ]
 const HAZARD_DELAY: float = 0.6
 
@@ -22,7 +25,11 @@ var _left: float = HAZARD_DELAY
 
 func _ready() -> void:
 	var auto: bool = OS.get_cmdline_user_args().has(ARG_AUTO)
-	_mode = Flow.build_mode("reflexo", "desafiante" if auto else ELO, {
+	var elo: String = AUTO_ELO if auto else ELO
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with(ARG_ELO):
+			elo = a.substr(ARG_ELO.length())
+	_mode = Flow.build_mode("reflexo", elo, {
 		"augments": "off", "spawn": "manual", "terrain": "auto" if auto else "manual", "seed": 3,
 		"player_pos": [0.0, 0.0, 0.0],
 	})
