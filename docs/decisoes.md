@@ -558,3 +558,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: render
 - Decisão: Refina a D-063. A iluminação ganha composição cinematográfica: sol baixo com sombras suaves, luz de contorno (rim) nas unidades, neon emissivo no cenário com glow, névoa volumétrica leve, tonemapping filmic/ACES e correção de cor. Cada efeito caro tem chave nas Opções, e o padrão cabe no orçamento de perf no PC do usuário.
 - Porquê: pedido do usuário ("trabalhe a iluminação para trazer uma aparência mais cinemática").
+
+### D-077 · Removidos os modos Controle de Wave, Farm e Combos
+- Status: Aceita
+- Data: 2026-12-10
+- Área: escopo
+- Decisão: O jogo fica só com os modos Kiting e Reflexo. Os modos Controle de Wave, Farm (incluindo a lane da D-065, torres, minions e o balanceamento de CS por elo) e Combos saem do menu, do código, dos testes, do histórico/resultados e do quadro. O código antigo continua no histórico do git. O W ativo (D-069) e a passiva inata dos 3 acertos continuam no kit. A névoa de guerra (D-075) vale só no Kiting. Substitui as partes da D-065 e das decisões de Wave/Farm/Combos que dependem desses modos.
+- Porquê: pedido do usuário ("Remova os modos Controle de Wave, Farm e Combos").

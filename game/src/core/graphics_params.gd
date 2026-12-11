@@ -49,8 +49,13 @@ static var _cached: GraphicsParams
 @export var dof_bokeh_shape: int = RenderingServer.DOF_BOKEH_BOX
 
 @export_group("Motion blur")
-## (0, 1]: fraction of a reference frame the "shutter" stays open.
+## (0, 1]: fraction of a reference frame the "shutter" stays open. D-071: this is the
+## base, reached at the heroine's normal speed (MotionBlurDriver).
 @export var motion_blur_intensity: float = 0.5
+## D-071: intensity cap when running faster than normal (W, Q, cards). Above the base, <= 1.
+@export var motion_blur_max: float = 0.9
+## D-071: largest intensity change per second (smooth transition, no flicker).
+@export var motion_blur_change_per_second: float = 2.0
 ## Frame rate the intensity refers to (blur length does not shrink at high FPS).
 @export var motion_blur_reference_fps: float = 60.0
 @export var motion_blur_samples: int = 8
