@@ -740,3 +740,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: controles
 - Decisão: Substitui o "Esc volta ao menu" da D-047. Em qualquer modo (Kiting e submodos, Reflexo), ESC pausa a partida em vez de encerrá-la: o jogo congela (tempo, inimigos, perigos, estrada, música baixa) e abre um menu de pausa com Continuar (ou ESC de novo), Opções e Sair para o menu (com confirmação). Sair pela pausa não grava resultado nem conta para o elo. Fora de partida, ESC volta uma tela.
 - Porquê: pedido do usuário ("o ESC deve pausar o jogo, não deve encerrar o jogo atual").
+
+### D-103 · Natureza só no Kiting, e visível na câmera
+- Status: Aceita
+- Data: 2026-12-11
+- Área: arte
+- Decisão: Corrige a D-101. A vegetação e as estruturas das laterais da estrada saem do Reflexo (a estrada fica como antes, só com trilhos). No Kiting, o cenário de natureza precisa aparecer de verdade na câmera atual: além do que fica fora dos muros, entram árvores baixas, arbustos, pedras, grama e flores em ilhas e canteiros não andáveis dentro do mapa (nos obstáculos, cantos e beiradas das rotas), sempre sem bloquear caminho, visão dos inimigos nem a leitura do chão; parte do cenário fica dentro do raio de visão em situações normais de jogo, e a névoa (penumbra clara, D-078) deixa as silhuetas da natureza reconhecíveis.
+- Porquê: correção do usuário ("você colocou as árvores e o cenário no modo errado; deveria estar no modo de kiting, não no modo de reflexo").
