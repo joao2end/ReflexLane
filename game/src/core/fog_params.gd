@@ -17,8 +17,8 @@ static var _cached: FogParams
 @export var max_opacity: float = 0.55
 ## How much the full penumbra takes the color out of the scene (0..1).
 @export var desaturation: float = 0.6
-## Dark (not black) penumbra tint.
-@export var tint: Color = Color(0.1, 0.13, 0.22)
+## Dark (not black) penumbra tint (the data file sets a dark blue).
+@export var tint: Color = Palette.NEUTRO_ESCURO
 
 
 ## The shared instance (res://data/nevoa.tres; defaults if missing).
