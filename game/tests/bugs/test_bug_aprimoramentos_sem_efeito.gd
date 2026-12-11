@@ -218,7 +218,8 @@ func _add_of(ids: Array, stat: String) -> float:
 
 func _kit(field: String) -> float:
 	var kit: Resource = ResourceLoader.load("res://data/kit_jogavel.tres", "", ResourceLoader.CACHE_MODE_IGNORE)
-	return float(kit.get(field))
+	## Campo que falta (ex.: e_dash_cooldown antes da D-092) falha o teste em vez de abortar o script.
+	return num(kit, field)
 
 
 func _base_speed() -> float:
@@ -230,7 +231,8 @@ func _slot_base(slot: String) -> float:
 		"q":
 			return _kit("q_cooldown")
 		"e":
-			return _kit("e_cooldown")
+			## D-092: no Reflexo o E e o dash, com recarga propria (antes: e_cooldown, da Lanca).
+			return _kit("e_dash_cooldown")
 		"r":
 			return _kit("r_cooldown")
 		"d":

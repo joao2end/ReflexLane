@@ -202,7 +202,8 @@ func _slot_base(slot: String) -> float:
 		"q":
 			return num(kit, "q_cooldown")
 		"e":
-			return num(kit, "e_cooldown")
+			## D-092: no Reflexo o E e o dash, com recarga propria (antes: e_cooldown, da Lanca).
+			return num(kit, "e_dash_cooldown")
 		"r":
 			return num(kit, "r_cooldown")
 		"d":
