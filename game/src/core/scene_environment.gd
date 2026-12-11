@@ -3,7 +3,8 @@ extends Node
 ## D-063: lighting and effects of every mode (built by Arena.build). Sun ("Sol") with
 ## shadows fitted to the isometric orthographic camera (D-003), procedural sky lighting
 ## the scene, light far depth of field that keeps the play area sharp, and the motion
-## blur CompositorEffect. Each effect follows GraphicsSettings.shared() and changes the
+## blur CompositorEffect, whose intensity a MotionBlurDriver child ties to the heroine's
+## speed (D-071). Each effect follows GraphicsSettings.shared() and changes the
 ## moment an option changes (signal `changed`). Look numbers: res://data/graficos.tres.
 
 const NODE_NAME: String = "SceneEnvironment"
@@ -19,6 +20,7 @@ var _sky: Sky
 var _attrs: CameraAttributesPractical
 var _compositor: Compositor
 var _blur: MotionBlurEffect
+var _blur_driver: MotionBlurDriver
 var _settings: GraphicsSettings
 
 
@@ -29,6 +31,7 @@ static func attach(parent: Node3D, cam: Camera3D) -> SceneEnvironment:
 	se._params = GraphicsParams.get_params()
 	se._cam = cam
 	se._build(parent)
+	se.add_child(se._blur_driver)  # D-071: blur follows the heroine's speed
 	parent.add_child(se)
 	se.apply_all()
 	return se
@@ -54,6 +57,10 @@ func get_sun() -> DirectionalLight3D:
 
 func get_environment() -> Environment:
 	return _env
+
+
+func get_motion_blur_driver() -> MotionBlurDriver:
+	return _blur_driver
 
 
 func _build(parent: Node3D) -> void:
@@ -107,6 +114,7 @@ func _build(parent: Node3D) -> void:
 	_blur = MotionBlurEffect.new()
 	_compositor = Compositor.new()
 	_compositor.compositor_effects = [_blur]
+	_blur_driver = MotionBlurDriver.create(_blur)
 
 
 func apply_all() -> void:
@@ -126,6 +134,7 @@ func apply(key: String, on: bool) -> void:
 		GraphicsSettings.MOTION_BLUR:
 			_blur.enabled = on
 			_cam.compositor = _compositor if on else null
+			_blur_driver.set_active(on)
 
 
 func _on_changed(key: String, on: bool) -> void:
