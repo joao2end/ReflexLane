@@ -128,7 +128,8 @@ func test_d053_clique_longe_de_todos_ataca_o_mais_proximo_do_clique() -> void:
 
 
 func test_a_sem_nenhum_inimigo_so_anda() -> void:
-	var m: Node = spawn_mode("res://src/modes/farm/farm_mode.tscn", {"elo": "ouro", "first_wave_delay": 60.0})
+	# D-077: Reflexo sem skills (antes era o Farm sem waves): nenhum alvo na arena.
+	var m: Node = spawn_mode("res://src/modes/reflexo/reflexo_mode.tscn", {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0], "max_hits": 999, "augments": "off"})
 	if m == null:
 		return
 	var p: Node3D = m.call(&"get_player") as Node3D

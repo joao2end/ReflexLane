@@ -1,11 +1,12 @@
 extends "res://tests/_support/contract_test.gd"
 ## Pre-aquecimento dos modos (D-002, docs/performance.md: frame maximo <= 33 ms).
 ## Contrato: tests/CONTRATO_preaquecimento.md. Reproducao renderizada:
-##   .\scripts\perf.ps1 -Name wave_partida -Scene res://tests/perf/perf_wave_partida.tscn -Seconds 10
+##   .\scripts\perf.ps1 -Name efeitos_kiting -Scene res://tests/perf/perf_efeitos_kiting.tscn
+## D-077: so os modos Kiting e Reflexo (Wave, Farm e Combos foram removidos).
 ##
 ## Cada modo, ANTES do primeiro frame (logo depois do add_child), expoe
 ## get_prewarm_list() -> Array com toda PackedScene e todo Material que ele vai
-## instanciar/mostrar mais tarde durante a partida (minions, torres, projeteis, efeitos,
+## instanciar/mostrar mais tarde durante a partida (inimigos, projeteis, efeitos,
 ## aneis de time, barras de vida, marca de stun, tela de resultado...).
 ## O teste roda cada modo de verdade (headless) e, frame a frame, anota:
 ##   - toda instancia de cena (no com scene_file_path) que aparece na arvore do modo;
@@ -17,11 +18,8 @@ extends "res://tests/_support/contract_test.gd"
 
 const RESULT_SCENE: String = "res://src/ui/resultado.tscn"
 const MODES: Dictionary = {
-	"wave": "res://src/modes/wave/wave_mode.tscn",
 	"kiting": "res://src/modes/kiting/kiting_mode.tscn",
-	"farm": "res://src/modes/farm/farm_mode.tscn",
 	"reflexo": "res://src/modes/reflexo/reflexo_mode.tscn",
-	"combos": "res://src/modes/combos/combos_mode.tscn",
 }
 const KILL: float = 1.0e9
 const STUN_SECONDS: float = 1.0
@@ -217,38 +215,6 @@ func test_todo_modo_preaquece_a_tela_de_resultado() -> void:
 
 # --- cada modo rodando de verdade -------------------------------------------------
 
-## Wave: waves dos dois times, laner (deny), tiros das duas torres, morte e stun.
-func test_wave_preaquece_tudo_que_aparece_na_partida() -> void:
-	var m: Node = _start("wave", {
-		"elo": "ouro", "objective": "deny", "first_wave_delay": 0.05, "hold_seconds": 999.0,
-	})
-	if m == null:
-		return
-	var has_enemies: Callable = func() -> bool: return not (m.call(&"get_minions", "enemy") as Array).is_empty()
-	var got_wave: bool = await _watch_until(has_enemies, 30)
-	assert_true(got_wave, "wave: a primeira wave deveria ter nascido")
-	var towers: Array = m.call(&"get_towers") as Array
-	var ally_t: Vector3 = (towers[0] as Node3D).global_position
-	var enemy_t: Vector3 = (towers[1] as Node3D).global_position
-	var dir: Vector3 = (enemy_t - ally_t).normalized()
-	for i: int in 3:
-		m.call(&"spawn_minion", "ally", enemy_t - dir * 3.0 + Vector3(0.0, 0.0, 0.6 * float(i - 1)))
-		m.call(&"spawn_minion", "enemy", ally_t + dir * 3.0 + Vector3(0.0, 0.0, 0.6 * float(i - 1)))
-	var has_shots: Callable = func() -> bool: return not (m.call(&"get_projectiles") as Array).is_empty()
-	var shot: bool = await _watch_until(has_shots, 120)
-	assert_true(shot, "wave: alguma torre deveria ter atirado")
-	await _watch(90)
-	var allies: Array[Unit] = _units(m.call(&"get_minions", "ally"))
-	var enemies: Array[Unit] = _units(m.call(&"get_minions", "enemy"))
-	if not enemies.is_empty():
-		enemies[0].stun(STUN_SECONDS)
-	if not allies.is_empty():
-		allies[0].take_damage(KILL, false)
-	await _watch(20)
-	_assert_all_prewarmed("wave")
-
-
-## Kiting: limpar a fase 2 faz a fase 3 nascer com atirador (telegrafo + projetil).
 func test_kiting_preaquece_os_atiradores_da_fase_3() -> void:
 	var m: Node = _start("kiting", {"elo": "ouro", "phase": 2})
 	if m == null:
@@ -273,23 +239,6 @@ func test_kiting_preaquece_os_atiradores_da_fase_3() -> void:
 	_assert_all_prewarmed("kiting")
 
 
-## Farm: waves de minions, uma morte e um stun.
-func test_farm_preaquece_as_waves() -> void:
-	var m: Node = _start("farm", {"elo": "ouro", "first_wave_delay": 0.05})
-	if m == null:
-		return
-	var has_minions: Callable = func() -> bool: return not (m.call(&"get_minions") as Array).is_empty()
-	var got_wave: bool = await _watch_until(has_minions, 30)
-	assert_true(got_wave, "farm: a primeira wave deveria ter nascido")
-	await _watch(60)
-	var minions: Array[Unit] = _units(m.call(&"get_minions"))
-	if minions.size() >= 2:
-		minions[1].stun(STUN_SECONDS)
-		minions[0].take_damage(KILL, true)
-	await _watch(20)
-	_assert_all_prewarmed("farm")
-
-
 ## Reflexo: uma skill de cada tipo (linha, circulo, avanco) do aviso ao fim.
 func test_reflexo_preaquece_as_skills() -> void:
 	var m: Node = _start("reflexo", {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0]})
@@ -301,16 +250,3 @@ func test_reflexo_preaquece_as_skills() -> void:
 		assert_gt(id, -1, "reflexo: fire_skill(%s) deveria lancar" % type)
 	await _watch(240)
 	_assert_all_prewarmed("reflexo")
-
-
-## Combos: o alvo ja existe; o stun do kit mostra a marca de stun pela primeira vez.
-func test_combos_preaquece_o_alvo_e_o_stun() -> void:
-	var m: Node = _start("combos", {"elo": "ouro"})
-	if m == null:
-		return
-	await _watch(5)
-	var target: Unit = m.call(&"get_target") as Unit
-	if target != null:
-		target.stun(STUN_SECONDS)
-	await _watch(20)
-	_assert_all_prewarmed("combos")

@@ -9,7 +9,7 @@ const MENU: String = "res://src/ui/menu.tscn"
 const RESULT: String = "res://src/ui/resultado.tscn"
 const HISTORY: String = "res://src/ui/historico.tscn"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const FARM: String = "res://src/modes/farm/farm_mode.tscn"
+const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const ELO_NAMES: Dictionary = {
 	"ferro": "Ferro", "bronze": "Bronze", "prata": "Prata", "ouro": "Ouro",
 	"platina": "Platina", "esmeralda": "Esmeralda", "diamante": "Diamante",
@@ -131,11 +131,12 @@ func kiting_result(elo: String, state: String, phases: int, restarts: int, secon
 	return mr.call(&"kiting", elo, state, phases, restarts, seconds) as Dictionary
 
 
-func farm_result(elo: String, cs: int, seconds: float, hp: float) -> Dictionary:
+## Resultado do Reflexo (D-077: o segundo modo do jogo; substitui o antigo farm_result).
+func reflexo_result(elo: String, dodged: int, hit: int, avg_ms: float, seconds: float = 300.0) -> Dictionary:
 	var mr: GDScript = need_script(MATCH_RESULT)
 	if mr == null:
 		return {}
-	return mr.call(&"farm", elo, cs, seconds, hp) as Dictionary
+	return mr.call(&"reflexo", elo, "time_up", dodged, hit, avg_ms, seconds) as Dictionary
 
 
 # --- navegacao (contrato D-047) ----------------------------------------------

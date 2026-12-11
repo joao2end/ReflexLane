@@ -41,7 +41,7 @@ const RESULT: String = "res://src/ui/resultado.tscn"
 const MATCH_RESULT: String = "res://src/core/match_result.gd"
 const MENU: String = "res://src/ui/menu.tscn"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const FARM: String = "res://src/modes/farm/farm_mode.tscn"
+const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 
 
 # --- helpers -----------------------------------------------------------------
@@ -138,11 +138,11 @@ func _mr() -> GDScript:
 	return need_script(MATCH_RESULT)
 
 
-func _farm_result(elo: String, cs: int, seconds: float, hp: float) -> Dictionary:
+func _reflexo_result(elo: String, dodged: int, hit: int, avg_ms: float, seconds: float) -> Dictionary:
 	var mr: GDScript = _mr()
 	if mr == null:
 		return {}
-	return mr.call(&"farm", elo, cs, seconds, hp) as Dictionary
+	return mr.call(&"reflexo", elo, "time_up", dodged, hit, avg_ms, seconds) as Dictionary
 
 
 func _kiting_result(elo: String, state: String, phases: int, restarts: int, seconds: float) -> Dictionary:
@@ -153,30 +153,6 @@ func _kiting_result(elo: String, state: String, phases: int, restarts: int, seco
 
 
 # --- MatchResult (funcao pura) ---------------------------------------------
-
-func test_match_result_farm() -> void:
-	var r: Dictionary = _farm_result("ouro", 40, 300.0, 0.95)
-	if r.is_empty():
-		return
-	assert_eq(str(r.get("mode")), "farm")
-	assert_eq(str(r.get("elo_played")), "ouro")
-	assert_eq(int(r.get("cs", -1)), 40)
-	assert_almost_eq(float(r.get("seconds", -1.0)), 300.0, 0.001)
-	assert_almost_eq(float(r.get("cs_per_min", -1.0)), 8.0, 0.001)
-	assert_almost_eq(float(r.get("hp_ratio", -1.0)), 0.95, 0.001)
-	assert_eq(str(r.get("rating")), EloScore.rate(8.0, 0.95, 300.0), "D-036: rating vem de EloScore.rate")
-	assert_eq(str(r.get("rating")), "mestre", "D-036: 8,0 CS/min = diamante, vida > 90% sobe 1")
-
-
-func test_match_result_farm_cs_por_minuto_e_tempo_zero() -> void:
-	var r: Dictionary = _farm_result("bronze", 15, 150.0, 0.4)
-	if r.is_empty():
-		return
-	assert_almost_eq(float(r.get("cs_per_min", -1.0)), 6.0, 0.001)
-	assert_eq(str(r.get("rating")), EloScore.rate(6.0, 0.4, 150.0))
-	var z: Dictionary = _farm_result("bronze", 0, 0.0, 1.0)
-	assert_almost_eq(float(z.get("cs_per_min", -1.0)), 0.0, 0.001, "tempo 0 = 0 CS/min, sem divisao por zero")
-
 
 func test_match_result_kiting() -> void:
 	var r: Dictionary = _kiting_result("prata", "won", 5, 1, 170.0)
@@ -197,29 +173,8 @@ func test_match_result_kiting() -> void:
 
 # --- tela de resultado isolada ---------------------------------------------
 
-func test_tela_farm_mostra_elo_cs_por_minuto_e_vida() -> void:
-	var r: Dictionary = _farm_result("ouro", 37, 300.0, 0.62)
-	if r.is_empty():
-		return
-	var s: Node = _spawn_nav(RESULT, null, r)
-	if s == null:
-		return
-	await wait_physics_frames(2)
-	if need_method(s, "get_rating"):
-		assert_eq(str(s.call(&"get_rating")), str(r.get("rating")))
-	if need_method(s, "get_result"):
-		assert_eq(s.call(&"get_result"), r)
-	var txt: String = _text(s)
-	# 7,4 CS/min com 62% de vida = esmeralda - 0 = esmeralda (D-036).
-	assert_eq(str(r.get("rating")), "esmeralda")
-	assert_true(_has(txt, "esmeralda"), "mostra o elo (Esmeralda). Texto: %s" % txt)
-	assert_true(_has(txt, "cs/min"), "mostra o rotulo CS/min. Texto: %s" % txt)
-	assert_true(_has(txt, "7[.,]4"), "mostra o CS/min com uma casa (7,4). Texto: %s" % txt)
-	assert_true(_has(txt, "62\\s*%"), "mostra a vida restante (62%%). Texto: %s" % txt)
-
-
 func test_tela_mostra_nome_de_exibicao_grao_mestre() -> void:
-	var r: Dictionary = _farm_result("ouro", 50, 300.0, 0.7)  # 10 CS/min = grao_mestre
+	var r: Dictionary = _kiting_result("ouro", "won", 5, 4, 250.0)  # D-036: 10 - 2 (4 reinicios) = grao_mestre
 	if r.is_empty():
 		return
 	assert_eq(str(r.get("rating")), "grao_mestre")
@@ -251,7 +206,7 @@ func test_tela_kiting_mostra_elo_fases_reinicios_e_tempo() -> void:
 func test_botao_jogar_de_novo_mesmo_modo_e_elo() -> void:
 	var cases: Array[Dictionary] = [
 		_kiting_result("esmeralda", "won", 5, 0, 200.0),
-		_farm_result("mestre", 30, 300.0, 1.0),
+		_reflexo_result("mestre", 30, 5, 300.0, 300.0),
 	]
 	for r: Dictionary in cases:
 		if r.is_empty():
@@ -264,7 +219,7 @@ func test_botao_jogar_de_novo_mesmo_modo_e_elo() -> void:
 			return
 		assert_eq(got.size(), 1, "Jogar de novo emite scene_requested")
 		if got.size() >= 1:
-			var expected: String = KITING if str(r.get("mode")) == "kiting" else FARM
+			var expected: String = KITING if str(r.get("mode")) == "kiting" else REFLEXO
 			assert_eq(got[0].scene_file_path, expected, "mesmo modo")
 			if need_method(got[0], "get_elo"):
 				assert_eq(str(got[0].call(&"get_elo")), str(r.get("elo_played")), "mesmo elo")
@@ -272,7 +227,7 @@ func test_botao_jogar_de_novo_mesmo_modo_e_elo() -> void:
 
 
 func test_botao_menu() -> void:
-	var r: Dictionary = _farm_result("prata", 20, 300.0, 0.5)
+	var r: Dictionary = _reflexo_result("prata", 20, 10, 400.0, 300.0)
 	if r.is_empty():
 		return
 	var s: Node = _spawn_nav(RESULT, null, r)
@@ -375,31 +330,4 @@ func test_kiting_tempo_esgotado_abre_resultado() -> void:
 	assert_eq(int(r.get("restarts", -1)), 3)
 	assert_almost_eq(float(r.get("seconds", -1.0)), Rules.MAX_MATCH_SECONDS, 1.5)
 	assert_eq(str(r.get("rating")), "bronze", "D-036: 1 fase = 2, 3 reinicios = -1")
-	_screen_ok(m, r)
-
-
-func test_farm_5_minutos_abre_resultado() -> void:
-	var m: Node = _mode(FARM, {"elo": "diamante", "first_wave_delay": 0.1, "wave_damage_enabled": false})
-	if m == null:
-		return
-	await wait_until(func() -> bool: return int(m.call(&"get_minion_count")) >= 6, 3.0)
-	var minions: Array = (m.call(&"get_minions") as Array).duplicate()
-	for i: int in mini(3, minions.size()):
-		(minions[i] as Node).call(&"take_damage", 1.0e6, true)
-	await wait_physics_frames(2)
-	assert_eq(int(m.call(&"get_cs")), 3)
-	var p: Node = m.call(&"get_player") as Node
-	p.set("hp", num(p, "max_hp") * 0.4)
-	assert_true((m.call(&"get_result") as Dictionary).is_empty(), "sem resultado enquanto roda")
-	var clock: Object = m.call(&"get_clock") as Object
-	clock.call(&"tick", Rules.MAX_MATCH_SECONDS)
-	await wait_physics_frames(3)
-	var r: Dictionary = m.call(&"get_result") as Dictionary
-	assert_eq(str(r.get("mode")), "farm")
-	assert_eq(str(r.get("elo_played")), "diamante")
-	assert_eq(int(r.get("cs", -1)), 3)
-	assert_almost_eq(float(r.get("seconds", -1.0)), Rules.MAX_MATCH_SECONDS, 1.5)
-	assert_almost_eq(float(r.get("cs_per_min", -1.0)), 3.0 / (float(r.get("seconds", 300.0)) / 60.0), 0.001)
-	assert_almost_eq(float(r.get("hp_ratio", -1.0)), 0.4, 0.001)
-	assert_eq(str(r.get("rating")), EloScore.rate(float(r.get("cs_per_min", 0.0)), 0.4, float(r.get("seconds", 0.0))))
 	_screen_ok(m, r)

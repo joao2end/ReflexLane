@@ -41,7 +41,7 @@ func after_each() -> void:
 const MENU: String = "res://src/ui/menu.tscn"
 const FLOW: String = "res://src/ui/flow.gd"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const FARM: String = "res://src/modes/farm/farm_mode.tscn"
+const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const ELO_NAMES: Dictionary = {
 	"ferro": "Ferro", "bronze": "Bronze", "prata": "Prata", "ouro": "Ouro",
 	"platina": "Platina", "esmeralda": "Esmeralda", "diamante": "Diamante",
@@ -161,14 +161,18 @@ func test_flow_monta_o_modo_com_o_elo() -> void:
 		assert_eq(k.scene_file_path, KITING)
 		if need_method(k, "get_elo"):
 			assert_eq(str(k.call(&"get_elo")), "ouro")
-	var f: Node = flow.call(&"build_mode", "farm", "mestre") as Node
-	assert_not_null(f, "build_mode(farm) devolveu null")
+	var f: Node = flow.call(&"build_mode", "reflexo", "mestre") as Node
+	assert_not_null(f, "build_mode(reflexo) devolveu null")
 	if f != null:
 		autofree(f)
-		assert_eq(f.scene_file_path, FARM)
+		assert_eq(f.scene_file_path, REFLEXO)
 		if need_method(f, "get_elo"):
 			assert_eq(str(f.call(&"get_elo")), "mestre")
-	assert_null(flow.call(&"build_mode", "modo_inexistente", "ouro"), "modo desconhecido devolve null (combos virou modo: D-049)")
+	assert_null(flow.call(&"build_mode", "modo_inexistente", "ouro"), "modo desconhecido devolve null")
+	var gone: Variant = flow.call(&"build_mode", "farm", "ouro")
+	assert_null(gone, "D-077: farm foi removido")
+	if gone is Node:
+		(gone as Node).free()
 	var menu: Node = flow.call(&"build_menu") as Node
 	assert_not_null(menu, "build_menu() devolveu null")
 	if menu != null:
@@ -190,8 +194,8 @@ func test_select_mode_pelos_metodos() -> void:
 	var m: Node = _menu()
 	if m == null:
 		return
-	m.call(&"select_mode", "farm")
-	assert_eq(str(m.call(&"get_mode")), "farm")
+	m.call(&"select_mode", "reflexo")
+	assert_eq(str(m.call(&"get_mode")), "reflexo")
 	m.call(&"select_mode", "kiting")
 	assert_eq(str(m.call(&"get_mode")), "kiting")
 	m.call(&"select_mode", "modo_inexistente")
@@ -214,8 +218,8 @@ func test_botoes_de_modo() -> void:
 	var m: Node = _menu()
 	if m == null:
 		return
-	if _press(m, "Farm"):
-		assert_eq(str(m.call(&"get_mode")), "farm", "botao Farm")
+	if _press(m, "Reflexo"):
+		assert_eq(str(m.call(&"get_mode")), "reflexo", "botao Reflexo")
 	if _press(m, "Kiting"):
 		assert_eq(str(m.call(&"get_mode")), "kiting", "botao Kiting")
 
@@ -252,12 +256,12 @@ func test_start_carrega_kiting_com_o_elo() -> void:
 		autofree(ret)
 
 
-func test_botao_jogar_carrega_farm_com_o_elo_e_os_parametros_do_elo() -> void:
+func test_botao_jogar_carrega_reflexo_com_o_elo() -> void:
 	var m: Node = _menu()
 	if m == null:
 		return
 	var got: Array[Node] = _capture(m)
-	if not _press(m, "Farm") or not _press(m, "Desafiante"):
+	if not _press(m, "Reflexo") or not _press(m, "Desafiante"):
 		return
 	if not _press(m, "Jogar"):
 		return
@@ -266,17 +270,11 @@ func test_botao_jogar_carrega_farm_com_o_elo_e_os_parametros_do_elo() -> void:
 		_adopt(got)
 		return
 	var next: Node = got[0]
-	assert_eq(next.scene_file_path, FARM)
+	assert_eq(next.scene_file_path, REFLEXO)
 	_adopt(got, true)
 	await wait_physics_frames(2)
 	if need_method(next, "get_elo"):
 		assert_eq(str(next.call(&"get_elo")), "desafiante")
-	if need_method(next, "get_player"):
-		var p: Node = next.call(&"get_player") as Node
-		var params: EloParams = Difficulty.params("desafiante")
-		if p != null and params != null:
-			assert_almost_eq(num(p, "max_hp"), params.player_max_hp, 0.001,
-				"D-010: a partida roda com os parametros do elo escolhido")
 
 
 func test_cada_elo_chega_ao_modo() -> void:
@@ -313,12 +311,12 @@ func test_esc_no_kiting_volta_ao_menu() -> void:
 	await _esc_volta_ao_menu(KITING)
 
 
-func test_esc_no_farm_volta_ao_menu() -> void:
-	await _esc_volta_ao_menu(FARM)
+func test_esc_no_reflexo_volta_ao_menu() -> void:
+	await _esc_volta_ao_menu(REFLEXO)
 
 
 func test_back_to_menu_nos_dois_modos() -> void:
-	for path: String in [KITING, FARM]:
+	for path: String in [KITING, REFLEXO]:
 		var mode: Node = _spawn_nav(path, {"elo": "ouro"})
 		if mode == null or not need_method(mode, "back_to_menu"):
 			return

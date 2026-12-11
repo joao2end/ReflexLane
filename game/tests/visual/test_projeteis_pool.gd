@@ -86,11 +86,6 @@ func test_rastro_do_tiro_do_atirador_recomeca_no_reuso() -> void:
 	await _check_reset("kiting_shot", func(_m: Node) -> void: pass)
 
 
-## Torre: a torre continua atirando; o proximo tiro reusa o projetil do pool.
-func test_rastro_do_tiro_da_torre_recomeca_no_reuso() -> void:
-	await _check_reset("tower_enemy", func(_m: Node) -> void: pass)
-
-
 ## Reflexo: 1o skillshot de +x, o 2o (mesmo no do pool) de +z.
 func test_rastro_do_reflexo_recomeca_no_reuso() -> void:
 	await _check_reset("reflexo_skillshot", func(m: Node) -> void:

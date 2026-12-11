@@ -8,8 +8,8 @@ Decisões: D-063 (sol, céu, DoF, motion blur, tela de Opções, padrão ligado)
 
 | Arquivo | O que prova |
 | --- | --- |
-| `tests/visual/test_iluminacao_efeitos.gd` | `GraphicsSettings` (padrões, caminho trocável, persistência, arquivo inválido, `shared()` + sinal `changed`); `MotionBlurEffect` é `CompositorEffect`; nos 5 modos (kiting, farm, combos, reflexo, wave): um único "Sol" com sombra = opção, céu/ambiente/reflexo do céu = opção, DoF = opção com a área de jogo nítida, motion blur no `Compositor` da câmera = opção; tudo junto ligado, tudo desligado pelo arquivo, cada opção sozinha, e mudança em jogo aplicada **na hora** (sem esperar frame); tela de Opções (menu → Opções, 4 `CheckButton`, estado inicial = salvo, alternar grava e aplica num modo aberto, "Voltar" e Esc vão ao menu). |
-| `tests/perf/perf_efeitos.gd` + `perf_efeitos_kiting.tscn` / `perf_efeitos_wave.tscn` | Cenários de perf (não são testes GUT) com todos os efeitos ligados num arquivo de opções próprio. |
+| `tests/visual/test_iluminacao_efeitos.gd` | `GraphicsSettings` (padrões, caminho trocável, persistência, arquivo inválido, `shared()` + sinal `changed`); `MotionBlurEffect` é `CompositorEffect`; nos modos do jogo (D-077: kiting e reflexo): um único "Sol" com sombra = opção, céu/ambiente/reflexo do céu = opção, DoF = opção com a área de jogo nítida, motion blur no `Compositor` da câmera = opção; tudo junto ligado, tudo desligado pelo arquivo, cada opção sozinha, e mudança em jogo aplicada **na hora** (sem esperar frame); tela de Opções (menu → Opções, 4 `CheckButton`, estado inicial = salvo, alternar grava e aplica num modo aberto, "Voltar" e Esc vão ao menu). |
+| `tests/perf/perf_efeitos.gd` + `perf_efeitos_kiting.tscn` (o `perf_efeitos_wave.tscn` saiu com a D-077) | Cenários de perf (não são testes GUT) com todos os efeitos ligados num arquivo de opções próprio. |
 
 Headless não renderiza: os testes conferem só os objetos (`DirectionalLight3D`, `Environment`, `CameraAttributesPractical`, `Compositor`/`CompositorEffect`), nunca pixels.
 
@@ -50,7 +50,7 @@ Um construtor só (ex.: `Arena.build` em `src/core/arena.gd`, ou um script novo 
 - **DoF:** `CameraAttributesPractical` em `Camera3D.attributes` da câmera atual do modo (se a câmera não tiver, vale o `WorldEnvironment.camera_attributes`).
   - ligado: `dof_blur_far_enabled`, `0 < dof_blur_amount <= 0.25` (leve), `dof_blur_far_transition >= 0`.
   - **área de jogo nítida**: `dof_blur_far_distance` maior que a profundidade (distância ao longo da direção da câmera) de todos estes pontos: o ponto do chão no centro da tela, um círculo de raio 4 m em volta dele (no chão e a 2 m de altura) e a heroína (`get_player()`, no chão e a 2 m).
-  - **o desfoque existe**: `dof_blur_far_distance` menor que a profundidade do chão visto na borda de cima da tela (centro da câmera deslocado `size/2` no eixo "up" da câmera). Na câmera isométrica de hoje (distância 30, pitch -55°), a janela por modo fica entre ~33–35 m e ~35,6 (combos, ortho 16) a ~38,8 m (wave, ortho 25): calcular por câmera, não fixar.
+  - **o desfoque existe**: `dof_blur_far_distance` menor que a profundidade do chão visto na borda de cima da tela (centro da câmera deslocado `size/2` no eixo "up" da câmera). Na câmera isométrica de hoje (distância 30, pitch -55°), a janela por modo fica entre ~33–35 m conforme o tamanho ortogonal da câmera de cada modo: calcular por câmera, não fixar.
   - desfoque de perto: desligado, ou `dof_blur_near_distance` menor que a menor profundidade da área de jogo.
   - desligado: sem atributos, ou `dof_blur_far_enabled` e `dof_blur_near_enabled` ambos `false`.
 - **Motion blur:** `Camera3D.compositor` (um `Compositor`) da câmera atual.
@@ -75,9 +75,8 @@ Raiz `Control` com `signal scene_requested(next: Node)` e `var auto_navigate: bo
 Os cenários forçam todas as opções ligadas (`user://perf_graficos.cfg` apagado antes, padrão = tudo ligado) e nunca tocam no save real:
 
     .\scripts\perf.ps1 -Name efeitos_kiting -Scene res://tests/perf/perf_efeitos_kiting.tscn
-    .\scripts\perf.ps1 -Name efeitos_wave -Scene res://tests/perf/perf_efeitos_wave.tscn
 
-Os dois precisam imprimir `PERF OK` (limites de `scripts/perf-budget.json`: fps médio ≥ 144, p99 ≤ 10 ms, máximo ≤ 33 ms, draw calls ≤ 600). O log mostra `PERF_EFEITOS {…}` com as 4 opções `true`. Para comparar o custo, rode antes/depois `.\scripts\perf.ps1 -Name wave -Scene res://harness/scenes/wave_preview.tscn`. Sombras do sol: mantenha a distância de sombra curta (só a arena) e prefira `SHADOW_ORTHOGONAL`/poucos splits; o motion blur não pode pedir cópias de tela a mais que uma por frame.
+Precisa imprimir `PERF OK` (limites de `scripts/perf-budget.json`: fps médio ≥ 144, p99 ≤ 10 ms, máximo ≤ 33 ms, draw calls ≤ 600). O log mostra `PERF_EFEITOS {…}` com as 4 opções `true`. Sombras do sol: mantenha a distância de sombra curta (só a arena) e prefira `SHADOW_ORTHOGONAL`/poucos splits; o motion blur não pode pedir cópias de tela a mais que uma por frame.
 
 ## Dúvidas para o usuário
 - Intensidade padrão do motion blur e do DoF ("leve") ficam a critério do implementador dentro dos limites acima; ajuste fino depois do screenshot.

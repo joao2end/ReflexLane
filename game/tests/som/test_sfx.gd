@@ -1,5 +1,5 @@
 extends "res://tests/_support/contract_test.gd"
-## D-034: a v1 tem som (ataques, acertos, last hit, inicio/fim de fase).
+## D-034: a v1 tem som (ataques, acertos, inicio/fim de fase). D-077: o last hit saiu com o Farm.
 ## D-002: tocar som nao aloca nada (pool fixo de players, streams carregados uma vez).
 ## D-021: cada som tocado gera Log.event("sfx", <evento>) -- e isso que os testes verificam,
 ## porque no headless o driver de audio e dummy. Contrato completo: tests/CONTRATO_som.md.
@@ -11,10 +11,9 @@ const SONS_DATA: String = "res://data/sons.tres"
 const SONS_DIR: String = "res://assets/sons/"
 const CREDITOS: String = "res://assets/sons/CREDITOS.md"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const FARM: String = "res://src/modes/farm/farm_mode.tscn"
 const MAX_POOL: int = 32  ## teto de vozes simultaneas (D-002)
 const EVENTS: PackedStringArray = [
-	"player_attack", "player_hit", "last_hit",
+	"player_attack", "player_hit",
 	"phase_start", "phase_cleared", "match_end",
 	"ability_q", "ability_e", "ability_r", "flash", "heal",
 ]
@@ -300,50 +299,3 @@ func test_habilidade_em_recarga_nao_toca_som() -> void:
 	await wait_physics_frames(1)
 	assert_eq(_count("heal"), 1, "Curar em recarga nao toca som")
 	assert_eq(_count("ability_r"), 1, "R em recarga nao toca som")
-
-
-func test_farm_last_hit_toca_last_hit() -> void:
-	Log.clear_buffer()
-	var m: Node = spawn_mode(FARM, {"elo": "bronze", "first_wave_delay": 0.0, "wave_damage_enabled": false})
-	if m == null or not need_method(m, "get_minions"):
-		return
-	await wait_until(func() -> bool: return (m.call(&"get_minions") as Array).size() > 0, 3.0)
-	var ms: Array = m.call(&"get_minions") as Array
-	if ms.is_empty():
-		fail_test("nenhuma wave apareceu")
-		return
-	var target: Node3D = ms[0] as Node3D
-	target.set("hp", 1.0)
-	_player(m).call(&"command_attack", target)
-	await wait_until(func() -> bool: return Log.find("farm", "last_hit").size() >= 1, 6.0)
-	await wait_physics_frames(1)
-	assert_gte(Log.find("farm", "last_hit").size(), 1, "pre-condicao: last hit feito")
-	assert_eq(_count("last_hit"), 1, "D-034: last hit (CS) toca last_hit")
-
-
-func test_farm_minion_morto_por_aliado_nao_toca_last_hit() -> void:
-	Log.clear_buffer()
-	var m: Node = spawn_mode(FARM, {"elo": "bronze", "first_wave_delay": 0.0, "wave_damage_enabled": false})
-	if m == null or not need_method(m, "get_minions"):
-		return
-	await wait_until(func() -> bool: return (m.call(&"get_minions") as Array).size() > 0, 3.0)
-	var ms: Array = m.call(&"get_minions") as Array
-	if ms.is_empty():
-		fail_test("nenhuma wave apareceu")
-		return
-	(ms[0] as Node).call(&"take_damage", 1.0e6, false)
-	await wait_physics_frames(3)
-	assert_eq(_count("last_hit"), 0, "minion morto por outro nao e CS: sem som de last hit")
-
-
-func test_farm_fim_da_partida_toca_match_end() -> void:
-	Log.clear_buffer()
-	var m: Node = spawn_mode(FARM, {"elo": "bronze", "first_wave_delay": 0.0, "wave_damage_enabled": false})
-	if m == null or not need_method(m, "get_clock"):
-		return
-	await wait_physics_frames(2)
-	var clock: Object = m.call(&"get_clock") as Object
-	clock.call(&"tick", 1000.0)
-	await wait_physics_frames(2)
-	assert_eq(Log.find("match", "ended").size(), 1, "pre-condicao: partida terminou")
-	assert_eq(_count("match_end"), 1, "D-034: fim da partida toca match_end uma vez")

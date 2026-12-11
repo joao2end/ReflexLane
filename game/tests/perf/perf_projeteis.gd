@@ -8,7 +8,7 @@ extends Node
 ## heroina; varios voam ao mesmo tempo e os acertos mostram impactos (max_hits alto, sem
 ## cartas). O primeiro disparo sai dentro da janela medida (depois de 2 s de aquecimento),
 ## entao um shader compilado no primeiro uso aparece como PERF_SPIKE.
-## Conferencias junto: perf_wave_partida.tscn (tiros das torres) e perf_efeitos_kiting.tscn.
+## Conferencia junto: perf_efeitos_kiting.tscn.
 
 const FIRST_AT: float = 2.5
 const FIRE_EVERY: float = 0.3

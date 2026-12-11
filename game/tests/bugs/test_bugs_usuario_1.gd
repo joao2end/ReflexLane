@@ -690,7 +690,7 @@ func test_bug3_e_dispara_projetil_e_empurra_na_chegada() -> void:
 	if not need_prop(kit, E_SPEED_PROP):
 		return
 	var speed: float = float(kit.get(E_SPEED_PROP))
-	# Rapido o bastante para os testes travados do kit/combos (empurrao em ~0.5 s a 2 m).
+	# Rapido o bastante para os testes travados do kit (empurrao em ~0.5 s a 2 m).
 	assert_gte(speed, 15.0, "kit_jogavel.tres: %s >= 15 m/s" % E_SPEED_PROP)
 	await wait_physics_frames(3)
 	var start: Vector3 = e.global_position

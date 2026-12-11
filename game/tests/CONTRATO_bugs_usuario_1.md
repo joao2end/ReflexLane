@@ -41,7 +41,7 @@ Todos os testes usam input real (tecla física, cliques convertidos pela câmera
 `player.gd::_attack()` aplica o dano, loga `combat/player_attack_landed`, toca `player_attack` e emite `attack_landed` no mesmo frame do disparo; não existe nó de projétil. D-031 (heroína a distância, estilo Vayne) e o backlog M1 pedem projétil.
 
 ### Contrato
-- Dados: `res://data/kit_jogavel.tres` (`KitParams`) ganha `attack_projectile_speed` (m/s, > `move_speed` da heroína; recomendado ~20 m/s para não estourar as janelas dos testes travados de kit, combos e som) e `e_projectile_speed` (m/s, ≥ 15).
+- Dados: `res://data/kit_jogavel.tres` (`KitParams`) ganha `attack_projectile_speed` (m/s, > `move_speed` da heroína; recomendado ~20 m/s para não estourar as janelas dos testes travados de kit e som) e `e_projectile_speed` (m/s, ≥ 15).
 - Nó `PlayerProjectiles` (Node3D) filho da raiz do modo Kiting (separado do `Projectiles` dos inimigos). Pode usar pool: projétil ativo = filho **visível**; projétil ocioso fica escondido. Cada projétil tem pelo menos uma malha visível.
 - Cada ataque básico cria **um** projétil ativo, nascendo na heroína (≤ 1,5 m no chão), que anda até o alvo e o **persegue** (ataque básico não erra, como no LoL).
 - Dano (`take_damage`, com Q e W inclusos), `attack_landed`, o log `combat/player_attack_landed` e o som `player_attack` acontecem **na chegada**, não no disparo. Tempo de voo ≈ distância / `attack_projectile_speed`.

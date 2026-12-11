@@ -1,6 +1,6 @@
 extends "res://tests/_support/contract_test.gd"
 ## D-058: sons reais (Kenney, CC0) no lugar dos gerados (D-046) e cobertura maior:
-## disparo do heroi, avanco do Q, inimigo atirando, torre atirando, aviso do Reflexo e
+## disparo do heroi, avanco do Q, inimigo atirando, aviso do Reflexo e
 ## clique de interface. Contrato: tests/CONTRATO_som.md (secao D-058).
 ## Como em test_sfx.gd, no headless o que se verifica e o log sfx/<evento> (D-021).
 
@@ -8,14 +8,13 @@ const SONS_DATA: String = "res://data/sons.tres"
 const SONS_DIR: String = "res://assets/sons/"
 const CREDITOS: String = "res://assets/sons/CREDITOS.md"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const WAVE: String = "res://src/modes/wave/wave_mode.tscn"
 const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const MENU: String = "res://src/ui/menu.tscn"
 const RESULT: String = "res://src/ui/resultado.tscn"
 const HISTORY: String = "res://src/ui/historico.tscn"
 const CONTROLS: String = "res://src/ui/controles.tscn"
 const MATCH_RESULT: String = "res://src/core/match_result.gd"
-const NEW_EVENTS: PackedStringArray = ["hero_shot", "q_dash", "enemy_shot", "tower_shot", "skill_warn", "ui_click"]
+const NEW_EVENTS: PackedStringArray = ["hero_shot", "q_dash", "enemy_shot", "skill_warn", "ui_click"]
 const MIN_LEN: float = 0.05
 const MAX_LEN: float = 2.0
 const MAX_DIR_BYTES: int = 15 * 1024 * 1024
@@ -299,44 +298,6 @@ func test_atirador_do_kiting_toca_enemy_shot() -> void:
 	assert_eq(_count("enemy_shot"), fired, "D-058: um enemy_shot por disparo do atirador")
 
 
-func test_torre_do_wave_toca_tower_shot() -> void:
-	var m: Node = _spawn_nav(WAVE, {
-		"elo": "bronze", "objective": "freeze", "first_wave_delay": 0.1,
-		"waves_enabled": false, "minions_ai": false, "towers_active": true,
-	})
-	if m == null:
-		return
-	for meth: String in ["get_towers", "get_player", "get_params"]:
-		if not need_method(m, meth):
-			return
-	await wait_physics_frames(2)
-	var ally: Node3D = null
-	var enemy: Node3D = null
-	for t: Variant in m.call(&"get_towers") as Array:
-		var n: Node3D = t as Node3D
-		if str(n.get("team")) == "ally":
-			ally = n
-		elif str(n.get("team")) == "enemy":
-			enemy = n
-	if ally == null or enemy == null:
-		fail_test("pre-condicao: torres aliada e inimiga")
-		return
-	var a: Vector3 = Vector3(ally.global_position.x, 0, ally.global_position.z)
-	var e: Vector3 = Vector3(enemy.global_position.x, 0, enemy.global_position.z)
-	var dir: Vector3 = (e - a).normalized()
-	var p: Node3D = m.call(&"get_player") as Node3D
-	if p.has_method(&"stop"):
-		p.call(&"stop")
-	p.global_position = e - dir * (float(enemy.get("attack_range")) * 0.5)
-	Log.clear_buffer()
-	var wait_s: float = float((m.call(&"get_params") as Resource).get("tower_attack_interval")) * 2.0 + 1.5
-	await wait_until(func() -> bool: return Log.find("tower", "shot").size() >= 1, wait_s)
-	await wait_physics_frames(1)
-	var shots: int = Log.find("tower", "shot").size()
-	assert_gte(shots, 1, "pre-condicao: a torre inimiga atirou no jogador")
-	assert_eq(_count("tower_shot"), shots, "D-058: um tower_shot por tiro de torre")
-
-
 func test_aviso_do_reflexo_toca_skill_warn() -> void:
 	Log.clear_buffer()
 	var m: Node = _spawn_nav(REFLEXO, {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0], "augments": "off"})
@@ -397,7 +358,7 @@ func test_clique_no_resultado_toca_ui_click() -> void:
 	var mr: GDScript = need_script(MATCH_RESULT)
 	if mr == null:
 		return
-	var r: Dictionary = mr.call(&"farm", "ouro", 37, 300.0, 0.62) as Dictionary
+	var r: Dictionary = mr.call(&"reflexo", "ouro", "time_up", 30, 5, 300.0, 300.0) as Dictionary
 	var s: Node = _spawn_nav(RESULT, null, r)
 	if s == null:
 		return

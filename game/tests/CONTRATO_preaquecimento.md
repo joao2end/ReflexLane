@@ -23,7 +23,7 @@ Os spawns (minions, torres, projéteis, anéis, efeitos) hoje não engasgam nest
 
 ## Regra
 
-Todo modo (`Flow.MODE_SCENES`: wave, kiting, farm, reflexo, combos) expõe:
+Todo modo (`Flow.MODE_SCENES`: kiting e reflexo; D-077 removeu wave, farm e combos) expõe:
 
     get_prewarm_list() -> Array
 
@@ -40,13 +40,10 @@ O que cada teste provoca (headless, `tests/perf/test_preaquecimento.gd`):
 
 | Modo | Partida simulada |
 | --- | --- |
-| Wave | objetivo `deny` (laner), primeira wave em 0,05 s; 3 aliados no alcance da torre inimiga e 3 inimigos no da aliada (tiros das duas torres); stun num inimigo; morte de um aliado. |
 | Kiting | começa na fase 2; mata todos → a fase 3 nasce com atirador (tinta, telegrafo, projétil e sombra); stun num inimigo. |
-| Farm | primeira wave em 0,05 s; stun num minion; morte de outro. |
 | Reflexo | `spawn: manual`; uma skill de cada tipo (`skillshot`, `circle`, `dash`) até o fim. |
-| Combos | stun no alvo (marca de stun aparece pela primeira vez). |
 
-Falta hoje (vermelho): o método não existe em nenhum modo; e aparecem sem pré-aquecimento, por exemplo: Wave — `puglin.glb`, anéis aliado/inimigo, barra de vida, projéteis das duas torres; Kiting — tinta e telegrafo do atirador, projétil e sombra, marca de stun; Farm — `puglin.glb`, anel, barra de vida, marca de stun; Reflexo — materiais de área, preenchimento, borda e projétil; Combos — marca de stun; todos — `resultado.tscn`.
+Falta hoje (vermelho): o método não existe em nenhum modo; e aparecem sem pré-aquecimento, por exemplo: Kiting — tinta e telegrafo do atirador, projétil e sombra, marca de stun; Reflexo — materiais de área, preenchimento, borda e projétil; todos — `resultado.tscn`.
 
 Fora do contrato: trocar de cena (voltar ao menu, "jogar de novo"), que é transição e não meio de partida; o primeiro frame de carregamento do modo.
 
@@ -56,10 +53,8 @@ Testes GUT (headless):
 
     .\scripts\test.ps1 -Filter test_preaquecimento
 
-Cenário de perf renderizado (área de trabalho invisível; NÃO é teste GUT, o nome não começa com `test_`). Partida curta de Wave: primeira wave em 3 s, tiros a partir de 5 s, primeira morte ~7 s, fim da partida e tela de resultado ~8 s, tudo dentro da janela medida (2 s a 12 s):
+Cenário de perf renderizado (área de trabalho invisível; NÃO é teste GUT): o antigo `perf_wave_partida.tscn` saiu com a D-077 (era uma partida de Wave). A medição renderizada do Kiting fica em `tests/perf/perf_efeitos_kiting.tscn` e `perf_kiting_mapa.tscn`:
 
-    .\scripts\perf.ps1 -Name wave_partida -Scene res://tests/perf/perf_wave_partida.tscn -Seconds 10
+    .\scripts\perf.ps1 -Name efeitos_kiting -Scene res://tests/perf/perf_efeitos_kiting.tscn
 
-Passa quando o `perf.ps1` imprime `PERF OK` (frame_ms_max <= 33 ms). O log imprime `PERF_MARK` na primeira vez de cada evento e `PERF_SPIKE` para todo frame acima de 16 ms. Hoje: 41–49 ms no frame seguinte ao fim da partida (4 de 4 execuções com esta linha do tempo acima de 33 ms; uma versão anterior com o fim em ~11 s deu 31 e 64 ms, por isso o cenário agora termina a partida em ~8 s).
-
-Conferência extra (não bloqueia aqui): `.\scripts\perf.ps1 -Name wave -Scene res://harness/scenes/wave_preview.tscn` deve voltar a passar.
+Passa quando o `perf.ps1` imprime `PERF OK` (frame_ms_max <= 33 ms).

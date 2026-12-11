@@ -2,14 +2,12 @@ extends "res://tests/_support/contract_test.gd"
 ## Separacao de unidades: ninguem fica em cima de ninguem (pedido do usuario;
 ## contrato em tests/CONTRATO_separacao_unidades.md). Toda dupla de unidades vivas
 ## dos tipos listados mantem distancia no chao >= (r1 + r2) * SEP_FACTOR, onde r e o
-## body_radius() de cada uma (ou a constante BODY_RADIUS do script, para Player e
-## WaveLaner). Medido em TODO frame de fisica de uma janela (frames reais, headless).
+## body_radius() de cada uma (ou a constante BODY_RADIUS do script, para o Player).
+## Medido em TODO frame de fisica de uma janela (frames reais, headless).
 ## Decisoes: D-002 (custo limitado), D-006/D-023/D-037 (kiting continua igual),
-## D-030 (elenco), D-048 (wave).
+## D-030 (elenco). D-077: os casos de Farm e Wave sairam com os modos.
 
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const FARM: String = "res://src/modes/farm/farm_mode.tscn"
-const WAVE: String = "res://src/modes/wave/wave_mode.tscn"
 ## Folga de um frame de fisica de sobrepasso (o contrato fala em 0.9).
 const SEP_FACTOR: float = 0.9
 ## Invulnerabilidade longa: o jogador parado nao reinicia a fase (D-023) e as
@@ -255,124 +253,3 @@ func test_bando_de_corpo_a_corpo_ainda_acerta_jogador_parado() -> void:
 	var run: Object = m.call(&"get_run") as Object
 	await wait_until(func() -> bool: return int(run.get("hits_taken")) >= 1, 6.0)
 	assert_gte(int(run.get("hits_taken")), 1, "parado, o bando deveria acertar o jogador")
-
-
-# --- (5) Farm ------------------------------------------------------------------------
-
-func _farm() -> Node:
-	var m: Node = spawn_mode(FARM, {"elo": "bronze", "first_wave_delay": 0.0, "wave_damage_enabled": false})
-	if m == null:
-		return null
-	if not need_method(m, "get_minions") or not need_method(m, "get_player"):
-		return null
-	return m
-
-
-func _farm_groups(m: Node) -> Callable:
-	var hero: Node3D = m.call(&"get_player") as Node3D
-	return func() -> Dictionary:
-		return {"minions": m.call(&"get_minions") as Array, "hero": [hero]}
-
-
-## Os minions da wave nao se sobrepoem marchando nem amontoados na frente.
-func test_farm_minions_nao_se_sobrepoem_marchando_e_na_frente() -> void:
-	var m: Node = _farm()
-	if m == null:
-		return
-	# ~4 s de marcha (12 m a 3 m/s) e mais 3 s parados no amontoado da frente.
-	var res: Dictionary = await _measure(_frames(7.0), _farm_groups(m), [["minions", "minions"]])
-	assert_gt((m.call(&"get_minions") as Array).size(), 1, "setup: a wave deveria ter nascido")
-	_assert_no_overlap(res, "farm, minions entre si")
-
-
-## O jogador andando atraves da frente da wave nao fica em cima de um minion.
-func test_farm_minion_nao_fica_em_cima_do_jogador() -> void:
-	var m: Node = _farm()
-	if m == null:
-		return
-	await wait_physics_frames(_frames(4.5))
-	var hero: Node3D = m.call(&"get_player") as Node3D
-	if not need_method(hero, "command_move"):
-		return
-	hero.call(&"command_move", Vector3(12.0, 0.0, 0.0))
-	var res: Dictionary = await _measure(_frames(4.0), _farm_groups(m), [["hero", "minions"], ["minions", "minions"]])
-	_assert_no_overlap(res, "farm, jogador atravessando a wave")
-
-
-# --- (6) Wave ------------------------------------------------------------------------
-
-func _wave(cfg: Dictionary) -> Node:
-	var full: Dictionary = {
-		"elo": "bronze", "objective": "freeze", "first_wave_delay": 0.1,
-		"waves_enabled": false, "minions_ai": true, "towers_active": false,
-	}
-	full.merge(cfg, true)
-	var packed: PackedScene = need_scene(WAVE)
-	if packed == null:
-		return null
-	var m: Node = packed.instantiate()
-	if not need_prop(m, "auto_navigate") or not need_method(m, "scenario_setup"):
-		m.free()
-		return null
-	m.set("auto_navigate", false)
-	m.call(&"scenario_setup", full)
-	add_child_autofree(m)
-	for meth: String in ["get_minions", "spawn_minion", "get_player", "get_enemy_laner", "get_towers"]:
-		if not need_method(m, meth):
-			return null
-	return m
-
-
-func _wave_groups(m: Node) -> Callable:
-	var hero: Node3D = m.call(&"get_player") as Node3D
-	return func() -> Dictionary:
-		var laner: Node3D = m.call(&"get_enemy_laner") as Node3D
-		return {
-			"allies": m.call(&"get_minions", "ally") as Array,
-			"enemies": m.call(&"get_minions", "enemy") as Array,
-			"laner": [laner] if laner != null else [],
-			"hero": [hero],
-		}
-
-
-func _lane_mid(m: Node) -> Vector3:
-	var towers: Array = m.call(&"get_towers") as Array
-	var sum: Vector3 = Vector3.ZERO
-	for t: Variant in towers:
-		sum += (t as Node3D).global_position
-	sum = sum / maxf(float(towers.size()), 1.0)
-	return Vector3(sum.x, 0.0, sum.z)
-
-
-## Minions aliados nascidos no mesmo ponto se separam em ~0.5 s e nao se sobrepoem depois.
-func test_wave_aliados_no_mesmo_ponto_nao_se_sobrepoem() -> void:
-	var m: Node = _wave({})
-	if m == null:
-		return
-	await wait_physics_frames(2)
-	var mid: Vector3 = _lane_mid(m)
-	for i: int in 5:
-		if m.call(&"spawn_minion", "ally", mid) == null:
-			fail_test("contrato: spawn_minion(ally) devolveu null")
-			return
-	await wait_physics_frames(_frames(0.5))
-	var res: Dictionary = await _measure(_frames(3.0), _wave_groups(m), [["allies", "allies"]])
-	_assert_no_overlap(res, "wave, aliados entre si")
-
-
-## Waves dos dois times se encontrando com o laner inimigo (objetivo deny): aliados
-## entre si, inimigos entre si, laner com os minions do proprio time e com os aliados,
-## aliados x inimigos (podem encostar, nao sobrepor) e nenhum inimigo em cima do jogador.
-func test_wave_choque_de_waves_e_laner_nao_se_sobrepoem() -> void:
-	var m: Node = _wave({"objective": "deny", "waves_enabled": true})
-	if m == null:
-		return
-	await wait_physics_frames(2)
-	if m.call(&"get_enemy_laner") == null:
-		fail_test("contrato: get_enemy_laner() nulo no deny")
-		return
-	var res: Dictionary = await _measure(_frames(12.0), _wave_groups(m), [
-		["allies", "allies"], ["enemies", "enemies"], ["allies", "enemies"],
-		["laner", "enemies"], ["laner", "allies"], ["hero", "enemies"], ["hero", "laner"],
-	])
-	_assert_no_overlap(res, "wave, choque das waves com o laner")

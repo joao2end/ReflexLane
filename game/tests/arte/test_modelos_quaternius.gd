@@ -1,18 +1,17 @@
 extends "res://tests/_support/contract_test.gd"
-## D-040, D-041, D-042: heroina (Female_Ranger + cabeca base), inimigo (Imp) e minion (Puglin)
+## D-040, D-041, D-042: heroina (Female_Ranger + cabeca base), inimigo (Imp)
 ## da Quaternius, reduzidos e animados pelo pipeline do Blender.
 ## Manifestos em res://assets/models/<nome>.manifest.json (mesmo formato do guardrail test_assets.gd),
-## mais o campo "source" com a origem do modelo.
+## mais o campo "source" com a origem do modelo. D-077: o minion (Puglin) era so do Farm/Wave
+## e deixou de ser exigido aqui (o arquivo pode ficar ou sair do repositorio).
 
 const MODELS: String = "res://assets/models"
 ## nome -> [kind, limite de triangulos (D-042), fonte esperada]
 const EXPECTED: Dictionary = {
 	"heroina": ["personagem", 15000, "quaternius"],
 	"imp": ["inimigo", 8000, "quaternius"],
-	"puglin": ["minion", 4000, "quaternius"],
 }
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const FARM: String = "res://src/modes/farm/farm_mode.tscn"
 
 
 func _manifest(name: String) -> Dictionary:
@@ -94,19 +93,6 @@ func test_d040_inimigo_do_kiting_usa_o_imp() -> void:
 		assert_true(_uses_model(es[0] as Node, "imp"), "o inimigo deveria usar imp.glb")
 
 
-func test_d040_minion_do_farm_usa_o_puglin() -> void:
-	var m: Node = spawn_mode(FARM, {"elo": "bronze", "first_wave_delay": 0.0, "wave_damage_enabled": false})
-	if m == null:
-		return
-	await wait_until(func() -> bool: return (m.call(&"get_minions") as Array).size() > 0, 3.0)
-	var ms: Array = m.call(&"get_minions") as Array
-	assert_false(ms.is_empty())
-	if not ms.is_empty():
-		assert_true(_uses_model(ms[0] as Node, "puglin"), "o minion deveria usar puglin.glb")
-
-
-# --- animacoes por estado (D-014) -------------------------------------------
-
 func test_d014_jogador_parado_idle_andando_walk_atacando_attack() -> void:
 	var m: Node = spawn_mode(KITING, {"elo": "ouro", "player_pos": [0, 0, 0], "enemies": [[4, 0, 0]], "enemies_passive": true})
 	if m == null:
@@ -140,21 +126,3 @@ func test_d014_inimigo_anda_com_walk() -> void:
 	await wait_physics_frames(10)
 	var e: Node3D = (m.call(&"get_enemies") as Array)[0] as Node3D
 	assert_eq(_current_anim(e), "walk", "inimigo perseguindo")
-
-
-func test_d014_minion_morre_com_death() -> void:
-	var m: Node = spawn_mode(FARM, {"elo": "bronze", "first_wave_delay": 0.0, "wave_damage_enabled": false})
-	if m == null:
-		return
-	await wait_until(func() -> bool: return (m.call(&"get_minions") as Array).size() > 0, 3.0)
-	var ms: Array = m.call(&"get_minions") as Array
-	if ms.is_empty():
-		fail_test("sem minions")
-		return
-	var mn: Node3D = ms[0] as Node3D
-	mn.call(&"take_damage", 1.0e6, false)
-	await wait_physics_frames(2)
-	assert_true(is_instance_valid(mn), "o corpo fica na cena enquanto toca death")
-	if is_instance_valid(mn):
-		assert_eq(_current_anim(mn), "death")
-	assert_false((m.call(&"get_minions") as Array).has(mn), "morto sai da lista de alvos na hora")

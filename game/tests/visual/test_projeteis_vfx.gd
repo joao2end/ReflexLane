@@ -1,6 +1,6 @@
 extends "res://tests/_support/projeteis_vfx.gd"
-## D-073: todo projetil (ataque basico, Q e E da heroina, tiro do atirador do Kiting, tiros
-## das torres, projeteis do Reflexo) ganha (a) nucleo emissivo, (b) rastro e mantem a cor
+## D-073: todo projetil (ataque basico, Q e E da heroina, tiro do atirador do Kiting,
+## projeteis do Reflexo; D-077 tirou as torres) ganha (a) nucleo emissivo, (b) rastro e mantem a cor
 ## por dono legivel (heroina != inimigo). Contrato: tests/CONTRATO_projeteis_vfx.md.
 ## O impacto, o pool, o reuso do rastro e o pre-aquecimento ficam em
 ## test_projeteis_impacto.gd, test_projeteis_pool.gd e perf/test_projeteis_preaquecimento.gd.
@@ -46,14 +46,6 @@ func test_tiro_do_atirador_do_kiting() -> void:
 	await _check_kind("kiting_shot")
 
 
-func test_tiro_da_torre_inimiga() -> void:
-	await _check_kind("tower_enemy")
-
-
-func test_tiro_da_torre_aliada() -> void:
-	await _check_kind("tower_ally")
-
-
 func test_reflexo_skillshot() -> void:
 	await _check_kind("reflexo_skillshot")
 
@@ -85,25 +77,21 @@ func test_reflexo_bolha() -> void:
 
 
 ## Cor por dono (D-073, paleta D-019): a matiz da emissao do nucleo da heroina fica longe
-## da de todo projetil inimigo, e a torre aliada longe da inimiga.
+## da de todo projetil inimigo.
 ## A Bolha de Lentidao fica de fora: hoje e agua/ciano de proposito (ver Duvidas no contrato).
 func test_cor_por_dono_heroina_diferente_de_inimigo() -> void:
 	var hero: Dictionary = {}
 	for kind: String in ["hero_attack", "hero_q", "hero_e"]:
 		hero[kind] = await _check_kind(kind)
 	var enemy: Dictionary = {}
-	for kind: String in ["kiting_shot", "tower_enemy", "reflexo_skillshot", "reflexo_leque", "reflexo_orbe"]:
+	for kind: String in ["kiting_shot", "reflexo_skillshot", "reflexo_leque", "reflexo_orbe"]:
 		enemy[kind] = await _check_kind(kind)
-	var ally: Color = await _check_kind("tower_ally")
 	for h: String in hero:
 		for e: String in enemy:
 			var hc: Color = hero[h] as Color
 			var ec: Color = enemy[e] as Color
 			assert_gte(hue_gap_deg(hc, ec), OWNER_MIN_HUE_DEG,
 				"cor por dono: %s (%s) x %s (%s)" % [h, hc.to_html(false), e, ec.to_html(false)])
-	var te: Color = enemy["tower_enemy"] as Color
-	assert_gte(hue_gap_deg(ally, te), OWNER_MIN_HUE_DEG,
-		"cor por dono: torre aliada (%s) x torre inimiga (%s)" % [ally.to_html(false), te.to_html(false)])
 
 
 ## A paleta tem folga para a regra: agua (heroina) x vermelho/vazio (inimigos), aliado x inimigo.

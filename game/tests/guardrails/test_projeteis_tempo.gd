@@ -1,7 +1,7 @@
 extends "res://tests/_support/projeteis_vfx.gd"
 ## D-073 so muda o VISUAL dos projeteis: velocidade, ponto de saida e momento do acerto
-## continuam os mesmos (D-002/D-029: os dados de elos.tres, kit_jogavel.tres, wave_mode.tres
-## e reflexo.tres continuam valendo). Guarda: estes testes ja passam antes do D-073 e
+## continuam os mesmos (D-002/D-029: os dados de elos.tres, kit_jogavel.tres
+## e reflexo.tres continuam valendo; D-077 tirou a torre do Wave). Guarda: estes testes ja passam antes do D-073 e
 ## precisam continuar passando depois. O frame do acerto e comparado com a conta feita a
 ## partir dos dados (tolerancia de 1 frame pela ordem de processamento dos nos).
 ## Contrato: tests/CONTRATO_projeteis_vfx.md.
@@ -85,45 +85,6 @@ func test_tiro_do_atirador_acerta_no_mesmo_frame() -> void:
 	var want: int = _frames_to_cover(d, speed)
 	assert_almost_eq(hits[0] - int(fired[0][0]), want, FRAME_TOL,
 		"frames do disparo ao acerto do atirador (%.2f m a %.1f m/s)" % [d, speed])
-
-
-## Torre: sai do muzzle e chega quando falta <= max(passo, 0,25 m) ate o alvo (+0,6 m).
-func test_tiro_da_torre_chega_no_mesmo_frame() -> void:
-	var m: Node = wave_towers_mode()
-	if m == null or not need_method(m, "get_params"):
-		return
-	var speed: float = float((m.call(&"get_params") as Object).get("tower_projectile_speed"))
-	var seen: Dictionary = {}
-	var launch: Array = []
-	for i: int in WAIT_FRAMES:
-		for pr: Variant in m.call(&"get_projectiles") as Array:
-			var n: Node3D = pr as Node3D
-			if not seen.has(n.get_instance_id()):
-				seen[n.get_instance_id()] = true
-				if launch.is_empty():
-					launch = [Engine.get_physics_frames(), n.get("target"), n.global_position]
-		if not launch.is_empty():
-			break
-		await wait_physics_frames(1)
-	assert_false(launch.is_empty(), "alguma torre deveria ter atirado")
-	if launch.is_empty():
-		return
-	var target: Node3D = launch[1] as Node3D
-	var arrived: Array[int] = []
-	target.connect(&"damaged", func(_a: float, by_player: bool) -> void:
-		if not by_player:
-			arrived.append(Engine.get_physics_frames()))
-	await wait_until(func() -> bool: return not arrived.is_empty(), 3.0)
-	assert_false(arrived.is_empty(), "o tiro da torre deveria ter chegado")
-	if arrived.is_empty():
-		return
-	# Posicao observada no 1o frame (ja pode ter andado um passo): conta a partir dali.
-	var aim: Vector3 = target.global_position + Vector3(0.0, 0.6, 0.0)
-	var d: float = (launch[2] as Vector3).distance_to(aim)
-	var step: float = _step(speed)
-	var want: int = maxi(int(ceil((d - maxf(step, 0.25)) / step - 0.0001)) + 1, 1)
-	assert_almost_eq(arrived[0] - int(launch[0]), want, FRAME_TOL + 1,
-		"frames do tiro da torre (%.2f m a %.1f m/s)" % [d, speed])
 
 
 ## Reflexo skillshot: acerto = aviso + tempo ate o fronte encostar (contato + corpo).

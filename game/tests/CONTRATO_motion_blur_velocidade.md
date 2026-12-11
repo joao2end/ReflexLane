@@ -27,7 +27,7 @@ Tudo headless: sem `RenderingDevice` o efeito não desenha (guardas atuais do `m
   = anda de `current` em direção a `target` no máximo `rate * delta`, sem passar do alvo (como `move_toward`). `delta <= 0` não muda nada.
 
 ### Instância
-- Exatamente **um** por cena de modo (os 5 modos: kiting, farm, combos, reflexo, wave), criado pelo construtor compartilhado do ambiente (ex.: `SceneEnvironment`, filho dele ou do modo). Nome sugerido `MotionBlurDriver`.
+- Exatamente **um** por cena de modo (os modos do jogo, D-077: kiting e reflexo), criado pelo construtor compartilhado do ambiente (ex.: `SceneEnvironment`, filho dele ou do modo). Nome sugerido `MotionBlurDriver`.
 - `get_target() -> Node3D`: logo depois do modo entrar na árvore (`add_child` do teste), já é `modo.get_player()`.
 - `set_target(n: Node3D) -> void`: troca o alvo (`null` = sem heroína) e **zera a medição**: o próximo `step` não conta o salto de posição (velocidade 0 nesse passo).
 - `step(delta: float) -> void`: a atualização de um frame; o `_physics_process(delta)` do driver chama exatamente isso. Mede a velocidade **horizontal** (XZ; `y` ignorado) pelo deslocamento de `global_position` do alvo desde o último `step`, dividido por `delta`; calcula `target_intensity(velocidade, alvo.move_speed, base, teto)`; aplica `smooth(atual, alvo, delta, rate)`; escreve o resultado em `MotionBlurEffect.intensity`. `delta <= 0`: não muda nada (sem NaN). Sem alvo (ou alvo inválido): velocidade 0, intensidade cai suave até 0.
@@ -49,7 +49,6 @@ O Flash é um teleporte de um frame: a velocidade medida nesse frame é enorme (
 Os mesmos cenários da D-063:
 
     .\scripts\perf.ps1 -Name efeitos_kiting -Scene res://tests/perf/perf_efeitos_kiting.tscn
-    .\scripts\perf.ps1 -Name efeitos_wave -Scene res://tests/perf/perf_efeitos_wave.tscn
 
 ## Dúvidas para o usuário
 - Flash sem pico de blur (acima) e números de teto/suavização (sugestão: teto 0,9, 2,0/s) ficam ajustáveis depois do screenshot.

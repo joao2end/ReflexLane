@@ -26,7 +26,7 @@ const FLIGHT_FRAMES: int = 30
 ## Scripts (GDScript) dos visuais e impactos vistos ao disparar cada tipo ate acertar.
 func _collect_scripts() -> Dictionary:
 	var scripts: Dictionary = {}
-	for kind: String in ["hero_attack", "kiting_shot", "tower_enemy", "reflexo_skillshot", "reflexo_leque"]:
+	for kind: String in ["hero_attack", "kiting_shot", "reflexo_skillshot", "reflexo_leque"]:
 		var ctx: Dictionary = {}
 		var m: Node = await start_kind(kind, ctx)
 		if m == null:

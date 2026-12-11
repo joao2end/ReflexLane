@@ -31,7 +31,8 @@ const MIN_BUTTON_SCREEN_HEIGHT: float = 36.0
 const MIN_FONT_SCREEN_PX: float = 12.0
 ## Folga de arredondamento (pixels logicos).
 const EPS: float = 1.0
-const MODES: Array[String] = ["kiting", "farm", "wave", "combos", "reflexo"]
+## D-077: so Kiting e Reflexo.
+const MODES: Array[String] = ["kiting", "reflexo"]
 const SETTLE_FRAMES: int = 3
 
 
@@ -229,12 +230,6 @@ func _result_for(mode: String) -> Dictionary:
 		"kiting":
 			# Vencido abaixo do topo: tambem mostra "Proximo elo" (3 botoes).
 			r.merge({"state": "won", "elo_played": "prata", "phases_cleared": 5, "restarts": 12})
-		"farm":
-			r.merge({"state": "time_up", "cs": 88, "cs_per_min": 17.6, "hp_ratio": 0.35})
-		"wave":
-			r.merge({"state": "time_up", "objective": "recall", "met": false})
-		"combos":
-			r.merge({"state": "time_up", "exercise": "r_q_ataque", "successes": 18, "attempts": 20, "avg_seconds": 1.25})
 		"reflexo":
 			r.merge({"state": "time_up", "avg_reaction_ms": 312.0, "dodge_rate": 0.85, "dodged": 34, "hit": 6})
 	return r

@@ -9,7 +9,7 @@ Itens do backlog: fila #13 "Histórico de evolução do elo entre sessões" e D-
 | Arquivo | O que prova |
 | --- | --- |
 | `tests/progressao/test_progressao.gd` | D-054: `ProgressStore.next_elo`; maior elo alcançado só sobe; tela de resultado oferece "Próximo elo" (botão principal, com foco) só no Kiting vencido abaixo de Desafiante; o botão abre o Kiting no elo seguinte; Kiting vencido salva a promoção, tempo esgotado não; o menu abre no maior elo salvo (Bronze sem save ou com save corrompido) e continua aceitando qualquer elo. |
-| `tests/progressao/test_historico.gd` | `ProgressStore`: registro `{date, mode, elo_played, rating, stats}`, persistência entre instâncias (recarregar = ler o mesmo arquivo), arquivo ausente/corrompido/com formato errado não quebra, limite de tamanho, `append` rápido; cada partida encerrada (Kiting e Farm) grava um registro; tela "Histórico" acessível pelo menu, com as últimas N partidas por modo e a série de evolução. |
+| `tests/progressao/test_historico.gd` | `ProgressStore`: registro `{date, mode, elo_played, rating, stats}`, persistência entre instâncias (recarregar = ler o mesmo arquivo), arquivo ausente/corrompido/com formato errado não quebra, limite de tamanho, `append` rápido; cada partida encerrada (Kiting e Reflexo) grava um registro; tela "Histórico" acessível pelo menu, com as últimas N partidas por modo e a série de evolução. |
 | `tests/_support/progress_test.gd` | Utilitários comuns (arquivo temporário, navegação, textos, botões). Não é teste. |
 
 Os testes nunca tocam no save real: usam `user://test_progresso_<aleatório>.json` e apagam no `after_each`.
@@ -30,7 +30,7 @@ Save local pequeno em JSON. Não é autoload: quem precisa cria uma instância (
 - `reload() -> void`: relê o arquivo. **Arquivo ausente, vazio, JSON inválido ou com formato errado = começa vazio**, sem erro fatal (pode avisar no log). Registros sem `mode` ou `rating` são ignorados; `highest_elo` fora de `Rules.ELOS` é ignorado.
 - `save() -> bool`: grava o arquivo (síncrono; o JSON é pequeno). `true` se gravou.
 - `append(result: Dictionary) -> Dictionary`: transforma um resultado do `MatchResult` num registro, acrescenta ao fim, **grava** e devolve o registro. Resultado sem `mode` ou sem `rating` não grava nada e devolve `{}`.
-  - Registro: `date` (data e hora local ISO 8601, `AAAA-MM-DDTHH:MM:SS`, ex.: `Time.get_datetime_string_from_system()`), `mode`, `elo_played`, `rating`, `stats` (Dictionary com as demais chaves do resultado: Kiting `state`, `phases_cleared`, `restarts`, `seconds`; Farm `cs`, `cs_per_min`, `hp_ratio`, `seconds`).
+  - Registro: `date` (data e hora local ISO 8601, `AAAA-MM-DDTHH:MM:SS`, ex.: `Time.get_datetime_string_from_system()`), `mode`, `elo_played`, `rating`, `stats` (Dictionary com as demais chaves do resultado: Kiting `state`, `phases_cleared`, `restarts`, `seconds`; Reflexo `state`, `dodged`, `hit`, `dodge_rate`, `avg_reaction_ms`, `seconds`).
 - `history(mode: String = "") -> Array`: registros do modo, do mais antigo ao mais novo; `""` = todos.
 - `recent(mode: String, n: int) -> Array`: os `n` mais recentes do modo, **do mais novo ao mais antigo**.
 - `rating_indices(mode: String) -> Array`: índice de `rating` em `Rules.ELOS` (0 = ferro … 9 = desafiante) de cada registro do modo, do mais antigo ao mais novo (dados do gráfico de evolução).
@@ -43,12 +43,12 @@ Save local pequeno em JSON. Não é autoload: quem precisa cria uma instância (
 ```
 Os testes escrevem esse formato à mão para conferir a leitura.
 
-## Fim da partida nos modos (Kiting e Farm)
+## Fim da partida nos modos (Kiting e Reflexo)
 - Quando a partida termina e o resultado é montado (o mesmo instante em que `get_result()` deixa de ser vazio), o modo grava **uma vez** `ProgressStore.new().append(result)` (caminho padrão).
-- **Kiting vencido** (`state == "won"`) no elo X: além do registro, `unlock_elo(next_elo(X))` (D-054). Tempo esgotado não promove. Farm não promove (ver Dúvidas).
+- **Kiting vencido** (`state == "won"`) no elo X: além do registro, `unlock_elo(next_elo(X))` (D-054). Tempo esgotado não promove. Reflexo não promove.
 
 ## Tela de resultado (`res://src/ui/resultado.tscn`), além do contrato D-047
-- `get_next_elo() -> String`: `next_elo(result.elo_played)` quando `result.mode == "kiting"` e `result.state == "won"`; senão `""` (inclui Desafiante vencido e todo resultado de Farm).
+- `get_next_elo() -> String`: `next_elo(result.elo_played)` quando `result.mode == "kiting"` e `result.state == "won"`; senão `""` (inclui Desafiante vencido e todo resultado de Reflexo).
 - Botão **"Próximo elo"** (aceita também "Proximo elo"; maiúsculas não importam):
   - com próximo elo: visível, habilitado e **com o foco** (`has_focus()`) depois de entrar na árvore — é o botão principal (Enter/Espaço o aciona);
   - sem próximo elo: inexistente, invisível ou desabilitado.
@@ -63,11 +63,14 @@ Os testes escrevem esse formato à mão para conferir a leitura.
 ## Tela de histórico: `res://src/ui/historico.tscn`
 - Raiz (Control) com `scene_requested`, `auto_navigate` (como as outras telas). Lê o save do caminho padrão ao entrar na árvore.
 - `const SHOWN: int = 10` — quantas partidas a lista mostra.
-- `select_mode(mode: String)`, `get_mode() -> String` (padrão `"kiting"`; aceita `"kiting"`, `"farm"`; desconhecido é ignorado). Botões `"Kiting"` e `"Farm"` chamam `select_mode`.
+- `select_mode(mode: String)`, `get_mode() -> String` (padrão `"kiting"`; aceita os modos de `Flow.MODE_SCENES` = `"kiting"` e `"reflexo"` (D-077); desconhecido, inclusive `"farm"`, `"wave"` e `"combos"`, é ignorado). Botões `"Kiting"` e `"Reflexo"` (mesmo `ButtonGroup`, só esses dois) chamam `select_mode`.
 - `get_entries() -> Array`: `recent(get_mode(), SHOWN)` (mais novo primeiro).
 - `get_series() -> Array`: `rating_indices(get_mode())` (o gráfico/linha de evolução desenha isso; forma livre).
 - Texto visível: para cada partida listada, o nome de exibição da nota (ex.: "Grão-Mestre") e o elo jogado; com o modo sem partidas, uma mensagem com "nenhuma" (ex.: "Nenhuma partida ainda").
 - Botão `"Menu"` → `go_to_menu()`: `Flow.build_menu()` e `scene_requested`.
+
+## Save antigo com modos removidos (D-077)
+Decisão do testador: um save gravado antes da D-077 pode ter registros com `mode` = `"farm"`, `"wave"` ou `"combos"`. Ele **carrega sem erro** e esses registros **ficam no arquivo** (não se apaga dado do usuário; o código antigo está no git), mas ficam **escondidos**: o histórico só tem as abas Kiting e Reflexo, `select_mode` de um modo removido é ignorado, e nenhuma tela mostra "Farm", "Controle de Wave" ou "Combos". `history("")` continua devolvendo todos os registros válidos (inclusive os antigos); `append` por cima do save antigo preserva os registros antigos. O maior elo salvo continua valendo. Testes: `tests/guardrails/test_remocao_d077.gd` (`test_save_antigo_com_modos_removidos_carrega_sem_quebrar`, `test_historico_so_lista_kiting_e_reflexo`).
 
 ## Desempenho
 - `append` com o histórico cheio (`MAX_RECORDS`) leva menos de 8 ms (mediana de 10), dentro de meio frame a 60 FPS. Nada de gravação a cada frame: só no fim da partida e em `unlock_elo`.
@@ -76,7 +79,6 @@ Os testes escrevem esse formato à mão para conferir a leitura.
 `tests/ui/test_menu.gd::test_padroes_kiting_e_bronze` e os testes de fim de partida de `tests/ui/test_resultado.gd` usam o caminho padrão. Depois desta funcionalidade eles gravam/leem `user://progresso.json` de verdade (o mesmo do jogo). Ajuste sugerido, a travar pelo gerente: `before_each` com `ProgressStore.set_default_path("user://test_progresso_<aleatório>.json")` e `after_each` apagando o arquivo e restaurando o padrão.
 
 ## Fora do contrato (decidir com o usuário)
-- Farm promove? (D-054 fala em "todas as fases"; Farm não tem fases.)
 - Vencer em Desafiante grava "desafiante" como maior elo alcançado? E vencer em um elo escolhido livremente acima do maior alcançado promove normalmente (contrato atual: sim, qualquer vitória promove para o seguinte)?
 - O menu deve destacar o maior elo alcançado (ex.: cadeado nos elos acima)?
 - Quantas partidas na lista (contrato: 10) e quanto histórico guardar (contrato: `MAX_RECORDS`, sugestão 500).

@@ -16,7 +16,6 @@ extends "res://tests/_support/contract_test.gd"
 const GROUP_VFX: StringName = &"projectile_vfx"
 const GROUP_IMPACT: StringName = &"projectile_impact"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const WAVE: String = "res://src/modes/wave/wave_mode.tscn"
 const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const DIFFICULTY: String = "res://src/core/difficulty.gd"
 
@@ -30,16 +29,15 @@ const TEAMS: PackedStringArray = ["hero", "ally", "enemy"]
 ##   hero_q      (hero)  ataque fortalecido pelo Q (Deslize)
 ##   hero_e      (hero)  Lanca da Mare (E)
 ##   kiting_shot (enemy) tiro do atirador do Kiting
-##   tower_enemy (enemy) tiro da torre inimiga (Wave/Farm)
-##   tower_ally  (ally)  tiro da torre aliada (Wave/Farm)
 ##   reflexo_skillshot / reflexo_leque / reflexo_orbe / reflexo_bolha (enemy)
+## D-077: os tiros das torres (tower_enemy / tower_ally) sairam com os modos Wave e Farm.
 const KINDS: PackedStringArray = [
-	"hero_attack", "hero_q", "hero_e", "kiting_shot", "tower_enemy", "tower_ally",
+	"hero_attack", "hero_q", "hero_e", "kiting_shot",
 	"reflexo_skillshot", "reflexo_leque", "reflexo_orbe", "reflexo_bolha",
 ]
 const KIND_TEAM: Dictionary = {
 	"hero_attack": "hero", "hero_q": "hero", "hero_e": "hero", "kiting_shot": "enemy",
-	"tower_enemy": "enemy", "tower_ally": "ally", "reflexo_skillshot": "enemy",
+	"reflexo_skillshot": "enemy",
 	"reflexo_leque": "enemy", "reflexo_orbe": "enemy", "reflexo_bolha": "enemy",
 }
 
@@ -100,23 +98,6 @@ func kiting_shooter_mode() -> Node:
 	for meth: String in ["get_player", "get_enemies", "get_projectiles"]:
 		if not need_method(m, meth):
 			return null
-	return m
-
-
-func wave_towers_mode() -> Node:
-	var m: Node = spawn_mode(WAVE, {"elo": "ouro", "waves_enabled": false, "minions_ai": false, "hold_seconds": 999.0})
-	if m == null:
-		return null
-	for meth: String in ["get_towers", "spawn_minion", "get_projectiles", "get_minions"]:
-		if not need_method(m, meth):
-			return null
-	var towers: Array = m.call(&"get_towers") as Array
-	var ally_t: Vector3 = (towers[0] as Node3D).global_position
-	var enemy_t: Vector3 = (towers[1] as Node3D).global_position
-	var dir: Vector3 = (enemy_t - ally_t).normalized()
-	for i: int in 3:
-		m.call(&"spawn_minion", "ally", enemy_t - dir * 3.0 + Vector3(0.0, 0.0, 0.6 * float(i - 1)))
-		m.call(&"spawn_minion", "enemy", ally_t + dir * 3.0 + Vector3(0.0, 0.0, 0.6 * float(i - 1)))
 	return m
 
 
@@ -189,15 +170,6 @@ func start_kind(kind: String, ctx: Dictionary) -> Node:
 				return m
 			shooter.connect(&"fired", func(from: Vector3, _aim: Vector3) -> void: ctx["from"] = from)
 			ctx["target"] = player_of(m)
-			return m
-		"tower_enemy", "tower_ally":
-			var m: Node = wave_towers_mode()
-			if m == null:
-				return null
-			var towers: Array = m.call(&"get_towers") as Array
-			var t: Node3D = (towers[1] if kind == "tower_enemy" else towers[0]) as Node3D
-			ctx["from"] = t.global_position
-			ctx["tower"] = t
 			return m
 		_:
 			var m: Node = reflexo_mode()
@@ -392,14 +364,6 @@ func hook_hits(kind: String, m: Node, ctx: Dictionary) -> void:
 				ctx["hits"] = int(ctx["hits"]) + 1
 				# O empurrao pode ja ter comecado: o ponto do acerto e onde o alvo estava.
 				ctx["hit_at"] = HERO_ENEMY_POS)
-		"tower_enemy", "tower_ally":
-			var team: String = "ally" if kind == "tower_enemy" else "enemy"
-			for u: Variant in m.call(&"get_minions", team) as Array:
-				var unit: Node3D = u as Node3D
-				unit.connect(&"damaged", func(_amount: float, by_player: bool) -> void:
-					if not by_player:
-						ctx["hits"] = int(ctx["hits"]) + 1
-						ctx["hit_at"] = unit.global_position)
 		_:
 			p.connect(&"hit_taken", func(_amount: float, _kind: String) -> void:
 				ctx["hits"] = int(ctx["hits"]) + 1

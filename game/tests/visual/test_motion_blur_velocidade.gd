@@ -16,13 +16,10 @@ const KEYS_SCRIPT: String = "res://src/core/key_bindings.gd"
 const DRIVER_METHODS: Array[String] = [
 	"set_target", "get_target", "step", "get_speed", "get_intensity", "get_effect",
 ]
-## Mesmas configuracoes calmas do teste de iluminacao (sem waves nos primeiros segundos).
+## Mesmas configuracoes calmas do teste de iluminacao (D-077: so Kiting e Reflexo).
 const MODES: Dictionary = {
 	"kiting": ["res://src/modes/kiting/kiting_mode.tscn", {"elo": "ouro"}],
-	"farm": ["res://src/modes/farm/farm_mode.tscn", {"elo": "ouro", "first_wave_delay": 60.0}],
-	"combos": ["res://src/modes/combos/combos_mode.tscn", {"elo": "ouro"}],
 	"reflexo": ["res://src/modes/reflexo/reflexo_mode.tscn", {"elo": "ouro"}],
-	"wave": ["res://src/modes/wave/wave_mode.tscn", {"elo": "ouro", "objective": "recall", "first_wave_delay": 60.0}],
 }
 const DT: float = 1.0 / 60.0
 const EPS: float = 0.0001
@@ -400,7 +397,7 @@ func test_so_velocidade_horizontal_conta() -> void:
 
 
 func test_delta_zero_e_sem_heroina() -> void:
-	var ctx: Array = setup("farm")
+	var ctx: Array = setup("reflexo")
 	if ctx.is_empty():
 		return
 	var d: Node = ctx[1]
@@ -423,7 +420,7 @@ func test_set_target_zera_a_medicao() -> void:
 	var b: Dictionary = blur_numbers()
 	if b.is_empty():
 		return
-	var ctx: Array = setup("combos")
+	var ctx: Array = setup("kiting")
 	if ctx.is_empty():
 		return
 	var d: Node = ctx[1]

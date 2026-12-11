@@ -7,7 +7,7 @@ Escrito pelo testador antes do código. O implementador não edita os testes
 
 Hoje a barra é uma caixa deitada no plano do chão e aparece como um traço verde inclinado.
 
-- **Quem tem barra:** o jogador (`Player`), os inimigos do Kiting e os minions do Farm (todo `Unit`).
+- **Quem tem barra:** o jogador (`Player`) e os inimigos do Kiting (todo `Unit`). D-077: os minions do Farm saíram com o modo.
 - **Nó:** filho direto chamado `HealthBar`, do tipo `Node3D` (ou derivado: `MeshInstance3D`, `Sprite3D`...).
 - **Posição:** acima da cabeça — `HealthBar.global_position.y - unidade.global_position.y >= 1.0` e
   distância no chão (x/z) até a unidade `<= 0.5 m`. Visível (`is_visible_in_tree()`) enquanto a vida for > 0.
@@ -18,14 +18,14 @@ Hoje a barra é uma caixa deitada no plano do chão e aparece como um traço ver
     com `billboard == BILLBOARD_ENABLED` (`Sprite3D`/`Label3D`) ou `material_override` `BaseMaterial3D`
     com `billboard_mode == BILLBOARD_ENABLED`. Billboard só no shader customizado não é visível ao teste.
   - Precisa continuar valendo: com a câmera centralizada (espaço segurado, D-033) e de volta; depois que o
-    jogador anda; com minions marchando; depois de dano. A barra não pode herdar a rotação da unidade.
+    jogador anda; depois de dano. A barra não pode herdar a rotação da unidade.
 - **Preenchimento:** `HealthBar.get_fill_ratio() -> float` = `hp / max_hp` (1.0 cheia, 0.0 vazia), atualizado
   no mesmo frame físico do dano: `Unit.take_damage(...)` e `Player.take_hit(...)`.
   A escala usada para o preenchimento não pode zerar o eixo x do nó `HealthBar` (o teste normaliza os eixos).
 
 ## 2. Indicador do attack-move armado (D-039)
 
-- **Nó:** chamado `AttackMoveIndicator`, em qualquer lugar dentro da cena do modo (Kiting e Farm), achado por
+- **Nó:** chamado `AttackMoveIndicator`, em qualquer lugar dentro da cena do modo (Kiting), achado por
   `modo.find_child("AttackMoveIndicator", true, false)`. Tipo `CanvasItem` (no HUD, ex.: anel no cursor) ou
   `Node3D` (ex.: anel no chão em volta do jogador).
 - **Visível (`is_visible_in_tree()`) exatamente enquanto `player.is_attack_move_armed()` for `true`:**

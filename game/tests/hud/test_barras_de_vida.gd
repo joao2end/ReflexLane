@@ -2,7 +2,7 @@ extends "res://tests/_support/contract_test.gd"
 ## Barras de vida legiveis na camera isometrica (D-003). Hoje a barra e uma caixa deitada que
 ## aparece como um traco verde inclinado; ela precisa ficar de frente para a camera.
 ## Contrato (ver tests/CONTRATO_barras_indicador.md):
-##   - todo alvo com vida (jogador, inimigos do Kiting, minions do Farm) tem um filho direto
+##   - todo alvo com vida (jogador e inimigos do Kiting; D-077 tirou os minions do Farm) tem um filho direto
 ##     "HealthBar" (Node3D) acima da cabeca;
 ##   - a barra encara a camera ativa: o eixo z global da barra fica a menos de 5 graus do eixo z
 ##     global da camera e o eixo x a menos de 5 graus do eixo x da camera (barra na horizontal
@@ -10,7 +10,7 @@ extends "res://tests/_support/contract_test.gd"
 ##   - HealthBar.get_fill_ratio() -> float == hp / max_hp (1.0 cheia, 0.0 vazia).
 
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const FARM: String = "res://src/modes/farm/farm_mode.tscn"
+const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const MAX_FACING_ERROR_DEG: float = 5.0
 ## A barra fica acima da cabeca: pelo menos isto acima da origem (pes) da unidade...
 const MIN_BAR_HEIGHT: float = 1.0
@@ -32,9 +32,10 @@ func _kiting(player_pos: Array, enemies: Array) -> Node:
 	return m
 
 
-func _farm() -> Node:
-	var m: Node = spawn_mode(FARM, {"elo": "ouro", "first_wave_delay": 0.0, "wave_damage_enabled": false})
-	if m == null or not need_method(m, "get_player") or not need_method(m, "get_minions"):
+## Reflexo sem skills automaticas: o jogador nunca morre nem reinicia a fase ao levar dano.
+func _reflexo() -> Node:
+	var m: Node = spawn_mode(REFLEXO, {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0], "max_hits": 999, "augments": "off"})
+	if m == null or not need_method(m, "get_player"):
 		return null
 	return m
 
@@ -151,21 +152,6 @@ func test_kiting_jogador_e_inimigos_tem_barra_de_frente_para_a_camera() -> void:
 		_check_bar(e as Node3D, cam, "inimigo %s" % e.name)
 
 
-func test_farm_jogador_e_minions_tem_barra_de_frente_para_a_camera() -> void:
-	var m: Node = _farm()
-	if m == null:
-		return
-	await wait_physics_frames(3)
-	var minions: Array = m.call(&"get_minions") as Array
-	assert_gt(minions.size(), 0, "com first_wave_delay 0 a primeira wave ja nasceu")
-	# Minions andando pela lane: a barra continua de frente para a camera.
-	await wait_seconds(0.5)
-	var cam: Camera3D = _cam(m)
-	_check_bar(m.call(&"get_player") as Node3D, cam, "jogador")
-	for mi: Node in m.call(&"get_minions") as Array:
-		_check_bar(mi as Node3D, cam, "minion %s" % mi.name)
-
-
 func test_barra_continua_de_frente_com_a_camera_centralizada() -> void:
 	var m: Node = _kiting([6, 0, 4], [[9, 0, 4]])
 	if m == null:
@@ -218,29 +204,8 @@ func test_inimigo_cheio_e_depois_do_dano() -> void:
 	_check_bar(e, _cam(m), "inimigo ferido")
 
 
-func test_minion_perde_vida_e_a_barra_acompanha() -> void:
-	var m: Node = _farm()
-	if m == null:
-		return
-	await wait_physics_frames(3)
-	var minions: Array = m.call(&"get_minions") as Array
-	if minions.is_empty():
-		fail_test("sem minions")
-		return
-	var mi: Node3D = minions[0] as Node3D
-	var bar: Node3D = _bar(mi)
-	if bar == null:
-		return
-	var max_hp: float = num(mi, "max_hp")
-	for frac: float in [0.25, 0.25, 0.3]:
-		mi.call(&"take_damage", max_hp * frac, true)
-		await wait_physics_frames(1)
-		assert_almost_eq(_ratio(bar), num(mi, "hp") / max_hp, RATIO_EPS, "fill acompanha a vida")
-	assert_almost_eq(_ratio(bar), 0.2, RATIO_EPS)
-
-
 func test_jogador_ferido_mostra_a_vida_na_barra() -> void:
-	var m: Node = _farm()
+	var m: Node = _reflexo()
 	if m == null:
 		return
 	var p: Node3D = m.call(&"get_player") as Node3D

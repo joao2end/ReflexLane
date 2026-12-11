@@ -26,17 +26,18 @@ No headless o driver de áudio é dummy, então os testes verificam o **contrato
 | --- | --- |
 | `player_attack` | ataque básico do jogador acerta (mesmo momento do log `combat/player_attack_landed`) |
 | `player_hit` | jogador leva acerto (mesmo momento de `combat/hit_taken`) |
-| `last_hit` | last hit do jogador no Farm (`farm/last_hit`); minion morto por outro não toca |
 | `phase_start` | início de cada fase do Kiting (`kiting/phase_started`), incluindo a fase 1 |
 | `phase_cleared` | fase do Kiting limpa (todos os inimigos mortos) |
-| `match_end` | fim da partida: Kiting (`kiting/ended`) e Farm (`match/ended`), uma vez |
+| `match_end` | fim da partida do Kiting (`kiting/ended`), uma vez |
 | `ability_q`, `ability_e`, `ability_r` | `cast_q/cast_e/cast_r` com efeito (em recarga não toca) |
 | `flash`, `heal` | `cast_flash` / `cast_heal` com efeito (em recarga não toca) |
 
 Sons de jogo devem passar a posição do evento (jogador/alvo) quando fizer sentido; `phase_*` e `match_end` podem ser sem posição.
 
 ## Setup usado pelos testes (já existente)
-Kiting: `elo`, `player_pos`, `enemies`, `enemies_passive`, `phase`. Farm: `elo`, `first_wave_delay`, `wave_damage_enabled`; `get_clock().tick(s)` para encerrar a partida.
+Kiting: `elo`, `player_pos`, `enemies`, `enemies_passive`, `phase`.
+
+**D-077:** os eventos `last_hit` (Farm) e `tower_shot` (torre do Wave) saíram com os modos: não estão mais nos eventos obrigatórios e não podem continuar mapeados em `sons.tres` (`tests/guardrails/test_remocao_d077.gd`). O arquivo de som em si pode ficar ou sair (se sair, sai também de `CREDITOS.md`).
 
 ---
 
@@ -50,7 +51,6 @@ Substitui D-046 (sons gerados). Testes novos em `tests/som/test_sfx_cobertura.gd
 | `hero_shot` | o projétil do ataque básico do herói **sai** (`HeroFx.fire_attack`). Diferente de `player_attack`, que toca na chegada. Um por projétil: depois que todos chegam, `hero_shot` == número de `combat/player_attack_landed`. O projétil do E não toca `hero_shot`. |
 | `q_dash` | início do avanço do Q (`cast_q` com efeito). `ability_q` continua sendo logado no mesmo momento (podem apontar para o mesmo arquivo). Em recarga, nenhum dos dois toca. |
 | `enemy_shot` | atirador do Kiting dispara (mesmo momento de `combat/projectile_fired`). |
-| `tower_shot` | torre do modo Wave dispara (mesmo momento de `tower/shot`). |
 | `skill_warn` | aviso de habilidade do Reflexo aparece (mesmo momento de `reflexo/warn`). |
 | `ui_click` | qualquer `Button` das telas de menu, resultado, histórico e controles é apertado (sinal `pressed`); um por clique. Sugestão: ligar em `UiStyle.button`. |
 | `ui_hover` | opcional (não testado). |

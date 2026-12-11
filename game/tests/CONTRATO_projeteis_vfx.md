@@ -12,10 +12,9 @@ Decisoes: D-073 (projeteis com chama, rastro e particulas), D-002 (performance p
 | `hero_q` | `HeroFx` (ataque fortalecido pelo Q) | `hero` |
 | `hero_e` | `HeroFx` (Lanca da Mare) | `hero` |
 | `kiting_shot` | `KitingProjectile` (atirador do Kiting) | `enemy` |
-| `tower_enemy` / `tower_ally` | `WaveProjectile` via `TowerShots` (Wave e Farm) | `enemy` / `ally` |
 | `reflexo_skillshot`, `reflexo_leque` (um visual por dardo), `reflexo_orbe`, `reflexo_bolha` | `ReflexoSkill` | `enemy` |
 
-O cutucao do adversario do Farm usa o mesmo `TowerShots`/`WaveProjectile` (cor `VAZIO_ACENTO`, dono `enemy`) e segue o mesmo contrato, embora nao tenha teste proprio. Investida (`dash`), circulo, anel e cone do Reflexo nao sao projeteis (ficam como estao).
+D-077: os tiros das torres (`tower_enemy`/`tower_ally`, `WaveProjectile`/`TowerShots`) e o cutucao do adversario do Farm sairam com os modos Wave e Farm; os casos de torre foram tirados dos testes. Investida (`dash`), circulo, anel e cone do Reflexo nao sao projeteis (ficam como estao).
 
 ## Visual do projetil em voo
 
@@ -33,7 +32,7 @@ Todo projetil em voo tem um `Node3D` no grupo **`projectile_vfx`**, dentro da ar
 - `MeshInstance3D`: malha definida (ex.: `ImmediateMesh`/`ArrayMesh` atualizada a partir dos pontos).
 - Em ambos, `get_trail_points()`: depois de 4 frames de voo, pelo menos 2 pontos, no maximo **32**; o mais novo a ate 0,5 m do nucleo; o mais antigo mais longe do nucleo que o mais novo (atras dele); comprimento total <= 5 m. Com particulas, os pontos sao as posicoes de emissao do voo atual (buffer circular).
 
-**Cor por dono** (D-073, paleta D-019): a matiz da emissao do nucleo de todo projetil da heroina fica a **>= 60 graus** da de todo projetil inimigo (atirador, torre inimiga, skillshot, leque, orbe), e a torre aliada a >= 60 graus da inimiga. A Bolha fica fora desta regra por enquanto (ver Duvidas).
+**Cor por dono** (D-073, paleta D-019): a matiz da emissao do nucleo de todo projetil da heroina fica a **>= 60 graus** da de todo projetil inimigo (atirador, skillshot, leque, orbe). A Bolha fica fora desta regra por enquanto (ver Duvidas).
 
 ## Impacto
 
@@ -43,7 +42,7 @@ Todo projetil que **acerta** mostra um impacto: um `Node3D` no grupo **`projecti
 - some em ate **0,6 s** e volta para o pool (continua na arvore, escondido; nao e liberado);
 - pool: no maximo **8** nos e a contagem nao cresce entre rodadas iguais de acertos.
 
-Acertos cobertos: ataque basico/fortalecido (`Player.attack_landed`), E (`Player.knockback_applied`), atirador do Kiting (`Player.hit_taken`; o acerto reinicia a fase, D-023/D-037, mas o impacto aparece no ponto do acerto), torres (`Unit.damaged` do minion), Reflexo (`Player.hit_taken`). Projetil que erra nao precisa de impacto.
+Acertos cobertos: ataque basico/fortalecido (`Player.attack_landed`), E (`Player.knockback_applied`), atirador do Kiting (`Player.hit_taken`; o acerto reinicia a fase, D-023/D-037, mas o impacto aparece no ponto do acerto), Reflexo (`Player.hit_taken`). Projetil que erra nao precisa de impacto.
 
 ## Pool e reuso (D-002)
 
@@ -65,7 +64,7 @@ Todo `process_material` de `GPUParticles3D` visto precisa estar num `GPUParticle
 
 ## Jogabilidade igual
 
-D-073 so muda o visual. Velocidade, ponto de saida, alcance e o frame do acerto continuam os mesmos (dados em `elos.tres`, `kit_jogavel.tres`, `wave_mode.tres`, `reflexo.tres`). `tests/guardrails/test_projeteis_tempo.gd` (ja verde) confere o frame do acerto (tolerancia de 1 frame) do ataque basico, do atirador, da torre e do skillshot; todos os testes existentes de kiting, kit, wave, farm e reflexo continuam verdes.
+D-073 so muda o visual. Velocidade, ponto de saida, alcance e o frame do acerto continuam os mesmos (dados em `elos.tres`, `kit_jogavel.tres`, `reflexo.tres`). `tests/guardrails/test_projeteis_tempo.gd` (ja verde) confere o frame do acerto (tolerancia de 1 frame) do ataque basico, do atirador e do skillshot; todos os testes existentes de kiting, kit e reflexo continuam verdes.
 
 ## Performance
 
@@ -73,7 +72,7 @@ Orcamento de `scripts/perf-budget.json` / `docs/performance.md`. Cenario renderi
 
     .\scripts\perf.ps1 -Name projeteis -Scene res://tests/perf/perf_projeteis.tscn -Seconds 12
 
-Reflexo com um projetil a cada 0,3 s (skillshot, leque, orbe, bolha em rodizio), varios em voo e impactos; o primeiro disparo cai dentro da janela medida. Precisa imprimir `PERF OK`. Conferir tambem `perf_wave_partida.tscn` (tiros das torres) e `perf_efeitos_kiting.tscn`.
+Reflexo com um projetil a cada 0,3 s (skillshot, leque, orbe, bolha em rodizio), varios em voo e impactos; o primeiro disparo cai dentro da janela medida. Precisa imprimir `PERF OK`. Conferir tambem `perf_efeitos_kiting.tscn`.
 
 ## Testes
 
@@ -82,7 +81,7 @@ Reflexo com um projetil a cada 0,3 s (skillshot, leque, orbe, bolha em rodizio),
 | `tests/visual/test_projeteis_vfx.gd` | (a) nucleo e (b) rastro de cada tipo; um visual por dardo do leque; cor por dono |
 | `tests/visual/test_projeteis_impacto.gd` | (c) impacto de cada tipo; pool de impactos |
 | `tests/visual/test_projeteis_pool.gd` | reuso do visual e rastro recomecando no novo ponto; contagem de nos estavel |
-| `tests/perf/test_projeteis_preaquecimento.gd` | materiais e shaders de particulas pre-aquecidos (Kiting heroina, Kiting atirador, Wave, Reflexo) |
+| `tests/perf/test_projeteis_preaquecimento.gd` | materiais e shaders de particulas pre-aquecidos (Kiting heroina, Kiting atirador, Reflexo) |
 | `tests/perf/test_projeteis_sem_alocacao.gd` | sem alocacao por frame (estrutural e contagem de Objects) |
 | `tests/guardrails/test_projeteis_tempo.gd` | frame do acerto igual (guarda, ja verde) |
 | `tests/perf/perf_projeteis.tscn` | cenario de perf renderizado |

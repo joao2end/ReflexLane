@@ -2,9 +2,9 @@
 
 Escrito pelo testador antes do código (D-018, D-045). O implementador não edita os testes; se um teste parecer contradizer `docs/decisoes.md` ou for impossível, avisa o gerente/usuário.
 
-Pedido do usuário: no Kiting os inimigos se empilham ao perseguir o jogador, o que atrapalha a leitura e o foco. Nenhuma unidade pode ficar em cima de outra. Vale também para os minions do Farm e da Wave e para o laner da Wave. Unidades do mesmo time não se empilham; minions de times opostos lutando podem encostar, mas não se sobrepor. Inimigos também não ficam em cima do jogador.
+Pedido do usuário: no Kiting os inimigos se empilham ao perseguir o jogador, o que atrapalha a leitura e o foco. Nenhuma unidade pode ficar em cima de outra. (D-077: os minions do Farm e da Wave e o laner da Wave saíram com os modos; os testes deles foram apagados.) Unidades do mesmo time não se empilham; minions de times opostos lutando podem encostar, mas não se sobrepor. Inimigos também não ficam em cima do jogador.
 
-Decisões relacionadas: D-002 (custo), D-006/D-023/D-037 (o Kiting continua igual: parado leva acerto, a fase reinicia), D-030 (elenco), D-048 (Wave).
+Decisões relacionadas: D-002 (custo), D-006/D-023/D-037 (o Kiting continua igual: parado leva acerto, a fase reinicia), D-030 (elenco), D-077 (Farm e Wave removidos).
 
 ## Regra
 
@@ -12,17 +12,15 @@ Para toda dupla de unidades **vivas** dos tipos listados abaixo, em **todo frame
 
     distância no chão (XZ) >= (r1 + r2) * 0.9
 
-`r` é o `body_radius()` da unidade (`Unit`) ou, para quem não é `Unit`, a constante `BODY_RADIUS` do script (`Player.BODY_RADIUS` = 0.4, `WaveLaner.BODY_RADIUS` = 0.4). O fator 0.9 é a folga de um frame de sobrepasso. Unidades mortas (`is_dead()`) ou fora da árvore não contam.
+`r` é o `body_radius()` da unidade (`Unit`) ou, para quem não é `Unit`, a constante `BODY_RADIUS` do script (`Player.BODY_RADIUS` = 0.4). O fator 0.9 é a folga de um frame de sobrepasso. Unidades mortas (`is_dead()`) ou fora da árvore não contam.
 
 Duplas cobertas:
 
 | Modo | Duplas |
 | --- | --- |
 | Kiting | inimigo x inimigo (corpo a corpo e atirador, misturados); jogador x inimigo. |
-| Farm | minion x minion; jogador x minion. |
-| Wave | aliado x aliado; inimigo x inimigo; aliado x inimigo; laner x minion inimigo (mesmo time); laner x minion aliado; jogador x minion inimigo; jogador x laner. |
 
-Fora do contrato (não testado): jogador x minion aliado na Wave; a parede/torre como obstáculo.
+Fora do contrato (não testado): a parede como obstáculo.
 
 ## Restrições
 
@@ -30,7 +28,7 @@ Fora do contrato (não testado): jogador x minion aliado na Wave; a parede/torre
 - **Limites da arena:** a separação nunca empurra um inimigo do Kiting para fora de `|x| <= 15` e `|z| <= 15` (arena 30 x 30), nem com inimigos empilhados no canto.
 - **Empilhados no mesmo ponto** (posições idênticas, direção indefinida) se separam em até ~0.5 s e não voltam a se sobrepor.
 - **Custo (D-002):** O(n²) por frame com n <= ~20 é aceitável; sem alocação por frame (nada de arrays/dicionários novos a cada frame). Não testado aqui: vale o `perf.ps1`.
-- A API pública não muda: os testes usam só `get_enemies()`, `get_player()`, `get_run()` (Kiting), `get_minions()` (Farm), `get_minions(team)`, `spawn_minion()`, `get_enemy_laner()`, `get_towers()` (Wave), `Player.grant_invulnerability()`, `Player.command_move()` e o `scenario_setup` já existente (`enemies` com posições idênticas é válido).
+- A API pública não muda: os testes usam só `get_enemies()`, `get_player()`, `get_run()` (Kiting), `Player.grant_invulnerability()`, `Player.command_move()` e o `scenario_setup` já existente (`enemies` com posições idênticas é válido).
 
 ## Testes (`tests/kiting/test_separacao_inimigos.gd`)
 
@@ -43,9 +41,6 @@ Fora do contrato (não testado): jogador x minion aliado na Wave; a parede/torre
 | `test_inimigos_parados_em_volta_nao_entram_no_jogador` | Jogador parado cercado por 5: nenhum entra nele. | guarda (passa) |
 | `test_corpo_a_corpo_ainda_acerta_jogador_parado` | Regressão: parado diante de 1 corpo a corpo, leva acerto. | guarda (passa) |
 | `test_bando_de_corpo_a_corpo_ainda_acerta_jogador_parado` | Regressão: um bando de 5 corpo a corpo ainda acerta o jogador parado. | guarda (passa) |
-| `test_farm_minions_nao_se_sobrepoem_marchando_e_na_frente` | Farm: os 6 minions da wave não se sobrepõem marchando nem amontoados na frente (7 s). | guarda (passa) |
-| `test_farm_minion_nao_fica_em_cima_do_jogador` | Farm: o jogador anda através da frente da wave sem ficar em cima de um minion. | vermelho (0.67) |
-| `test_wave_aliados_no_mesmo_ponto_nao_se_sobrepoem` | Wave: 5 aliados nascidos no mesmo ponto se separam em 0.5 s e não se sobrepõem depois. | guarda (passa: o push-apart atual já cobre) |
-| `test_wave_choque_de_waves_e_laner_nao_se_sobrepoem` | Wave (deny, waves ligadas, torres desligadas): todas as duplas da tabela acima por 12 s. | vermelho (0.11, laner x minion aliado) |
 
 Os números de "Hoje" são a menor `distância / (r1 + r2)` vista; o mínimo exigido é 0.90.
+

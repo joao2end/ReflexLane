@@ -37,7 +37,7 @@ Telas conferidas:
 
 | Tela | Estados |
 | --- | --- |
-| Menu (`res://src/ui/menu.tscn`) | `select_mode()` de cada modo: kiting, farm, wave (linha Objetivo visível), combos (linha Exercício visível), reflexo. Os botões "Histórico" e "Controles" precisam estar visíveis. |
+| Menu (`res://src/ui/menu.tscn`) | `select_mode()` de cada modo: kiting e reflexo (D-077). Os botões "Histórico" e "Controles" precisam estar visíveis. |
 | Resultado (`res://src/ui/resultado.tscn`) | `setup()` com um resultado de cada modo (Kiting vencido abaixo do topo, então com "Próximo elo"; textos mais longos: Grão-Mestre, "Voltar à base", "R + Q + ataque"). |
 | Histórico (`res://src/ui/historico.tscn`) | Save isolado com 12 partidas por modo (lista cheia de 10 linhas), cada modo selecionado. |
 | Controles (`res://src/ui/controles.tscn`) | Estado inicial. |
@@ -49,5 +49,5 @@ O headless não redimensiona a janela de verdade. Para cada janela, o teste calc
 
 ## Notas para o implementador
 
-- Hoje (stretch `disabled`) falham: guardrail, janela raiz, menu (1280x720, 1366x768, 1440x900 e, com Wave/Combos, 1600x900), histórico (até 1600x900 e 1440x900), controles (1280x720). Resultado e HUD já passam em escala 1.
+- Hoje (stretch `disabled`) falham: guardrail, janela raiz, menu (1280x720, 1366x768, 1440x900), histórico (até 1600x900 e 1440x900), controles (1280x720). Resultado e HUD já passam em escala 1.
 - Ligar o `canvas_items` sozinho deve resolver quase tudo (em 1920x1080 lógico menu, histórico e controles já cabem), **mas** a dica de teclas do HUD (`AbilityHud.HINT_FONT_SIZE = 16`) vira 10,7 px em 1280x720: precisa de fonte lógica ≥ 18. Confira também outros textos do HUD e da UI abaixo de 18 px lógicos.

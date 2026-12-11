@@ -15,13 +15,10 @@ const SECTION: String = "graficos"
 const DEFAULT_FILE: String = "user://graficos.cfg"
 const SETTINGS_METHODS: Array[String] = ["get_path", "reload", "save", "is_enabled", "set_enabled", "get_all"]
 const OPTIONS_METHODS: Array[String] = ["get_toggle", "go_to_menu"]
-## Cada modo com uma configuracao calma (sem waves nos primeiros segundos).
+## Cada modo com uma configuracao calma (D-077: so Kiting e Reflexo).
 const MODES: Dictionary = {
 	"kiting": ["res://src/modes/kiting/kiting_mode.tscn", {"elo": "ouro"}],
-	"farm": ["res://src/modes/farm/farm_mode.tscn", {"elo": "ouro", "first_wave_delay": 60.0}],
-	"combos": ["res://src/modes/combos/combos_mode.tscn", {"elo": "ouro"}],
 	"reflexo": ["res://src/modes/reflexo/reflexo_mode.tscn", {"elo": "ouro"}],
-	"wave": ["res://src/modes/wave/wave_mode.tscn", {"elo": "ouro", "objective": "recall", "first_wave_delay": 60.0}],
 }
 ## Texto (sem acento, minusculo) que cada CheckButton da tela de Opcoes precisa conter.
 const TOGGLE_WORDS: Dictionary = {

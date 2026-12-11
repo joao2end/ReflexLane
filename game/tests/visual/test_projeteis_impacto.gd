@@ -80,14 +80,6 @@ func test_impacto_do_tiro_do_atirador() -> void:
 	await _check_impact("kiting_shot")
 
 
-func test_impacto_do_tiro_da_torre_inimiga() -> void:
-	await _check_impact("tower_enemy")
-
-
-func test_impacto_do_tiro_da_torre_aliada() -> void:
-	await _check_impact("tower_ally")
-
-
 func test_impacto_do_reflexo_skillshot() -> void:
 	await _check_impact("reflexo_skillshot")
 

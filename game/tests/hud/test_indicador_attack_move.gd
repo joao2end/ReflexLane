@@ -7,7 +7,7 @@ extends "res://tests/_support/contract_test.gd"
 ## direito (cancela) e no S (parar). Input real, como em tests/controles/test_attack_move.gd.
 
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const FARM: String = "res://src/modes/farm/farm_mode.tscn"
+const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const INDICATOR: String = "AttackMoveIndicator"
 
 
@@ -150,14 +150,15 @@ func test_acompanha_varios_ciclos() -> void:
 		assert_eq(_shown(s[2]), false, "ciclo %d: escondido depois do clique" % i)
 
 
-func test_farm_tambem_mostra() -> void:
-	var s: Array = await _setup(spawn_mode(FARM, {"elo": "ouro", "first_wave_delay": 30.0}))
+## D-077: o outro modo do jogo (antes era o Farm).
+func test_reflexo_tambem_mostra() -> void:
+	var s: Array = await _setup(spawn_mode(REFLEXO, {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0], "max_hits": 999, "augments": "off"}))
 	if s.is_empty():
 		return
 	assert_false(_shown(s[2]))
 	await _key(KEY_A)
 	await wait_physics_frames(1)
-	assert_true(_shown(s[2]), "Farm: indicador visivel com A")
+	assert_true(_shown(s[2]), "Reflexo: indicador visivel com A")
 	await _click(s[0], Vector3(-2, 0, 0), MOUSE_BUTTON_RIGHT)
 	await wait_physics_frames(1)
-	assert_false(_shown(s[2]), "Farm: some com o clique direito")
+	assert_false(_shown(s[2]), "Reflexo: some com o clique direito")

@@ -1,11 +1,12 @@
 # Contrato: W ativo "Correnteza" e passiva inata "Ressaca" (D-069)
 
 Escrito pelo testador antes do código. O implementador não edita os testes
-(`tests/kit/test_w_correnteza.gd`, os dois testes novos de `tests/hud/test_hud_habilidades.gd`
-e o teste novo de `tests/combos/test_modo_combos.gd`).
+(`tests/kit/test_w_correnteza.gd` e os dois testes novos de `tests/hud/test_hud_habilidades.gd`).
+D-077 removeu o modo Combos: o W ativo e a passiva inata dos 3 acertos continuam no kit; só a
+dependência do Combos (`tests/combos/`, `combos.tres`) saiu.
 
 Decisões: **D-069** (substitui o W da D-031/D-038), D-067 (carta de Recarga), D-044 (barra de
-habilidades), D-037 (reinício de fase), D-021 (log), D-049 (Combos "Q + 3 acertos").
+habilidades), D-037 (reinício de fase), D-021 (log), D-077 (Combos removido).
 
 ## Dados: `res://data/kit_jogavel.tres` (KitParams)
 Campos novos, todos > 0:
@@ -33,8 +34,7 @@ inata "Ressaca" (sem tecla). Não renomear (dados e testes antigos usam esses no
   `cooldown_duration("w") = w_cooldown × get_stat("cooldown_mult")` (a carta de Recarga da D-067
   também reduz o W).
 - Tecla W (ação `ability_w`, já no Input Map) chama `cast_w()`.
-- Sinal `ability_cast("w")` ao usar (o modo Combos ignora slots que não usa: W antes do Q não
-  abre nem falha a tentativa do `q_w`).
+- Sinal `ability_cast("w")` ao usar.
 - Log (D-021): `Log.event("combat", "ability", {"slot": "w", "duration": <w_duration>, "speed": <current_move_speed() já acelerada>})`,
   no mesmo formato dos outros slots (escolhido em vez de uma categoria `kit/w_cast` nova, para os
   leitores de log e cenários continuarem filtrando `combat/ability` por `slot`).
@@ -66,7 +66,6 @@ contagem.
 - Efeito visual leve de rastro/água nos pés enquanto o W dura (D-069), com partículas em pool
   (D-072, D-002) — verificar por screenshot.
 - Texto das cartas de Recarga e o contrato de aprimoramentos passam a dizer Q, W, E, R, D e F.
-- `combos.tres`: a dica do `q_w` ("procura o W") pode passar a falar da passiva (texto livre).
 - O motion blur por velocidade (D-071) já lê a velocidade da heroína; o W entra nele naturalmente.
 
 ## Testes
@@ -87,9 +86,6 @@ contagem.
 `tests/hud/test_hud_habilidades.gd` (novos, vermelhos): `test_w_mostra_a_recarga_como_as_outras`
 (falta `cast_w`), `test_slot_w_se_chama_correnteza` (o slot ainda diz "Ressaca").
 
-`tests/combos/test_modo_combos.gd` (novo, vermelho): `test_q_w_continua_valendo_com_a_correnteza_antes_do_q`
-(falta `cast_w`).
-
 Guardas que continuam verdes: `test_kit_jogavel.gd` (`test_w_terceiro_acerto_seguido_da_dano_verdadeiro`,
-`test_w_trocar_de_alvo_zera_a_contagem` agora testam a passiva inata), `test_q_w_sucesso` e os demais
-do Combos, `test_recarga_vale_para_q_e_r_d_f` do Reflexo.
+`test_w_trocar_de_alvo_zera_a_contagem` agora testam a passiva inata) e
+`test_recarga_vale_para_q_e_r_d_f` do Reflexo.

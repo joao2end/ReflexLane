@@ -189,28 +189,6 @@ func test_kiting_preaquece_os_visuais_do_atirador() -> void:
 	_assert_prewarmed("kiting (atirador)")
 
 
-## Wave: tiros das duas torres ate acertarem minions.
-func test_wave_preaquece_os_tiros_das_torres() -> void:
-	var m: Node = _start(WAVE, {"elo": "ouro", "waves_enabled": false, "minions_ai": false, "hold_seconds": 999.0})
-	if m == null:
-		return
-	var towers: Array = m.call(&"get_towers") as Array
-	var ally_t: Vector3 = (towers[0] as Node3D).global_position
-	var enemy_t: Vector3 = (towers[1] as Node3D).global_position
-	var dir: Vector3 = (enemy_t - ally_t).normalized()
-	for i: int in 3:
-		m.call(&"spawn_minion", "ally", enemy_t - dir * 3.0 + Vector3(0.0, 0.0, 0.6 * float(i - 1)))
-		m.call(&"spawn_minion", "enemy", ally_t + dir * 3.0 + Vector3(0.0, 0.0, 0.6 * float(i - 1)))
-	var a: Dictionary = {}
-	var b: Dictionary = {}
-	hook_hits("tower_enemy", m, a)
-	hook_hits("tower_ally", m, b)
-	await _watch_hits(a, 1)
-	await _watch_hits(b, 1)
-	await _watch(40)
-	_assert_prewarmed("wave (torres)")
-
-
 ## Reflexo: skillshot, leque, orbe e bolha ate acertarem a heroina.
 func test_reflexo_preaquece_os_projeteis() -> void:
 	var m: Node = _start(REFLEXO, {

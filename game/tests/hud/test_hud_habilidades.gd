@@ -7,7 +7,7 @@ extends "res://tests/_support/contract_test.gd"
 ## slot.get_cooldown_ratio() -> float (0 pronta .. 1 recem usada); hud.get_controls_hint() -> String.
 
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const FARM: String = "res://src/modes/farm/farm_mode.tscn"
+const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const SLOTS: Dictionary = {"q": "Q", "w": "W", "e": "E", "r": "R", "d": "D", "f": "F"}
 
 
@@ -133,8 +133,9 @@ func test_dica_de_controles() -> void:
 		assert_string_contains(hint, part, true)
 
 
-func test_farm_tambem_tem_a_barra() -> void:
-	var m: Node = spawn_mode(FARM, {"elo": "bronze", "first_wave_delay": 30.0})
+## D-077: o outro modo do jogo (antes era o Farm).
+func test_reflexo_tambem_tem_a_barra() -> void:
+	var m: Node = spawn_mode(REFLEXO, {"elo": "bronze", "spawn": "manual", "player_pos": [0, 0, 0], "max_hits": 999, "augments": "off"})
 	if m == null:
 		return
 	await wait_physics_frames(2)
