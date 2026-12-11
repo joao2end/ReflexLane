@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-083 reflexo sem alcance",
-    "locked_at":  "2026-12-11T07:16:54",
+    "item":  "D-082 alcance atirador",
+    "locked_at":  "2026-12-11T07:19:53",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "1C0AA5A53717F3424A78CFC68BA80A634E8F705CC699291E63EF621B65925864",
                   "game/tests/_support/contract_test.gd":  "7CBA986870793ACC59E24AD3F46BA4D8AA7585DE438B0C94D00D4B337229CFB6",
@@ -28,7 +28,7 @@
                   "game/tests/CONTRATO_controles_remap.md":  "C6191C6E7CEAD711254120533222B1FCF315BA35DC955D7A74218615C4C83C3E",
                   "game/tests/CONTRATO_iluminacao_cinematica.md":  "AF9557783643FB5DE61EE9BE75D33C77D6EB2D565EF2FCD0EA58E8B3547132C2",
                   "game/tests/CONTRATO_iluminacao_efeitos.md":  "8CCCE793BB735F54EC0FC09E098D6CB73436B3452DA54EB64676811DE36A8A5B",
-                  "game/tests/CONTRATO_inimigo_atirador.md":  "82BD303B047529F1F79A18B0AA2AF849F5A1ABA1C286A77D32CE165DFC9E70F5",
+                  "game/tests/CONTRATO_inimigo_atirador.md":  "C25C587D27963A800D97D78BE46CF232DCE382FE84A456B17BE0DE0F8267663F",
                   "game/tests/CONTRATO_kit.md":  "59E8FFB9DB1395CE774A0B774E3FE728FA81F2188BB5A86CEBA82E58A4BC0867",
                   "game/tests/CONTRATO_kiting_farm.md":  "99134407C96034291ED9C3B94C6D3D12FA562A2ED8549F0A16BFA0F39CDCB997",
                   "game/tests/CONTRATO_mapa_kiting.md":  "D700F1EBF8D0F69395C2F5EEDCE239FFE87CC7E6EB01BA5D3F56E75A462E086E",
@@ -67,6 +67,7 @@
                   "game/tests/kit/test_kit_jogavel.gd":  "21541362D2CA664B49A5097F0BB725FA030AA96FCD8F20478E5E4DECAE3AA7C1",
                   "game/tests/kit/test_q_reseta_ataque.gd":  "C6C69F0F3E99A18F4D0B79EA555A0E84644D771538DDCE9E7AD5A1D8B83D6656",
                   "game/tests/kit/test_w_correnteza.gd":  "3F66B937AAAEE8D6FDD65608FD28F06DA873748CEBDCD0144F04DE387B2A614B",
+                  "game/tests/kiting/test_alcance_atirador.gd":  "EEFDA1A8EBB561F98343939C0A01EFCAE45B67EE8EE1362A00F7B20DFDDF4498",
                   "game/tests/kiting/test_inimigo_atirador.gd":  "00F69E9E90CC68DCD28EFEECCE4FBC87F4419CB3257D304A1D839CE393FBB120",
                   "game/tests/kiting/test_kiting_mode.gd":  "0C57D26B00D4A953F99A94F5EFFBE38E787D19DB60DFF57F2C63ADC585F7CFB8",
                   "game/tests/kiting/test_kiting_run.gd":  "4138C7219AD07243E3A51C9A420C35F45DDF976AEEEF4CFF6ECD58F4EC1F15DA",
