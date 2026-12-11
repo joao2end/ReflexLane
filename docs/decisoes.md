@@ -656,3 +656,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: modos-futuros
 - Decisão: Detalha a D-088. Cada faixa tem largura fixa (3,5–4,5 m, em dados) e a estrada tem `faixas × largura` (3 faixas ≈ 12 m, 5 ≈ 20 m), centrada na arena. Fora da estrada não se anda: há trilhos nas bordas. Os perigos automáticos do Reflexo miram de forma que a fuga caiba dentro da estrada. Depois de um acerto, o salto dura o tempo necessário para ainda passar o obstáculo atrás da rampa.
 - Porquê: com faixas dividindo a arena inteira (36 m), cada faixa teria 7–12 m e trocar de faixa seria lento demais. Decisão do gerente para tornar a D-088 jogável.
+
+### D-091 · Estrada do Reflexo em perspectiva, rolagem lisa e salto em arco
+- Status: Aceita
+- Data: 2026-12-11
+- Área: render
+- Decisão: Refina a D-085. Com a estrada ligada, a câmera do Reflexo passa a ser em perspectiva (não ortográfica), atrás e acima da heroína, olhando para a frente da estrada, para o piso e os elementos convergirem para o horizonte e crescerem ao se aproximar. A rolagem do piso e o movimento dos elementos são lisos em todo quadro desenhado (interpolação, não saltos a 60 Hz). Ao subir a rampa, a heroína sobe de verdade pela superfície e sai dela num salto em arco contínuo e visível (sem teleporte nem travada), mantendo o controle reduzido no ar; nenhum recurso é criado ou compilado na hora do salto.
+- Porquê: feedback do usuário ("ao subir na rampa eu deveria conseguir pular da rampa; hoje tá teleportando e o jogo meio que trava; a movimentação do terreno não tá natural, tá travada; não acompanha a perspectiva do jogador"). Câmera em perspectiva é a leitura do gerente para "acompanhar a perspectiva".

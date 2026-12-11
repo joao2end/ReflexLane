@@ -102,3 +102,8 @@ Os dois modos expõem `get_beat_clock() -> BeatClock` (de `musica.tres`: mesmo b
 ## 8. Balanceamento e escape (guardas)
 
 Alinhar os ataques à grade muda o tempo dos inimigos: o balanceamento por bots (`test_balanceamento.gd`, faixas 40–80%, sementes, tabela de reação) é refeito **mudando dados** (`elos.tres`, `musica.tres`), nunca o teste nem o bot. As regras de escape do Reflexo continuam verdes.
+
+
+## D-087: mixagem da trilha
+
+O barramento `Music` ganha compressao leve, reverb e saturacao leve no `default_bus_layout.tres`; os sons da heroina ganham variacao de tom de ate +-0,6% em volta da nota do acorde (o tom continua na nota). Contrato e numeros: `tests/CONTRATO_som.md`, secao D-087 (testes em `tests/som/test_efeitos_naturais.gd`).
