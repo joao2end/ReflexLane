@@ -73,7 +73,7 @@ const SLOT_COUNT: int = 5
 const AUGMENT_STATS: PackedStringArray = [
 	"move_speed", "flash_cooldown", "flash_distance", "q_cooldown", "q_dash_distance",
 	"heal_amount", "heal_cooldown", "heal_speed_bonus", "heal_speed_seconds",
-	"body_radius", "shield_hits", "warn_bonus_seconds",
+	"body_radius", "shield_hits", "warn_bonus_seconds", "cooldown_mult", "max_hits_bonus",
 ]
 const STAT_MOVE_SPEED: int = 0
 const STAT_FLASH_COOLDOWN: int = 1
@@ -87,6 +87,10 @@ const STAT_HEAL_SPEED_SECONDS: int = 8
 const STAT_BODY_RADIUS: int = 9
 const STAT_SHIELD_HITS: int = 10
 const STAT_WARN_BONUS: int = 11
+## D-067: multiplies the full cooldown of Q, E, R, D and F (base 1).
+const STAT_COOLDOWN_MULT: int = 12
+## D-067: extra hits of max life (only the Reflexo mode reads it; base 0).
+const STAT_MAX_HITS_BONUS: int = 13
 
 var max_hp: float = 1.0
 var hp: float = 1.0:
@@ -277,19 +281,25 @@ func reset_kit() -> void:
 # --- kit queries -----------------------------------------------------------
 
 ## Full cooldown (s) of `slot` ("q", "e", "r", "d", "f"); 0 for anything else (W is passive).
+## D-067: the base cooldown of the slot times the cooldown_mult stat.
 func cooldown_duration(slot: String) -> float:
-	match _slot_index(slot):
+	return _slot_cooldown(_slot_index(slot))
+
+
+func _slot_cooldown(i: int) -> float:
+	var base: float = 0.0
+	match i:
 		SLOT_Q:
-			return _stat(STAT_Q_COOLDOWN)
+			base = _stat(STAT_Q_COOLDOWN)
 		SLOT_E:
-			return kit.e_cooldown
+			base = kit.e_cooldown
 		SLOT_R:
-			return kit.r_cooldown
+			base = kit.r_cooldown
 		SLOT_D:
-			return _stat(STAT_FLASH_COOLDOWN)
+			base = _stat(STAT_FLASH_COOLDOWN)
 		SLOT_F:
-			return _stat(STAT_HEAL_COOLDOWN)
-	return 0.0
+			base = _stat(STAT_HEAL_COOLDOWN)
+	return base * _stat(STAT_COOLDOWN_MULT)
 
 
 ## Seconds until `slot` ("q", "e", "r", "d", "f") can be used again; 0 = ready.
@@ -426,6 +436,8 @@ func _stat_base(i: int) -> float:
 			return kit.heal_speed_seconds
 		STAT_BODY_RADIUS:
 			return BODY_RADIUS
+		STAT_COOLDOWN_MULT:
+			return 1.0
 	return 0.0
 
 
@@ -436,7 +448,7 @@ func _stat_base(i: int) -> float:
 func cast_q(point: Vector3) -> void:
 	if not _active or _cooldowns[SLOT_Q] > 0.0:
 		return
-	_cooldowns[SLOT_Q] = _stat(STAT_Q_COOLDOWN)
+	_cooldowns[SLOT_Q] = _slot_cooldown(SLOT_Q)
 	# D-056: like Vayne's Tumble, Q resets the basic-attack timer; the empowered
 	# attack fires as soon as the dash ends (the dash blocks attacking).
 	_cooldown_left = 0.0
@@ -463,7 +475,7 @@ func cast_e(target: Node3D) -> void:
 		return
 	if _ground_distance(u.global_position) > kit.e_range:
 		return
-	_cooldowns[SLOT_E] = kit.e_cooldown
+	_cooldowns[SLOT_E] = _slot_cooldown(SLOT_E)
 	_e_dir = _ground_dir_to(u.global_position)
 	_fx.fire_e(u, kit.e_projectile_speed)
 	Log.event("combat", "ability", {"slot": "e", "target": str(u.name)})
@@ -475,7 +487,7 @@ func cast_e(target: Node3D) -> void:
 func cast_r() -> void:
 	if not _active or _cooldowns[SLOT_R] > 0.0:
 		return
-	_cooldowns[SLOT_R] = kit.r_cooldown
+	_cooldowns[SLOT_R] = _slot_cooldown(SLOT_R)
 	_r_left = kit.r_duration
 	_fx.show_r(true)
 	Log.event("combat", "ability", {"slot": "r"})
@@ -487,7 +499,7 @@ func cast_r() -> void:
 func cast_flash(point: Vector3) -> void:
 	if not _active or _cooldowns[SLOT_D] > 0.0:
 		return
-	_cooldowns[SLOT_D] = _stat(STAT_FLASH_COOLDOWN)
+	_cooldowns[SLOT_D] = _slot_cooldown(SLOT_D)
 	var reach: float = _stat(STAT_FLASH_DISTANCE)
 	var to: Vector3 = point - global_position
 	to.y = 0.0
@@ -509,7 +521,7 @@ func cast_flash(point: Vector3) -> void:
 func cast_heal() -> void:
 	if not _active or _cooldowns[SLOT_F] > 0.0:
 		return
-	_cooldowns[SLOT_F] = _stat(STAT_HEAL_COOLDOWN)
+	_cooldowns[SLOT_F] = _slot_cooldown(SLOT_F)
 	hp = minf(hp + _stat(STAT_HEAL_AMOUNT), max_hp)
 	_haste_left = _stat(STAT_HEAL_SPEED_SECONDS)
 	_fx.heal()

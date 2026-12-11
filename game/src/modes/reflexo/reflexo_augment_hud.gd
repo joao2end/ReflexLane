@@ -1,79 +1,88 @@
 class_name ReflexoAugmentHud
 extends CanvasLayer
-## D-060 feedback (tests/CONTRATO_bug_aprimoramentos.md): what the player chose is visible
-## during the match.
-## - AugmentPanel: active augments (first-choice order, xN stacks, rarity color), top right.
-## - ShieldIndicator: shield icon + charges while the player has charges (and a translucent
-##   bubble around the hero model).
-## - AugmentToast: name of the augment just chosen, for TOAST_SECONDS of game time.
-## Everything is driven by signals (choice, block); only the toast timer ticks, and only
+## D-060/D-067 feedback (tests/CONTRATO_bug_aprimoramentos.md): what the player chose is
+## visible during the match.
+## - AugmentPanel (top right): one row per category already chosen, with its icon and the
+##   accumulated total ("Velocidade +56%", "Recarga -51%", "Vida +3").
+## - AugmentToast (top center): the value before -> after of the stat just changed
+##   ("Velocidade 5,0 → 6,25 m/s"), for TOAST_SECONDS of game time.
+## Everything is driven by signals (applying/chosen); only the toast timer ticks, and only
 ## while the toast is shown. Nothing here takes the mouse.
 
 const NODE_NAME: String = "AugmentHud"
 const PANEL_NAME: String = "AugmentPanel"
-const SHIELD_NAME: String = "ShieldIndicator"
 const TOAST_NAME: String = "AugmentToast"
-const BUBBLE_NAME: String = "ShieldBubble"
 const TEAM_RING_NODE: String = "TeamRing"
 ## Below the augment cards (ReflexoAugments.LAYER), above the ability bar.
 const LAYER: int = 2
 const MARGIN: float = 16.0
-const PANEL_WIDTH: float = 280.0
-const PANEL_GAP: int = 4
+const PANEL_WIDTH: float = 296.0
+const PANEL_GAP: int = 8
 const PANEL_ALPHA: float = 0.85
-const PANEL_PAD: float = 10.0
-const ENTRY_FONT: int = 20
-const HEADER_FONT: int = 16
+const PANEL_PAD: float = 12.0
+const ROW_GAP: int = 10
+const ROW_ICON: float = 34.0
+const ENTRY_FONT: int = 26
+const HEADER_FONT: int = 20
 const HEADER_TEXT: String = "Aprimoramentos"
-const SHIELD_SIZE: Vector2 = Vector2(92.0, 44.0)
-const SHIELD_GAP: float = 8.0
-const SHIELD_FONT: int = 24
-const SHIELD_GLYPH: String = "◈"
-const TOAST_SECONDS: float = 2.5
-const TOAST_FADE_SECONDS: float = 0.4
+const TOAST_SECONDS: float = 3.0
+const TOAST_FADE_SECONDS: float = 0.5
 const TOAST_TOP: float = 120.0
-const TOAST_FONT: int = 30
-const TOAST_PREFIX: String = "Aprimoramento: "
+const TOAST_ICON: float = 64.0
+const TOAST_GAP: int = 16
+const TOAST_PAD: float = 18.0
+const TOAST_FONT: int = 34
+const TOAST_NAME_FONT: int = 22
 const OUTLINE: int = 4
-## Shield bubble around the hero (world units).
-const BUBBLE_RADIUS: float = 0.85
-const BUBBLE_CENTER_Y: float = 0.9
-const BUBBLE_ALPHA: float = 0.16
+const ARROW: String = "→"
+const PERCENT: float = 100.0
 ## Brief flash of the team ring right after a choice.
 const FLASH_SECONDS: float = 0.35
 const FLASH_SCALE: float = 1.6
 
 var _player: Player
 var _set: AugmentSet
+var _max_hits_of: Callable
 var _ids: Array[String] = []
 var _stacks: Array[int] = []
-var _entry_labels: Array[Label] = []
+## Per category (AugmentIcons order): accumulated mul of the speed/cooldown cards, add of life.
+var _speed_mul: float = 1.0
+var _cooldown_mul: float = 1.0
+var _life_add: float = 0.0
+var _rows: Dictionary = {}
+var _row_labels: Dictionary = {}
+var _totals: Dictionary = {}
+## "Before" values read on augment_applying.
+var _speed_before: float = 0.0
+var _q_before: float = 0.0
+var _hits_before: int = 0
 
 var _panel: AugmentPanel
 var _list: VBoxContainer
-var _shield: ShieldIndicator
-var _shield_label: Label
 var _toast: AugmentToast
+var _toast_icon: TextureRect
+var _toast_name: Label
 var _toast_label: Label
 var _toast_left: float = 0.0
 var _flash_left: float = 0.0
-var _bubble: MeshInstance3D
 var _ring: Node3D
-var _ring_scale: float = 1.0
 
 
-## Builds the HUD under `parent` for `player`, listening to `augments`.
-static func build(parent: Node, player: Player, augments: ReflexoAugments, data: AugmentSet) -> ReflexoAugmentHud:
+## Builds the HUD under `parent` for `player`, listening to `augments`. `max_hits_of`
+## returns the current hit limit of the mode (life cards raise it).
+static func build(parent: Node, player: Player, augments: ReflexoAugments, data: AugmentSet,
+		max_hits_of: Callable) -> ReflexoAugmentHud:
 	var hud: ReflexoAugmentHud = ReflexoAugmentHud.new()
 	hud.name = NODE_NAME
 	hud.layer = LAYER
 	hud._player = player
 	hud._set = data
+	hud._max_hits_of = max_hits_of
 	hud._build()
 	parent.add_child(hud)
+	augments.augment_applying.connect(hud._on_applying)
 	augments.augment_chosen.connect(hud._on_chosen)
-	player.hit_blocked.connect(hud._on_blocked)
-	hud._build_bubble()
+	hud._ring = player.get_node_or_null(TEAM_RING_NODE) as Node3D
 	hud.set_physics_process(false)
 	return hud
 
@@ -111,32 +120,25 @@ func _build() -> void:
 	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_list.add_theme_constant_override(&"separation", PANEL_GAP)
 	_panel.add_child(_list)
-	var header: Label = _label(HEADER_TEXT, HEADER_FONT, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA))
-	_list.add_child(header)
-
-	_shield = ShieldIndicator.new()
-	_shield.name = SHIELD_NAME
-	_shield.hud = self
-	_shield.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sbox: StyleBoxFlat = UiStyle.box(UiStyle.with_alpha(Palette.NEUTRO_ESCURO, PANEL_ALPHA), Palette.ALCANCE)
-	sbox.set_content_margin_all(0.0)
-	_shield.add_theme_stylebox_override(&"panel", sbox)
-	_shield.custom_minimum_size = SHIELD_SIZE
-	_shield.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_shield.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_shield.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var bar_top: float = AbilityHud.BOTTOM_MARGIN + AbilityHud.BAR_HEIGHT
-	# Left of the bar's top edge, above the controls hint.
-	_shield.offset_bottom = -bar_top - AbilityHud.HINT_GAP - AbilityHud.HINT_FONT_SIZE * 2.0 - SHIELD_GAP
-	_shield.offset_top = _shield.offset_bottom - SHIELD_SIZE.y
-	_shield.offset_left = -SHIELD_SIZE.x * 0.5
-	_shield.offset_right = SHIELD_SIZE.x * 0.5
-	_shield.visible = false
-	root.add_child(_shield)
-	_shield_label = _label("", SHIELD_FONT, Palette.ALCANCE)
-	_shield_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_shield_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_shield.add_child(_shield_label)
+	_list.add_child(_label(HEADER_TEXT, HEADER_FONT, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
+	var cats: Array[String] = []
+	if _set != null:
+		for a: Augment in _set.augments:
+			if not cats.has(a.category):
+				cats.append(a.category)
+	for c: String in cats:
+		var row: HBoxContainer = HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override(&"separation", ROW_GAP)
+		row.add_child(AugmentIcons.make(c, ROW_ICON))
+		var l: Label = _label("", ENTRY_FONT, AugmentIcons.color_of(c))
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.size_flags_vertical = Control.SIZE_FILL
+		row.add_child(l)
+		row.visible = false
+		_list.add_child(row)
+		_rows[c] = row
+		_row_labels[c] = l
 
 	_toast = AugmentToast.new()
 	_toast.name = TOAST_NAME
@@ -145,35 +147,25 @@ func _build() -> void:
 	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_toast.offset_top = TOAST_TOP
-	_toast.add_theme_stylebox_override(&"panel", UiStyle.box(UiStyle.with_alpha(Palette.NEUTRO_ESCURO, PANEL_ALPHA), Palette.AGUA_BASE))
+	var tbox: StyleBoxFlat = UiStyle.box(UiStyle.with_alpha(Palette.NEUTRO_ESCURO, PANEL_ALPHA), Palette.AGUA_BASE)
+	tbox.set_content_margin_all(TOAST_PAD)
+	_toast.add_theme_stylebox_override(&"panel", tbox)
 	_toast.visible = false
 	root.add_child(_toast)
+	var trow: HBoxContainer = HBoxContainer.new()
+	trow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	trow.add_theme_constant_override(&"separation", TOAST_GAP)
+	_toast.add_child(trow)
+	_toast_icon = AugmentIcons.make(Augment.CATEGORY_SPEED, TOAST_ICON)
+	trow.add_child(_toast_icon)
+	var tcol: VBoxContainer = VBoxContainer.new()
+	tcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tcol.alignment = BoxContainer.ALIGNMENT_CENTER
+	trow.add_child(tcol)
+	_toast_name = _label("", TOAST_NAME_FONT, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA))
+	tcol.add_child(_toast_name)
 	_toast_label = _label("", TOAST_FONT, Palette.AGUA_ACENTO)
-	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.add_child(_toast_label)
-
-
-func _build_bubble() -> void:
-	if _player == null:
-		return
-	var sphere: SphereMesh = SphereMesh.new()
-	sphere.radius = BUBBLE_RADIUS
-	sphere.height = BUBBLE_RADIUS * 2.0
-	sphere.radial_segments = 24
-	sphere.rings = 12
-	var mat: StandardMaterial3D = Arena.material(UiStyle.with_alpha(Palette.ALCANCE, BUBBLE_ALPHA), true)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_bubble = MeshInstance3D.new()
-	_bubble.name = BUBBLE_NAME
-	_bubble.mesh = sphere
-	_bubble.material_override = mat
-	_bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_bubble.position = Vector3(0.0, BUBBLE_CENTER_Y, 0.0)
-	_bubble.visible = false
-	_player.add_child(_bubble)
-	_ring = _player.get_node_or_null(TEAM_RING_NODE) as Node3D
+	tcol.add_child(_toast_label)
 
 
 static func _label(text: String, size: int, color: Color) -> Label:
@@ -195,60 +187,85 @@ func get_entries() -> Array:
 	return out
 
 
-func get_charges() -> int:
-	return _player.get_shield_charges() if _player != null else 0
+## D-067: {category: total text} of the categories already chosen.
+func get_totals() -> Dictionary:
+	return _totals.duplicate()
 
 
 func get_toast_text() -> String:
 	return _toast_label.text
 
 
+## Contract number format: decimal comma, two places, trailing zero of the second dropped.
+static func format_number(x: float) -> String:
+	var s: String = "%.2f" % x
+	if s.ends_with("0"):
+		s = s.left(s.length() - 1)
+	return s.replace(".", ",")
+
+
 # --- events -----------------------------------------------------------------------
+
+func _hits_now() -> int:
+	return int(_max_hits_of.call()) if _max_hits_of.is_valid() else 0
+
+
+func _on_applying(_id: String) -> void:
+	_speed_before = _player.get_stat("move_speed")
+	_q_before = _player.cooldown_duration("q")
+	_hits_before = _hits_now()
+
 
 func _on_chosen(id: String, _index: int) -> void:
 	var aug: Augment = _set.find(id) if _set != null else null
-	var shown: String = aug.name if aug != null else id
+	if aug == null:
+		return
 	var i: int = _ids.find(id)
 	if i < 0:
 		_ids.append(id)
 		_stacks.append(1)
-		var l: Label = _label("", ENTRY_FONT, UiStyle.rarity_color(aug.rarity) if aug != null else Palette.AGUA_BASE)
-		_list.add_child(l)
-		_entry_labels.append(l)
-		i = _ids.size() - 1
 	else:
 		_stacks[i] += 1
-	_entry_labels[i].text = shown if _stacks[i] < 2 else "%s  x%d" % [shown, _stacks[i]]
-	_panel.visible = true
-	_toast_label.text = TOAST_PREFIX + shown
+	for e: Dictionary in aug.effects:
+		var v: float = float(e.get("value", 0.0))
+		match str(e.get("stat", "")):
+			"move_speed":
+				_speed_mul *= v
+			"cooldown_mult":
+				_cooldown_mul *= v
+			"max_hits_bonus":
+				_life_add += v
+	var total: String = ""
+	var line: String = ""
+	match aug.category:
+		Augment.CATEGORY_SPEED:
+			total = "Velocidade +%d%%" % roundi((_speed_mul - 1.0) * PERCENT)
+			line = "Velocidade %s %s %s m/s" % [format_number(_speed_before), ARROW,
+				format_number(_player.get_stat("move_speed"))]
+		Augment.CATEGORY_COOLDOWN:
+			total = "Recarga -%d%%" % roundi((1.0 - _cooldown_mul) * PERCENT)
+			line = "Recarga do Q %s %s %s s" % [format_number(_q_before), ARROW,
+				format_number(_player.cooldown_duration("q"))]
+		Augment.CATEGORY_LIFE:
+			total = "Vida +%d" % roundi(_life_add)
+			line = "Vida %d %s %d acertos" % [_hits_before, ARROW, _hits_now()]
+	if total != "":
+		_totals[aug.category] = total
+		if _rows.has(aug.category):
+			(_row_labels[aug.category] as Label).text = total
+			(_rows[aug.category] as Control).visible = true
+	_panel.visible = not _totals.is_empty()
+	var color: Color = AugmentIcons.color_of(aug.category)
+	_toast_icon.texture = AugmentIcons.texture_of(aug.category)
+	_toast_icon.self_modulate = color
+	_toast_name.text = aug.name
+	_toast_label.text = line
+	_toast_label.add_theme_color_override(&"font_color", color)
 	_toast.modulate.a = 1.0
 	_toast.visible = true
 	_toast_left = TOAST_SECONDS
-	_refresh_shield()
-	_refresh_ring()
 	_flash_left = FLASH_SECONDS
 	set_physics_process(true)
-
-
-func _on_blocked(_kind: String) -> void:
-	_refresh_shield()
-
-
-func _refresh_shield() -> void:
-	var n: int = get_charges()
-	_shield.visible = n > 0
-	_shield_label.text = "%s %d" % [SHIELD_GLYPH, n] if n > 0 else ""
-	if _bubble != null:
-		_bubble.visible = n > 0
-
-
-## Team ring follows the body radius (Forma Fluida shrinks it).
-func _refresh_ring() -> void:
-	if _player == null:
-		return
-	_ring_scale = _player.get_stat("body_radius") / Player.BODY_RADIUS
-	if _ring != null:
-		_ring.scale = Vector3(_ring_scale, 1.0, _ring_scale)
 
 
 func _physics_process(delta: float) -> void:
@@ -262,7 +279,7 @@ func _physics_process(delta: float) -> void:
 		_flash_left = maxf(_flash_left - delta, 0.0)
 		if _ring != null:
 			var k: float = 1.0 + (FLASH_SCALE - 1.0) * (_flash_left / FLASH_SECONDS)
-			_ring.scale = Vector3(_ring_scale * k, 1.0, _ring_scale * k)
+			_ring.scale = Vector3(k, 1.0, k)
 	if _toast_left <= 0.0 and _flash_left <= 0.0:
 		set_physics_process(false)
 
@@ -275,12 +292,9 @@ class AugmentPanel extends PanelContainer:
 	func get_entries() -> Array:
 		return hud.get_entries()
 
-
-class ShieldIndicator extends PanelContainer:
-	var hud: ReflexoAugmentHud
-
-	func get_charges() -> int:
-		return hud.get_charges()
+	## D-067: {"velocidade": "Velocidade +P%", "recarga": "Recarga -P%", "vida": "Vida +B"}.
+	func get_totals() -> Dictionary:
+		return hud.get_totals()
 
 
 class AugmentToast extends PanelContainer:

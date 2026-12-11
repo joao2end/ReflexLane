@@ -1,77 +1,80 @@
 class_name ReflexoAugments
 extends Node
-## D-060: augment offers of the Reflexo mode. Draws `offer_count` distinct augments
-## (below max_stacks) from res://data/aprimoramentos.tres with a seeded RNG, shows
-## them as cards over a dimmed screen and applies the chosen one to the player
-## (keys 1/2/3, click or choose()). While an offer waits the player is frozen; the
-## mode pauses itself by checking is_choosing() (never get_tree().paused).
-## The card nodes are built once and reused; nothing runs per frame (D-002).
+## D-060/D-067: augment offers of the Reflexo mode. Draws `offer_count` distinct augments
+## (below max_stacks) from res://data/aprimoramentos.tres with a seeded RNG, as many
+## different categories as possible (velocidade, recarga, vida), shows them as cards over
+## a dimmed screen and applies the chosen one to the player (keys 1/2/3, click or
+## choose()). While an offer waits the player is frozen; the mode pauses itself by
+## checking is_choosing() (never get_tree().paused). When offers open is up to the mode
+## (D-068: end of every offer_every_rounds rounds). The card nodes are built once and
+## reused; nothing runs per frame (D-002).
 ## Contract: tests/CONTRATO_aprimoramentos.md.
 
 ## An offer opened (the mode notes the frame to discount it from reaction times).
 signal offer_opened
+## A card is about to be applied (the HUD reads the "before" values here).
+signal augment_applying(id: String)
 ## A card was chosen and applied; the offer is closed.
 signal augment_chosen(id: String, index: int)
 
 const SETTING_AUTO: String = "auto"
 const SETTING_MANUAL: String = "manual"
 const SETTING_OFF: String = "off"
-## augment/offered reasons (D-066).
-const REASON_START: String = "start"
-const REASON_TIME: String = "time"
-const REASON_DODGES: String = "dodges"
+## augment/offered reasons (D-068).
+const REASON_ROUND: String = "round"
 const REASON_MANUAL: String = "manual"
-const REASON_NONE: String = ""
 const NODE_NAME: String = "Augments"
 ## Above the HUD, below the result overlay (Flow.RESULT_LAYER).
 const LAYER: int = 5
 ## Keys 1/2/3 pick card 0/1/2 (fixed, like the card hints; not remappable).
 const CARD_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3]
-const CARD_SIZE: Vector2 = Vector2(440.0, 420.0)
+const CARD_SIZE: Vector2 = Vector2(440.0, 540.0)
 const CARD_GAP: int = 40
-const CARD_PAD: int = 30
-const CARD_ROW_GAP: int = 16
+const CARD_PAD: int = 28
+const CARD_ROW_GAP: int = 12
 const CARD_BORDER: int = 3
 const CARD_HOVER_BORDER: int = 5
-const ACCENT_HEIGHT: float = 4.0
 const KEY_BADGE_SIZE: Vector2 = Vector2(48.0, 48.0)
+## Round "well" behind the category icon.
+const ICON_SIZE: float = 92.0
+const ICON_WELL_SIZE: Vector2 = Vector2(136.0, 136.0)
+const ICON_WELL_RADIUS: int = 68
+const ICON_WELL_ALPHA: float = 0.14
+const ICON_RING_ALPHA: float = 0.7
+const ICON_NODE: String = "Icone"
 const SECTION_GAP: int = 28
-const DIM_ALPHA: float = 0.78
+const DIM_ALPHA: float = 0.8
 const TITLE: String = "Escolha um aprimoramento"
 const SUBTITLE: String = "Jogo pausado  ·  teclas 1, 2, 3 ou clique na carta"
-## Offer/choice times compare with this slack (float accumulation of the clock).
-const TIME_EPSILON: float = 0.0001
 
 var setting: String = SETTING_AUTO
 
 var _set: AugmentSet
 var _player: Player
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _interval: float = 30.0
-var _next_offer_at: float = 0.0
-## D-066: dodges since the last offer opened and how many open the next one.
-var _dodges_since_offer: int = 0
-var _every_dodges: int = 10
 var _choosing: bool = false
 ## Offer as indexes into _set.augments (reused).
 var _offer: PackedInt32Array = PackedInt32Array()
-var _pool: PackedInt32Array = PackedInt32Array()
 var _stacks: PackedInt32Array = PackedInt32Array()
 var _chosen: Array[String] = []
+## Categories in data order (D-067).
+var _categories: Array[String] = []
 
 var _layer: CanvasLayer
 var _hud: ReflexoAugmentHud
 var _overlay: Control
 var _cards: Array[Button] = []
 var _rarity_labels: Array[Label] = []
+var _category_labels: Array[Label] = []
 var _name_labels: Array[Label] = []
 var _desc_labels: Array[Label] = []
 var _stack_labels: Array[Label] = []
-var _accents: Array[ColorRect] = []
+var _icons: Array[TextureRect] = []
+var _wells: Array[PanelContainer] = []
 
 
-## `seed_value` < 0: random seed. `interval` <= 0: offer_interval_seconds of the data.
-func setup(player: Player, mode_setting: String, seed_value: int, interval: float) -> void:
+## `seed_value` < 0: random seed.
+func setup(player: Player, mode_setting: String, seed_value: int, max_hits_of: Callable) -> void:
 	_player = player
 	setting = mode_setting
 	_set = AugmentSet.load_default()
@@ -79,21 +82,26 @@ func setup(player: Player, mode_setting: String, seed_value: int, interval: floa
 		_rng.seed = seed_value
 	else:
 		_rng.randomize()
-	_interval = interval if interval > 0.0 else _set.offer_interval_seconds
-	_next_offer_at = _interval
-	_every_dodges = _set.offer_every_dodges
-	_dodges_since_offer = 0
 	_stacks.resize(_set.augments.size())
 	_stacks.fill(0)
 	_offer.resize(0)
+	_categories.clear()
+	for a: Augment in _set.augments:
+		if not _categories.has(a.category):
+			_categories.append(a.category)
+		AugmentIcons.texture_of(a.category)  # built at load, not on the first offer
 	_build_overlay()
 	if _hud == null:
-		_hud = ReflexoAugmentHud.build(self, player, self, _set)
+		_hud = ReflexoAugmentHud.build(self, player, self, _set, max_hits_of)
 
 
-## Active augments panel, shield icon and choice toast (bug: choice had no visible feedback).
+## Active augments panel and choice toast.
 func get_feedback_hud() -> ReflexoAugmentHud:
 	return _hud
+
+
+func get_data() -> AugmentSet:
+	return _set
 
 
 func is_choosing() -> bool:
@@ -123,61 +131,71 @@ func get_stacks(augment_id: String) -> int:
 	return 0
 
 
-## D-066: a dodge resolved (counts toward the next offer; only in "auto").
-func note_dodge() -> void:
-	if setting == SETTING_AUTO and not _choosing:
-		_dodges_since_offer += 1
-
-
-## Auto offers (D-066): REASON_TIME when `offer_interval_seconds` of match clock passed
-## since the last offer, REASON_DODGES when `offer_every_dodges` dodges did, else
-## REASON_NONE. A due offer restarts both counts (even if nothing can be offered),
-## so time and dodges due on the same frame give a single offer.
-func offer_due(clock_elapsed: float) -> String:
-	if setting != SETTING_AUTO or _choosing:
-		return REASON_NONE
-	var reason: String = REASON_NONE
-	if clock_elapsed + TIME_EPSILON >= _next_offer_at:
-		reason = REASON_TIME
-	elif _every_dodges > 0 and _dodges_since_offer >= _every_dodges:
-		reason = REASON_DODGES
-	if reason != REASON_NONE:
-		_restart_counts(clock_elapsed)
-	return reason
-
-
-func _restart_counts(clock_elapsed: float) -> void:
-	_next_offer_at = clock_elapsed + _interval
-	_dodges_since_offer = 0
-
-
 ## Opens an offer now; false if off, already open or nothing is available.
-## Any offer that opens restarts the time and dodge counts (D-066).
-func open(at_s: float, reason: String = REASON_MANUAL) -> bool:
+## `round_number` goes to the log (the round that ended, or the current one).
+func open(at_s: float, reason: String, round_number: int) -> bool:
 	if setting == SETTING_OFF or _choosing or _set == null:
 		return false
-	_pool.resize(0)
-	for i: int in _set.augments.size():
-		if _stacks[i] < _set.augments[i].max_stacks:
-			_pool.append(i)
-	if _pool.is_empty():
+	_draw_offer()
+	if _offer.is_empty():
 		return false
-	var n: int = mini(_set.offer_count, _pool.size())
-	_offer.resize(n)
-	# Partial Fisher-Yates: the first n of the pool, seeded.
-	for k: int in n:
-		var j: int = _rng.randi_range(k, _pool.size() - 1)
-		var tmp: int = _pool[k]
-		_pool[k] = _pool[j]
-		_pool[j] = tmp
-		_offer[k] = _pool[k]
-	_restart_counts(at_s)
 	_choosing = true
 	_player.set_frozen(true)
 	_show_cards()
-	Log.event("augment", "offered", {"ids": get_offer(), "at_s": at_s, "reason": reason})
+	Log.event("augment", "offered", {"ids": get_offer(), "at_s": at_s, "reason": reason, "round": round_number})
 	offer_opened.emit()
 	return true
+
+
+## D-067: one card of each category that still has something available (shuffled,
+## seeded), then any other available card; rarity weights pick inside a category.
+func _draw_offer() -> void:
+	_offer.resize(0)
+	var available: int = 0
+	var cats: Array[String] = []
+	for i: int in _set.augments.size():
+		if _available(i):
+			available += 1
+			if not cats.has(_set.augments[i].category):
+				cats.append(_set.augments[i].category)
+	var n: int = mini(_set.offer_count, available)
+	for k: int in range(cats.size() - 1, 0, -1):
+		var j: int = _rng.randi_range(0, k)
+		var tmp: String = cats[k]
+		cats[k] = cats[j]
+		cats[j] = tmp
+	for c: String in cats:
+		if _offer.size() >= n:
+			break
+		_offer.append(_weighted_pick(c))
+	while _offer.size() < n:
+		var i: int = _weighted_pick("")
+		if i < 0:
+			break
+		_offer.append(i)
+
+
+func _available(i: int) -> bool:
+	return _stacks[i] < _set.augments[i].max_stacks and not _offer.has(i)
+
+
+## Weighted pick among available cards of `category` ("" = any); -1 if none.
+func _weighted_pick(category: String) -> int:
+	var total: float = 0.0
+	for i: int in _set.augments.size():
+		if _available(i) and (category == "" or _set.augments[i].category == category):
+			total += _set.weight_of(_set.augments[i].rarity)
+	if total <= 0.0:
+		return -1
+	var r: float = _rng.randf() * total
+	var last: int = -1
+	for i: int in _set.augments.size():
+		if _available(i) and (category == "" or _set.augments[i].category == category):
+			last = i
+			r -= _set.weight_of(_set.augments[i].rarity)
+			if r < 0.0:
+				return i
+	return last
 
 
 ## Picks card `index`: applies it, closes the offer, unfreezes the player.
@@ -186,6 +204,7 @@ func choose(index: int) -> bool:
 		return false
 	var i: int = _offer[index]
 	var aug: Augment = _set.augments[i]
+	augment_applying.emit(aug.id)
 	_player.apply_augment(aug)
 	_stacks[i] += 1
 	_chosen.append(aug.id)
@@ -242,8 +261,8 @@ func _build_overlay() -> void:
 	center.add_child(col)
 	var head: VBoxContainer = VBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(UiStyle.label(TITLE, UiStyle.SIZE_HEADING + UiStyle.SIZE_SMALL / 2, Palette.AGUA_BASE))
-	head.add_child(UiStyle.label(SUBTITLE, UiStyle.SIZE_SMALL,
+	head.add_child(_card_label(TITLE, UiStyle.SIZE_HEADING + UiStyle.SIZE_SMALL / 2, Palette.AGUA_BASE))
+	head.add_child(_card_label(SUBTITLE, UiStyle.SIZE_SMALL,
 		UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
 	col.add_child(head)
 	var row: HBoxContainer = HBoxContainer.new()
@@ -274,6 +293,7 @@ func _build_card(k: int) -> Button:
 	v.add_theme_constant_override(&"separation", CARD_ROW_GAP)
 	margin.add_child(v)
 
+	# Rarity on the left, key badge on the right.
 	var top: HBoxContainer = HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(top)
@@ -294,30 +314,40 @@ func _build_card(k: int) -> Button:
 	badge.add_child(key_label)
 	top.add_child(badge)
 
-	var accent: ColorRect = ColorRect.new()
-	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	accent.custom_minimum_size = Vector2(0.0, ACCENT_HEIGHT)
-	v.add_child(accent)
+	# Category icon in a round well (D-067).
+	var icon_row: CenterContainer = CenterContainer.new()
+	icon_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(icon_row)
+	var well: PanelContainer = PanelContainer.new()
+	well.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	well.custom_minimum_size = ICON_WELL_SIZE
+	icon_row.add_child(well)
+	var icon: TextureRect = AugmentIcons.make(Augment.CATEGORY_SPEED, ICON_SIZE)
+	icon.name = ICON_NODE
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	well.add_child(icon)
+	var category: Label = _card_label("", UiStyle.SIZE_SMALL, Palette.NEUTRO_CLARO)
+	v.add_child(category)
 
 	var title: Label = _card_label("", UiStyle.SIZE_HEADING + UiStyle.SIZE_SMALL / 4, Palette.AGUA_ACENTO)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(title)
-	var desc: Label = _card_label("", UiStyle.SIZE_BODY, Palette.NEUTRO_CLARO)
-	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var desc: Label = _card_label("", UiStyle.SIZE_BODY, UiStyle.with_alpha(Palette.NEUTRO_CLARO, 0.85))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(desc)
 	var stacks: Label = _card_label("", UiStyle.SIZE_SMALL, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA))
-	stacks.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	v.add_child(stacks)
 
 	_cards.append(b)
 	_rarity_labels.append(rarity)
+	_category_labels.append(category)
 	_name_labels.append(title)
 	_desc_labels.append(desc)
 	_stack_labels.append(stacks)
-	_accents.append(accent)
+	_icons.append(icon)
+	_wells.append(well)
 	return b
 
 
@@ -336,14 +366,23 @@ func _show_cards() -> void:
 		var i: int = _offer[k]
 		var aug: Augment = _set.augments[i]
 		var tint: Color = UiStyle.rarity_color(aug.rarity)
+		var cat_color: Color = AugmentIcons.color_of(aug.category)
 		card.visible = true
 		card.add_theme_stylebox_override(&"normal", UiStyle.box(Palette.ARENA_CHAO, tint, CARD_BORDER))
 		card.add_theme_stylebox_override(&"hover", UiStyle.box(Palette.ARENA_LINHA, Palette.AGUA_ACENTO, CARD_HOVER_BORDER))
 		card.add_theme_stylebox_override(&"pressed", UiStyle.box(Palette.ARENA_LINHA, tint, CARD_HOVER_BORDER))
 		card.add_theme_stylebox_override(&"hover_pressed", UiStyle.box(Palette.ARENA_LINHA, tint, CARD_HOVER_BORDER))
+		var well: StyleBoxFlat = UiStyle.box(UiStyle.with_alpha(cat_color, ICON_WELL_ALPHA),
+			UiStyle.with_alpha(cat_color, ICON_RING_ALPHA), CARD_BORDER)
+		well.set_corner_radius_all(ICON_WELL_RADIUS)
+		well.set_content_margin_all(0.0)
+		_wells[k].add_theme_stylebox_override(&"panel", well)
+		_icons[k].texture = AugmentIcons.texture_of(aug.category)
+		_icons[k].self_modulate = cat_color
 		_rarity_labels[k].text = aug.rarity.to_upper()
 		_rarity_labels[k].add_theme_color_override(&"font_color", tint)
-		_accents[k].color = tint
+		_category_labels[k].text = AugmentIcons.label_of(aug.category).to_upper()
+		_category_labels[k].add_theme_color_override(&"font_color", cat_color)
 		_name_labels[k].text = aug.name
 		_desc_labels[k].text = aug.description
 		_stack_labels[k].text = _stack_text(_stacks[i], aug.max_stacks)
