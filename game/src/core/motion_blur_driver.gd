@@ -52,7 +52,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	step(delta)
+	# Nothing to blur in a hand-stepped simulation (BalanceRunner: can_process() false).
+	if can_process():
+		step(delta)
 
 
 ## The heroine of the mode this driver belongs to (first ancestor with get_player()).

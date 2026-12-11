@@ -311,6 +311,9 @@ func tick(delta: float) -> void:
 	for s: Shot in _shots:
 		if s.active:
 			_advance(s, delta)
+	# A hand-stepped simulation (BalanceRunner: can_process() false) only needs the shots.
+	if not _player.can_process():
+		return
 	if _r_on:
 		_r_time += delta
 		_follow(_r_fx, R_RING_HEIGHT)
@@ -456,7 +459,8 @@ func _advance(s: Shot, delta: float) -> void:
 	var step: float = s.speed * delta
 	if dist <= step:
 		s.node.position = goal
-		_impacts.spawn(t.global_position, s.style, _vfx_size(s) * IMPACT_SIZE_FACTOR)
+		if _player.can_process():
+			_impacts.spawn(t.global_position, s.style, _vfx_size(s) * IMPACT_SIZE_FACTOR)
 		_finish(s)
 		_player._shot_arrived(s.kind, t, s.damage, s.proc)
 		return
@@ -483,7 +487,8 @@ func _launch(s: Shot, target: Unit, speed: float) -> void:
 	var start: Vector3 = s.node.position
 	if s.kind == KIND_E:
 		start += s.node.basis * s.core.position
-	s.vfx.launch(anchor, s.style, _vfx_size(s), start)
+	if _player.can_process():
+		s.vfx.launch(anchor, s.style, _vfx_size(s), start)
 
 
 func _finish(s: Shot) -> void:

@@ -128,13 +128,15 @@ func _physics_process(delta: float) -> void:
 		_death_left -= delta
 		if _death_left <= 0.0:
 			queue_free()
-		elif _model != null:
+		elif _model != null and can_process():
 			_model.tick(delta)
 		return
 	if not _tick_crowd_control(delta):
 		_unit_physics(delta)
 	# _unit_physics may have taken this unit out of the tree (e.g. its hit restarted the phase).
-	if _model != null and is_inside_tree():
+	# A hand-stepped simulation (BalanceRunner: mode disabled, can_process() false) skips the
+	# purely visual model animation.
+	if _model != null and can_process():
 		_model.tick(delta)
 
 
