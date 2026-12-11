@@ -193,7 +193,12 @@ var _air_a: float = 0.0
 var _air_b: float = 0.0
 var _air_base: float = 0.0
 var _air_control: float = 1.0
+## D-091: physics frames walked since the takeoff (the ground speed eases to the air speed over
+## AIR_EASE_FRAMES frames instead of halving at once).
+var _air_frames: int = 0
 const AIR_EPSILON: float = 0.000001
+## D-091: frames the ground speed takes to ease to the air speed after a takeoff (<= 2).
+const AIR_EASE_FRAMES: int = 2
 
 
 func _init() -> void:
@@ -426,16 +431,22 @@ func is_pushed() -> bool:
 
 
 ## D-085: takes off now from the current height: `seconds` in the air, arc peak at `apex` m,
-## `control` = fraction of the move speed kept in the air.
-func jump(seconds: float, apex: float, control: float) -> void:
+## `control` = fraction of the move speed kept in the air. D-091: `lead` s of the arc are flown
+## at once (the takeoff frame already rises: no frame stopped in the air).
+func jump(seconds: float, apex: float, control: float, lead: float = 0.0) -> void:
 	_air_total = maxf(seconds, AIR_EPSILON * 10.0)
 	_air_t = 0.0
+	_air_frames = 0
 	_air_base = maxf(global_position.y, 0.0)
 	var k: float = maxf(apex - _air_base, 0.0)
 	## y(u) = a u^2 + b u + base: y(1) = 0 and max y = apex.
 	_air_b = 2.0 * k + 2.0 * sqrt(k * k + k * _air_base)
 	_air_a = -(_air_base + _air_b)
 	_air_control = control
+	if lead > 0.0:
+		_air_t = minf(lead, _air_total * 0.5)
+		var u: float = _air_t / _air_total
+		global_position.y = _air_a * u * u + _air_b * u + _air_base
 
 
 func is_airborne() -> bool:
@@ -446,6 +457,7 @@ func _tick_air(delta: float) -> void:
 	if _air_total <= 0.0:
 		return
 	_air_t += delta
+	_air_frames += 1
 	if _air_t >= _air_total - AIR_EPSILON:
 		_air_total = 0.0
 		global_position.y = 0.0
@@ -455,7 +467,9 @@ func _tick_air(delta: float) -> void:
 
 
 func _air_factor() -> float:
-	return _air_control if _air_total > 0.0 else 1.0
+	if _air_total <= 0.0:
+		return 1.0
+	return lerpf(1.0, _air_control, minf(float(_air_frames + 1) / float(AIR_EASE_FRAMES + 1), 1.0))
 
 
 func is_dashing() -> bool:

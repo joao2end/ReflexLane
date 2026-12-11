@@ -63,6 +63,8 @@ const DATA_PATH: String = "res://data/terreno_reflexo.tres"
 @export_group("Look")
 ## Period of the scrolling road pattern (m).
 @export var road_tile_length: float = 4.0
+## D-091: vertical field of view (degrees) of the perspective camera with the road on (30..75).
+@export_range(30.0, 75.0) var road_camera_fov: float = 65.0
 ## ShaderMaterial of the road with the uniform road_offset (m, mod road_tile_length).
 @export var road_material: ShaderMaterial
 @export var wet_material: BaseMaterial3D

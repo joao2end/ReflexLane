@@ -22,7 +22,6 @@ const NODE_NAME: String = "TerrenoDinamico"
 const ROAD_NODE: String = "Estrada"
 const ROAD_UNIFORM: StringName = &"road_offset"
 const LANE_UNIFORM: StringName = &"lane_count"
-const ROAD_LAG: StringName = &"road_lag"
 const TYPE_HOLE: String = "buraco"
 const TYPE_WET: String = "molhado"
 const TYPE_STICKY: String = "pegajoso"
@@ -39,8 +38,9 @@ const ARENA_HALF: float = 18.0
 ## with the road looks along -Z, see reflexo_mode.gd).
 const ROAD_DIRECTION: Vector3 = Vector3(0.0, 0.0, 1.0)
 ## The road mesh goes this far past the spawn / despawn lines (m), and this wide on each
-## side past the arena (shoulders drawn by the same shader).
-const ROAD_MARGIN: float = 8.0
+## side past the arena (shoulders drawn by the same shader). D-091: the perspective camera sees
+## the road up to near the horizon, so it runs far past the spawn line.
+const ROAD_MARGIN: float = 60.0
 const SHOULDER: float = 14.0
 ## Guard rails along both road edges: offset past the edge, width and height (m).
 const RAIL_NODE: String = "Guardas"
@@ -85,6 +85,8 @@ const SLOT_SPARE: int = 2
 const MAX_SLOTS: int = 52
 ## Collision slack (m).
 const TOUCH_EPS: float = 0.0005
+## D-091: highest point of a ramp (m) she can walk onto from its side; higher = solid wall.
+const RAMP_STEP_MAX: float = 0.2
 ## Looks: rim/edge widths (m), hole walls, wet ripples, sticky bubbles, barrier stripes, ramp
 ## chevrons (fractions of the footprint). Ripples and bubbles stay few and faint: the floor is
 ## calm, the element itself (color + edge) is what reads.
@@ -178,7 +180,7 @@ var _cross2: Vector2 = Vector2(-ROAD_DIRECTION.z, ROAD_DIRECTION.x)
 var _basis: Basis = Basis.IDENTITY
 var _road: MeshInstance3D
 var _road_mat: ShaderMaterial
-## Physics interpolation: road advance of the last physics frame (drawn lag, see _process).
+## Physics interpolation: road advance of the last physics frame (drawn lag, see _on_drawn_frame).
 var _last_step: float = 0.0
 ## Shared meshes per type (built at the data footprint) and that footprint (width, depth).
 var _meshes: Dictionary = {}
@@ -474,16 +476,18 @@ func is_walkable(x: float, z: float) -> bool:
 
 # --- per frame -----------------------------------------------------------------------
 
-## Bug "estrada travada": the elements move on physics frames and are drawn interpolated
-## (physics_interpolation), one physics frame behind. road_offset stays the physics value
-## (contract); the per-instance road_lag puts the drawn pattern where the elements are drawn.
-func _process(_delta: float) -> void:
+## Bug "estrada travada" (D-091): the elements move on physics frames and are drawn
+## interpolated (physics_interpolation), up to one physics frame behind. road_offset stays the
+## physics value (contract); on every drawn frame the road mesh itself (not interpolated) is
+## put back by the same lag, so the drawn pattern moves with the drawn elements. Runs on the
+## tree's process_frame signal: before any _process, with this frame's interpolation fraction.
+func _on_drawn_frame() -> void:
 	if _road == null:
 		return
 	var lag: float = 0.0
 	if get_tree().physics_interpolation:
 		lag = _last_step * (1.0 - Engine.get_physics_interpolation_fraction())
-	_road.set_instance_shader_parameter(ROAD_LAG, lag)
+	_road.position = ROAD_DIRECTION * -lag + Vector3(0.0, ROAD_Y, 0.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -697,12 +701,17 @@ func _guard_player() -> void:
 	_player.global_position = Vector3(to.x, pos.y, to.y)
 
 
-## She walked into a barrier (before the road moves): out by the shortest way.
+## She walked into a barrier (before the road moves): out by the shortest way. D-091: the sides
+## and the back of a ramp are solid too: walking onto a ramp she is not on yet only works where
+## it is low (up the slope from its front edge), never by stepping up onto its high part.
 func _unblock_player() -> void:
 	if _player == null or _player.is_airborne():
 		return
 	var body: float = Player.BODY_RADIUS
 	for p: Patch in _live:
+		if p.type == TYPE_RAMP:
+			_ramp_wall(p)
+			continue
 		if p.type != TYPE_BARRIER:
 			continue
 		var pos: Vector3 = _player.global_position
@@ -711,6 +720,35 @@ func _unblock_player() -> void:
 			continue
 		var out: Vector2 = _push_out(p2, p.rect, body)
 		_player.global_position = Vector3(out.x, pos.y, out.y)
+
+
+## D-091: her center got onto ramp `p` (not the one she is on) where it is higher than a step:
+## back out over the nearest side or back edge (her height never jumps).
+func _ramp_wall(p: Patch) -> void:
+	if p.id == _ramp_id:
+		return
+	var pos: Vector3 = _player.global_position
+	if not _inside(p.rect, pos.x, pos.z):
+		return
+	var p2: Vector2 = Vector2(pos.x, pos.z)
+	var s: float = p2.dot(_dir2)
+	var c: float = p2.dot(_cross2)
+	var front: float = p.s + p.depth * 0.5
+	if (front - s) / maxf(p.depth, 0.001) * _table.ramp_height <= RAMP_STEP_MAX:
+		return
+	var out_s: float = s
+	var out_c: float = c
+	var lo: float = c - (p.c - p.width * 0.5)
+	var hi: float = (p.c + p.width * 0.5) - c
+	var back: float = s - (p.s - p.depth * 0.5)
+	if back <= lo and back <= hi:
+		out_s = p.s - p.depth * 0.5 - TOUCH_EPS
+	elif lo <= hi:
+		out_c = p.c - p.width * 0.5 - TOUCH_EPS
+	else:
+		out_c = p.c + p.width * 0.5 + TOUCH_EPS
+	var to: Vector2 = _dir2 * out_s + _cross2 * out_c
+	_player.global_position = Vector3(to.x, pos.y, to.y)
 
 
 ## The road brought a barrier onto her: pushed along the road to its front; crushed against
@@ -822,7 +860,8 @@ func _left_ramp(pos: Vector3) -> void:
 		_player.global_position.y = 0.0
 		return
 	var secs: float = _air_seconds()
-	_player.jump(secs, _table.jump_apex, _table.air_control)
+	## D-091: the takeoff frame already flies one frame of the arc (no frame stopped in the air).
+	_player.jump(secs, _table.jump_apex, _table.air_control, _dt)
 	_was_air = true
 	Log.event("reflexo", "jump", {"id": ramp.id, "pos": [pos.x, pos.z], "seconds": secs})
 
@@ -1237,7 +1276,10 @@ func _build_road() -> void:
 	_road.material_override = _road_mat
 	_road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_road.transform = Transform3D(_basis, Vector3(0.0, ROAD_Y, 0.0))
+	## Placed by hand on every drawn frame (_on_drawn_frame), never interpolated.
+	_road.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_road)
+	get_tree().process_frame.connect(_on_drawn_frame)
 	## D-090 guard rails: dark low walls with a glowing top along both road edges, the whole
 	## road long (local x = -c: the rails are symmetric).
 	var rails: ArrayMesh = ArrayMesh.new()

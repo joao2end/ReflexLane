@@ -19,7 +19,8 @@ extends Node3D
 ## D-085 terrain ("auto" | "manual" | "off", default "off"): the floor runs as a road and
 ## its elements come with it (ReflexoTerrain child; tests/CONTRATO_terreno_reflexo.md);
 ## road_speed (>= 0) overrides the road speed of the elo. With the road on, the camera
-## frames the road toward its horizon (ROAD_CAM_*).
+## is a perspective camera behind the heroine looking toward the horizon (D-091,
+## ReflexoRoadCamera).
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
@@ -32,13 +33,6 @@ const STATE_TIME_UP: String = "time_up"
 const STATE_MAX_HITS: String = "max_hits"
 const ARENA_SIZE: Vector2 = Vector2(36.0, 36.0)
 const CAMERA_ORTHO_SIZE: float = 24.0
-## D-085 camera with the road on (see _frame_road): ortho size, pitch and how far the framed
-## point sits up the road (toward the horizon), m.
-const ROAD_CAM_SIZE: float = 28.0
-const ROAD_CAM_PITCH_DEG: float = -40.0
-const ROAD_CAM_SHIFT: float = 3.5
-## Small turn off the road axis so ramps and barriers show a side face (they read as 3D).
-const ROAD_CAM_YAW_OFFSET_DEG: float = 18.0
 const ACTION_MENU_BACK: StringName = &"menu_back"
 const MS_PER_SECOND: float = 1000.0
 ## Automatic launch: skills come from this far around the player...
@@ -210,10 +204,6 @@ func _ready() -> void:
 		_rng.randomize()
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
 	_build_arena()
-	var home: Vector3 = Vector3.ZERO
-	if _terrain_setting == ReflexoTerrain.SETTING_AUTO or _terrain_setting == ReflexoTerrain.SETTING_MANUAL:
-		home = _frame_road(cam)
-	CameraCenter.attach(self, cam, _player, home)
 	_hud = Arena.build_hud(self)
 	_ability_hud = AbilityHud.build(self, _player)
 	_clock = MatchClock.new()
@@ -224,6 +214,10 @@ func _ready() -> void:
 	## D-083: no range/aim indicator of the heroine in the Reflexo.
 	_player.show_range_indicators = false
 	_build_terrain()
+	if _terrain.get_setting() != ReflexoTerrain.SETTING_OFF:
+		_frame_road(cam)
+	else:
+		CameraCenter.attach(self, cam, _player, Vector3.ZERO)
 	_build_prewarm(_player.position)
 	_build_fog()
 	## D-064 cone: the wedge meshes of this elo are built now, never mid-match.
@@ -426,21 +420,16 @@ func _build_terrain() -> void:
 		arena.visible = false
 
 
-## D-085 camera with the road on: looks down the road (yaw = the road direction, coming from
-## the top of the screen), a bit flatter and wider than the iso view and shifted toward the
-## horizon, so the elements are seen coming from the spawn line while the whole play area
-## stays in view. Returns the framed point (CameraCenter home).
-func _frame_road(cam: Camera3D) -> Vector3:
-	var dir: Vector3 = ReflexoTerrain.ROAD_DIRECTION
-	var home: Vector3 = -dir * ROAD_CAM_SHIFT
-	cam.size = ROAD_CAM_SIZE
-	cam.rotation_degrees = Vector3(ROAD_CAM_PITCH_DEG, rad_to_deg(atan2(dir.x, dir.z)) + ROAD_CAM_YAW_OFFSET_DEG, 0.0)
-	cam.position = home + cam.basis.z * Arena.CAMERA_DISTANCE
+## D-091 camera with the road on (replaces the D-085 orthographic framing): a perspective
+## camera behind and above the heroine looking down the road (ReflexoRoadCamera), following
+## her. The space bar centering of the iso view (CameraCenter) is not needed: it always follows.
+func _frame_road(cam: Camera3D) -> void:
+	var table: TerrenoReflexoTable = TerrenoReflexoTable.load_table()
+	ReflexoRoadCamera.attach(self, cam, _player, _terrain, table.road_camera_fov)
 	## The depth of field was set for the iso view: recompute it for this framing.
 	for n: Node in get_children():
 		if n is SceneEnvironment:
 			(n as SceneEnvironment).apply_all()
-	return home
 
 
 func get_road_offset() -> float:

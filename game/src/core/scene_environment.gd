@@ -9,6 +9,8 @@ extends Node
 ## volumetric fog (each an option, zero cost when off). Each effect follows GraphicsSettings.shared() and changes the
 ## moment an option changes (signal `changed`). Look numbers: res://data/graficos.tres.
 
+## D-091: far blur start limit (m) for a perspective camera looking past the horizon.
+const PERSPECTIVE_FAR_DEPTH: float = 80.0
 const NODE_NAME: String = "SceneEnvironment"
 const SUN_NAME: String = "Sol"
 ## Ambient with the sky off (the old flat look, D-019 palette).
@@ -200,10 +202,26 @@ func _apply_dof(on: bool) -> void:
 ## Far blur start for an orthographic camera looking down at the ground (y = 0):
 ## `fraction` of the way from the depth of the ground at the screen center (play area)
 ## to the depth of the ground at the top edge of the screen.
+## D-091 perspective camera (Reflexo road): the same, with the ground seen along the ray
+## through the top edge of the screen (or, past the horizon, a far depth).
 static func far_blur_start(cam: Camera3D, fraction: float) -> float:
 	var center: float = _ground_depth(cam, 0.0)
 	var top: float = _ground_depth(cam, cam.size * 0.5)
+	if cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		top = _ground_depth_ray(cam, deg_to_rad(cam.fov) * 0.5)
 	return center + (top - center) * clampf(fraction, 0.0, 1.0)
+
+
+## Perspective: depth (along the view direction) of the ground hit by the ray `up` radians above
+## the view direction; PERSPECTIVE_FAR_DEPTH when that ray misses the ground.
+static func _ground_depth_ray(cam: Camera3D, up: float) -> float:
+	var t: Transform3D = cam.transform if not cam.is_inside_tree() else cam.global_transform
+	var fwd: Vector3 = -t.basis.z.normalized()
+	var ray: Vector3 = fwd.rotated(t.basis.x.normalized(), up)
+	if ray.y > -0.001 or t.origin.y <= 0.0:
+		return PERSPECTIVE_FAR_DEPTH
+	var hit: Vector3 = t.origin + ray * (-t.origin.y / ray.y)
+	return minf((hit - t.origin).dot(fwd), PERSPECTIVE_FAR_DEPTH)
 
 
 ## Depth (along the view direction) of the ground point seen `up` m above the screen center.

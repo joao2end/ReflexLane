@@ -1,7 +1,8 @@
 shader_type spatial;
-// D-085/D-088/D-090: the moving road of the Reflexo mode. The mesh never moves: the pattern
+// D-085/D-088/D-090: the moving road of the Reflexo mode. The pattern
 // rides the road through road_offset (m, already mod tile_length, set every physics frame by
-// ReflexoTerrain). Local +Z of the mesh = the road direction; local X = across.
+// ReflexoTerrain; D-091: on drawn frames the mesh is moved back by the interpolation lag of
+// the elements). Local +Z of the mesh = the road direction; local X = across.
 // Readability first: a calm, dark, low-contrast surface so the road elements (holes, wet,
 // sticky, barriers, ramps) and the hazard warnings are what stands out. The road is
 // lane_count lanes of lane_width (D-090), centered: thin, faint dashed lines between the
@@ -12,9 +13,6 @@ shader_type spatial;
 render_mode cull_back;
 
 uniform float road_offset = 0.0;
-// Drawn lag (m, per instance) behind road_offset: with physics interpolation the road
-// elements are drawn up to one physics frame behind; ReflexoTerrain sets it every frame.
-instance uniform float road_lag = 0.0;
 uniform float tile_length = 4.0;
 // D-088 lanes: count and width (m); the road is lane_count x lane_width wide.
 uniform int lane_count = 3;
@@ -39,11 +37,9 @@ uniform float outside_dim = 0.8;
 uniform vec4 shoulder_color : source_color = vec4(0.018, 0.02, 0.028, 1.0);
 
 varying vec3 local_pos;
-varying float lag;
 
 void vertex() {
 	local_pos = VERTEX;
-	lag = road_lag;
 }
 
 // 1 inside a band of half width `w` around d = 0, antialiased.
@@ -53,7 +49,7 @@ float band(float d, float w) {
 }
 
 void fragment() {
-	float s = local_pos.z - road_offset + lag;
+	float s = local_pos.z - road_offset;
 	float c = local_pos.x;
 	float t = fract(s / tile_length);
 	float half_road = float(lane_count) * lane_width * 0.5;
