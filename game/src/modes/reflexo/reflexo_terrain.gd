@@ -40,7 +40,7 @@ const RAIL_OFFSET: float = 0.35
 const RAIL_WIDTH: float = 0.3
 const RAIL_HEIGHT: float = 0.45
 const RAIL_SHADE: Color = Palette.ARENA_CHAO
-const RAIL_GLOW_ENERGY: float = 2.2
+const RAIL_GLOW_ENERGY: float = 0.7
 ## Violet like the road edge lines (road.gdshader edge_color).
 const RAIL_GLOW: Color = Palette.CRISTAL_ACENTO
 ## Heights of the layers: road, flat elements, their details, their rims. All under the
@@ -64,25 +64,23 @@ const MAX_SLOTS: int = 40
 ## Collision slack (m).
 const TOUCH_EPS: float = 0.0005
 ## Looks: rim/edge widths (m), hole walls, wet ripples, sticky bubbles, barrier stripes, ramp
-## chevrons (fractions of the footprint).
+## chevrons (fractions of the footprint). Ripples and bubbles stay few and faint: the floor is
+## calm, the element itself (color + edge) is what reads.
 const RIM_WIDTH: float = 0.14
 const EDGE_WIDTH: float = 0.1
 const PIT_WALL: float = 0.45
 const PIT_GLOW: float = 0.45
 const RIPPLES: Array[Vector3] = [
-	Vector3(-0.18, -0.12, 0.1), Vector3(-0.18, -0.12, 0.22), Vector3(0.2, 0.18, 0.08),
-	Vector3(0.2, 0.18, 0.18), Vector3(0.24, -0.26, 0.07),
+	Vector3(-0.16, -0.1, 0.14), Vector3(0.2, 0.18, 0.1),
 ]
 const RIPPLE_WIDTH: float = 0.012
-const RIPPLE_ALPHA: float = 0.6
+const RIPPLE_ALPHA: float = 0.18
 const RIPPLE_PULSE_HZ: float = 0.5
 const GOO_BUBBLES: Array[Vector3] = [
-	Vector3(-0.28, -0.22, 0.09), Vector3(0.18, -0.3, 0.06), Vector3(0.3, 0.12, 0.1),
-	Vector3(-0.12, 0.26, 0.07), Vector3(0.02, 0.0, 0.05), Vector3(-0.33, 0.12, 0.05),
-	Vector3(0.12, 0.33, 0.045), Vector3(0.33, -0.12, 0.04),
+	Vector3(-0.24, -0.2, 0.07), Vector3(0.26, 0.1, 0.08), Vector3(-0.08, 0.26, 0.06),
 ]
 const SEGMENTS: int = 16
-const GOO_LIGHTEN: float = 0.3
+const GOO_LIGHTEN: float = 0.1
 const EDGE_LIGHTEN: float = 0.5
 const EDGE_ENERGY: float = 1.6
 const STRIPE_COUNT: int = 5
@@ -110,8 +108,11 @@ const SURFACE_LIFT: float = 0.012
 const SHADOW_NODE: String = "SombraSalto"
 const SHADOW_RADIUS: float = 0.55
 const SHADOW_RADIUS_HIGH: float = 0.3
-const SHADOW_ALPHA: float = 0.65
+const SHADOW_ALPHA: float = 0.5
 const SHADOW_RING: Color = Palette.ALCANCE
+## Thin, dim ring (fraction of the radius kept inside it; emission under the glow threshold).
+const SHADOW_RING_INNER: float = 0.93
+const SHADOW_RING_ENERGY: float = 0.6
 const GLOW_PULSE_HZ: float = 1.2
 const GLOW_PULSE: float = 0.25
 
@@ -816,9 +817,9 @@ func _disc() -> ArrayMesh:
 		var a1: float = TAU * float(i + 1) / float(SEGMENTS * 2)
 		var d0: Vector3 = Vector3(cos(a0), 0.0, sin(a0))
 		var d1: Vector3 = Vector3(cos(a1), 0.0, sin(a1))
-		_quad(gst, d0, d1, d1 * 0.88, d0 * 0.88, Vector3.UP)
+		_quad(gst, d0, d1, d1 * SHADOW_RING_INNER, d0 * SHADOW_RING_INNER, Vector3.UP)
 	gst.commit(mesh)
-	var ring: StandardMaterial3D = _glow(SHADOW_RING, EDGE_ENERGY)
+	var ring: StandardMaterial3D = _glow(SHADOW_RING, SHADOW_RING_ENERGY)
 	mesh.surface_set_material(1, ring)
 	_extra_mats.append(mat)
 	_extra_mats.append(ring)
