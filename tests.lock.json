@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-103 natureza kiting",
-    "locked_at":  "2026-12-11T16:12:17",
+    "item":  "D-102 esc reflexo",
+    "locked_at":  "2026-12-11T16:23:15",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "1C0AA5A53717F3424A78CFC68BA80A634E8F705CC699291E63EF621B65925864",
                   "game/tests/_support/audio_wav.gd":  "4EE7DD10F252A7778801320DDAC30101FE12C73BDA55B0E85834CBC6821AFDAD",
@@ -120,7 +120,7 @@
                   "game/tests/reflexo/test_aprimoramentos.gd":  "8A3793B765DC5029D98FFB0E4D77A1C35646CD2A093E177C297C16E8BEDDA453",
                   "game/tests/reflexo/test_arenas_reflexo.gd":  "935FBE5CFB188856E6194FFD48AABEB4BCDA79547B84321A99C9422B6134CA02",
                   "game/tests/reflexo/test_estrada_sem_laterais.gd":  "0568988ABB26113B17E51DFD5F36F932D0750F1D3D1505D20BBA08D047E9605C",
-                  "game/tests/reflexo/test_modo_reflexo.gd":  "73FB5856A36FE46D3302A121FE355E2CE17223DA12D95871CEBCA470AFA02F47",
+                  "game/tests/reflexo/test_modo_reflexo.gd":  "0BF7A42FC64C2DF7AF945A6489BF353DBFB868151EAAF301EE54A9E8D083E945",
                   "game/tests/reflexo/test_modo_reflexo_score.gd":  "4E2D7C2E433D2D1F8A0B91A0B1CC5A298141CC7840464A2E05883D5EE9307042",
                   "game/tests/reflexo/test_nevoa_estrada_d098.gd":  "1C3999ED3A0C60C62F87802339105D77672BBD18A5191750247D839672B0EA12",
                   "game/tests/reflexo/test_perigo_anel.gd":  "5CAE79AFB3BC5FF7F763BEA4CEDE638910BBC83D0BFBF21A14B3AF94D2921183",
