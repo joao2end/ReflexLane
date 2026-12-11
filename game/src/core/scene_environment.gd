@@ -4,7 +4,9 @@ extends Node
 ## shadows fitted to the isometric orthographic camera (D-003), procedural sky lighting
 ## the scene, light far depth of field that keeps the play area sharp, and the motion
 ## blur CompositorEffect, whose intensity a MotionBlurDriver child ties to the heroine's
-## speed (D-071). Each effect follows GraphicsSettings.shared() and changes the
+## speed (D-071). D-076 (cinematic look): low sun with soft shadows, filmic/ACES tonemap
+## and color correction (always on, cheap), neon glow above an HDR threshold and light
+## volumetric fog (each an option, zero cost when off). Each effect follows GraphicsSettings.shared() and changes the
 ## moment an option changes (signal `changed`). Look numbers: res://data/graficos.tres.
 
 const NODE_NAME: String = "SceneEnvironment"
@@ -99,7 +101,30 @@ func _build(parent: Node3D) -> void:
 	_sun.shadow_normal_bias = p.shadow_normal_bias
 	_sun.shadow_blur = p.shadow_blur
 	_sun.shadow_opacity = p.shadow_opacity
+	_sun.light_volumetric_fog_energy = p.volumetric_fog_light_energy
 	parent.add_child(_sun)
+
+	# D-076: tonemap + color correction (cheap, always on).
+	_env.tonemap_mode = p.tonemap_mode as Environment.ToneMapper
+	_env.tonemap_exposure = p.tonemap_exposure
+	_env.tonemap_white = p.tonemap_white
+	_env.adjustment_enabled = true
+	_env.adjustment_brightness = p.adjustment_brightness
+	_env.adjustment_contrast = p.adjustment_contrast
+	_env.adjustment_saturation = p.adjustment_saturation
+	# Glow and fog numbers (enabled by the options in apply()).
+	_env.glow_intensity = p.glow_intensity
+	_env.glow_strength = p.glow_strength
+	_env.glow_bloom = p.glow_bloom
+	_env.glow_hdr_threshold = p.glow_hdr_threshold
+	_env.glow_blend_mode = p.glow_blend_mode as Environment.GlowBlendMode
+	_env.volumetric_fog_density = p.volumetric_fog_density
+	_env.volumetric_fog_albedo = p.volumetric_fog_albedo
+	_env.volumetric_fog_emission = p.volumetric_fog_emission
+	_env.volumetric_fog_length = p.volumetric_fog_length
+	_env.volumetric_fog_anisotropy = p.volumetric_fog_anisotropy
+	_env.volumetric_fog_ambient_inject = p.volumetric_fog_ambient_inject
+	_env.volumetric_fog_sky_affect = 0.0  # the sky stays clean; fog only over the arena
 
 	# Global DoF quality: the bokeh pass is the most expensive effect at 1080p (D-002).
 	RenderingServer.camera_attributes_set_dof_blur_quality(
@@ -135,6 +160,10 @@ func apply(key: String, on: bool) -> void:
 			_blur.enabled = on
 			_cam.compositor = _compositor if on else null
 			_blur_driver.set_active(on)
+		GraphicsSettings.GLOW:
+			_env.glow_enabled = on
+		GraphicsSettings.VOLUMETRIC_FOG:
+			_env.volumetric_fog_enabled = on
 
 
 func _on_changed(key: String, on: bool) -> void:

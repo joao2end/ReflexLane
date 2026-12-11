@@ -1,6 +1,7 @@
 extends Control
 ## Match history screen (D-054, backlog #13): the last SHOWN matches of a mode and
-## the rating evolution chart. Reads the default ProgressStore when it enters the tree.
+## the rating evolution chart. D-077: tabs only for Flow.MODE_SCENES (Kiting, Reflexo);
+## saved records of removed modes stay in the file but are never shown. Reads the default ProgressStore when it enters the tree.
 ## Contract: tests/CONTRATO_progressao_historico.md.
 
 signal scene_requested(next: Node)
@@ -164,18 +165,11 @@ func _row(rec: Dictionary) -> Control:
 	return panel
 
 
-## Short per-mode summary of the stats ("  ·  5/5 fases" / "  ·  37 CS").
+## Short per-mode summary of the stats ("  ·  5/5 fases").
 static func _detail(stats: Variant) -> String:
 	if not (stats is Dictionary):
 		return ""
 	var d: Dictionary = stats as Dictionary
 	if d.has("phases_cleared"):
 		return "  ·  %d/%d fases" % [int(d["phases_cleared"]), Rules.KITING_MAX_ENEMIES]
-	if d.has("cs"):
-		return "  ·  %d CS" % int(d["cs"])
-	if d.has("successes") and d.has("attempts"):
-		return "  ·  %d/%d combos" % [int(d["successes"]), int(d["attempts"])]
-	if d.has("objective") and d.has("met"):
-		return "  ·  %s %s" % [WaveObjectives.display_name(str(d["objective"])),
-			"cumprido" if bool(d["met"]) else "não cumprido"]
 	return ""

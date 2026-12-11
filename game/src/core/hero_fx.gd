@@ -71,6 +71,36 @@ const W_WAKE_SECONDS: float = 0.45
 const W_WAKE_END_SCALE: float = 0.15
 ## Prewarm: rendered frames the tiny copies stay on screen at load (shader/pipeline compile).
 const PREWARM_SCALE: float = 0.01
+## D-072 footstep dust (group "footstep_dust"): a small flat puff left at her feet every
+## step while she walks/runs; it swells, rises a little and shrinks away.
+const GROUP_DUST: StringName = &"footstep_dust"
+const DUST_POOL: int = 6
+const DUST_STEP_WALK: float = 0.3
+const DUST_STEP_RUN: float = 0.2
+const DUST_SECONDS: float = 0.5
+const DUST_RADIUS: float = 0.13
+const DUST_HEIGHT: float = 0.05
+const DUST_RISE: float = 0.12
+const DUST_SIDE: float = 0.12
+const DUST_BEHIND: float = 0.12
+const DUST_START_SCALE: float = 0.5
+const DUST_END_SCALE: float = 1.5
+const DUST_ALPHA: float = 0.32
+## D-072 ability glow (group "ability_glow"): a short emissive burst around her chest
+## when she casts Q, W or Heal (the W ring and R buff stay separate).
+const GROUP_GLOW: StringName = &"ability_glow"
+const GLOW_POOL: int = 3
+const GLOW_WATER: int = 0
+const GLOW_HEAL: int = 1
+const GLOW_SECONDS: float = 0.45
+const GLOW_RADIUS: float = 0.45
+const GLOW_HEIGHT: float = 0.9
+## The burst is a flat lens (Y squash) so it rings her waist instead of hiding her.
+const GLOW_FLAT: float = 0.22
+const GLOW_START_SCALE: float = 0.4
+const GLOW_PEAK_SCALE: float = 1.7
+const GLOW_ALPHA: float = 0.28
+const GLOW_ENERGY: float = 1.8
 
 var projectiles_root: Node3D
 var effects_root: Node3D
@@ -95,6 +125,20 @@ var _wake_left: PackedFloat32Array = PackedFloat32Array()
 var _wake_mesh: CylinderMesh
 var _w_mat: StandardMaterial3D
 var _wake_mat: StandardMaterial3D
+var _dusts: Array[Node3D] = []
+var _dust_left: PackedFloat32Array = PackedFloat32Array()
+var _dust_next: int = 0
+var _dust_step_left: float = 0.0
+var _dust_side: float = 1.0
+var _dust_mesh: SphereMesh
+var _dust_mat: StandardMaterial3D
+var _glows: Array[Node3D] = []
+var _glow_meshes: Array[MeshInstance3D] = []
+var _glow_left: PackedFloat32Array = PackedFloat32Array()
+var _glow_next: int = 0
+var _glow_mesh: SphereMesh
+var _glow_water_mat: StandardMaterial3D
+var _glow_heal_mat: StandardMaterial3D
 
 var _lance_mesh: CylinderMesh
 var _lance_head_mesh: SphereMesh
@@ -143,6 +187,7 @@ func _init(player: Player) -> void:
 		mi.visible = false
 		effects_root.add_child(mi)
 		_wakes.append(mi)
+	_build_dust_and_glow()
 
 
 ## Puts the containers under `parent` (the mode). Call from the mode's _ready.
@@ -191,6 +236,13 @@ func clear() -> void:
 	for i: int in W_WAKE_POOL:
 		_wake_left[i] = 0.0
 		_wakes[i].visible = false
+	for i: int in DUST_POOL:
+		_dust_left[i] = 0.0
+		_dusts[i].visible = false
+	_dust_step_left = 0.0
+	for i: int in GLOW_POOL:
+		_glow_left[i] = 0.0
+		_glows[i].visible = false
 
 
 func active_shots() -> int:
@@ -241,6 +293,17 @@ func is_w_shown() -> bool:
 	return _w_on
 
 
+## D-072: short emissive burst around her (GLOW_WATER for Q/W, GLOW_HEAL for Heal).
+func glow(kind: int) -> void:
+	var i: int = _glow_next
+	_glow_next = (_glow_next + 1) % GLOW_POOL
+	_glow_meshes[i].material_override = _glow_heal_mat if kind == GLOW_HEAL else _glow_water_mat
+	_glow_left[i] = GLOW_SECONDS
+	_glows[i].scale = Vector3(GLOW_START_SCALE, GLOW_START_SCALE * GLOW_FLAT, GLOW_START_SCALE)
+	_follow(_glows[i], GLOW_HEIGHT)
+	_glows[i].visible = true
+
+
 # --- per frame -------------------------------------------------------------------
 
 ## Moves the shots (arrivals call Player._shot_arrived) and animates the effects.
@@ -271,6 +334,59 @@ func tick(delta: float) -> void:
 		if _heal_left <= 0.0:
 			_heal_fx.visible = false
 	_tick_w(delta)
+	_tick_dust(delta)
+	_tick_glow(delta)
+
+
+## Puffs at alternating feet while the model walks/runs; none while standing.
+func _tick_dust(delta: float) -> void:
+	var um: UnitModel = _player.get_model()
+	var anim: StringName = um.current() if um != null else &""
+	var running: bool = anim == UnitModel.ANIM_RUN
+	if running or anim == UnitModel.ANIM_WALK:
+		_dust_step_left -= delta
+		if _dust_step_left <= 0.0:
+			_dust_step_left = DUST_STEP_RUN if running else DUST_STEP_WALK
+			var yaw: float = um.model.rotation.y
+			var fwd: Vector3 = Vector3(sin(yaw), 0.0, cos(yaw))
+			var side: Vector3 = Vector3(fwd.z, 0.0, -fwd.x) * (DUST_SIDE * _dust_side)
+			_dust_side = -_dust_side
+			var p: Vector3 = _player.global_position - fwd * DUST_BEHIND + side
+			var n: Node3D = _dusts[_dust_next]
+			_dust_left[_dust_next] = DUST_SECONDS
+			n.position = Vector3(p.x, p.y + DUST_HEIGHT, p.z)
+			n.scale = Vector3.ONE * DUST_START_SCALE
+			n.visible = true
+			_dust_next = (_dust_next + 1) % DUST_POOL
+	else:
+		_dust_step_left = 0.0
+	for i: int in DUST_POOL:
+		if _dust_left[i] <= 0.0:
+			continue
+		var before: float = _dust_left[i]
+		_dust_left[i] = maxf(before - delta, 0.0)
+		var k: float = 1.0 - _dust_left[i] / DUST_SECONDS
+		var sc: float = lerpf(DUST_START_SCALE, DUST_END_SCALE, sqrt(k)) * (1.0 - k * k)
+		var n: Node3D = _dusts[i]
+		n.scale = Vector3(sc, sc * 0.6, sc)
+		n.position.y += DUST_RISE * (before - _dust_left[i]) / DUST_SECONDS
+		if _dust_left[i] <= 0.0:
+			n.visible = false
+
+
+## Glows follow her, swell then fade out (scale) and hide.
+func _tick_glow(delta: float) -> void:
+	for i: int in GLOW_POOL:
+		if _glow_left[i] <= 0.0:
+			continue
+		_glow_left[i] = maxf(_glow_left[i] - delta, 0.0)
+		var k: float = 1.0 - _glow_left[i] / GLOW_SECONDS
+		var sc: float = lerpf(GLOW_START_SCALE, GLOW_PEAK_SCALE, sqrt(k)) * (1.0 - k * k * k)
+		var n: Node3D = _glows[i]
+		n.scale = Vector3(sc, sc * GLOW_FLAT, sc)
+		_follow(n, GLOW_HEIGHT)
+		if _glow_left[i] <= 0.0:
+			n.visible = false
 
 
 func _tick_w(delta: float) -> void:
@@ -308,6 +424,7 @@ func build_prewarm() -> Node3D:
 		[_ring_mesh_of(_r_fx), _r_mat], [_ring_mesh_of(_flash_from), _flash_mat],
 		[_ring_mesh_of(_heal_fx), _heal_mat], [_ring_mesh_of(_w_ring), _w_mat],
 		[_wake_mesh, _wake_mat],
+		[_dust_mesh, _dust_mat], [_glow_mesh, _glow_water_mat], [_glow_mesh, _glow_heal_mat],
 	]
 	for pair: Array in pairs:
 		var mi: MeshInstance3D = MeshInstance3D.new()
@@ -485,6 +602,55 @@ func _build_resources() -> void:
 	_wake_mesh.height = W_WAKE_THICKNESS
 	_wake_mesh.radial_segments = SEGMENTS
 	_wake_mesh.rings = 1
+
+
+## D-072 pools: footstep dust (cluster of flat puffs) and ability glows, all hidden.
+func _build_dust_and_glow() -> void:
+	_dust_mesh = _sphere(DUST_RADIUS)
+	_dust_mesh.radial_segments = 8
+	_dust_mesh.rings = 4
+	_dust_mat = _alpha_material(Palette.NEUTRO_CLARO, DUST_ALPHA)
+	_glow_mesh = _sphere(GLOW_RADIUS)
+	_glow_water_mat = _glow_material(Palette.AGUA_BASE)
+	_glow_heal_mat = _glow_material(Palette.VIDA)
+	_dust_left.resize(DUST_POOL)
+	_dust_left.fill(0.0)
+	for i: int in DUST_POOL:
+		var n: Node3D = Node3D.new()
+		n.name = "FootDust%d" % i
+		n.visible = false
+		n.add_to_group(GROUP_DUST)
+		for j: int in 3:
+			var mi: MeshInstance3D = _mesh(_dust_mesh, _dust_mat)
+			var a: float = TAU * float(j) / 3.0
+			mi.position = Vector3(cos(a), 0.0, sin(a)) * (DUST_RADIUS * 0.7)
+			mi.scale = Vector3.ONE * (1.0 - 0.2 * float(j))
+			n.add_child(mi)
+		effects_root.add_child(n)
+		_dusts.append(n)
+	_glow_left.resize(GLOW_POOL)
+	_glow_left.fill(0.0)
+	for i: int in GLOW_POOL:
+		var n: Node3D = Node3D.new()
+		n.name = "AbilityGlow%d" % i
+		n.visible = false
+		n.add_to_group(GROUP_GLOW)
+		var mi: MeshInstance3D = _mesh(_glow_mesh, _glow_water_mat)
+		n.add_child(mi)
+		effects_root.add_child(n)
+		_glows.append(n)
+		_glow_meshes.append(mi)
+
+
+static func _glow_material(color: Color) -> StandardMaterial3D:
+	var m: StandardMaterial3D = _alpha_material(color, GLOW_ALPHA)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = GLOW_ENERGY
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_BACK
+	return m
 
 
 static func _sphere(radius: float) -> SphereMesh:

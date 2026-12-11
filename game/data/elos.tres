@@ -21,7 +21,6 @@ ranged_projectile_speed = 18.9
 ranged_projectile_radius = 0.3
 ranged_windup = 0.14
 ranged_attack_cooldown = 1.8
-opponent_harass_damage = 25.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_bronze"]
@@ -42,7 +41,6 @@ ranged_projectile_speed = 18.9
 ranged_projectile_radius = 0.3
 ranged_windup = 0.14
 ranged_attack_cooldown = 1.8
-opponent_harass_damage = 30.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_prata"]
@@ -63,7 +61,6 @@ ranged_projectile_speed = 18.9
 ranged_projectile_radius = 0.3
 ranged_windup = 0.132
 ranged_attack_cooldown = 1.7
-opponent_harass_damage = 35.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_ouro"]
@@ -84,7 +81,6 @@ ranged_projectile_speed = 18.9
 ranged_projectile_radius = 0.3
 ranged_windup = 0.12
 ranged_attack_cooldown = 1.7
-opponent_harass_damage = 40.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_platina"]
@@ -105,7 +101,6 @@ ranged_projectile_speed = 18.9
 ranged_projectile_radius = 0.3
 ranged_windup = 0.114
 ranged_attack_cooldown = 1.6
-opponent_harass_damage = 45.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_esmeralda"]
@@ -126,7 +121,6 @@ ranged_projectile_speed = 18.9
 ranged_projectile_radius = 0.3
 ranged_windup = 0.11
 ranged_attack_cooldown = 1.6
-opponent_harass_damage = 50.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_diamante"]
@@ -147,7 +141,6 @@ ranged_projectile_speed = 19.0
 ranged_projectile_radius = 0.3
 ranged_windup = 0.102
 ranged_attack_cooldown = 1.5
-opponent_harass_damage = 55.0
 show_range_markers = true
 
 [sub_resource type="Resource" id="Elo_mestre"]
@@ -168,7 +161,6 @@ ranged_projectile_speed = 19.0
 ranged_projectile_radius = 0.3
 ranged_windup = 0.092
 ranged_attack_cooldown = 1.5
-opponent_harass_damage = 60.0
 show_range_markers = false
 
 [sub_resource type="Resource" id="Elo_grao_mestre"]
@@ -189,7 +181,6 @@ ranged_projectile_speed = 19.0
 ranged_projectile_radius = 0.3
 ranged_windup = 0.088
 ranged_attack_cooldown = 1.4
-opponent_harass_damage = 65.0
 show_range_markers = false
 
 [sub_resource type="Resource" id="Elo_desafiante"]
@@ -210,7 +201,6 @@ ranged_projectile_speed = 19.5
 ranged_projectile_radius = 0.3
 ranged_windup = 0.08
 ranged_attack_cooldown = 1.4
-opponent_harass_damage = 70.0
 show_range_markers = false
 
 [resource]
