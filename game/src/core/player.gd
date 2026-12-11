@@ -218,6 +218,12 @@ var _weapon_aoe: float = 0.0
 ## D-093 active buffs, one entry per buff id ever started (seconds left 0 = off).
 var _buffs: Array[PickupItem] = []
 var _buff_left: PackedFloat32Array = PackedFloat32Array()
+## Cached products of the active buffs (recomputed only when a buff starts or ends) and the
+## number running, so the per-frame stat queries cost nothing extra without buffs.
+var _buff_move_mult: float = 1.0
+var _buff_cooldown_mult: float = 1.0
+var _buff_attack_mult: float = 1.0
+var _buffs_running: int = 0
 
 
 func _init() -> void:
@@ -367,7 +373,7 @@ func _slot_cooldown(i: int) -> float:
 			base = _stat(STAT_HEAL_COOLDOWN)
 		SLOT_W:
 			base = kit.w_cooldown
-	return base * _stat(STAT_COOLDOWN_MULT) * _buff_mult(PickupItem.STAT_COOLDOWN)
+	return base * _stat(STAT_COOLDOWN_MULT) * _buff_cooldown_mult
 
 
 ## Seconds until `slot` ("q", "w", "e", "r", "d", "f") can be used again; 0 = ready.
@@ -397,7 +403,7 @@ func get_attack_range() -> float:
 
 ## D-093: seconds between basic attacks: attack_cooldown / (weapon x "attack_speed" buff).
 func get_attack_interval() -> float:
-	return attack_cooldown / (_weapon_speed_mult * _buff_mult(PickupItem.STAT_ATTACK_SPEED))
+	return attack_cooldown / (_weapon_speed_mult * _buff_attack_mult)
 
 
 func get_attack_projectile_speed() -> float:
@@ -446,6 +452,7 @@ func start_buff(item: Resource, seconds: float) -> void:
 		i = _buffs.size() - 1
 	_buffs[i] = b
 	_buff_left[i] = maxf(seconds, 0.0)
+	_refresh_buff_mults()
 	Log.event(PICKUP_LOG, "buff_start", {"id": b.id, "seconds": seconds})
 
 
@@ -459,6 +466,7 @@ func get_buff_time_left(id: String) -> float:
 func reset_pickups() -> void:
 	equip_weapon(null)
 	_buff_left.fill(0.0)
+	_refresh_buff_mults()
 
 
 func _buff_index(id: String) -> int:
@@ -477,11 +485,24 @@ func _buff_mult(stat: String) -> float:
 	return m
 
 
+func _refresh_buff_mults() -> void:
+	_buff_move_mult = _buff_mult(PickupItem.STAT_MOVE_SPEED)
+	_buff_cooldown_mult = _buff_mult(PickupItem.STAT_COOLDOWN)
+	_buff_attack_mult = _buff_mult(PickupItem.STAT_ATTACK_SPEED)
+	_buffs_running = 0
+	for i: int in _buffs.size():
+		if _buff_left[i] > 0.0:
+			_buffs_running += 1
+
+
 func _tick_buffs(delta: float) -> void:
+	if _buffs_running == 0:
+		return
 	for i: int in _buffs.size():
 		if _buff_left[i] > 0.0:
 			_buff_left[i] = maxf(_buff_left[i] - delta, 0.0)
 			if _buff_left[i] <= 0.0:
+				_refresh_buff_mults()
 				Log.event(PICKUP_LOG, "buff_end", {"id": _buffs[i].id})
 
 
@@ -511,7 +532,7 @@ func current_move_speed() -> float:
 	var speed: float = _stat(STAT_MOVE_SPEED) + (_stat(STAT_HEAL_SPEED_BONUS) if _haste_left > 0.0 else 0.0)
 	if _w_left > 0.0:
 		speed *= 1.0 + kit.w_speed_bonus
-	speed *= _buff_mult(PickupItem.STAT_MOVE_SPEED)
+	speed *= _buff_move_mult
 	speed *= floor_speed_factor
 	return speed * _slow_factor if _slow_left > 0.0 else speed
 
@@ -1074,7 +1095,8 @@ func _tick_kit(delta: float) -> void:
 			_fx.show_w(false)
 	_slow_left = maxf(_slow_left - delta, 0.0)
 	_empowered_left = maxf(_empowered_left - delta, 0.0)
-	_tick_buffs(delta)
+	if _buffs_running > 0:
+		_tick_buffs(delta)
 	if _stealth_left > 0.0:
 		_stealth_left = maxf(_stealth_left - delta, 0.0)
 		if _stealth_left <= 0.0:
