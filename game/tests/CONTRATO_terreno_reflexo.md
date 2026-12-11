@@ -16,6 +16,8 @@ Decisoes: **D-085** (o piso corre como uma estrada num sentido fixo, velocidade 
 | `tests/reflexo/test_terreno_reflexo_fluxo.gd` | **D-088, em jogo**: velocidade sobe por turno ate o teto, chave `road_speed` fixa a velocidade, acerto desacelera e volta suave, API das faixas e uniform no material, elementos do `"auto"` em faixas inteiras, blocos = padroes da biblioteca, um tipo novo por vez, rampa logo antes de um bloqueio, obstaculos chegam na batida (velocidade fixa e com a curva), perigo automatico nao empilha com obstaculo, mais velocidade = menos bloqueios vivos e chegadas espacadas em tempo; fora da estrada nao e andavel (guardas, andando e de Flash); perigo automatico escapavel dentro da estrada; salto com a estrada lenta ainda alcanca. |
 | `tests/reflexo/test_terreno_reflexo_d091.gd` | **D-091**: camera em perspectiva atras/acima da heroina (horizonte visivel, elementos crescem), rolagem lisa por quadro desenhado, rampa e salto sem teleporte nem quadro parado, decolagem sem travada, parada sem comando nao anda (secao "D-091" no fim). |
 | `tests/perf/perf_salto_reflexo.tscn` (+ `.gd`) | Cenario de perf da D-091 (nao e GUT): sobe rampas e salta; PERF OK e `PERF_SALTO` por salto. |
+| `tests/reflexo/test_terreno_reflexo_salto_fisico.gd` | **Salto fisico** (refina a D-091, secao "Salto fisico" no fim): rampa com a barreira logo atras (padrao D-088) decola, passa e pousa sem empurrao nem acerto; decolagem continua a velocidade vertical da rampa; gravidade constante; sombra sob a heroina em todo quadro desenhado; pose do modelo sem estalo; clipe tocando no ar; clipes do manifesto existem no modelo importado; sem deslocamento de raiz. |
+| `harness/scenes/salto_probe.tscn` (+ `.gd`) | Medidor renderizado (nao e GUT, nao e teste): grava por quadro desenhado heroina, ossos do modelo, sombra, camera, piso, rampa e barreira (CSV), com Movie Maker opcional. Uso no cabecalho do `.gd`. |
 | `tests/perf/perf_terreno_reflexo.tscn` (+ `.gd`) | Cenario de perf (nao e teste GUT): desafiante com `terrain: "auto"`, turnos curtos, perigos automaticos, a heroina andando. Precisa continuar PERF OK. |
 
 Rodar: `.\scripts\test.ps1 -Filter test_terreno_reflexo` (pega os cinco arquivos). Apoio: `tests/_support/terreno_reflexo.gd` e `tests/_support/estrada_d088.gd`. Os testes antigos do Reflexo continuam iguais porque o padrao do `scenario_setup` e `terrain: "off"`.
@@ -315,3 +317,49 @@ As regras antigas da rampa (salta no topo, `jump_seconds`, pico `>= jump_apex`, 
 - O empurrao do Orbe (D-064) e a barreira empurrando continuam movendo a heroina sem comando: e o que o usuario sentiu? Se a regra mudar, e outra decisao.
 - A heroina parada sobre a estrada correndo parece deslizar (sem animacao); se o usuario quiser que ela "corra no lugar", e decisao visual.
 - A queda da velocidade no chao para `air_control` na decolagem e instantanea; uma transicao curta nao quebra `test_salto_controle_reduzido_no_ar` se durar <= 2 quadros.
+
+## Salto fisico: rampa com bloqueio atras, arco continuo e o que e desenhado (refina a D-091)
+
+Relato do usuario depois da D-091 (testes verdes): "O salto permanece com aspecto estranho, parece que esta acontecendo um teleporte. A fisica nao esta fazendo sentido." e "Quando estou subindo na rampa estou ficando travado pois tem um obstaculo logo apos."
+
+Testes: `tests/reflexo/test_terreno_reflexo_salto_fisico.gd` (entra no filtro `test_terreno_reflexo`). Medidor renderizado: `harness/scenes/salto_probe.tscn` (casos `parada`, `andando`, `barreira`, `barreira_andando`; CSV por quadro desenhado e quadros do Movie Maker em `out/salto/<caso>-<fps>/`).
+
+### Causas medidas (main `c8271ea`, renderizado numa RTX 3060, ouro, estrada fixa 3 m/s, interpolacao ligada, 60 e 120 FPS)
+
+| Sintoma | Medida |
+| --- | --- |
+| "travado subindo a rampa com obstaculo logo apos" / "teleporte" | O padrao da D-088 poe a barreira a `0..ramp_follow_max` (0,2 m) atras da rampa, menos que o corpo (0,4 m). Perto do topo a barreira encosta no corpo e o empurrao da barreira (`_road_push`, e `_unblock_player` andando) a devolve para a rampa (`s` = frente da barreira + corpo): **ela nunca decola**. Fica a 1,30..1,40 m de altura, carregada 13,5 m para tras junto com a barreira (parada: 0,05 m/quadro; andando contra a estrada: idem, com a animacao `walk`), ate ser **prensada** na borda: acerto e queda de 1,35 m + deslocamento lateral num quadro. Os testes da D-091 usavam a rampa sozinha. |
+| "a fisica nao faz sentido" (decolagem parada) | Na rampa ela sobe a 1,50 m/s (inclinacao 0,5 x estrada 3 m/s); no 1o quadro no ar sobe a **3,67 m/s (2,45 x)**: o arco e montado para pico `jump_apex` (2,6 m) em `jump_seconds` (1,5 s) e nao nasce da velocidade da rampa. Andando a rampa da 4,0 m/s e o arco sai a 3,74 (continuo). Gravidade do arco constante (6,3 m/s^2). Perfil fisico continuo com `v0 = 1,5 m/s` e 1,5 s no ar: g = 3,3 m/s^2 e pico 1,84 m. |
+| sombra "teleportando" | A `SombraSalto` aparece (visible = true) sem reset da interpolacao: no 1o quadro desenhado ela esta na posicao velha (centro da arena, 4,3 m da heroina) e desliza ate os pes em um passo de fisica. |
+| corpo "estalando" | O clipe `jump_loop` do manifesto vira `jump` na importacao (o Godot tira o sufixo `_loop`): no ar, passado o `jump_start` (0,3 s), **nenhum clipe toca** (pose parada por 1,2 s). No pouso a cabeca desce 0,27..0,33 m em relacao aos pes **num quadro** de 60 Hz (`jump_land` a 4,3 x + achatamento de 18%) e sobe ~0,1 m/quadro na volta; na decolagem sobe 0,14 m num quadro (esticada de 8% instantanea). |
+| nao e causa | Sem deslocamento de raiz (osso `root` sem trilha; quadril < 0,15 m no plano). Camera (segue `s` com suavizacao), piso (malha + uniform) e elementos: lisos em todo quadro desenhado (0,025 m por quadro a 120 FPS, 3 m/s). |
+
+### Regras novas
+
+Todas com estrada fixa (`road_speed` = 3), ouro, heroina parada em `s = 0` (ou andando contra a estrada).
+
+- **Rampa com bloqueio atras** (o par da D-088 item 4: barreira da largura da rampa, frente a `gap` da traseira da rampa, `gap` = 0 e `ramp_follow_max`), parada e andando:
+  - antes de decolar a barreira nao a move: parada, passo no chao `<= 1 mm` por quadro; andando, `s` nunca cresce (nunca e empurrada de volta);
+  - decola do topo (altura no ultimo quadro na rampa `>= ramp_height - 0,15`);
+  - todo quadro com o corpo sobre a barreira (`rect_dist < corpo`): no ar e `y >= barrier_height + 0,2`;
+  - pousa fora da barreira (`rect_dist >= corpo`) e nenhum acerto.
+  Como resolver (a barreira nao empurra quem esta na rampa, decolar quando o corpo chega ao topo, ou `ramp_follow_max >= corpo` com folga) e do implementador; os testes so medem o comportamento.
+- **Espaco para pousar** (dados): em todo padrao usavel pelo elo, uma linha `j > k` com bloqueio nas faixas de uma rampa da linha `k` chega `>= reacao do elo` depois do pouso: `(j - k) x menor intervalo do elo - (ramp_length / road_speed + jump_seconds) >= reacao`. (Hoje verde: guarda.)
+- **Decolagem continua**: velocidade vertical do 1o quadro no ar / do ultimo na rampa entre 0,75 e 1,25, parada (rampa a `ramp_height / ramp_length x estrada`) e andando.
+- **Gravidade constante**: do 2o quadro no ar ao penultimo, a segunda diferenca de `y` fica a +-5% da mediana (para baixo); o passo do pouso segue o arco (+-50%). (Hoje verde: guarda.)
+- **Sombra**: com 4 quadros desenhados por passo de fisica (`physics_ticks_per_second = 15`, `--fixed-fps 60`), em todo quadro desenhado com a `SombraSalto` visivel, a origem interpolada dela fica a `<= 0,25 m` (no chao) da origem interpolada da heroina, desde o primeiro.
+- **Pose sem estalo**: altura do osso `Head` menos a altura da heroina muda `<= 0,08 m` por quadro de 60 Hz, de 10 quadros antes da decolagem ate 1 s depois do pouso.
+- **Clipe no ar**: no ar, depois de `UnitModel.JUMP_START_SECONDS + 0,15 s`, o `AnimationPlayer` esta tocando um clipe (nao vazio) em todo quadro.
+- **Manifesto x modelo importado**: todo nome em `animations` de `heroina.manifest.json` existe no `AnimationPlayer` do modelo importado (renomear o clipe no Blender/manifesto, ou o codigo usar o nome importado e o manifesto dizer o mesmo).
+- **Sem deslocamento de raiz** (guarda): durante o salto o quadril do modelo fica a `<= 0,25 m` (no chao) do no da heroina.
+
+### Testes antigos e a fisica nova
+
+- Os testes da D-091 continuam validos: eram fracos, nao errados (`dy` maximo `4 (jump_apex + ramp_height) / jump_seconds` e "1o quadro no ar `>= 0,5 x` o ultimo na rampa" deixavam passar o chute de 2,45 x). Nao foram alterados.
+- `test_rampa_salta_no_topo_e_cai_adiante` (piso, travado) pede, com ela **parada**, `jump_seconds` no ar e pico `>= jump_apex`. Com a decolagem continua e `jump_seconds` fixo, o pico parado e `ramp_height + v0^2 T^2 / (4 (ramp_height + v0 T))`, `v0 = ramp_height / ramp_length x estrada`: no ouro (3,05 m/s) **1,84 m**; no ferro (2,4 m/s) 1,75 m. Para os dois testes passarem juntos o dado `jump_apex` precisa baixar (ex.: 1,7..1,8 m; continua `>= ramp_height` e `> barrier_height`), ou a rampa ficar mais ingreme/alta. Mudar o dado e do implementador (nenhum teste fixa 2,6).
+- Com `jump_seconds` fixo, a gravidade de cada salto depende da velocidade de entrada (parada ~3,3 m/s^2, andando ~5,7 m/s^2); dentro de um salto ela e constante. Ver duvida abaixo.
+
+### Duvidas para o gerente/usuario
+
+- Fisica "de verdade" seria **gravidade fixa** (um dado) e o tempo no ar saindo da velocidade de entrada (parada: ~1 s e pico ~1,7 m; andando: ~1,6 s e pico ~2,8 m com g = 6,3). Isso troca a regra "fica no ar `jump_seconds`" (piso e D-088 "salto com a estrada lenta") por "fica no ar o suficiente para passar o bloqueio". E decisao de design; os testes novos aceitam os dois caminhos.
+- Corrida no lugar: com a estrada correndo, a heroina parada toca `idle` e desliza sobre o piso (e sobe a rampa em pe, parada). Ver o relatorio do testador; nenhum teste trava isso ainda.
