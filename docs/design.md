@@ -4,7 +4,7 @@ Resumo legível do jogo. O histórico de cada decisão (com data e motivo) está
 
 ## Visão
 
-Reflex Lane é um treinador de mecânicas de MOBA para uso pessoal. Ele isola habilidades do LoL (kiting, last hit, e depois combos e controle de wave) em partidas curtas, com controles idênticos ao LoL, para treinar memória muscular e reflexo. Não é um clone: personagens, arte e mundo são originais.
+Reflex Lane é um treinador de mecânicas de MOBA para uso pessoal. Ele isola habilidades do LoL (kiting e desvio de habilidades) em partidas curtas; desde a D-077 só existem os modos Kiting e Reflexo, com controles idênticos ao LoL, para treinar memória muscular e reflexo. Não é um clone: personagens, arte e mundo são originais.
 
 **Pilares**
 
@@ -43,7 +43,7 @@ Os bindings ficam no Input Map do projeto, nunca hardcoded.
 - Tomou acerto: a fase recomeça do estado inicial, inclusive posição e vida do personagem (D-023, D-037).
 - Fim: venceu a fase 5 ou 5 minutos.
 
-### Farm (D-007, D-027)
+### Farm (D-007, D-027) — removido pela D-077
 - Waves de minions chegam pela lane e tomam **dano progressivo** de outros inimigos (como minions e torre adversários).
 - Uma wave de 6 minions a cada 30 segundos (D-027).
 - O jogador precisa dar o último golpe (last hit) para ganhar CS.
@@ -72,8 +72,8 @@ Resumo; detalhes em [`arte.md`](arte.md). Criaturas abstratas futuristas de gosm
 
 ## Modos futuros (D-012)
 
-- **Combos**: insec, skill + flash, passiva + skills.
-- **Controle de wave**: freeze, waves para lutar, proteger, negar farm, recall.
+- ~~Combos~~ (removido pela D-077).
+- ~~Controle de wave~~ (removido pela D-077).
 
 ## Questões abertas
 
