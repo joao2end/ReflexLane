@@ -600,3 +600,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: balanceamento
 - Decisão: Os inimigos de ataque à distância do Kiting passam a atirar de mais longe: `ranged_attack_range` mínimo de 7 m em todo elo (antes 4,3–5,3 m), sempre maior que o alcance do ataque básico da heroína e pelo menos 3 m menor que o raio de visão (D-075). O balanceamento por bots é refeito com o novo alcance.
 - Porquê: pedido do usuário ("aumente o alcance dos inimigos que atacam de longe"). O número (7 m) é proposta do gerente.
+
+### D-083 · Reflexo sem indicadores de alcance da heroína
+- Status: Aceita
+- Data: 2026-12-11
+- Área: ui
+- Decisão: No Reflexo não aparecem o círculo de alcance do ataque básico nem os indicadores de alcance/limite dos projéteis e habilidades da heroína (ex.: anel de alcance ao mirar, linha/limite de habilidades). Os avisos dos perigos continuam (D-064). O Kiting segue igual.
+- Porquê: pedido do usuário ("no modo de reflexo não faz sentido mostrar o alcance de ataque nem os limites dos projéteis"). Leitura do gerente: "limites dos projéteis" = indicadores de alcance da heroína, não os avisos dos perigos.
