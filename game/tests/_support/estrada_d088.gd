@@ -11,7 +11,7 @@ const D088_ELO_FIELDS: PackedStringArray = ["road_speed_step", "road_speed_max",
 ## Campos globais novos (TerrenoReflexoTable).
 const D088_GLOBAL_FIELDS: PackedStringArray = [
 	"speed_ease_seconds", "hit_slow_factor", "hit_slow_seconds", "hit_recover_seconds",
-	"ramp_follow_max", "hero_line", "no_stack_seconds",
+	"ramp_follow_max", "hero_line", "no_stack_seconds", "lane_width",
 ]
 const D088_MODE_METHODS: PackedStringArray = [
 	"get_lane_count", "get_lane_width", "get_lane_center", "get_beat_clock", "get_music_time",
@@ -49,23 +49,38 @@ func lanes_of(elo: String) -> int:
 	return int(e_num(elo, "lane_count"))
 
 
-## Largura de uma faixa: as faixas dividem a largura inteira da estrada (2 x ARENA_HALF).
-static func lane_w(n: int) -> float:
-	return 2.0 * ARENA_HALF / float(maxi(n, 1))
+## Largura de uma faixa (dado global `lane_width`; decisao do gerente: faixas estreitas, troca
+## rapida). `_n` nao muda a largura (fica na assinatura das contas por numero de faixas).
+func lane_w(_n: int = 0) -> float:
+	return g("lane_width")
 
 
-## Borda de menor c da faixa i (faixa 0 em c = -ARENA_HALF).
-static func lane_lo(n: int, i: int) -> float:
-	return -ARENA_HALF + float(i) * lane_w(n)
+## Meia largura da estrada com n faixas: estrada = n x lane_width, centrada na arena.
+func road_half_n(n: int) -> float:
+	return float(n) * lane_w() * 0.5
 
 
-static func lane_mid(n: int, i: int) -> float:
-	return lane_lo(n, i) + lane_w(n) * 0.5
+func road_half_of(elo: String) -> float:
+	return road_half_n(lanes_of(elo))
+
+
+## Meia largura da estrada do modo (pela API das faixas).
+func road_half_m(m: Node) -> float:
+	return float(m.call(&"get_lane_count")) * float(m.call(&"get_lane_width")) * 0.5
+
+
+## Borda de menor c da faixa i (faixa 0 em c = -meia largura da estrada).
+func lane_lo(n: int, i: int) -> float:
+	return -road_half_n(n) + float(i) * lane_w()
+
+
+func lane_mid(n: int, i: int) -> float:
+	return lane_lo(n, i) + lane_w() * 0.5
 
 
 ## Faixa (0..n-1) do ponto atravessado c (fora da estrada = faixa da borda).
-static func lane_at(n: int, c: float) -> int:
-	return clampi(floori((c + ARENA_HALF) / lane_w(n)), 0, n - 1)
+func lane_at(n: int, c: float) -> int:
+	return clampi(floori((c + road_half_n(n)) / lane_w()), 0, n - 1)
 
 
 ## Velocidade alvo do turno r (sem acerto): min(road_speed + step x (r-1), road_speed_max).
@@ -216,7 +231,7 @@ static func exits_of(blocked: int, ramps: int, n: int) -> Array[bool]:
 
 ## Pior distancia (m) ate o interior de uma saida, de qualquer ponto de uma faixa sem saida,
 ## mais um corpo. 0 se toda faixa e saida; INF se nenhuma faixa e saida.
-static func escape_need(exits: Array[bool], n: int, body_r: float) -> float:
+func escape_need(exits: Array[bool], n: int, body_r: float) -> float:
 	var w: float = lane_w(n)
 	var any_exit: bool = exits.has(true)
 	if not any_exit:
@@ -240,7 +255,7 @@ static func escape_need(exits: Array[bool], n: int, body_r: float) -> float:
 
 ## Pior troca de faixa entre duas linhas seguidas com bloqueio: de qualquer saida da linha A
 ## ate a saida mais proxima da linha B (|faixas| x largura + corpo; 0 se a mesma faixa serve).
-static func shift_need(exits_a: Array[bool], exits_b: Array[bool], n: int, body_r: float) -> float:
+func shift_need(exits_a: Array[bool], exits_b: Array[bool], n: int, body_r: float) -> float:
 	var w: float = lane_w(n)
 	var worst: float = 0.0
 	for la: int in n:

@@ -13,7 +13,7 @@ Decisoes: **D-085** (o piso corre como uma estrada num sentido fixo, velocidade 
 | `tests/reflexo/test_terreno_reflexo.gd` | Dados por elo e globais (velocidade, agenda, tipos, regra de ver chegar, salto passa um bloqueio, rampa grande/ingreme, materiais); `ReflexoSkill.GROUNDED`; chave `terrain` (padrao `"off"`; menu e "Jogar de novo" = `"auto"`); `"off"` nao muda nada; estrada (deslocamento = velocidade x dt, chave `road_speed`, sentido fixo vindo do fundo da tela, visual pelo shader); elementos (andam com a estrada, somem na borda de perto, nascem no horizonte na agenda do elo, saco embaralhado, determinismo com `seed`, corredor livre em todo quadro, sem sobreposicao); pool; sem alocacao por frame; visual de cada tipo (rampa com o topo na altura dos dados, barreira solida); a rampa sobe para tras. |
 | `tests/reflexo/test_terreno_reflexo_piso.gd` | Heroina parada nao e arrastada; buraco (em cima = 1 acerto, chegando pela estrada, robo com a reacao do elo escapa vendo chegar, entrar andando = 1 por entrada, Flash); molhado (desliza ao parar, demora a virar); pegajoso (fator x W x cartas x lentidao); barreira (empurra, prensada na borda = 1 acerto, bloqueia quem anda contra); rampa e salto (sobe a rampa, salta no topo, arco ate `jump_apex`, `jump_seconds` no ar, nao sai do lugar sem comando, controle `air_control`, passa por cima de buraco e barreira, pousar no buraco = acerto, rasteiro no ar = desvio com `airborne: true`, voador no ar = acerto). |
 | `tests/reflexo/test_terreno_reflexo_padroes.gd` | **D-088, dados**: curva de velocidade e faixas por elo, campos globais novos, ver chegar no teto, salto alcanca o bloqueio depois da rampa, densidade nao cresce com a velocidade, uniform `lane_count` no shader, biblioteca de padroes (existe, valida, saida garantida, rampa com proposito, introducao so com o tipo novo, cobre cada elo, ver chegar e trocar de faixa cabem na reacao). |
-| `tests/reflexo/test_terreno_reflexo_fluxo.gd` | **D-088, em jogo**: velocidade sobe por turno ate o teto, chave `road_speed` fixa a velocidade, acerto desacelera e volta suave, API das faixas e uniform no material, elementos do `"auto"` em faixas inteiras, blocos = padroes da biblioteca, um tipo novo por vez, rampa logo antes de um bloqueio, obstaculos chegam na batida (velocidade fixa e com a curva), perigo automatico nao empilha com obstaculo, mais velocidade = menos bloqueios vivos e chegadas espacadas em tempo. |
+| `tests/reflexo/test_terreno_reflexo_fluxo.gd` | **D-088, em jogo**: velocidade sobe por turno ate o teto, chave `road_speed` fixa a velocidade, acerto desacelera e volta suave, API das faixas e uniform no material, elementos do `"auto"` em faixas inteiras, blocos = padroes da biblioteca, um tipo novo por vez, rampa logo antes de um bloqueio, obstaculos chegam na batida (velocidade fixa e com a curva), perigo automatico nao empilha com obstaculo, mais velocidade = menos bloqueios vivos e chegadas espacadas em tempo; fora da estrada nao e andavel (guardas, andando e de Flash); perigo automatico escapavel dentro da estrada; salto com a estrada lenta ainda alcanca. |
 | `tests/perf/perf_terreno_reflexo.tscn` (+ `.gd`) | Cenario de perf (nao e teste GUT): desafiante com `terrain: "auto"`, turnos curtos, perigos automaticos, a heroina andando. Precisa continuar PERF OK. |
 
 Rodar: `.\scripts\test.ps1 -Filter test_terreno_reflexo` (pega os quatro arquivos). Apoio: `tests/_support/terreno_reflexo.gd` e `tests/_support/estrada_d088.gd`. Os testes antigos do Reflexo continuam iguais porque o padrao do `scenario_setup` e `terrain: "off"`.
@@ -80,13 +80,13 @@ Regras de seguranca (todo elo):
 - `get_terrain_patches() -> Array`: um Dictionary por elemento vivo: `id`, `type`, `rect: Rect2` (posicao atual), `node: Node3D` (visual, dentro de `TerrenoDinamico`).
 - `get_floor_type(x, z)`: `"normal"`, `"buraco"`, `"molhado"`, `"pegajoso"`, `"barreira"`, `"rampa"`.
 - `get_ground_height(x, z)`: 0; na rampa, a superficie: 0 na frente (`s` maximo) subindo linear ate `ramp_height` atras (`s` minimo).
-- `is_walkable(x, z)`: dentro da arena (`|x|, |z| < 18`) e fora de buraco e de barreira.
+- `is_walkable(x, z)`: dentro da arena (`|x|, |z| < 18`) e fora de buraco e de barreira; **mudou com a D-088**: com terreno ligado, tambem dentro da estrada (`|c| < lane_count * lane_width / 2`).
 
 ### Movimento e agenda
 
 - Todo elemento anda exatamente `road_speed * delta * sentido` por quadro (nada atravessado). Some (log `terrain_end`, sai da lista, no volta ao pool) quando a borda de tras passa `despawn_distance`.
-- `"auto"` (**mudou com a D-088**): primeiro elemento entre `first_spawn_seconds` e `first_spawn_seconds + spawn_interval + 0,5 s` depois do inicio (espera a batida). Os elementos vem dos **padroes** da biblioteca (o saco embaralhado saiu), em faixas inteiras, chegando na batida. Os que nao sao rampa nascem com o centro em `s = -spawn_distance` (+- `road_speed_max * dt + 0,05`, para poder acertar a batida); todos nascem inteiros fora da arena (`s` maximo `<= -18`), com a profundidade dos dados e dentro da largura da estrada (`|c| <= 18`). RNG pela `seed` (mesma seed + heroina parada = mesmos tipos, retangulos e quadros).
-- **Nunca fechar todos os caminhos** (**mudou com a D-088**): em todo quadro, para cada bloqueio vivo (`buraco`, `barreira`), a "parede" dele (bloqueios vivos cuja faixa ao longo encosta na dele crescida de `2 * corpo`), com as faixas atravessadas crescidas de `BODY_RADIUS`, deixa dentro de `[-18 + corpo, 18 - corpo]` um intervalo livre `>= escape_gap_min`, **ou** ha uma rampa viva na frente de um bloqueio dessa parede (folga `0..ramp_follow_max`, faixas dentro das dele). A uniao de todos os bloqueios vivos nao precisa mais deixar corredor (os padroes trocam a faixa livre de uma linha para a outra). Elementos vivos nunca se sobrepoem. (Rampa, molhado e pegajoso nao bloqueiam.)
+- `"auto"` (**mudou com a D-088**): primeiro elemento entre `first_spawn_seconds` e `first_spawn_seconds + spawn_interval + 0,5 s` depois do inicio (espera a batida). Os elementos vem dos **padroes** da biblioteca (o saco embaralhado saiu), em faixas inteiras, chegando na batida. Os que nao sao rampa nascem com o centro em `s = -spawn_distance` (+- `road_speed_max * dt + 0,05`, para poder acertar a batida); todos nascem inteiros fora da arena (`s` maximo `<= -18`), com a profundidade dos dados e dentro da largura da estrada (`|c| <= W/2`, D-088). RNG pela `seed` (mesma seed + heroina parada = mesmos tipos, retangulos e quadros).
+- **Nunca fechar todos os caminhos** (**mudou com a D-088**): em todo quadro, para cada bloqueio vivo (`buraco`, `barreira`), a "parede" dele (bloqueios vivos cuja faixa ao longo encosta na dele crescida de `2 * corpo`), com as faixas atravessadas crescidas de `BODY_RADIUS`, deixa dentro de `[-W/2 + corpo, W/2 - corpo]` (estrada, D-088) um intervalo livre `>= escape_gap_min`, **ou** ha uma rampa viva na frente de um bloqueio dessa parede (folga `0..ramp_follow_max`, faixas dentro das dele). A uniao de todos os bloqueios vivos nao precisa mais deixar corredor (os padroes trocam a faixa livre de uma linha para a outra). Elementos vivos nunca se sobrepoem. (Rampa, molhado e pegajoso nao bloqueiam.)
 
 ### A heroina na estrada
 
@@ -156,8 +156,10 @@ Globais (`TerrenoReflexoTable`):
 | `ramp_follow_max` | 0..3 m: folga maxima entre a traseira da rampa e a frente do bloqueio dela |
 | `hero_line` | `s` da linha da heroina (chegada dos obstaculos), em `[-9, 9]` |
 | `no_stack_seconds` | 0,2..2: janela do "sem empilhar" |
+| `lane_width` | 3,5..4,5 m (decisao do gerente: faixas estreitas, troca rapida); `escape_gap_min <= lane_width - 2 * corpo` |
 
 Regras entre campos (todo elo):
+- **Corredor dentro da estrada**: `2 * maior meia-largura de bloqueio dos dados + 2 * corpo + escape_gap_min <= lane_count * lane_width - 2 * corpo` (o teste antigo, com a arena de 36 m, continua).
 - **Ver chegar no teto** (D-055): a regra antiga com `road_speed_max` no lugar de `road_speed` (o teste antigo, com a inicial, continua).
 - **Salto alcanca o bloqueio**: `road_speed * jump_seconds >= ramp_follow_max + max(hole_size, barrier_depth) + 2 * corpo + 0,5`.
 - **Densidade**: `velocidade_do_turno(r) * intervalo(r)` (metros entre linhas) nunca diminui de um turno para o seguinte (turnos 1..10). Vivos ao mesmo tempo ~ distancia / (v x intervalo): mais rapido = igual ou menos.
@@ -168,10 +170,14 @@ Regras entre campos (todo elo):
   - o turno 1 comeca em `road_speed`; no turno `r`, a partir de `speed_ease_seconds` depois do inicio do turno, `get_road_speed() = min(road_speed + road_speed_step * (r-1), road_speed_max)` (+-1%); sem acerto nunca desce.
   - **acerto** (qualquer `reflexo/hit`): ate `speed_ease_seconds` depois a velocidade so desce, sem tranco (queda por quadro `<= 2,5 x` a media), ate `v x hit_slow_factor`; fica nisso (+-2% de v) ate `hit_slow_seconds` depois do acerto; entao so sobe, sem tranco (subida por quadro `<= 2,5 x` a media), e `hit_recover_seconds` depois esta de volta a velocidade do turno (+-1%).
   - `get_road_offset()` continua a soma de `get_road_speed() x dt` (a do quadro ou a do anterior, +-0,0001).
+  - **Salto com a estrada lenta** (decisao do gerente; regra mais simples testavel): enquanto ela esta no ar passa por baixo dela pelo menos `velocidade_do_turno x jump_seconds` de estrada (-0,05 m - 1 quadro): com a estrada desacelerada o tempo no ar cresce na mesma proporcao (no maximo `jump_seconds / hit_slow_factor` + 2 quadros). Sem desaceleracao continua `jump_seconds` (teste de piso). Assim a regra "salto alcanca o bloqueio" (velocidade inicial) vale tambem depois de um acerto.
 
-### (2) Faixas
+### (2) Faixas e estrada estreita (decisao do gerente)
 
-- A estrada inteira (`c` de -18 a 18) tem `lane_count` faixas iguais: largura `w = 36 / n`; faixa `i` vai de `c = -18 + i * w` a `-18 + (i+1) * w` (faixa 0 do lado de `c` negativo). Mascara de faixas: bit `i` = faixa `i`.
+- A estrada tem `lane_count` faixas de `lane_width` (global): largura da estrada `W = lane_count x lane_width` (3 faixas ~ 12 m, 5 ~ 20 m), **centrada na arena** (`c` de `-W/2` a `W/2`); ao longo continua a arena (`|s| < 18`). Faixa `i` vai de `c = -W/2 + i * w` a `-W/2 + (i+1) * w` (faixa 0 do lado de `c` negativo). Mascara de faixas: bit `i` = faixa `i`.
+- **Fora da estrada nao e andavel**: com terreno ligado, `is_walkable(x, z)` e `false` com `|c| >= W/2` (as guardas das bordas seguram como as paredes do mapa); dentro (`|c| <= W/2 - corpo`) segue as regras de antes. Andando ou de Flash, o centro da heroina nunca passa `|c| = W/2 - corpo` (+0,02). O acerto do buraco e a barreira prensada devolvem a heroina dentro da estrada (ja era "ponto andavel").
+- O corredor livre (regra do quadro) e as regras de reacao dos padroes contam so a largura da estrada.
+- **Perigos dentro da estrada** (D-055/D-064 continuam): com terreno ligado, todo perigo automatico precisa deixar uma fuga que caiba na estrada. Teste: com a heroina colada na guarda, no quadro do aviso, andando a distancia de escape do perigo (`Perigos.need`: tamanho + corpo, a mesma dos testes de escape) a partir dela numa direcao de fuga (perigo de linha: perpendicular a `from -> to`, um dos dois lados; de area `circle`/`anel`/`cone`: alguma de 16 direcoes), o centro termina com `|c| <= W/2 - corpo` e `|s| <= 18 - corpo`. Se nao caberia, o lancador automatico mira de outro jeito (ex.: linha correndo ao longo da estrada). Os testes de escape antigos (terreno desligado, arena inteira) nao mudam.
 - Modo: `get_lane_count() -> int`, `get_lane_width() -> float`, `get_lane_center(i) -> float` (o `c` do centro).
 - Visual: o shader de `road_material` tem o uniform `lane_count` e o material da `Estrada` recebe `lane_count = get_lane_count()` (o desenho das linhas e livre).
 - Todo elemento do `"auto"` cobre faixas inteiras: atravessado = exatamente `[borda da primeira faixa, borda da ultima]` da mascara do log (+-0,01). (`add_terrain` continua livre: e ferramenta de teste.)
@@ -201,20 +207,24 @@ Regras entre campos (todo elo):
 - Intervalo em tempo: chegadas de obstaculos (agrupadas por quadro) ficam a `>= intervalo do turno - 1 quadro` uma da outra.
 - Mesma seed com a estrada fixa na inicial e no teto: depois de encher a estrada, a media de bloqueios vivos por quadro no teto `<= 1,05 x` a da inicial `+ 0,05`.
 
-### Testes travados alterados pela D-088 (em `test_terreno_reflexo.gd`)
+### Testes travados alterados pela D-088
+
+Em `test_terreno_reflexo.gd` e `test_terreno_reflexo_piso.gd`, posicoes da heroina e alvos atravessados passaram para `|c| <= NARROW_C` (4 m, dentro da estrada mais estreita, 3 x 3,5 m), e as corridas longas do molhado/pegajoso passaram a ir **ao longo** da estrada (36 m) em vez de atravessadas; a barreira de `test_barreira_bloqueia_quem_anda_contra_ela` usa largura 3 m. Motivo: estrada estreita e fora dela nao andavel (decisao do gerente). As regras testadas nao mudaram.
 
 | Teste | Mudanca | Por que |
 | --- | --- | --- |
+| `test_auto_some_depois_de_atravessar_a_estrada`, `test_sem_alocacao_com_a_estrada_correndo`, `test_visual_*` | heroina em `c = 4` em vez de 15 / 5 | estrada estreita |
+| `test_buraco_robo_com_reacao_do_elo_escapa`, `test_buraco_entrar_andando_conta_um_por_entrada`, `test_buraco_flash_para_dentro_conta`, `test_barreira_bloqueia_quem_anda_contra_ela` (piso) | alvos/inicio em `|c| <= 4`; Flash em `c = 2,5`; barreira de 3 m | estrada estreita |
+| `_slide`, `_overshoot`, `_wet_mode`, `test_pegajoso_multiplica_a_velocidade` (piso) | correm ao longo da estrada | 2 s correndo nao cabem atravessados numa estrada de 10,5 m |
 | `_auto_run` (apoio) | parametro `extra` (sobrescreve a configuracao) | para fixar `road_speed` |
 | `test_auto_nasce_no_horizonte_na_agenda_do_elo` | sairam "largura = dados" e "um a cada intervalo +-1 quadro"; primeiro elemento numa janela; tolerancia do horizonte `road_speed_max * dt + 0,05`; rampa so precisa nascer inteira fora da arena | itens 2, 3, 4 e 6: faixas inteiras, padroes, rampa presa ao bloqueio, chegada na batida |
 | `test_auto_some_depois_de_atravessar_a_estrada` | roda com `road_speed` fixo | item 1: com a curva e a desaceleracao, o tempo de viagem deixa de ser distancia / velocidade do elo |
 | `test_auto_saco_tem_cada_tipo_uma_vez_por_bloco` | **removido** (trocado por `test_auto_segue_os_padroes_da_biblioteca` e `test_auto_introduz_um_tipo_novo_por_vez`) | item 3: padroes substituem o saco |
-| `test_auto_nunca_fecha_todos_os_caminhos` | corredor por "parede" de bloqueios, ou rampa na frente | itens 3 e 4: os padroes trocam a faixa livre entre linhas; linha toda bloqueada pode ter saida pela rampa |
+| `test_auto_nunca_fecha_todos_os_caminhos` | corredor por "parede" de bloqueios, ou rampa na frente; medido dentro da estrada (`get_lane_count() x get_lane_width()`, ou a arena sem essa API) | itens 2, 3 e 4: os padroes trocam a faixa livre entre linhas; linha toda bloqueada pode ter saida pela rampa; estrada estreita |
 
 ### Duvidas para o gerente/usuario (D-088)
 
-- **Largura das faixas**: as faixas dividem a estrada inteira (36 m), entao cada faixa tem 7,2..12 m e trocar de faixa e lento (heroina ~5 m/s); as regras de reacao dos padroes ficam exigentes com 3 faixas. Alternativa: um `road_width` menor que a arena (decisao de design: o acostamento viraria lugar seguro).
+- Resolvido pelo gerente: faixas de `lane_width` 3,5..4,5 m, estrada = faixas x largura, fora dela nao andavel; salto com a estrada lenta = mais tempo no ar.
 - "Buraco largo" (item 4) foi lido como qualquer buraco ou barreira cobrindo as faixas da rampa.
-- O salto com a estrada desacelerada (depois de um acerto) pode nao alcancar o bloqueio depois da rampa; a regra usa a velocidade inicial.
 - Elementos em voo durante a desaceleracao de um acerto podem sair da batida (nao testado).
 - Troca de faixa entre o fim de um padrao e o comeco do proximo nao tem regra propria (so o corredor por quadro).

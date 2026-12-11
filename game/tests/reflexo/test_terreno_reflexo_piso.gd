@@ -12,6 +12,10 @@ extends "res://tests/_support/terreno_reflexo.gd"
 ## testes de piso. Contrato: tests/CONTRATO_terreno_reflexo.md.
 
 const EPS: float = 0.001
+## D-088 (decisao do gerente): estrada = lane_count x lane_width (a menor: 3 x 3,5 = 10,5 m) e
+## fora dela nao e andavel (guardas). Posicoes/alvos atravessados ficam em |c| <= NARROW_C;
+## corridas longas vao ao longo da estrada (36 m), nao atravessadas.
+const NARROW_C: float = 4.0
 ## Quadros andando antes de parar/virar nos testes do molhado (velocidade ja perto da cheia).
 const RUN_FRAMES: int = 120
 
@@ -145,7 +149,7 @@ func test_buraco_robo_com_reacao_do_elo_escapa() -> void:
 			return
 		add(m, "buraco", at(m, -g("spawn_distance"), 0.0))
 		await wait_physics_frames(ceili(reaction(elo) * tps()))
-		player(m).command_move(at(m, s0, ARENA_HALF - 1.0))
+		player(m).command_move(at(m, s0, NARROW_C))
 		await wait_physics_frames(frames_of((g("spawn_distance") + ARENA_HALF) / road_speed_of(elo) + 1.0))
 		assert_eq(hits(m), 0, "%s: reagindo em %.2f s ao ver o buraco chegar, sai de lado" % [elo, reaction(elo)])
 		drop(m)
@@ -156,13 +160,13 @@ func test_buraco_entrar_andando_conta_um_por_entrada() -> void:
 	if m == null:
 		return
 	var p: Player = player(m)
-	var start: Vector3 = at(m, 0.0, -6.0)
+	var start: Vector3 = at(m, 0.0, -NARROW_C)
 	p.global_position = start
 	var id: int = add(m, "buraco", Vector3.ZERO)
 	await tick_frames(2)
 	assert_eq(floor_at(m, 0, 0), "buraco", "buraco aberto")
 	assert_false(walkable(m, 0, 0), "buraco nao e andavel")
-	p.command_move(at(m, 0.0, 6.0))
+	p.command_move(at(m, 0.0, NARROW_C))
 	await wait_until(func() -> bool: return hits(m) >= 1, 4.0)
 	assert_eq(hits(m), 1, "entrou andando = um acerto")
 	var pos: Vector2 = flat(p.global_position)
@@ -170,7 +174,7 @@ func test_buraco_entrar_andando_conta_um_por_entrada() -> void:
 	await wait_physics_frames(30)
 	assert_lt(flat(p.global_position).distance_to(pos), 0.01, "parou (o comando pendente foi cancelado)")
 	assert_eq(hits(m), 1, "um acerto por entrada")
-	p.command_move(at(m, 0.0, 6.0))
+	p.command_move(at(m, 0.0, NARROW_C))
 	await wait_until(func() -> bool: return hits(m) >= 2, 4.0)
 	assert_eq(hits(m), 2, "entrar de novo = outro acerto")
 	assert_false(patch(m, id).is_empty(), "o buraco continua la (estrada parada)")
@@ -180,7 +184,7 @@ func test_buraco_flash_para_dentro_conta() -> void:
 	var m: Node = await mode({"elo": "ouro", "road_speed": 0.0})
 	if m == null:
 		return
-	var center: Vector3 = at(m, 0.0, 3.5)
+	var center: Vector3 = at(m, 0.0, 2.5)
 	add(m, "buraco", center, 3.0)
 	await tick_frames(2)
 	var p: Player = player(m)
@@ -195,15 +199,16 @@ func test_buraco_flash_para_dentro_conta() -> void:
 # Piso molhado e pegajoso (estrada parada: so o efeito do piso)
 # =============================================================================
 
-## Anda RUN_FRAMES no eixo atravessado, para (stop) e devolve [velocidade, deslize, quadros].
+## Anda RUN_FRAMES ao longo da estrada (D-088: a estrada e estreita; ao longo ha 36 m), para
+## (stop) e devolve [velocidade, deslize, quadros].
 func _slide(m: Node) -> Array:
 	var p: Player = player(m)
-	var c: Vector3 = Vector3(cross2(m).x, 0, cross2(m).y)
+	var c: Vector3 = Vector3(dir2(m).x, 0, dir2(m).y)
 	p.command_move(p.global_position + c * 40.0)
 	await wait_physics_frames(RUN_FRAMES - 1)
-	var before: float = _c(m, p)
+	var before: float = _s(m, p)
 	await tick_frames(1)
-	var x0: float = _c(m, p)
+	var x0: float = _s(m, p)
 	var v: float = (x0 - before) * tps()
 	p.stop()
 	var still: int = 0
@@ -213,7 +218,7 @@ func _slide(m: Node) -> Array:
 	while frames < limit and still < 5:
 		await tick_frames(1)
 		frames += 1
-		var x: float = _c(m, p)
+		var x: float = _s(m, p)
 		still = still + 1 if absf(x - last) < 0.0005 else 0
 		last = x
 	return [v, last - x0, frames if still >= 5 else -1]
@@ -223,7 +228,7 @@ func _wet_mode(elo: String, with_wet: bool) -> Node:
 	var m: Node = await mode({"elo": elo, "road_speed": 0.0}, false)
 	if m == null:
 		return null
-	player(m).global_position = at(m, 0.0, -7.0)
+	player(m).global_position = at(m, -7.0, 0.0)
 	if with_wet:
 		add(m, "molhado", Vector3.ZERO, 16.0)
 	await tick_frames(2)
@@ -258,19 +263,19 @@ func test_molhado_desliza_ao_parar() -> void:
 
 func _overshoot(m: Node) -> Array:
 	var p: Player = player(m)
-	var c: Vector3 = Vector3(cross2(m).x, 0, cross2(m).y)
+	var c: Vector3 = Vector3(dir2(m).x, 0, dir2(m).y)
 	p.command_move(p.global_position + c * 40.0)
 	await wait_physics_frames(RUN_FRAMES - 1)
-	var before: float = _c(m, p)
+	var before: float = _s(m, p)
 	await tick_frames(1)
-	var x0: float = _c(m, p)
+	var x0: float = _s(m, p)
 	var v: float = (x0 - before) * tps()
 	p.command_move(p.global_position - c * 40.0)
 	var top: float = x0
 	for i: int in 150:
 		await tick_frames(1)
-		top = maxf(top, _c(m, p))
-	return [v, top - x0, _c(m, p) - x0]
+		top = maxf(top, _s(m, p))
+	return [v, top - x0, _s(m, p) - x0]
 
 
 func test_molhado_demora_a_virar() -> void:
@@ -312,12 +317,12 @@ func test_pegajoso_multiplica_a_velocidade() -> void:
 	assert_eq(floor_at(m, 0, 0), "pegajoso")
 	assert_almost_eq(p.current_move_speed(), base * f, EPS, "velocidade x sticky_factor")
 	var start: Vector3 = p.global_position
-	p.command_move(start + at(m, 0.0, 40.0))
+	p.command_move(start + at(m, 40.0, 0.0))
 	await wait_physics_frames(30)
 	var walked: float = flat(p.global_position).distance_to(flat(start))
 	p.stop()
 	assert_almost_eq(walked, base * f * 0.5, base * f * 2.0 / tps(), "anda %.2f m em 0,5 s" % (base * f * 0.5))
-	p.global_position = at(m, 0.0, 10.0)
+	p.global_position = at(m, 10.0, 0.0)
 	await wait_physics_frames(2)
 	assert_almost_eq(p.current_move_speed(), base, EPS, "fora do pegajoso = velocidade normal")
 	p.global_position = Vector3.ZERO
@@ -404,11 +409,12 @@ func test_barreira_bloqueia_quem_anda_contra_ela() -> void:
 	if m == null:
 		return
 	var p: Player = player(m)
-	p.global_position = at(m, 0.0, -6.0)
-	var id: int = add(m, "barreira", Vector3.ZERO)
+	p.global_position = at(m, 0.0, -NARROW_C)
+	## Largura 3 m: cabe com folga na estrada mais estreita (D-088).
+	var id: int = add(m, "barreira", Vector3.ZERO, 3.0)
 	await tick_frames(2)
 	assert_false(walkable(m, 0, 0), "barreira nao e andavel")
-	p.command_move(at(m, 0.0, 6.0))
+	p.command_move(at(m, 0.0, NARROW_C))
 	var overlap: int = 0
 	for i: int in frames_of(3.0):
 		await tick_frames(1)

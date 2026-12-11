@@ -15,6 +15,9 @@ const PER_FRAME_PREFIXES: PackedStringArray = [
 const FORBIDDEN: String = "\\.new\\(|\\.duplicate\\(|\\.instantiate\\(|(?<!pre)load\\(|\\bArray\\(|Packed\\w+Array\\(|\\.append\\(|\\.push_back\\(|\\.push_front\\(|\\.insert\\(|\\.resize\\(|=\\s*\\[\\s*\\]|=\\s*\\{\\s*\\}"
 const MAX_TERRAIN_NODES: int = 64
 const EPS: float = 0.001
+## D-088 (decisao do gerente): estrada = lane_count x lane_width (a menor: 3 x 3,5 = 10,5 m) e
+## fora dela nao e andavel. Posicoes da heroina nos testes ficam em |c| <= NARROW_C.
+const NARROW_C: float = 4.0
 ## Perigos rasteiros (o salto escapa) e voadores (acertam no ar). Decisao do testador, D-085.
 const GROUNDED_TYPES: PackedStringArray = ["circle", "anel", "cone"]
 const FLYING_TYPES: PackedStringArray = ["skillshot", "dash", "bolha", "leque", "orbe", "bumerangue"]
@@ -480,8 +483,9 @@ func test_auto_some_depois_de_atravessar_a_estrada() -> void:
 		return
 	var v: float = road_speed_of(elo)
 	var travel: float = (g("spawn_distance") + g("despawn_distance") + max_half_depth()) / v
-	## D-088: velocidade fixa (sem curva nem desaceleracao por acerto) para o tempo de viagem ser exato.
-	var m: Node = await _auto_run(elo, 7, Vector2(-15, -15), travel + 3.0, 30.0, true, {"road_speed": v})
+	## D-088: velocidade fixa (sem curva nem desaceleracao por acerto) para o tempo de viagem ser
+	## exato; heroina dentro da estrada mais estreita possivel (|c| <= 4, ver NARROW_C).
+	var m: Node = await _auto_run(elo, 7, Vector2(-NARROW_C, -15), travel + 3.0, 30.0, true, {"road_speed": v})
 	if m == null:
 		return
 	var ended: int = 0
@@ -526,7 +530,7 @@ func test_auto_nunca_fecha_todos_os_caminhos() -> void:
 	## D-088 (mudou): os padroes trocam a faixa livre de uma linha para outra, entao a uniao de
 	## TODOS os bloqueios vivos nao precisa deixar corredor. Agora, em todo quadro, para cada
 	## bloqueio vivo, a "parede" dele (bloqueios vivos cuja faixa ao longo encosta na dele,
-	## crescida de um corpo) deixa um corredor livre >= escape_gap_min na largura da arena, OU
+	## crescida de um corpo) deixa um corredor livre >= escape_gap_min na largura da estrada, OU
 	## uma rampa viva na frente de um bloqueio dessa parede (folga 0..ramp_follow_max, faixas
 	## dentro das dele) leva por cima. Elementos vivos nunca se sobrepoem.
 	var elo: String = "desafiante"
@@ -540,6 +544,11 @@ func test_auto_nunca_fecha_todos_os_caminhos() -> void:
 			return
 		var d: Vector2 = dir2(m)
 		var c: Vector2 = cross2(m)
+		## D-088: o corredor e medido dentro da estrada (lane_count x lane_width); sem a API das
+		## faixas (codigo da D-085), a estrada e a arena inteira.
+		var half: float = ARENA_HALF
+		if m.has_method("get_lane_count") and m.has_method("get_lane_width"):
+			half = float(m.call(&"get_lane_count")) * float(m.call(&"get_lane_width")) * 0.5
 		var worst: float = INF
 		var closed: int = 0
 		var overlaps: int = 0
@@ -571,7 +580,7 @@ func test_auto_nunca_fecha_todos_os_caminhos() -> void:
 					if oa.x < ba.y + 2.0 * body() and oa.y > ba.x - 2.0 * body():
 						wall.append(o)
 						spans.append(span(o, c))
-				var gap: float = widest_gap(spans, body(), -ARENA_HALF + body(), ARENA_HALF - body())
+				var gap: float = widest_gap(spans, body(), -half + body(), half - body())
 				if gap >= gap_min - 0.01:
 					continue
 				var jump: bool = false
@@ -637,11 +646,11 @@ func test_sem_alocacao_nas_funcoes_por_frame() -> void:
 func test_sem_alocacao_com_a_estrada_correndo() -> void:
 	## Estrada "auto" (nascem e somem elementos no meio da janela) e a heroina andando.
 	var elo: String = "desafiante"
-	var m: Node = await _auto_run(elo, 6, Vector2(-5, 0), g("first_spawn_seconds") + 4.0)
+	var m: Node = await _auto_run(elo, 6, Vector2(-NARROW_C, 0), g("first_spawn_seconds") + 4.0)
 	if m == null:
 		return
 	var p: Player = player(m)
-	p.command_move(Vector3(5, 0, 0))
+	p.command_move(Vector3(NARROW_C, 0, 0))
 	await tick_frames(30)
 	await tick_frames(1)
 	var n0: int = _spawns().size()
@@ -649,7 +658,7 @@ func test_sem_alocacao_com_a_estrada_correndo() -> void:
 	for i: int in 120:
 		await tick_frames(1)
 		if i == 60:
-			p.command_move(Vector3(-5, 0, 0))
+			p.command_move(Vector3(-NARROW_C, 0, 0))
 		counts.append(int(Performance.get_monitor(Performance.OBJECT_COUNT)))
 	var lo: int = counts[0]
 	var hi: int = counts[0]
@@ -666,7 +675,7 @@ func test_sem_alocacao_com_a_estrada_correndo() -> void:
 
 func test_visual_cada_tipo_com_o_material_dos_dados() -> void:
 	var elo: String = "ouro"
-	var m: Node = await mode({"elo": elo, "road_speed": 0.0, "player_pos": [-15, 0, -15]})
+	var m: Node = await mode({"elo": elo, "road_speed": 0.0, "player_pos": [-NARROW_C, 0, -15]})
 	if m == null:
 		return
 	var ids: Dictionary = {}
@@ -697,7 +706,7 @@ func test_visual_cada_tipo_com_o_material_dos_dados() -> void:
 
 func test_visual_rampa_sobe_no_sentido_de_tras() -> void:
 	## A rampa sobe do lado que encontra a heroina (frente, sentido da estrada) para o lado de tras.
-	var m: Node = await mode({"elo": "ouro", "road_speed": 0.0, "player_pos": [-15, 0, -15]})
+	var m: Node = await mode({"elo": "ouro", "road_speed": 0.0, "player_pos": [-NARROW_C, 0, -15]})
 	if m == null:
 		return
 	var id: int = add(m, "rampa", at(m, 0.0, 0.0))

@@ -51,6 +51,14 @@ func test_d088_dados_globais() -> void:
 	assert_between(g("ramp_follow_max"), 0.0, 3.0, "ramp_follow_max 0..3 m")
 	assert_between(g("hero_line"), -ARENA_HALF * 0.5, ARENA_HALF * 0.5, "hero_line dentro da metade central da arena")
 	assert_between(g("no_stack_seconds"), 0.2, 2.0, "no_stack_seconds 0,2..2")
+	## Decisao do gerente (D-088 item 2): faixas estreitas, troca rapida; estrada = faixas x largura.
+	var lw: float = g("lane_width")
+	assert_between(lw, 3.5, 4.5, "lane_width 3,5..4,5 m")
+	assert_lte(g("escape_gap_min"), lw - 2.0 * body() + EPS, "uma faixa livre entre dois bloqueios cabe o corredor minimo")
+	for elo: String in Rules.ELOS:
+		var road: float = float(lanes_of(elo)) * lw
+		assert_lte(2.0 * max_half_blocker() + 2.0 * body() + g("escape_gap_min"), road - 2.0 * body(),
+			"%s: um bloqueio dos dados deixa corredor dentro da estrada de %.1f m" % [elo, road])
 
 
 func test_d088_ver_chegar_na_velocidade_maxima() -> void:

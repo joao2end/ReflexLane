@@ -26,7 +26,7 @@ func _auto(elo: String, seed_value: int, rs: float, extra: Dictionary = {}, auto
 
 
 ## Mascara de faixas que o intervalo atravessado cobre (faixas com interior dentro dele).
-static func covered_mask(cspan: Vector2, n: int) -> int:
+func covered_mask(cspan: Vector2, n: int) -> int:
 	var mask: int = 0
 	for i: int in n:
 		var lo: float = lane_lo(n, i)
@@ -200,10 +200,10 @@ func test_faixas_api_e_linhas_no_shader() -> void:
 			return
 		var n: int = lanes_of(elo)
 		assert_eq(int(m.call(&"get_lane_count")), n, "%s: get_lane_count() = lane_count do elo" % elo)
-		assert_almost_eq(float(m.call(&"get_lane_width")), lane_w(n), EPS, "%s: largura = 36 / faixas" % elo)
+		assert_almost_eq(float(m.call(&"get_lane_width")), lane_w(n), EPS, "%s: largura = lane_width" % elo)
 		for i: int in n:
 			assert_almost_eq(float(m.call(&"get_lane_center", i)), lane_mid(n, i), EPS,
-				"%s: centro da faixa %d (c atravessado, faixa 0 em c = -18)" % [elo, i])
+				"%s: centro da faixa %d (estrada de %d x lane_width centrada; faixa 0 do lado de c negativo)" % [elo, i, n])
 		var road: MeshInstance3D = m.find_child(ROAD_NODE, true, false) as MeshInstance3D
 		var mat: ShaderMaterial = null
 		if road != null:
@@ -546,3 +546,165 @@ func test_densidade_menos_bloqueios_vivos_com_mais_velocidade() -> void:
 		assert_gt(avg[0], 0.0, "havia bloqueios vivos")
 		assert_lte(avg[1], avg[0] * 1.05 + 0.05, "no teto (%.1f m/s) %.2f bloqueios vivos em media; na inicial (%.1f m/s) %.2f" % [
 			v2, avg[1], v1, avg[0]])
+
+
+# =============================================================================
+# (2) Estrada estreita com guardas: fora dela nao e andavel (decisao do gerente)
+# =============================================================================
+
+func test_fora_da_estrada_nao_e_andavel() -> void:
+	## Estrada = lane_count x lane_width, centrada. Fora dela (|c| >= meia largura) nao e
+	## andavel; as guardas seguram a heroina (centro em |c| <= meia largura - corpo) andando
+	## e de Flash.
+	for elo: String in ["ferro", "desafiante"]:
+		if not d088_ok(elo):
+			return
+		var m: Node = await mode({"elo": elo, "road_speed": 0.0}, false)
+		if m == null:
+			return
+		if not d088_methods(m):
+			drop(m)
+			return
+		var half: float = road_half_m(m)
+		assert_almost_eq(half, road_half_of(elo), EPS, "%s: estrada = %d faixas x lane_width" % [elo, lanes_of(elo)])
+		for s: float in [-10.0, 0.0, 10.0]:
+			for side: float in [-1.0, 1.0]:
+				var out: Vector3 = at(m, s, side * (half + 0.05))
+				var far: Vector3 = at(m, s, side * (half + 3.0))
+				var inn: Vector3 = at(m, s, side * (half - body() - 0.05))
+				assert_false(walkable(m, out.x, out.z), "%s: fora da estrada (c %.2f) nao e andavel" % [elo, side * (half + 0.05)])
+				assert_false(walkable(m, far.x, far.z), "%s: acostamento nao e andavel" % elo)
+				assert_true(walkable(m, inn.x, inn.z), "%s: dentro da estrada e andavel" % elo)
+		var p: Player = player(m)
+		p.global_position = at(m, 0.0, 0.0)
+		await tick_frames(2)
+		p.command_move(at(m, 0.0, half + 6.0))
+		var worst: float = -INF
+		for i: int in frames_of(3.0):
+			await tick_frames(1)
+			worst = maxf(worst, cross_of(m, flat(p.global_position)))
+		assert_lte(worst, half - body() + 0.02, "%s: a guarda segura a heroina andando (c max %.2f, borda %.2f)" % [elo, worst, half])
+		assert_gte(cross_of(m, flat(p.global_position)), half - body() - 0.3, "%s: andou ate a guarda" % elo)
+		p.cast_flash(at(m, 0.0, half + 4.0))
+		for i: int in 5:
+			await tick_frames(1)
+			worst = maxf(worst, cross_of(m, flat(p.global_position)))
+		assert_lte(worst, half - body() + 0.02, "%s: Flash nao atravessa a guarda (c max %.2f)" % [elo, worst])
+		drop(m)
+
+
+# =============================================================================
+# Perigos automaticos escapaveis dentro da estrada (D-055/D-064 com a estrada estreita)
+# =============================================================================
+
+## Perigos de area: escapa andando para qualquer lado; os outros (linha): de lado.
+const AREA_HAZARDS: PackedStringArray = ["circle", "anel", "cone"]
+const ESCAPE_DIRS: int = 16
+
+
+func test_perigo_automatico_escapa_dentro_da_estrada() -> void:
+	## Com a heroina colada na guarda, todo perigo automatico deixa uma fuga que cabe na
+	## estrada: andando a distancia de escape do perigo (Perigos.need: tamanho + corpo) a partir
+	## de onde ela estava no aviso, numa direcao de fuga (linha: perpendicular a from->to, para
+	## um dos lados; area: alguma de 16 direcoes), o centro termina dentro da estrada
+	## (|c| <= meia largura - corpo, |s| <= 18 - corpo). Se nao caberia, o lancador mira de outro jeito.
+	var checked: int = 0
+	for elo: String in ["ferro", "desafiante"]:
+		Log.clear_buffer()
+		var m: Node = await _auto(elo, 1, 30.0, {"spawn": "auto"})
+		if m == null:
+			return
+		var half: float = road_half_m(m)
+		var p: Player = player(m)
+		p.global_position = at(m, 0.0, half - body() - 0.05)
+		var pos: Dictionary = {}
+		for i: int in frames_of(14.0):
+			await tick_frames(1)
+			pos[Engine.get_physics_frames()] = flat(p.global_position)
+		for w: Dictionary in events("warn"):
+			var wd: Dictionary = data_of(w)
+			var f: int = int(w.get("frame", -1))
+			var here: Variant = pos.get(f, pos.get(f - 1, null))
+			if here == null:
+				continue
+			var type: String = str(wd.get("type", ""))
+			var need: float = Perigos.need(type, elo, body())
+			if is_nan(need):
+				fail_test("sem regra de escape para %s" % type)
+				continue
+			var dirs: Array[Vector2] = []
+			if type in AREA_HAZARDS:
+				for k: int in ESCAPE_DIRS:
+					dirs.append(Vector2.RIGHT.rotated(TAU * float(k) / float(ESCAPE_DIRS)))
+			else:
+				var u: Vector2 = (arr_v2(wd.get("to")) - arr_v2(wd.get("from"))).normalized()
+				dirs.append(Vector2(-u.y, u.x))
+				dirs.append(Vector2(u.y, -u.x))
+			var ok: bool = false
+			for v: Vector2 in dirs:
+				var e: Vector2 = (here as Vector2) + v * need
+				if absf(cross_of(m, e)) <= half - body() + 0.02 and absf(along_of(m, e)) <= ARENA_HALF - body() + 0.02:
+					ok = true
+			checked += 1
+			assert_true(ok, "%s: %s %s sem fuga de %.2f m dentro da estrada (heroina em c %.2f, meia largura %.2f)" % [
+				elo, type, wd.get("id"), need, cross_of(m, here as Vector2), half])
+		drop(m)
+	assert_gte(checked, 4, "perigos medidos (%d)" % checked)
+
+
+# =============================================================================
+# (1)+(4) Salto com a estrada desacelerada (decisao do gerente: a regra mais simples)
+# =============================================================================
+
+func test_salto_com_a_estrada_desacelerada_ainda_alcanca() -> void:
+	## No ar, passa por baixo dela pelo menos a estrada de um salto na velocidade do turno
+	## (velocidade_do_turno x jump_seconds): com a estrada lenta depois de um acerto, o tempo no
+	## ar aumenta na mesma proporcao (sem acerto continua jump_seconds, teste de piso).
+	var elo: String = "ouro"
+	if not d088_ok(elo):
+		return
+	var m: Node = await mode({"elo": elo})
+	if m == null:
+		return
+	var p: Player = player(m)
+	var v_turn: float = road_speed(m)
+	add(m, "buraco", p.global_position)
+	for i: int in 60:
+		await tick_frames(1)
+		if hits(m) >= 1:
+			break
+	if hits(m) < 1:
+		fail_test("o buraco embaixo dela nao deu acerto")
+		return
+	await tick_frames(frames_of(g("speed_ease_seconds")) + 2)
+	assert_lt(road_speed(m), v_turn * 0.99, "a estrada desacelerou com o acerto")
+	var here: Vector2 = flat(p.global_position)
+	var s0: float = along_of(m, here)
+	var length: float = g("ramp_length")
+	## Rampa embaixo dela com a traseira (topo) 0,2 m antes: o salto sai logo, ainda lenta.
+	add(m, "rampa", at(m, s0 - 0.2 + length * 0.5, cross_of(m, here)))
+	var off: Dictionary = {}
+	var spd: Dictionary = {}
+	var limit: int = frames_of(0.2 / maxf(road_speed(m), 0.1) + g("jump_seconds") / g("hit_slow_factor") + 2.0)
+	for i: int in limit:
+		await tick_frames(1)
+		off[Engine.get_physics_frames()] = road_offset(m)
+		spd[Engine.get_physics_frames()] = road_speed(m)
+		if events("land").size() > 0:
+			break
+	var jumps: Array[Dictionary] = events("jump")
+	var lands: Array[Dictionary] = events("land")
+	if jumps.is_empty() or lands.is_empty():
+		fail_test("esperava um salto e um pouso (jump %d, land %d)" % [jumps.size(), lands.size()])
+		return
+	var fj: int = int(jumps[0].get("frame", -1))
+	var fl: int = int(lands[0].get("frame", -1))
+	if not (off.has(fj) and off.has(fl)):
+		fail_test("quadros do salto fora da medicao")
+		return
+	assert_lt(float(spd[fj]), v_turn * 0.99, "saltou com a estrada ainda lenta (%.2f de %.2f m/s)" % [float(spd[fj]), v_turn])
+	var passed: float = float(off[fl]) - float(off[fj])
+	var want: float = v_turn * g("jump_seconds")
+	assert_gte(passed, want - 0.05 - v_turn * dt(), "no ar passaram %.2f m de estrada; precisa %.2f m (turno x jump_seconds)" % [passed, want])
+	assert_lte(float(fl - fj), float(frames_of(g("jump_seconds") / g("hit_slow_factor"))) + 2.0,
+		"o salto nao dura mais que jump_seconds / hit_slow_factor")
