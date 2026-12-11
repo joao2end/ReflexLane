@@ -738,5 +738,5 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Status: Aceita
 - Data: 2026-12-11
 - Área: controles
-- Decisão: Em qualquer modo (Kiting e submodos, Reflexo), ESC pausa a partida em vez de encerrá-la: o jogo congela (tempo, inimigos, perigos, estrada, música baixa) e abre um menu de pausa com Continuar (ou ESC de novo), Opções e Sair para o menu (com confirmação). Sair pela pausa não grava resultado nem conta para o elo. Fora de partida, ESC volta uma tela.
+- Decisão: Substitui o "Esc volta ao menu" da D-047. Em qualquer modo (Kiting e submodos, Reflexo), ESC pausa a partida em vez de encerrá-la: o jogo congela (tempo, inimigos, perigos, estrada, música baixa) e abre um menu de pausa com Continuar (ou ESC de novo), Opções e Sair para o menu (com confirmação). Sair pela pausa não grava resultado nem conta para o elo. Fora de partida, ESC volta uma tela.
 - Porquê: pedido do usuário ("o ESC deve pausar o jogo, não deve encerrar o jogo atual").
