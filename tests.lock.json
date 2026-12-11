@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-092 dash E",
-    "locked_at":  "2026-12-11T10:55:14",
+    "item":  "D-094 duracao kiting",
+    "locked_at":  "2026-12-11T11:58:38",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "1C0AA5A53717F3424A78CFC68BA80A634E8F705CC699291E63EF621B65925864",
                   "game/tests/_support/audio_wav.gd":  "4EE7DD10F252A7778801320DDAC30101FE12C73BDA55B0E85834CBC6821AFDAD",
@@ -28,6 +28,7 @@
                   "game/tests/CONTRATO_bug_aprimoramentos.md":  "7BD2A252AEA0E9F40FA6A8F3B8EDBBA78519F4A9A89D132F13A71959A11C2444",
                   "game/tests/CONTRATO_bugs_usuario_1.md":  "BCCA7B23630D79C4B5FCCAFCD3ABDC0F1BD050C51EC35ADE66CDAF2FE3C79D94",
                   "game/tests/CONTRATO_controles_remap.md":  "A9F2823AAFA412854598D6EC8CC72D123A916E61D325535E8406A83A1692F52E",
+                  "game/tests/CONTRATO_duracao_kiting.md":  "BA2953F038F1B3730B8BEB08529A5398017F4C0503C6B1DB2ECEC0EBC40A62E9",
                   "game/tests/CONTRATO_e_dash_reflexo.md":  "E5A1A9D0026904FD4EEDB9DE045E46A22083AB4D9B1F2FAEB128F2560BC786C7",
                   "game/tests/CONTRATO_iluminacao_cinematica.md":  "AF9557783643FB5DE61EE9BE75D33C77D6EB2D565EF2FCD0EA58E8B3547132C2",
                   "game/tests/CONTRATO_iluminacao_efeitos.md":  "8CCCE793BB735F54EC0FC09E098D6CB73436B3452DA54EB64676811DE36A8A5B",
@@ -53,8 +54,10 @@
                   "game/tests/CONTRATO_w_correnteza.md":  "255839E11638A41B79C1A8D7003958CAECB31B6AE580759684E24A8BB3803BBE",
                   "game/tests/controles/test_attack_move.gd":  "2E0179C30C6EA7C147067B84CB7FC204B5BBFACAFBA820B8FA4C72B1E0EEDF32",
                   "game/tests/core/test_difficulty.gd":  "5B3AD83249C21751F1A747F6339FBC4677F785823BFCE5D3AAC55D0A7D99EC51",
+                  "game/tests/core/test_elo_score_duracao.gd":  "FF50A2060C88191321EC223C0E26FB3F036BE04FC15E4FBB981F52EEFD745406",
                   "game/tests/core/test_elo_score_tabela.gd":  "1D5EB220529DC92ED9AA5A1C3F5AB8644096DF8367263B41E7DA35C9BC10EF9B",
                   "game/tests/core/test_match_clock.gd":  "0BD66EB502887B6EE8426EB823C91459FA8821E71CA5ECF822283BF60234CD0A",
+                  "game/tests/duracao/test_duracao_kiting.gd":  "DD782C3F862E6D2784777C52DA8593657AE9F7E77A1A19FA40C4971AD27C1792",
                   "game/tests/guardrails/test_animacoes_jogabilidade.gd":  "85407B15A99B9E492A7BE8D1B1B72715C1F5A9BA9703C31ED8F1893871AE9495",
                   "game/tests/guardrails/test_assets.gd":  "04993431BABCCFA4AA7BC23B9FC6EA97875DBCBC023743EFCBFF0AAD0406BA0A",
                   "game/tests/guardrails/test_controles_d033.gd":  "F64655945203FECF2EBCB51E67E99C6F4EF419C8591647F0CF9AB28BB2809664",
