@@ -25,6 +25,7 @@ CLIPS = {
     "hit": "Hit_Chest",
     "death": "Death01",
     "cast_q": "Roll",
+    "run": "Sprint_Loop",
 }
 HEAD_BONES = ("Head", "neck_01")
 

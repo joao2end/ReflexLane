@@ -52,6 +52,11 @@ func take_damage(amount: float, by_player: bool) -> bool:
 	if hp <= 0.0:
 		_dead = true
 		_death_left = _model.play_death() if _model != null else 0.0
+		# D-072: the body must not look alive (no bar or stun mark over the corpse).
+		if _bar != null:
+			_bar.visible = false
+		if _stun_mark != null:
+			_stun_mark.visible = false
 		died.emit(by_player)
 		return true
 	if _model != null:
@@ -61,6 +66,11 @@ func take_damage(amount: float, by_player: bool) -> bool:
 
 func is_dead() -> bool:
 	return _dead
+
+
+## Animated model of this unit (D-072), or null.
+func get_model() -> UnitModel:
+	return _model
 
 
 func is_stunned() -> bool:
@@ -99,6 +109,8 @@ func reset_state() -> void:
 	_knock_stun = 0.0
 	if _stun_mark != null:
 		_stun_mark.visible = false
+	if _bar != null and not _dead:
+		_bar.visible = true
 	if _model != null:
 		_model.reset()
 
@@ -110,12 +122,14 @@ func stun(seconds: float) -> void:
 
 
 ## A dead unit is already out of the target lists (the mode removes it on `died`);
-## its body stays until the death animation ends, then frees itself.
+## its body stays until the death animation ends (holding and sinking, D-072), then frees itself.
 func _physics_process(delta: float) -> void:
 	if _dead:
 		_death_left -= delta
 		if _death_left <= 0.0:
 			queue_free()
+		elif _model != null:
+			_model.tick(delta)
 		return
 	if not _tick_crowd_control(delta):
 		_unit_physics(delta)
