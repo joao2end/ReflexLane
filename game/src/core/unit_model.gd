@@ -133,6 +133,16 @@ func is_dead() -> bool:
 	return _dead
 
 
+## Living model back to idle (no pending attack/hit/special clip).
+func reset() -> void:
+	_attack_left = 0.0
+	_hit_left = 0.0
+	_special_left = 0.0
+	_special = &""
+	_last_pos = _owner.global_position if _owner.is_inside_tree() else _owner.position
+	_play(ANIM_IDLE)
+
+
 ## Builds the see-through variants of every surface material (alpha `alpha`) once,
 ## so stealth only swaps surface overrides (no GeometryInstance3D.transparency, which
 ## changes the render pipeline and compiles shaders on first use). Returns them.

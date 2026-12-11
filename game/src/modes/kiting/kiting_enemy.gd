@@ -72,6 +72,14 @@ func _cancel_windup() -> void:
 	_windup_left = -1.0
 
 
+## Phase restart (D-037): back to full hp, no attack under way, active again.
+func reset_state() -> void:
+	super.reset_state()
+	_cooldown_left = 0.0
+	_cancel_windup()
+	active = true
+
+
 func _unit_physics(delta: float) -> void:
 	if not active or passive or _dead or _player == null:
 		return

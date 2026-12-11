@@ -58,6 +58,9 @@ var _projectile_pool: Array[KitingProjectile] = []
 var _ability_hud: AbilityHud
 ## Dead enemies playing their death animation (out of Enemies and of the target list).
 var _dying_root: Node3D
+## Living enemies taken off the field by a phase restart, placed again by the restart
+## instead of building new models (D-002: no instancing hitch on every hit).
+var _spare: Array[KitingEnemy] = []
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
@@ -155,6 +158,9 @@ func _notification(what: int) -> void:
 		for pr: KitingProjectile in _projectile_pool:
 			pr.free()
 		_projectile_pool.clear()
+		for e: KitingEnemy in _spare:
+			e.free()
+		_spare.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -223,27 +229,47 @@ static func _ring_point(ring: Vector2, i: int, n: int) -> Vector3:
 
 func _place_enemies() -> void:
 	for i: int in _phase_enemy_positions.size():
-		var e: KitingEnemy
-		if _phase_enemy_types[i] == KitingRun.ENEMY_RANGED:
-			var s: KitingShooter = KitingShooter.new()
-			s.fired.connect(_on_shooter_fired.bind(s))
-			e = s
-		else:
-			e = KitingEnemy.new()
+		var kind: String = _phase_enemy_types[i]
+		var e: KitingEnemy = _take_spare(kind)
+		var reused: bool = e != null
+		if not reused:
+			if kind == KitingRun.ENEMY_RANGED:
+				var s: KitingShooter = KitingShooter.new()
+				s.fired.connect(_on_shooter_fired.bind(s))
+				e = s
+			else:
+				e = KitingEnemy.new()
+			e.configure(_params, _player)
+			e.died.connect(_on_enemy_died.bind(e))
 		e.name = "Enemy%d" % i
-		e.configure(_params, _player)
 		e.passive = _enemies_passive
 		e.position = _phase_enemy_positions[i]
-		e.died.connect(_on_enemy_died.bind(e))
+		if reused:
+			e.reset_state()
 		_enemies_root.add_child(e)
 		_enemies.append(e)
+	for e: KitingEnemy in _spare:
+		e.queue_free()
+	_spare.clear()
 
 
+## A spare (living, off the field) enemy of type `kind`; null when none.
+func _take_spare(kind: String) -> KitingEnemy:
+	for j: int in _spare.size():
+		var e: KitingEnemy = _spare[j]
+		if e.enemy_type == kind:
+			_spare.remove_at(j)
+			return e
+	return null
+
+
+## Takes the living enemies off the field and keeps them for the restart.
 func _clear_enemies() -> void:
 	for e: Unit in _enemies:
-		(e as KitingEnemy).active = false
-		_enemies_root.remove_child(e)
-		e.queue_free()
+		var k: KitingEnemy = e as KitingEnemy
+		k.active = false
+		_enemies_root.remove_child(k)
+		_spare.append(k)
 	_enemies.clear()
 
 
