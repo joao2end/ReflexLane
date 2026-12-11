@@ -18,6 +18,8 @@ const SLOTS: Array[Array] = [
 	["d", &"spell_d", "Flash"],
 	["f", &"spell_f", "Curar"],
 ]
+## Dica de controles do Reflexo com a estrada ligada (D-085/D-092): sem Espaço nem attack-move.
+const ROAD_CONTROLS_HINT: String = "Clique direito: mover   |   E: investida   |   S: parar"
 const CONTROLS_HINT: String = "Clique direito: mover/atacar   |   A + clique: attack-move   |   S: parar   |   Espaço (segurar): centralizar câmera"
 ## D-086: extra hint of the Kiting camera (Y locks/frees it).
 const CAMERA_LOCK_HINT: String = "Y: travar/soltar câmera"
@@ -29,7 +31,8 @@ var _hint: Label
 
 ## Builds the HUD for `player` under `parent` and returns it.
 ## `extra_hint` (optional) is appended to the controls hint (mode-specific keys).
-static func build(parent: Node, player: Player, extra_hint: String = "") -> AbilityHud:
+## `hint_override` (optional) replaces the base controls hint (before `extra_hint`).
+static func build(parent: Node, player: Player, extra_hint: String = "", hint_override: String = "") -> AbilityHud:
 	var hud: AbilityHud = AbilityHud.new()
 	hud.name = NODE_NAME
 	var root: Control = Control.new()
@@ -55,7 +58,8 @@ static func build(parent: Node, player: Player, extra_hint: String = "") -> Abil
 		hud._slots[id] = s
 	hud._hint = Label.new()
 	hud._hint.name = "ControlsHint"
-	hud._hint.text = CONTROLS_HINT if extra_hint == "" else CONTROLS_HINT + HINT_SEPARATOR + extra_hint
+	var base_hint: String = CONTROLS_HINT if hint_override == "" else hint_override
+	hud._hint.text = base_hint if extra_hint == "" else base_hint + HINT_SEPARATOR + extra_hint
 	hud._hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud._hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud._hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)

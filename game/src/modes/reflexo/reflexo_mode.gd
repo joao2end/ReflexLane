@@ -225,7 +225,8 @@ func _ready() -> void:
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
 	_build_arena()
 	_hud = Arena.build_hud(self)
-	_ability_hud = AbilityHud.build(self, _player)
+	var road_on: bool = _terrain_setting in [ReflexoTerrain.SETTING_AUTO, ReflexoTerrain.SETTING_MANUAL]
+	_ability_hud = AbilityHud.build(self, _player, "", AbilityHud.ROAD_CONTROLS_HINT if road_on else "")
 	_clock = MatchClock.new()
 	_clock.finished.connect(_on_time_up)
 	_player.position = _player_start
