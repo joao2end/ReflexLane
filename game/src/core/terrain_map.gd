@@ -107,6 +107,10 @@ func find_path(from: Vector3, to: Vector3, out: PackedVector3Array) -> Vector3:
 	out.clear()
 	var goal: Vector2 = Vector2(to.x, to.z)
 	if not is_walkable(goal.x, goal.y):
+		# Off the map: aim at its edge, then at the nearest walkable point there.
+		var inner: Rect2 = bounds.grow(-MARGIN - NODE_STEP)
+		goal = Vector2(clampf(goal.x, inner.position.x, inner.end.x), clampf(goal.y, inner.position.y, inner.end.y))
+	if not is_walkable(goal.x, goal.y):
 		var g: Vector2i = _nearest_open_node(goal, Vector2.INF)
 		if g.x < 0:
 			return Vector3(from.x, 0.0, from.z)
