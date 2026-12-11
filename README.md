@@ -1,20 +1,103 @@
-# Reflex Lane
+<div align="center">
 
-Treinador de mecânicas de MOBA (kiting e last hit, depois combos e controle de wave) em Godot 4.7, para uso pessoal no Windows. Controles do LoL, arte original de criaturas elementais de gosma, cristal e planta.
+# ⚡ REFLEX LANE
 
-Este repositório começa como um **harness**: documentos, testes, guardrails e scripts que permitem ao Claude construir e verificar o jogo de forma confiável ao longo de várias sessões. Comece pelo [`CLAUDE.md`](CLAUDE.md).
+**Treine as mãos que ganham a lane.**
 
-## Primeiros passos
+Um treinador de mecânicas de MOBA com controles idênticos aos que você já usa, partidas de até 5 minutos e um resultado medido de Ferro a Desafiante.
+
+[![Baixar para Windows](https://img.shields.io/badge/BAIXAR-Windows%20.exe-2fd4c4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/joao2end/ReflexLane/releases/latest/download/ReflexLane.exe)
+[![Última versão](https://img.shields.io/github/v/release/joao2end/ReflexLane?style=for-the-badge&color=f2b33d&label=vers%C3%A3o)](https://github.com/joao2end/ReflexLane/releases/latest)
+![Godot 4.7](https://img.shields.io/badge/Godot-4.7-478cbf?style=for-the-badge&logo=godotengine&logoColor=white)
+
+<img src="docs/img/menu.png" alt="Menu do Reflex Lane com os modos Kiting e Reflexo e os dez elos" width="820">
+
+</div>
+
+---
+
+## O que é
+
+Reflex Lane isola as duas habilidades que mais decidem uma lane, **kitar** e **desviar**, e transforma cada uma num treino curto, honesto e repetível. Sem farm de conta, sem fila, sem partida de 40 minutos: você abre, escolhe o elo e treina memória muscular em sessões de no máximo 5 minutos.
+
+- 🎮 **Controles de MOBA de verdade.** Clique direito para mover, attack-move, QWER, Flash e Curar. O que você treina aqui vai direto para o jogo.
+- 🏆 **Dez elos de dificuldade.** De Ferro a Desafiante: inimigos mais rápidos e agressivos, heroína mais frágil e, no topo, sem marcadores de alcance.
+- 📊 **Resultado mensurável.** Cada partida mede acertos, desvios e tempo de reação, e o histórico guarda sua evolução.
+- 🌌 **Visual futurista.** Arena em grade neon, criaturas elementais de gosma, cristal e planta modeladas do zero, com silhuetas legíveis num relance.
+- 🎧 **Trilha eletrônica ao vivo.** A música é gerada em tempo real e os inimigos atacam no tempo da batida. Ouvir o ritmo é parte do treino.
+- ⚡ **Leve e rápido.** Input sem atraso e FPS estável vêm antes de qualquer efeito.
+
+## Dois modos
+
+### 🎯 Kiting
+
+<img src="docs/img/kiting.png" alt="Modo Kiting: a heroína dentro do seu alcance de ataque, com um inimigo se aproximando" width="820">
+
+Ataque e se mova sem tomar **nenhum** acerto. São 5 fases: a fase 1 tem um inimigo, a fase 5 tem cinco. Tomou um golpe, a fase recomeça do zero. É o treino clássico de *stutter-step* e *orb-walk*, com atiradores que punem quem para no lugar.
+
+### 🌀 Reflexo
+
+<img src="docs/img/reflexo.png" alt="Modo Reflexo: uma habilidade em linha vermelha cruzando a arena em direção à heroína" width="820">
+
+Habilidades chegam de todos os lados e você precisa sair da área antes do impacto. O piso corre como uma estrada, trazendo buracos, pisos escorregadios, barreiras e rampas que lançam a heroína no ar por cima do perigo. O jogo mede quantos desvios você fez e o seu **tempo médio de reação**.
+
+## Controles
+
+| Tecla | Ação |
+| --- | --- |
+| **Clique direito** | Mover / atacar o alvo |
+| **A + clique** | Attack-move (ataca o inimigo mais próximo do cursor) |
+| **Q** | Deslize: rolamento com ataque fortalecido |
+| **W** | Correnteza: +40% de velocidade por 2 s |
+| **E** | Lança da Maré: empurrão que atordoa na parede |
+| **R** | Hora da Cheia: bônus de dano e invisibilidade no Q |
+| **D / F** | Flash / Curar |
+| **S** | Parar |
+| **Espaço (segurar)** | Centraliza a câmera na heroína |
+| **Y** | Trava ou solta a câmera (câmera livre: mouse na borda da tela) |
+| **Esc** | Volta ao menu |
+
+Todas as teclas podem ser trocadas em **Controles**, no menu.
+
+## Baixar e jogar
+
+1. Baixe o **[ReflexLane.exe](https://github.com/joao2end/ReflexLane/releases/latest/download/ReflexLane.exe)** (cerca de 116 MB) na [página de versões](https://github.com/joao2end/ReflexLane/releases/latest).
+2. Dê dois cliques no arquivo. Não precisa instalar nada: o jogo inteiro está dentro do `.exe`.
+3. Se o Windows mostrar **"O Windows protegeu o computador"**, clique em **Mais informações → Executar assim mesmo**. O aviso aparece porque o executável ainda não tem assinatura digital.
+
+### Requisitos
+
+| | Mínimo |
+| --- | --- |
+| Sistema | Windows 10 ou 11, 64 bits |
+| Vídeo | Placa com suporte a Vulkan (qualquer GPU dedicada ou integrada dos últimos anos) |
+| Memória | 4 GB de RAM |
+| Espaço | 150 MB |
+| Entrada | Mouse e teclado |
+
+## Créditos
+
+Feito em [Godot Engine](https://godotengine.org). Personagens e arena modelados por script no Blender. Elementos de natureza do pacote *Ultimate Nature* da [Quaternius](https://quaternius.com) e sons a partir dos pacotes da [Kenney](https://kenney.nl), ambos CC0.
+
+Reflex Lane é um projeto independente. Os controles são inspirados nos MOBAs, mas personagens, arte e sons são originais.
+
+---
+
+<details>
+<summary><b>Para desenvolvedores</b></summary>
+
+Este repositório também é um **harness**: documentos, testes, guardrails e scripts que permitem ao Claude construir e verificar o jogo de forma confiável ao longo de várias sessões. Comece pelo [`CLAUDE.md`](CLAUDE.md).
 
 ```powershell
-.\scripts\setup.ps1        # Godot 4.7.2 portátil + GUT (já feito nesta máquina)
+.\scripts\setup.ps1        # Godot 4.7.2 portátil + GUT
 .\scripts\assets.ps1       # gera os modelos a partir dos scripts do Blender
 .\scripts\check.ps1        # verificação completa
+.\scripts\export.ps1       # gera out/export/ReflexLane.exe
 .\scripts\run.ps1 -Editor  # abre o editor
 ```
-
-## Documentos
 
 - [Decisões (memória compartilhada)](docs/decisoes.md)
 - [Design](docs/design.md) · [Backlog](docs/backlog.md) · [Arte](docs/arte.md) · [Performance](docs/performance.md)
 - Playbooks: [Godot](playbook/godot.md) · [Blender](playbook/blender.md) · [Qualidade e guardrails](playbook/qa.md)
+
+</details>
