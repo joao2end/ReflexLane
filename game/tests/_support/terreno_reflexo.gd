@@ -50,6 +50,13 @@ func frames_of(seconds: float) -> int:
 	return ceili(seconds * tps() - 0.0001)
 
 
+## Espera exatamente `n` frames de fisica (wait_physics_frames do GUT 9.7 espera n + 1),
+## para amostras por quadro (mesmo padrao de _support/animacoes.gd).
+func tick_frames(n: int) -> void:
+	for i: int in n:
+		await get_tree().physics_frame
+
+
 func body() -> float:
 	return Player.BODY_RADIUS
 

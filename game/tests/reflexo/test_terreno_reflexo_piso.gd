@@ -46,7 +46,7 @@ func test_rampa_altura_do_chao_e_jogador_anda_por_cima() -> void:
 		return
 	var id: int = add(m, "rampa", Vector3.ZERO)
 	assert_gte(id, 0, "add_terrain(rampa)")
-	await wait_physics_frames(1)
+	await tick_frames(1)
 	assert_eq(state_of(m, id), "warning", "rampa em aviso")
 	assert_almost_eq(ground(m, 0, 0), 0.0, EPS, "no aviso o chao ainda e plano")
 	assert_eq(floor_at(m, 0, 0), "normal", "no aviso o piso ainda e normal")
@@ -70,7 +70,7 @@ func test_rampa_altura_do_chao_e_jogador_anda_por_cima() -> void:
 	var bad_y: int = 0
 	var bad_dy: int = 0
 	for i: int in limit:
-		await wait_physics_frames(1)
+		await tick_frames(1)
 		var pos: Vector3 = p.global_position
 		if absf(pos.y - ground(m, pos.x, pos.z)) > Y_TOL:
 			bad_y += 1
@@ -106,7 +106,7 @@ func test_rampa_sobe_com_o_jogador_em_cima_e_desce_no_fim_do_turno() -> void:
 	var total: int = frames_of(rs + rise) + 20
 	var saw_ending: bool = false
 	for i: int in total:
-		await wait_physics_frames(1)
+		await tick_frames(1)
 		var pos: Vector3 = p.global_position
 		if absf(pos.y - ground(m, pos.x, pos.z)) > Y_TOL:
 			bad_y += 1
@@ -146,7 +146,7 @@ func test_buraco_avisa_antes_e_parado_em_cima_toma_um_acerto() -> void:
 	assert_gt(warn_frame, 0, "log reflexo/terrain_warn do buraco")
 	var wf: int = frames_of(warn_s(elo))
 	for i: int in wf - 3:
-		await wait_physics_frames(1)
+		await tick_frames(1)
 		if hits(m) != 0 or floor_at(m, 0, 0) != "normal":
 			break
 	assert_eq(hits(m), 0, "D-079/D-055: nada acontece antes do aviso acabar")
@@ -269,7 +269,7 @@ func _slide(m: Node) -> Array:
 	p.command_move(p.global_position + Vector3(40, 0, 0))
 	await wait_physics_frames(RUN_FRAMES - 1)
 	var before: float = p.global_position.x
-	await wait_physics_frames(1)
+	await tick_frames(1)
 	var x0: float = p.global_position.x
 	var v: float = (x0 - before) * tps()
 	p.stop()
@@ -278,7 +278,7 @@ func _slide(m: Node) -> Array:
 	var frames: int = 0
 	var limit: int = frames_of(2.0 + 5.0 * _tau())
 	while frames < limit and still < 5:
-		await wait_physics_frames(1)
+		await tick_frames(1)
 		frames += 1
 		var x: float = p.global_position.x
 		still = still + 1 if absf(x - last) < 0.0005 else 0
@@ -320,13 +320,13 @@ func _overshoot(m: Node) -> Array:
 	p.command_move(p.global_position + Vector3(40, 0, 0))
 	await wait_physics_frames(RUN_FRAMES - 1)
 	var before: float = p.global_position.x
-	await wait_physics_frames(1)
+	await tick_frames(1)
 	var x0: float = p.global_position.x
 	var v: float = (x0 - before) * tps()
 	p.command_move(p.global_position - Vector3(40, 0, 0))
 	var top: float = x0
 	for i: int in 150:
-		await wait_physics_frames(1)
+		await tick_frames(1)
 		top = maxf(top, p.global_position.x)
 	return [v, top - x0, p.global_position.x - x0]
 
@@ -373,7 +373,7 @@ func test_pegajoso_multiplica_a_velocidade() -> void:
 	var p: Player = player(m)
 	var base: float = p.current_move_speed()
 	var id: int = add(m, "pegajoso", Vector3.ZERO, 12.0)
-	await wait_physics_frames(1)
+	await tick_frames(1)
 	assert_almost_eq(p.current_move_speed(), base, EPS, "no aviso a velocidade nao muda")
 	if not await wait_active(m, id, elo):
 		fail_test("pegajoso nao ativou")

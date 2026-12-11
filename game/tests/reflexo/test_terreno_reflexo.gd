@@ -460,13 +460,16 @@ func test_sem_alocacao_com_pisos_ativos_e_jogador_andando() -> void:
 	await wait_physics_frames(frames_of(g("ramp_rise_seconds")) + 3)
 	var p: Player = player(m)
 	p.command_move(Vector3(5, 0, 0))
-	await wait_physics_frames(10)
+	## Aquecimento (primeiros passos) fora da janela medida.
+	await tick_frames(30)
+	## Um quadro de folga: o retorno do await do GUT ainda solta/cria objetos dele mesmo.
+	await tick_frames(1)
 	var counts: PackedInt64Array = PackedInt64Array()
 	for i: int in 60:
+		await tick_frames(1)
 		if i == 30:
 			p.command_move(Vector3(-5, 0, 0))
 		counts.append(int(Performance.get_monitor(Performance.OBJECT_COUNT)))
-		await wait_physics_frames(1)
 	var lo: int = counts[0]
 	var hi: int = counts[0]
 	for c: int in counts:
