@@ -14,9 +14,11 @@ Decisoes: **D-085** (o piso corre como uma estrada num sentido fixo, velocidade 
 | `tests/reflexo/test_terreno_reflexo_piso.gd` | Heroina parada nao e arrastada; buraco (em cima = 1 acerto, chegando pela estrada, robo com a reacao do elo escapa vendo chegar, entrar andando = 1 por entrada, Flash); molhado (desliza ao parar, demora a virar); pegajoso (fator x W x cartas x lentidao); barreira (empurra, prensada na borda = 1 acerto, bloqueia quem anda contra); rampa e salto (sobe a rampa, salta no topo, arco ate `jump_apex`, `jump_seconds` no ar, nao sai do lugar sem comando, controle `air_control`, passa por cima de buraco e barreira, pousar no buraco = acerto, rasteiro no ar = desvio com `airborne: true`, voador no ar = acerto). |
 | `tests/reflexo/test_terreno_reflexo_padroes.gd` | **D-088, dados**: curva de velocidade e faixas por elo, campos globais novos, ver chegar no teto, salto alcanca o bloqueio depois da rampa, densidade nao cresce com a velocidade, uniform `lane_count` no shader, biblioteca de padroes (existe, valida, saida garantida, rampa com proposito, introducao so com o tipo novo, cobre cada elo, ver chegar e trocar de faixa cabem na reacao). |
 | `tests/reflexo/test_terreno_reflexo_fluxo.gd` | **D-088, em jogo**: velocidade sobe por turno ate o teto, chave `road_speed` fixa a velocidade, acerto desacelera e volta suave, API das faixas e uniform no material, elementos do `"auto"` em faixas inteiras, blocos = padroes da biblioteca, um tipo novo por vez, rampa logo antes de um bloqueio, obstaculos chegam na batida (velocidade fixa e com a curva), perigo automatico nao empilha com obstaculo, mais velocidade = menos bloqueios vivos e chegadas espacadas em tempo; fora da estrada nao e andavel (guardas, andando e de Flash); perigo automatico escapavel dentro da estrada; salto com a estrada lenta ainda alcanca. |
+| `tests/reflexo/test_terreno_reflexo_d091.gd` | **D-091**: camera em perspectiva atras/acima da heroina (horizonte visivel, elementos crescem), rolagem lisa por quadro desenhado, rampa e salto sem teleporte nem quadro parado, decolagem sem travada, parada sem comando nao anda (secao "D-091" no fim). |
+| `tests/perf/perf_salto_reflexo.tscn` (+ `.gd`) | Cenario de perf da D-091 (nao e GUT): sobe rampas e salta; PERF OK e `PERF_SALTO` por salto. |
 | `tests/perf/perf_terreno_reflexo.tscn` (+ `.gd`) | Cenario de perf (nao e teste GUT): desafiante com `terrain: "auto"`, turnos curtos, perigos automaticos, a heroina andando. Precisa continuar PERF OK. |
 
-Rodar: `.\scripts\test.ps1 -Filter test_terreno_reflexo` (pega os quatro arquivos). Apoio: `tests/_support/terreno_reflexo.gd` e `tests/_support/estrada_d088.gd`. Os testes antigos do Reflexo continuam iguais porque o padrao do `scenario_setup` e `terrain: "off"`.
+Rodar: `.\scripts\test.ps1 -Filter test_terreno_reflexo` (pega os cinco arquivos). Apoio: `tests/_support/terreno_reflexo.gd` e `tests/_support/estrada_d088.gd`. Os testes antigos do Reflexo continuam iguais porque o padrao do `scenario_setup` e `terrain: "off"`.
 
 ## Dados: `res://data/terreno_reflexo.tres`
 
@@ -228,3 +230,88 @@ Em `test_terreno_reflexo.gd` e `test_terreno_reflexo_piso.gd`, posicoes da heroi
 - "Buraco largo" (item 4) foi lido como qualquer buraco ou barreira cobrindo as faixas da rampa.
 - Elementos em voo durante a desaceleracao de um acerto podem sair da batida (nao testado).
 - Troca de faixa entre o fim de um padrao e o comeco do proximo nao tem regra propria (so o corredor por quadro).
+
+## D-091: estrada em perspectiva, rolagem lisa e salto em arco
+
+Decisao **D-091** (refina a D-085). Feedback do usuario: "ao subir na rampa eu deveria conseguir pular da rampa; hoje ta teleportando e o jogo meio que trava; a movimentacao do terreno nao ta natural, ta travada; nao acompanha a perspectiva do jogador"; e (via gerente) "o personagem esta se movendo sem que eu mova ele".
+
+Testes: `tests/reflexo/test_terreno_reflexo_d091.gd` (entra no filtro `test_terreno_reflexo`). Cenario de perf renderizado (nao e GUT): `tests/perf/perf_salto_reflexo.tscn`.
+
+Outros agentes fazem ao mesmo tempo a mecanica da D-088 e a interpolacao de fisica: os testes medem o comportamento (o que e desenhado, a posicao quadro a quadro), nao a implementacao. Todos usam `road_speed` fixo (a curva da D-088 fica de fora).
+
+### Causas medidas (main `de19a5f`, headless `--fixed-fps 60`, e renderizado numa RTX 3060)
+
+| Sintoma | Medida |
+| --- | --- |
+| "nao acompanha a perspectiva" | camera com a estrada **ortogonal** (size 28, pitch -40, yaw +18): o nascimento (`s = -spawn_distance`) projeta acima da tela (fora de vista); 2 m no chao medem o mesmo na tela em `s = -30` e em `s = 0` |
+| "terreno travado" | `road_offset` e os nos dos elementos andam so no passo de fisica: com 4 quadros desenhados por passo (240 FPS / 60 Hz), passos desenhados `0 / 0,2 / 0 / 0` m (o mesmo tranco do teste da camera do kiting) |
+| "teleportando" | entrar na rampa pelo **lado** poe a heroina na altura da rampa no mesmo quadro (+0,75 m de uma vez numa rampa de 1,5 m); pela borda alta de tras, +1,5 m. Subindo pela frente e continuo |
+| "trava" no salto | na decolagem a altura fica **1 quadro parada** (dy 0 entre 0,067 e 0,064 m/quadro subindo andando; entre 0,025 e 0,064 parada). Nenhum Object/Resource/Node novo na decolagem (headless); renderizado, o primeiro salto teve quadro maximo de 5,5 ms com mediana 4,7 ms: **nao** e compilacao de shader nesta maquina. A velocidade no chao cai pela metade de um quadro para o outro na decolagem (`air_control` 0,5), o que tambem se le como tranco (nao travado por teste: a D-091 mantem o controle reduzido) |
+| "anda sozinha" | parada, sem perigos e sem elementos encostando: **0 mm** de deriva em 25 s (bronze e desafiante, `"auto"`). Com perigos automaticos ela se move sem comando por: empurrao do **Orbe** (D-064, `Player.push`, ~1,4 m em 7 quadros, a cada acerto de orbe), barreira empurrando, volta do buraco e a rampa que passa por baixo (levanta e lanca o salto sem comando). Alem disso o piso corre sob a heroina parada sem animacao de corrida: visualmente ela "desliza" sobre a estrada (esteira). Nao reproduzido como bug de codigo: o teste fica como guarda |
+
+### Dados novos
+
+| Campo (global) | Regras testadas |
+| --- | --- |
+| `road_camera_fov` | campo de visao vertical (graus) da camera com a estrada, 30..75; a camera usa esse valor (+-0,5) |
+
+### (1) Camera em perspectiva
+
+Com a estrada ligada (`"auto"`/`"manual"`), 30 quadros depois do inicio, a `Camera3D` ativa:
+- `projection == PROJECTION_PERSPECTIVE`, `fov = road_camera_fov`;
+- fica **atras** da heroina (`s` da camera > `s` dela) e **acima** (`y >= 3 m`), olhando para baixo (`forward.y <= -0,1`) e para a frente da estrada (`dot(forward no chao, -sentido) > 0,7`);
+- o ponto de nascimento (`s = -spawn_distance`, `c = 0`, chao) aparece na tela (margem 2%) e no alto (`y <= 40%` da altura); a heroina aparece na metade de baixo e abaixo do horizonte;
+- perspectiva: 2 m atravessados no chao em `s = -spawn_distance, -18, -9, 0` medem cada um > 1,05 x o anterior na tela e em `s = 0` >= 2 x o do nascimento;
+- guarda: em qualquer ponto andavel da estrada (`|s| = 14`, `|c|` ate a borda - corpo - 0,3) a heroina e o pico do salto (`+ jump_apex`) aparecem na tela (90 quadros depois de chegar). A camera pode seguir a heroina (como seguir e livre).
+
+### (2) Rolagem lisa em todo quadro desenhado
+
+Mesma reproducao do `test_camera_kiting_suave.gd`: `physics_ticks_per_second = 15` com `--fixed-fps 60` (4 quadros desenhados por passo). Medido por `get_tree().process_frame`:
+- elemento: `get_global_transform_interpolated()` do `node` (ao longo da estrada);
+- piso: `road_offset` do material da `Estrada` + o quanto a malha `Estrada` anda (desenhada) ao longo da estrada; desembrulhado pelo `road_tile_length`.
+Cada passo desenhado fica entre 0,4 e 1,6 x `road_speed / 60` e a media a +-25% disso. (Interpolar a posicao dos nos e o uniform a cada quadro desenhado e do implementador; a regra antiga "uniform = fposmod(offset) a cada quadro de fisica" continua.)
+
+### (3) Rampa e salto continuos
+
+Quadro a quadro de fisica (`await get_tree().physics_frame`), com `v` = `current_move_speed()`:
+- **sem teleporte**: o passo no chao por quadro `<= max(v antes, v depois) x dt x 1,1 + 0,01`;
+- **sem degrau de altura**: `|dy|` por quadro `<= 1,5 x dt x max(4 (jump_apex + ramp_height) / jump_seconds, ramp_height / ramp_length x (v + estrada))`;
+- subindo a rampa andando contra a estrada: mais de 5 quadros na superficie (`y = get_ground_height +-0,05`), decola, pousa em `y = 0`; no ar, com o comando ativo, anda pelo menos `0,5 x v x air_control` por quadro;
+- **sem quadro parado na decolagem**: `dy` do primeiro quadro no ar `>= 0,5 x dy` do ultimo quadro na rampa (andando e parada com a rampa passando por baixo);
+- **entrar na rampa pelo lado** (estrada parada, rampa ao lado, ela anda atravessado para o meio dela) **ou pela borda alta de tras** (andando no sentido da estrada): nenhum teleporte nem degrau de altura. Como resolver (lado/fundo solidos, subir suave, nao subir) e do implementador.
+As regras antigas da rampa (salta no topo, `jump_seconds`, pico `>= jump_apex`, `air_control`) continuam.
+
+### (4) Sem travada na decolagem
+
+- De 15 quadros antes ate 12 depois da decolagem: `OBJECT_COUNT`, `OBJECT_RESOURCE_COUNT` e `OBJECT_NODE_COUNT` nao mudam;
+- tempo de parede dos quadros da decolagem `<= max(8 ms, 3 x p90 dos quadros antes)` (headless);
+- toda `MeshInstance3D` que aparece pela primeira vez depois da decolagem tem os materiais em `get_prewarm_list()` (ou `Player.get_prewarmed_materials()`);
+- renderizado: `.\scripts\perf.ps1 -Name salto_reflexo -Scene res://tests/perf/perf_salto_reflexo.tscn -Seconds 15` precisa dar PERF OK; as linhas `PERF_SALTO` (maior quadro nos 10 quadros depois de cada decolagem x mediana) servem para conferir que o primeiro salto nao destoa.
+
+### Parada sem comando
+
+- Sem comando nenhum, estrada correndo na velocidade do elo (platina), um elemento de cada tipo passando a >= 1 corpo + 0,5 m dela de lado: em 6 s a posicao no chao muda `<= 1 mm`, a altura tambem, e nenhum acerto.
+- Depois de chegar a um ponto clicado, fica parada (`<= 1 mm` em 3 s) com a estrada correndo.
+- Se a estrada deve empurrar a heroina (esteira) ainda esta em conversa com o usuario: nenhum teste trava isso.
+
+### Estado dos testes (vermelho antes da implementacao)
+
+| Teste | Hoje |
+| --- | --- |
+| `test_dado_road_camera_fov` | vermelho: falta o campo |
+| `test_camera_da_estrada_e_perspectiva_atras_e_acima_da_heroina` | vermelho: camera ortogonal |
+| `test_horizonte_visivel_no_alto_e_heroina_embaixo` | vermelho: nascimento fora da tela |
+| `test_elementos_crescem_ao_se_aproximar` | vermelho: mesmo tamanho perto e longe |
+| `test_estrada_e_elementos_andam_lisos_em_cada_quadro_desenhado` | vermelho: passos 0 / 0,2 / 0 / 0 |
+| `test_subindo_a_rampa_salta_em_arco_continuo` | vermelho: quadro parado na decolagem |
+| `test_parada_a_rampa_a_levanta_e_decola_sem_travar` | vermelho: quadro parado na decolagem |
+| `test_entrar_na_rampa_pelo_lado_ou_por_tras_sem_teleporte` | vermelho: +0,75 m (lado) e +1,5 m (tras) num quadro |
+| `test_heroina_sempre_na_tela_em_qualquer_ponto_da_estrada` | verde (guarda para a camera nova) |
+| `test_decolagem_nao_cria_nada_nem_trava` | verde (guarda) |
+| `test_sem_comando_nao_anda_com_a_estrada_correndo`, `test_depois_de_chegar_fica_parada` | verde (guarda; a deriva nao reproduz sem perigos) |
+
+### Duvidas para o gerente/usuario (D-091)
+
+- O empurrao do Orbe (D-064) e a barreira empurrando continuam movendo a heroina sem comando: e o que o usuario sentiu? Se a regra mudar, e outra decisao.
+- A heroina parada sobre a estrada correndo parece deslizar (sem animacao); se o usuario quiser que ela "corra no lugar", e decisao visual.
+- A queda da velocidade no chao para `air_control` na decolagem e instantanea; uma transicao curta nao quebra `test_salto_controle_reduzido_no_ar` se durar <= 2 quadros.
