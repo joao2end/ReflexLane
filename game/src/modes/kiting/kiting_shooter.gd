@@ -122,11 +122,12 @@ func _unit_physics(delta: float) -> void:
 		_chase(minf(move_speed * delta, dist - attack_range), delta)
 	else:
 		_model.face(to)
-		if _cooldown_left <= 0.0 and not _player.is_stealthed():
+		if _cooldown_left <= 0.0 and not _player.is_stealthed() and _on_beat(delta):
 			_windup_left = windup
 			_aim_telegraph(to)
 			_telegraph.visible = true
 			_model.play_attack(windup / ATTACK_HIT_FRACTION)
+			_log_attack_start()
 
 
 func _aim_telegraph(to: Vector3) -> void:

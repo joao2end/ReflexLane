@@ -23,7 +23,7 @@ $user = @() + $ExtraArgs
 if ($Asset) { $user += "--asset=res://assets/models/$Asset.glb" }
 if ($Anim) { $user += "--anim=$Anim" }
 
-$a = @('--path', $GameDir, '--resolution', $Resolution, '--fixed-fps', '30', '--disable-vsync',
+$a = @('--audio-driver', 'Dummy', '--path', $GameDir, '--resolution', $Resolution, '--fixed-fps', '30', '--disable-vsync',
        '--write-movie', (Join-Path $tmp 'frame.png'), '--quit-after', "$Frames", $Scene)
 if ($user.Count -gt 0) { $a += '--'; $a += $user }
 $code = if ($Visible) { Invoke-Tool $godot $a } else { Invoke-Hidden $godot $a }

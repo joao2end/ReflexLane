@@ -10,5 +10,9 @@ extends Resource
 @export var volume_db: float = -6.0
 ## Optional per-event offset in dB, added to volume_db (D-058: the sum stays within -20..0 dB).
 @export var volumes: Dictionary[String, float] = {}
+## D-080: hero sounds tuned to the soundtrack. Event -> preferred pitch in semitones over
+## the recorded sound (taken as C); each play snaps it to the nearest note of the chord
+## playing now (or of the scale). Events not listed keep their original pitch.
+@export var tunings: Dictionary[String, int] = {}
 ## AudioStreamPlayer3D.unit_size for positional sounds (meters before falloff starts).
 @export var unit_size: float = 18.0

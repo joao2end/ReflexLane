@@ -16,7 +16,7 @@ $dir = New-OutDir 'perf'
 $report = Join-Path $dir "$Name.json"
 if (Test-Path $report) { Remove-Item $report }
 
-$a = @('--path', $GameDir, '--resolution', $Resolution, '--disable-vsync', $Scene, '--',
+$a = @('--audio-driver', 'Dummy', '--path', $GameDir, '--resolution', $Resolution, '--disable-vsync', $Scene, '--',
        "--perf-out=$report", "--perf-seconds=$Seconds", "--stress=$Stress")
 # Reflexo arena (D-061): -Arena <id> passes --arena=<id> to the game.
 if ($Arena) { $a += "--arena=$Arena" }

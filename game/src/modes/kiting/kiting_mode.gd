@@ -74,6 +74,8 @@ var _spare: Array[KitingEnemy] = []
 var _map: TerrainMap
 ## D-075: fog of war (built once, survives phase restarts).
 var _fog: FogOfWar
+## D-080: beat grid of the soundtrack (enemy attacks start on it, match time).
+var _beat: BeatClock = BeatClock.from_params(MusicDirector.get_params())
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
@@ -209,6 +211,16 @@ func get_run() -> KitingRun:
 	return _run
 
 
+## D-080: the attack grid (musica.tres bpm, attack_subdivision).
+func get_beat_clock() -> BeatClock:
+	return _beat
+
+
+## D-080: music time = match time (sum of fixed physics deltas).
+func get_music_time() -> float:
+	return _run.clock.elapsed
+
+
 func get_projectiles() -> Array[KitingProjectile]:
 	return _projectiles
 
@@ -228,6 +240,8 @@ func _physics_process(delta: float) -> void:
 	if not _run.is_running():
 		return
 	_run.tick(delta)
+	MusicDirector.follow_match_time(_run.clock.elapsed)
+	MusicDirector.set_intensity(MusicDirector.intensity_for(_enemies.size()))
 	_tick_projectiles(delta)
 	if _break_left > 0.0 and _run.is_running():
 		_break_left -= delta
@@ -306,6 +320,8 @@ func _place_enemies() -> void:
 		e.name = "Enemy%d" % i
 		e.passive = _enemies_passive
 		e.terrain = _map
+		e.beat = _beat
+		e.match_clock = _run.clock
 		e.position = _on_ground(_phase_enemy_positions[i])
 		if reused:
 			e.reset_state()
@@ -362,6 +378,8 @@ func _on_shooter_fired(from: Vector3, aim: Vector3, shooter: KitingShooter) -> v
 	_projectiles.append(pr)
 	Log.event("combat", "projectile_fired", {"by": pr.source})
 	Sfx.play("enemy_shot", from)
+	# D-080: the shot is a beat of the track (the grid point it lands on).
+	MusicDirector.enemy_hit(MusicDirector.enemy_voice(0), _beat.next_grid_time(_run.clock.elapsed))
 
 
 ## Moves the projectiles; a hit restarts the phase (D-023), which clears them all.
