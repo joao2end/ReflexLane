@@ -16,6 +16,8 @@ extends Node3D
 ## round and its countdown); with augments "auto" an offer opens at the end of every
 ## offer_every_rounds rounds (never at the start, never from dodges, never at the end of
 ## the last round). D-067: life cards raise the hit limit (get_max_hits) and heal as much.
+## D-079 terrain ("auto" | "manual" | "off", default "off"): dynamic terrain changing at
+## every round turn (ReflexoTerrain child; tests/CONTRATO_terreno_reflexo.md).
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
@@ -50,6 +52,8 @@ const HIT_KINDS: Dictionary = {
 	ReflexoSkill.TYPE_CONE: KitingRun.HIT_ABILITY,
 	ReflexoSkill.TYPE_BUMERANGUE: KitingRun.HIT_PROJECTILE,
 }
+## D-079/D-025: hit kind of falling in a hole of the dynamic terrain.
+const HIT_TERRAIN: String = "terrain"
 ## D-064 bumerangue: the hit log says which pass touched ("ida" out, "volta" back).
 const PASS_OUT: String = "ida"
 const PASS_BACK: String = "volta"
@@ -150,6 +154,9 @@ var _bonus_hits: int = 0
 var _blocked: int = 0
 ## Physics frame the open offer started (its frames do not count as reaction, D-060).
 var _offer_frame: int = 0
+## D-079 dynamic terrain (TerrenoDinamico child) and its setup key.
+var _terrain: ReflexoTerrain
+var _terrain_setting: String = ReflexoTerrain.SETTING_OFF
 
 @onready var _player: Player = $Player
 @onready var _skills_root: Node3D = $Skills
@@ -174,6 +181,7 @@ func scenario_setup(cfg: Dictionary) -> void:
 		_augment_seed = int(cfg["seed"])
 	if cfg.has("round_seconds"):
 		_round_override = float(cfg["round_seconds"])
+	_terrain_setting = str(cfg.get("terrain", ReflexoTerrain.SETTING_OFF))
 
 
 func _ready() -> void:
@@ -193,6 +201,7 @@ func _ready() -> void:
 	_player.configure(_elo_params)
 	## D-083: no range/aim indicator of the heroine in the Reflexo.
 	_player.show_range_indicators = false
+	_build_terrain()
 	_build_prewarm(_player.position)
 	_build_fog()
 	## D-064 cone: the wedge meshes of this elo are built now, never mid-match.
@@ -285,6 +294,8 @@ func _build_prewarm(at: Vector3) -> void:
 	var list: Array = Prewarm.base_list()
 	Prewarm.add_all(list, ReflexoSkill.shared_materials())
 	Prewarm.add_all(list, TerrainPiece.shared_materials())
+	if _terrain != null:
+		Prewarm.add_all(list, _terrain.shared_materials())
 	ProjectileVfx.add_prewarm(list, ReflexoSkill.VFX_STYLES)
 	_prewarm_list = list
 	var warm: Prewarm = Prewarm.attach(self, list, at)
@@ -368,6 +379,68 @@ func get_stats() -> Dictionary:
 	}
 
 
+# --- D-079 dynamic terrain (tests/CONTRATO_terreno_reflexo.md) -----------------------
+
+func _build_terrain() -> void:
+	_terrain = ReflexoTerrain.new()
+	add_child(_terrain)
+	_terrain.setup(_player, _terrain_setting, _elo, _augment_seed, _terrain_running, _on_terrain_hole)
+
+
+func get_terrain_setting() -> String:
+	return _terrain.get_setting() if _terrain != null else ReflexoTerrain.SETTING_OFF
+
+
+## A terrain change warned now; -1 with terrain "off", an unknown type or the match over.
+func add_terrain(type: String, center: Vector3, size: float = -1.0) -> int:
+	if _terrain == null or _state != STATE_RUNNING:
+		return -1
+	return _terrain.add(type, center, size)
+
+
+func get_terrain_patches() -> Array:
+	return _terrain.patches() if _terrain != null else []
+
+
+func get_floor_type(x: float, z: float) -> String:
+	return _terrain.floor_type(x, z) if _terrain != null else ReflexoTerrain.FLOOR_NORMAL
+
+
+func get_ground_height(x: float, z: float) -> float:
+	return _terrain.ground_height(x, z) if _terrain != null else 0.0
+
+
+func is_walkable(x: float, z: float) -> bool:
+	if _terrain != null:
+		return _terrain.is_walkable(x, z)
+	return absf(x) < ARENA_SIZE.x * 0.5 and absf(z) < ARENA_SIZE.y * 0.5
+
+
+func _terrain_running() -> bool:
+	return _state == STATE_RUNNING and not is_choosing_augment()
+
+
+## D-079: the player fell in hole `id` and is back on the floor at `respawn`: one hit.
+func _on_terrain_hole(id: int, respawn: Vector3) -> void:
+	if _state != STATE_RUNNING:
+		return
+	var kind: String = HIT_TERRAIN
+	if _player.get_shield_charges() > 0:
+		_blocked += 1
+		Log.event("reflexo", "blocked", {"id": id, "type": ReflexoTerrain.TYPE_HOLE})
+		_player.take_hit(_hit_damage, "reflexo_" + ReflexoTerrain.TYPE_HOLE, kind)
+		_update_hud()
+		return
+	_hit += 1
+	Log.event("reflexo", "hit", {
+		"id": id, "type": ReflexoTerrain.TYPE_HOLE, "kind": kind, "respawn": [respawn.x, respawn.z],
+	})
+	_player.take_hit(_hit_damage, "reflexo_" + ReflexoTerrain.TYPE_HOLE, kind)
+	_update_hud()
+	if _hit >= get_max_hits():
+		_end(STATE_MAX_HITS)
+
+
 # --- D-060 augments (tests/CONTRATO_aprimoramentos.md) ----------------------------
 
 func is_choosing_augment() -> bool:
@@ -433,6 +506,8 @@ func _next_round() -> void:
 	_round += 1
 	_round_end += _round_seconds
 	Log.event("reflexo", "round", {"round": _round, "at_s": _clock.elapsed})
+	if _terrain != null:
+		_terrain.on_round(_round)
 
 
 ## Text only changes when the round or the whole second changes (no per-frame strings).

@@ -175,6 +175,15 @@ var show_range_indicators: bool = true:
 	set = _set_show_range_indicators
 ## D-011/D-026: what the elo says about the RangeMarker (combined with show_range_indicators).
 var _elo_range_marker: bool = true
+## D-079: floor under the body, set every physics frame by the Reflexo dynamic terrain
+## (ReflexoTerrain): speed multiplier (sticky floor) and the fraction of the speed difference
+## kept after 1 s (wet floor; 0 = normal grip, the body goes at the commanded velocity).
+var floor_speed_factor: float = 1.0
+var floor_inertia: float = 0.0
+## Ground velocity of the last step (carried into wet floor).
+var _ground_velocity: Vector3 = Vector3.ZERO
+## D-079: below this speed (m/s) a body sliding with no command rests.
+const SLIDE_REST_SPEED: float = 0.02
 
 
 func _init() -> void:
@@ -360,6 +369,7 @@ func current_move_speed() -> float:
 	var speed: float = _stat(STAT_MOVE_SPEED) + (_stat(STAT_HEAL_SPEED_BONUS) if _haste_left > 0.0 else 0.0)
 	if _w_left > 0.0:
 		speed *= 1.0 + kit.w_speed_bonus
+	speed *= floor_speed_factor
 	return speed * _slow_factor if _slow_left > 0.0 else speed
 
 
@@ -389,6 +399,15 @@ func push(offset: Vector3, seconds: float) -> void:
 		return
 	_push_velocity = flat / seconds
 	_push_left = seconds
+
+
+## D-079: cancels every motion in progress (move order, attack, dash, push, slide); used
+## when the body is put back on the floor after falling in a hole.
+func halt() -> void:
+	stop()
+	_dash_left = 0.0
+	_push_left = 0.0
+	_ground_velocity = Vector3.ZERO
 
 
 func is_pushed() -> bool:
@@ -924,11 +943,13 @@ func _player_physics(delta: float) -> void:
 		var push_step: float = minf(delta, _push_left)
 		global_position += _push_velocity * push_step
 		_push_left -= push_step
+		_ground_velocity = Vector3.ZERO
 		return
 	if _dash_left > 0.0:
 		var step: float = minf(_dash_speed * delta, _dash_left)
 		global_position += _dash_dir * step
 		_dash_left -= step
+		_ground_velocity = Vector3.ZERO
 		return
 	if _attack_target != null:
 		if not is_instance_valid(_attack_target) or _attack_target.is_dead():
@@ -951,12 +972,44 @@ func _player_physics(delta: float) -> void:
 			if _cooldown_left <= 0.0:
 				_attack()
 			return
+	if floor_inertia > 0.0:
+		_slide(delta)
+		return
+	var start: Vector3 = global_position
 	if _moving and _step_towards(_path[_path_i] if _path_i < _path.size() else _move_target, delta):
 		if _path_i < _path.size():
 			_path_i += 1
 		else:
 			_moving = false
 			_attack_moving = false
+	if delta > 0.0:
+		_ground_velocity = Vector3(global_position.x - start.x, 0.0, global_position.z - start.z) / delta
+
+
+## D-079 wet floor: the ground velocity only eases toward the commanded one,
+## v = v_wanted + (v - v_wanted) * floor_inertia ^ delta, so the body slides when it stops
+## and keeps going forward for a while when it turns.
+func _slide(delta: float) -> void:
+	var wanted: Vector3 = Vector3.ZERO
+	if _moving:
+		var point: Vector3 = _path[_path_i] if _path_i < _path.size() else _move_target
+		var to: Vector3 = point - global_position
+		to.y = 0.0
+		var dist: float = to.length()
+		var speed: float = current_move_speed()
+		if dist <= maxf(ARRIVE_EPSILON, speed * delta):
+			if _path_i < _path.size():
+				_path_i += 1
+			else:
+				_moving = false
+				_attack_moving = false
+		else:
+			_facing = to / dist
+			wanted = _facing * speed
+	_ground_velocity = wanted + (_ground_velocity - wanted) * pow(floor_inertia, delta)
+	if wanted == Vector3.ZERO and _ground_velocity.length_squared() < SLIDE_REST_SPEED * SLIDE_REST_SPEED:
+		_ground_velocity = Vector3.ZERO
+	global_position += _ground_velocity * delta
 
 
 ## Moves toward `point` on the ground; returns true when arrived.

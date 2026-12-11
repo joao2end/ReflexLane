@@ -54,6 +54,14 @@ static func build_mode(mode: String, elo: String, extra: Dictionary = {}) -> Nod
 	return node
 
 
+## D-079: setup keys of a real match of `mode` (menu and "Jogar de novo"): the Reflexo
+## has the dynamic terrain on. Flow.build_mode without extra keeps it off (tests, perf).
+static func play_extra(mode: String) -> Dictionary:
+	if mode == "reflexo":
+		return {"terrain": "auto"}
+	return {}
+
+
 static func build_menu() -> Node:
 	var packed: PackedScene = load(MENU_SCENE) as PackedScene
 	return packed.instantiate() if packed != null else null
