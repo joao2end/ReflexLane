@@ -14,6 +14,8 @@ const BELOW_ENEMY_DB: float = 3.0
 const MIN_PITCH: float = 0.5
 const MAX_PITCH: float = 2.0
 const SEMITONES_PER_OCTAVE: int = 12
+## D-087: variacao de tom por disparo dos sons afinados (relativa).
+const TUNED_JITTER: float = 0.006
 
 
 func _sfx() -> Node:
@@ -71,8 +73,10 @@ func test_pitch_cai_numa_nota_da_escala_da_trilha() -> void:
 				break
 			var semi: int = int(data["semitones"])
 			var pitch: float = float(data["pitch_scale"])
-			assert_almost_eq(pitch, pow(2.0, float(semi) / float(SEMITONES_PER_OCTAVE)), 1e-3,
-				"%s: pitch_scale = 2^(semitons/12)" % ev)
+			# D-087: variacao pequena por disparo (+-0,6%, ~10 cents) em volta da nota do acorde.
+			var note: float = pow(2.0, float(semi) / float(SEMITONES_PER_OCTAVE))
+			assert_almost_eq(pitch, note, note * TUNED_JITTER + 1e-3,
+				"%s: pitch_scale = 2^(semitons/12) x (1 +- %.3f)" % [ev, TUNED_JITTER])
 			assert_between(pitch, MIN_PITCH, MAX_PITCH, "%s: pitch dentro de uma oitava" % ev)
 			assert_has(scale, posmod(semi - root, SEMITONES_PER_OCTAVE),
 				"%s: %d semitons nao e nota da escala (tonica %d)" % [ev, semi, root])
