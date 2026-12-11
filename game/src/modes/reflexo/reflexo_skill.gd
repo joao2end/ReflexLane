@@ -9,7 +9,12 @@ extends Node3D
 ## slow translucent void-violet orb waits at `from` over a wide ground corridor, then rolls
 ## to `to` (the mode pushes the player on a hit). D-064 "anel": the warning outlines the final
 ## radius around `to`, then a translucent enemy-red band (anel_width wide) grows from the
-## center to that radius; only the band hurts (the mode checks it). Pure state + visuals:
+## center to that radius; only the band hurts (the mode checks it). D-064 "cone": a wedge
+## (circular sector) from the vertex `from` toward `to`, outlined on the ground; its fill grows
+## from the vertex to the reach during the warning and the sweep strikes at once at the end
+## (the mode checks the body against the wedge). The wedge meshes are unit-radius ArrayMesh
+## fans built once per (opening, reach) and shared by every pooled skill; each launch only
+## rotates/scales them. Pure state + visuals:
 ## the mode advances it, checks hits against the player and pools the nodes
 ## (no allocation per skill after the first ones, D-002).
 
@@ -20,8 +25,9 @@ const TYPE_BOLHA: String = "bolha"
 const TYPE_LEQUE: String = "leque"
 const TYPE_ORBE: String = "orbe"
 const TYPE_ANEL: String = "anel"
+const TYPE_CONE: String = "cone"
 const TYPES: PackedStringArray = [TYPE_SKILLSHOT, TYPE_CIRCLE, TYPE_DASH, TYPE_BOLHA, TYPE_LEQUE, TYPE_ORBE,
-	TYPE_ANEL]
+	TYPE_ANEL, TYPE_CONE]
 ## Leque: most bolts one fan holds (parts are built once per pooled node).
 const LEQUE_MAX_BOLTS: int = 5
 
@@ -90,6 +96,9 @@ const RING_OUTLINE_ALPHA: float = 0.55
 ## Anel warning (unlike the circle, the inside is not where it hits): a faint area, the
 ## bright final-radius outline and a center core that fills up to the band width.
 const RING_AREA_ALPHA: float = 0.08
+## Cone: triangles of the wedge fan (unit radius) and its outline width on the ground (m).
+const CONE_SEGMENTS: int = 24
+const CONE_OUTLINE_WIDTH: float = 0.1
 ## Seconds the end of the warning counts as reached (float accumulation).
 const TIME_EPSILON: float = 0.0001
 
@@ -117,6 +126,8 @@ static var _wave_ratios: PackedFloat32Array = PackedFloat32Array()
 static var _wave_material: StandardMaterial3D
 static var _outline_material: StandardMaterial3D
 static var _ring_area_material: StandardMaterial3D
+## Cone meshes by Vector2(opening deg, reach m): [fan, outline] (built once, shared).
+static var _cone_meshes: Dictionary = {}
 
 var id: int = -1
 var type: String = TYPE_SKILLSHOT
@@ -166,6 +177,11 @@ var front_before: float = 0.0
 var burst_now: bool = false
 var _wave: MeshInstance3D
 var _wave_edge: MeshInstance3D
+## Cone: opening (total, rad) and the wedge area, growing fill and bright outline.
+var cone_angle: float = 0.0
+var _cone_area: MeshInstance3D
+var _cone_fill: MeshInstance3D
+var _cone_edge: MeshInstance3D
 
 
 func _init() -> void:
@@ -186,6 +202,9 @@ func _init() -> void:
 	_orb_core = _part("OrbCore", _orb_mesh, _orb_core_material)
 	_wave = _part("Wave", _wave_meshes[0], _wave_material)
 	_wave_edge = _part("WaveEdge", _ring_mesh, _edge_material)
+	_cone_area = _part("ConeArea", null, _area_material)
+	_cone_fill = _part("ConeFill", null, _fill_material)
+	_cone_edge = _part("ConeEdge", null, _edge_material)
 	_bolt_angles.resize(LEQUE_MAX_BOLTS)
 	_bolt_dirs.resize(LEQUE_MAX_BOLTS)
 	for i: int in LEQUE_MAX_BOLTS:
@@ -207,6 +226,13 @@ static func shared_materials() -> Array[Material]:
 		_bubble_area_material, _bubble_fill_material, _bubble_edge_material, _orb_material,
 		_orb_core_material, _orb_area_material, _orb_fill_material, _orb_edge_material,
 		_wave_material, _outline_material, _ring_area_material]
+
+
+## Glowing enemy red of the cone strike flash (shared; in shared_materials for prewarm).
+static func strike_material() -> StandardMaterial3D:
+	if _box_mesh == null:
+		_build_shared()
+	return _wave_material
 
 
 static func _build_shared() -> void:
@@ -297,6 +323,55 @@ static func _translucent(color: Color, alpha: float) -> StandardMaterial3D:
 	return m
 
 
+## Cone: [fan, outline] meshes for an opening of `angle_deg` and a reach of `reach` m, built
+## on first use and shared (the mode calls it in _ready so nothing is built mid-match).
+## Both lie on the ground plane, vertex at the origin, axis along +Z, unit radius: scale by
+## the reach. The outline is CONE_OUTLINE_WIDTH m wide at that reach, inside the wedge.
+static func cone_meshes(angle_deg: float, reach: float) -> Array[ArrayMesh]:
+	var key: Vector2 = Vector2(angle_deg, reach)
+	var cached: Variant = _cone_meshes.get(key)
+	if cached != null:
+		return cached as Array[ArrayMesh]
+	var half: float = deg_to_rad(angle_deg) * 0.5
+	var w: float = CONE_OUTLINE_WIDTH / maxf(reach, CONE_OUTLINE_WIDTH * 2.0)
+	var fan: PackedVector3Array = PackedVector3Array()
+	var rim: PackedVector3Array = PackedVector3Array()
+	for i: int in CONE_SEGMENTS:
+		var a0: float = -half + 2.0 * half * float(i) / float(CONE_SEGMENTS)
+		var a1: float = -half + 2.0 * half * float(i + 1) / float(CONE_SEGMENTS)
+		var p0: Vector3 = Vector3(sin(a0), 0.0, cos(a0))
+		var p1: Vector3 = Vector3(sin(a1), 0.0, cos(a1))
+		fan.append_array([Vector3.ZERO, p0, p1])
+		## Arc band from radius 1 - w to 1.
+		var q0: Vector3 = p0 * (1.0 - w)
+		var q1: Vector3 = p1 * (1.0 - w)
+		rim.append_array([q0, p0, p1, q0, p1, q1])
+	## Side edges: quads w wide inside each edge line; their inner lines meet on the axis.
+	var tip: Vector3 = Vector3(0.0, 0.0, w / sin(half))
+	for side: float in [-1.0, 1.0]:
+		var e: Vector3 = Vector3(side * sin(half), 0.0, cos(half))
+		var n: Vector3 = Vector3(-side * cos(half), 0.0, sin(half))
+		var far_in: Vector3 = e + n * w
+		rim.append_array([Vector3.ZERO, e, far_in, Vector3.ZERO, far_in, tip])
+	var out: Array[ArrayMesh] = [_flat_mesh(fan), _flat_mesh(rim)]
+	_cone_meshes[key] = out
+	return out
+
+
+## One-surface triangle mesh on the ground plane (normals up).
+static func _flat_mesh(verts: PackedVector3Array) -> ArrayMesh:
+	var normals: PackedVector3Array = PackedVector3Array()
+	normals.resize(verts.size())
+	normals.fill(Vector3.UP)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var m: ArrayMesh = ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return m
+
+
 func _part(part_name: String, mesh: Mesh, mat: Material, parent: Node = self) -> MeshInstance3D:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = part_name
@@ -310,9 +385,10 @@ func _part(part_name: String, mesh: Mesh, mat: Material, parent: Node = self) ->
 ## Sets up a skill (call before add_child). `skill_size`: width or radius. Leque:
 ## `fan_count` bolts spread over `fan_spread_deg` degrees (ignored by the other types).
 ## Anel: `skill_size` = final radius, `skill_speed` = front speed (m/s), `ring_band` = band width.
+## Cone: `skill_size` = reach, `wedge_deg` = total opening (degrees).
 func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn: float,
 		skill_speed: float, skill_size: float, frame: int, fan_count: int = 0,
-		fan_spread_deg: float = 0.0, ring_band: float = 0.0) -> void:
+		fan_spread_deg: float = 0.0, ring_band: float = 0.0, wedge_deg: float = 0.0) -> void:
 	id = skill_id
 	type = skill_type
 	origin = Vector3(from.x, 0.0, from.z)
@@ -336,14 +412,19 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 	var fan: bool = type == TYPE_LEQUE
 	bolt_count = clampi(fan_count, 1, LEQUE_MAX_BOLTS) if fan else 0
 	var line: bool = is_line()
+	var cone: bool = is_cone()
 	var single: bool = line and not fan
 	_area_line.visible = single
 	_fill_line.visible = single
 	_edge_left.visible = single
 	_edge_right.visible = single
-	_area_disc.visible = not line
-	_fill_disc.visible = not line
-	_ring.visible = not line
+	var disc: bool = not line and not cone
+	_area_disc.visible = disc
+	_fill_disc.visible = disc
+	_ring.visible = disc
+	_cone_area.visible = cone
+	_cone_fill.visible = cone
+	_cone_edge.visible = cone
 	_projectile.visible = false
 	_charge.visible = false
 	var bubble: bool = type == TYPE_BOLHA
@@ -366,7 +447,9 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 	_fill_line.material_override = fill_mat
 	_edge_left.material_override = edge
 	_edge_right.material_override = edge
-	if line:
+	if cone:
+		_setup_cone(wedge_deg)
+	elif line:
 		var d: Vector3 = target - origin
 		_length = d.length()
 		_dir = d / _length if _length > 0.0 else Vector3.FORWARD
@@ -395,9 +478,38 @@ func launch(skill_id: int, skill_type: String, from: Vector3, to: Vector3, warn:
 
 
 ## Travelers (skillshot, dash, bolha, leque, orbe) move along from -> to; the circle detonates
-## in place and the anel grows in place.
+## in place, the anel grows in place and the cone strikes in place.
 func is_line() -> bool:
-	return type != TYPE_CIRCLE and type != TYPE_ANEL
+	return type != TYPE_CIRCLE and type != TYPE_ANEL and type != TYPE_CONE
+
+
+func is_cone() -> bool:
+	return type == TYPE_CONE
+
+
+## Cone: vertex at `origin`, axis toward `target`, reach `size`. Outline and area at full
+## reach; the fill scales with the warning (_update_fill).
+func _setup_cone(wedge_deg: float) -> void:
+	cone_angle = deg_to_rad(wedge_deg)
+	var d: Vector3 = target - origin
+	_dir = d.normalized() if d.length_squared() > 0.0 else Vector3.FORWARD
+	_length = 0.0
+	position = origin
+	rotation = Vector3(0.0, atan2(_dir.x, _dir.z), 0.0)
+	_setup_bolts(0.0)
+	var meshes: Array[ArrayMesh] = cone_meshes(wedge_deg, size)
+	_cone_area.mesh = meshes[0]
+	_cone_fill.mesh = meshes[0]
+	_cone_edge.mesh = meshes[1]
+	_cone_area.position = Vector3(0.0, AREA_HEIGHT, 0.0)
+	_cone_area.scale = Vector3(size, 1.0, size)
+	_cone_edge.position = Vector3(0.0, EDGE_HEIGHT, 0.0)
+	_cone_edge.scale = Vector3(size, 1.0, size)
+
+
+## Cone: the vertex and the unit axis (ground) of the wedge.
+func axis_dir() -> Vector3:
+	return _dir
 
 
 func is_ring() -> bool:
@@ -546,7 +658,11 @@ func finished_travel() -> bool:
 ## The warning fill grows from empty to full at the impact moment.
 func _update_fill() -> void:
 	var t: float = clampf(elapsed / warn_seconds, 0.0, 1.0) if warn_seconds > 0.0 else 1.0
-	if type == TYPE_LEQUE:
+	if type == TYPE_CONE:
+		var reach: float = maxf(size * t, MIN_SCALE)
+		_cone_fill.position = Vector3(0.0, FILL_HEIGHT, 0.0)
+		_cone_fill.scale = Vector3(reach, 1.0, reach)
+	elif type == TYPE_LEQUE:
 		var fill: float = maxf(_length * t, MIN_SCALE)
 		for i: int in bolt_count:
 			_place_strip(_bolt_fills[i], 0.0, fill, size, FILL_HEIGHT)

@@ -6,11 +6,16 @@ extends Node
 ## --leque fires only a D-064 fan of bolts at the player (pick -Frames for warning/flight);
 ## --orbe fires only a D-064 heavy orb along the same path.
 ## --anel fires only a D-064 expanding ring centered near the player.
+## --cone fires only a D-064 cone sweep with its vertex CONE_ORIGIN_DISTANCE from the player
+## (bronze warning 1.0 s = 30 frames at the shot fps; pick -Frames for warning/strike).
 
 const ARG_FRONT: String = "--front"
 const ARG_LEQUE: String = "--leque"
 const ARG_ORBE: String = "--orbe"
 const ARG_ANEL: String = "--anel"
+const ARG_CONE: String = "--cone"
+## The cone vertex sits this way from the player (normalized x CONE_ORIGIN_DISTANCE).
+const CONE_SIDE: Vector3 = Vector3(-1.0, 0.0, -0.4)
 ## The ring center sits this far off the player (just outside the final radius, so the
 ## expansion shows instead of resolving on the player).
 const ANEL_OFFSET: Vector3 = Vector3(3.4, 0.0, 3.4)
@@ -40,6 +45,10 @@ func _ready() -> void:
 		return
 	if OS.get_cmdline_user_args().has(ARG_ANEL):
 		mode.call(&"fire_skill", "anel", at + LEQUE_FROM, at + ANEL_OFFSET)
+		return
+	if OS.get_cmdline_user_args().has(ARG_CONE):
+		var apex: Vector3 = at + CONE_SIDE.normalized() * float((mode.get_script() as Script).get_script_constant_map()["CONE_ORIGIN_DISTANCE"])
+		mode.call(&"fire_skill", "cone", apex, at)
 		return
 	var from: Vector3 = at + LINE_OFFSET
 	mode.call(&"fire_skill", "skillshot", from, from + LINE_SPAN)

@@ -54,6 +54,13 @@ extends Resource
 @export var anel_max_radius: float = 4.2
 @export var anel_expand_seconds: float = 1.2
 @export var anel_width: float = 0.6
+@export_group("Cone")
+## D-064 cone sweep: warning until the strike (the wedge fill grows meanwhile), reach of the
+## wedge from its vertex (m) and total opening (degrees, <= 120). Escape rule (from the axis
+## at reflexo_mode.CONE_ORIGIN_DISTANCE): tests/CONTRATO_perigos_reflexo.md.
+@export var cone_warn: float = 0.9
+@export var cone_range: float = 5.2
+@export var cone_angle_deg: float = 65.0
 @export_group("Match")
 ## Hits that end the match.
 @export var max_hits: int = 8
