@@ -1,9 +1,9 @@
 extends Node
-## Screenshot helper (D-101): the Kiting map with its decoration (Decoracao3D).
+## Screenshot helper (D-101/D-103): the Kiting map with its decoration (Decoracao3D).
 ##   .\scripts\shot.ps1 -Name deco_clareira -Scene res://harness/scenes/decoracao_preview.tscn -Frames 30
 ##   .\scripts\shot.ps1 -Name deco_canto -Scene res://harness/scenes/decoracao_preview.tscn -Frames 30 -ExtraArgs '--pos=-28,-28'
 ## --pos=x,z puts the heroine there (default: the clearing); --nofog hides the fog of war
-## (to look at the whole decoration). The Reflexo road sides: terreno_preview.tscn.
+## (to look at the whole decoration). D-103: nature only in the Kiting (planters inside the map).
 
 const ARG_POS: String = "--pos="
 const ARG_NOFOG: String = "--nofog"

@@ -150,18 +150,6 @@ const DUST_SECONDS: float = 0.35
 const DUST_ALPHA: float = 0.55
 const DUST_COLOR: Color = Palette.NEUTRO_CLARO
 const GLOW_PULSE_HZ: float = 1.2
-## D-101 road sides: a strip of nature (Ultimate Nature, D-084) and light posts that repeats
-## every "period" m (data), built once in MultiMesh (DecorationBuilder) and moved only by its
-## transform: fposmod(road offset, period) down the road (the wrap is invisible). It covers
-## from SIDES_BEFORE m before the spawn line to a period behind the camera. Items sit "d" m
-## past the outer edge of the rails (nearest point of the model). Emission capped (the hazards
-## and the rails stay the brightest thing, D-088). Contract: tests/CONTRATO_cenario_detalhes.md.
-const SIDES_NODE: String = "Laterais"
-const SIDES_DATA: String = "res://data/terreno/decoracao/reflexo_laterais.json"
-const SIDES_LIBRARY: String = "res://data/terreno/modulos.tres"
-const SIDES_BEFORE: float = 10.0
-const SIDES_MAX_EMISSION: float = 1.0
-const SIDES_MIN_PERIOD: float = 1.0
 const GLOW_PULSE: float = 0.25
 
 
@@ -204,9 +192,6 @@ var _cross2: Vector2 = Vector2(-ROAD_DIRECTION.z, ROAD_DIRECTION.x)
 var _basis: Basis = Basis.IDENTITY
 var _road: MeshInstance3D
 var _road_mat: ShaderMaterial
-## D-101 road sides (Laterais) and the length of their repeating strip (0 = none).
-var _sides: Node3D
-var _sides_period: float = 0.0
 ## Physics interpolation: road advance of the last physics frame (drawn lag, see _on_drawn_frame).
 var _last_step: float = 0.0
 ## Shared meshes per type (built at the data footprint) and that footprint (width, depth).
@@ -325,7 +310,6 @@ func setup(player: Player, setting: String, elo: String, seed_value: int, speed_
 	_row_done.resize(MAX_ROW_CHUNKS)
 	_lane_rear.resize(MAX_LANES)
 	_build_road()
-	_build_sides()
 	_build_shared()
 	_setup_frame = Engine.get_physics_frames()
 	if _setting == SETTING_AUTO:
@@ -552,7 +536,6 @@ func _physics_process(delta: float) -> void:
 	var step: float = _speed * delta
 	_offset += step
 	_last_step = step
-	_move_sides()
 	_road_mat.set_shader_parameter(ROAD_UNIFORM, fposmod(_offset, _table.road_tile_length))
 	_ripple_mat.albedo_color.a = RIPPLE_ALPHA * (0.75 + 0.25 * sin(_time * TAU * RIPPLE_PULSE_HZ))
 	var pulse: float = 1.0 + GLOW_PULSE * sin(_time * TAU * GLOW_PULSE_HZ)
@@ -1474,50 +1457,6 @@ func _build_road() -> void:
 	add_child(rail_mi)
 	_extra_mats.append(rail_mat)
 	_extra_mats.append(rail_glow)
-
-
-## D-101: builds the Laterais strip once (see SIDES_NODE).
-func _build_sides() -> void:
-	var data: Dictionary = DecorationBuilder.load_data(SIDES_DATA)
-	var period: float = float(data.get("period", 0.0))
-	var src: Variant = data.get(DecorationBuilder.FIELD_ITEMS, [])
-	if period < SIDES_MIN_PERIOD or not (src is Array):
-		return
-	var library: TerrainLibrary = load(SIDES_LIBRARY) as TerrainLibrary
-	var edge: float = _half_road + RAIL_OFFSET + RAIL_WIDTH
-	var lo: float = -_table.spawn_distance - SIDES_BEFORE - period
-	var hi: float = _table.hero_line + ReflexoRoadCamera.BACK + period
-	var yaw: float = rad_to_deg(atan2(ROAD_DIRECTION.x, ROAD_DIRECTION.z))
-	var radius: Dictionary = {}
-	var items: Array = []
-	for k: int in range(floori(lo / period), ceili(hi / period)):
-		for v: Variant in src:
-			var it: Dictionary = v
-			var id: String = str(it.get(DecorationBuilder.FIELD_MODEL, ""))
-			if not radius.has(id):
-				radius[id] = DecorationBuilder.model_radius(id, library)
-			var sc: float = float(it.get("scale", 1.0))
-			var side: float = signf(float(it.get("side", 1.0)))
-			var c: float = side * (edge + float(it.get("d", 0.0)) + float(radius[id]) * sc)
-			var p: Vector3 = road_point(float(k) * period + float(it.get("s", 0.0)), c)
-			items.append({DecorationBuilder.FIELD_MODEL: id, "x": p.x, "z": p.z, "y": float(it.get("y", 0.0)),
-				"rot": float(it.get("rot", 0.0)) + yaw, "scale": sc})
-	_sides = DecorationBuilder.build(self, {DecorationBuilder.FIELD_ITEMS: items}, library,
-		{DecorationBuilder.OPT_MAX_EMISSION: SIDES_MAX_EMISSION})
-	_sides.name = SIDES_NODE
-	_sides_period = period
-
-
-## D-101: the strip rides with the road (only its transform moves; no buffer is rewritten).
-func _move_sides() -> void:
-	if _sides == null:
-		return
-	var before: float = _sides.position.dot(ROAD_DIRECTION)
-	var shift: float = fposmod(_offset, _sides_period)
-	_sides.position = ROAD_DIRECTION * shift
-	if shift < before:
-		## Wrapped a whole period back: same picture, but never drawn sliding back.
-		_sides.reset_physics_interpolation()
 
 
 func _build_shared() -> void:

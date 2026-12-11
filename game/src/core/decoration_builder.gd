@@ -17,13 +17,8 @@ const FIELD_MODEL: String = "m"
 ## Optional list of model ids that cast shadows (the rest does not: half the draws, D-002).
 const FIELD_SHADOWS: String = "shadows"
 const FLOATS_PER_XFORM: int = 12
-## Option keys of build(): cap of the emission energy of the materials (the Reflexo sides keep
-## the hazards and the rails as the brightest thing, D-088) and shadows of the props.
-const OPT_MAX_EMISSION: String = "max_emission"
+## Option key of build()/place(): the props cast shadows.
 const OPT_SHADOWS: String = "shadows"
-
-## Meshes with the emission capped, by "<mesh id>:<cap>".
-static var _capped: Dictionary = {}
 
 
 ## Data dictionary from a JSON file ({} on failure).
@@ -80,8 +75,6 @@ static func place(root: Node3D, id: String, xfs: Array, library: TerrainLibrary,
 	if mesh == null or mesh.get_surface_count() == 0:
 		push_warning("decoracao: modelo desconhecido '%s'" % id)
 		return null
-	if opts.has(OPT_MAX_EMISSION):
-		mesh = _cap_emission(mesh, float(opts[OPT_MAX_EMISSION]))
 	var mm: MultiMesh = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -124,35 +117,3 @@ static func model_mesh(id: String, library: TerrainLibrary) -> ArrayMesh:
 		return null
 	var ps: PackedScene = load(path) as PackedScene
 	return TerrainBuilder.bake(ps)["mesh"] as ArrayMesh if ps != null else null
-
-
-## XZ radius (m, scale 1) of the box of model `id` around its origin (0 if unknown).
-static func model_radius(id: String, library: TerrainLibrary) -> float:
-	var mesh: ArrayMesh = model_mesh(id, library)
-	if mesh == null:
-		return 0.0
-	var a: AABB = mesh.get_aabb()
-	var r: float = 0.0
-	for i: int in 8:
-		var p: Vector3 = a.get_endpoint(i)
-		r = maxf(r, Vector2(p.x, p.z).length())
-	return r
-
-
-## Copy of `mesh` whose emissive materials glow at most `cap` (cached; same mesh if none does).
-static func _cap_emission(mesh: ArrayMesh, cap: float) -> ArrayMesh:
-	var key: String = "%d:%.3f" % [mesh.get_instance_id(), cap]
-	if _capped.has(key):
-		return _capped[key]
-	var out: ArrayMesh = mesh
-	for si: int in mesh.get_surface_count():
-		var mat: BaseMaterial3D = mesh.surface_get_material(si) as BaseMaterial3D
-		if mat == null or not mat.emission_enabled or mat.emission_energy_multiplier <= cap:
-			continue
-		if out == mesh:
-			out = mesh.duplicate() as ArrayMesh
-		var dim: BaseMaterial3D = mat.duplicate() as BaseMaterial3D
-		dim.emission_energy_multiplier = cap
-		out.surface_set_material(si, dim)
-	_capped[key] = out
-	return out
