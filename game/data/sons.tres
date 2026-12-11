@@ -18,6 +18,8 @@ sounds = Dictionary[String, String]({
 "match_end": "res://assets/sons/match_end.wav",
 "phase_cleared": "res://assets/sons/phase_cleared.wav",
 "phase_start": "res://assets/sons/phase_start.wav",
+"pickup_buff": "res://assets/sons/pickup_buff.wav",
+"pickup_weapon": "res://assets/sons/pickup_weapon.wav",
 "player_attack": "res://assets/sons/hero_rim.wav",
 "player_hit": "res://assets/sons/player_hit.wav",
 "q_dash": "res://assets/sons/hero_brush.wav",

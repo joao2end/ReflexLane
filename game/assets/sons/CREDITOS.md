@@ -29,3 +29,5 @@ afinados em Dó (D-080/D-081). Rode `python art/sons/gerar_efeitos.py` para refa
 | `hero_crash.wav` | R (prato invertido suave) | `art/sons/gerar_efeitos.py` + Kenney Sci-fi Sounds / `impactMetal_000.ogg` + Kenney Impact Sounds / `impactGlass_heavy_000.ogg`, `impactMetal_light_001.ogg` | CC0 |
 | `hero_zap.wav` | Flash (D) (tom curto com zap) | `art/sons/gerar_efeitos.py` + Kenney Impact Sounds / `impactGeneric_light_000.ogg` + Kenney Sci-fi Sounds / `forceField_000.ogg`, `laserSmall_000.ogg` | CC0 |
 | `hero_bell.wav` | Curar (F) (sino suave) | `art/sons/gerar_efeitos.py` + Kenney Impact Sounds / `impactBell_heavy_000.ogg` + Kenney Interface Sounds / `glass_001.ogg` | CC0 |
+| `pickup_weapon.wav` | Kiting: pega uma arma do mapa (D-093) | `art/sons/gerar_efeitos.py` + Kenney RPG Audio / `metalLatch.ogg`, `drawKnife1.ogg` | CC0 |
+| `pickup_buff.wav` | Kiting: pega um aprimoramento do mapa (D-093) | `art/sons/gerar_efeitos.py` + Kenney Interface Sounds / `pluck_002.ogg`, `glass_003.ogg` | CC0 |

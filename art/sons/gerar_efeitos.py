@@ -148,6 +148,15 @@ SOUNDS = {
         L(UI, "drop_002.ogg", 0, filt="highpass=f=150"),
         L(SCI, "slime_000.ogg", -12, dur=0.15, filt="highpass=f=300,lowpass=f=5000"),
     ], eq="lowpass=f=10000"),
+    # D-093: collectibles of the Kiting map (weapons and buffs sound different).
+    "pickup_weapon.wav": dict(cat="jogo", desc="Kiting: pega uma arma do mapa", layers=[
+        L(RPG, "metalLatch.ogg", 0, dur=0.3, filt="highpass=f=300,lowpass=f=8000"),
+        L(RPG, "drawKnife1.ogg", -8, dur=0.25, filt="highpass=f=1500"),
+    ], eq="lowpass=f=10000,equalizer=f=3000:t=q:w=1:g=-1"),
+    "pickup_buff.wav": dict(cat="jogo", desc="Kiting: pega um aprimoramento do mapa", layers=[
+        L(UI, "pluck_002.ogg", 0, filt="highpass=f=200"),
+        L(UI, "glass_003.ogg", -6, filt="highpass=f=1500"),
+    ], eq="lowpass=f=10000"),
     # --- interface ----------------------------------------------------------------------
     "ui_click.wav": dict(cat="interface", desc="clique em botao de tela", layers=[
         L(UI, "click_001.ogg", 0, filt="highpass=f=300"),

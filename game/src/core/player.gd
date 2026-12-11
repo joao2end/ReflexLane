@@ -205,6 +205,25 @@ var _air_frames: int = 0
 const AIR_EPSILON: float = 0.000001
 ## D-091: frames the ground speed takes to ease to the air speed after a takeoff (<= 2).
 const AIR_EASE_FRAMES: int = 2
+## D-093: weapon id when no collectible weapon is equipped.
+const DEFAULT_WEAPON_ID: String = "padrao"
+const PICKUP_LOG: String = "pickup"
+## D-093 (Kiting collectibles): equipped weapon (null = default) and its multipliers.
+var _weapon: PickupItem = null
+var _weapon_range_mult: float = 1.0
+var _weapon_speed_mult: float = 1.0
+var _weapon_damage_mult: float = 1.0
+var _weapon_projectile_mult: float = 1.0
+var _weapon_aoe: float = 0.0
+## D-093 active buffs, one entry per buff id ever started (seconds left 0 = off).
+var _buffs: Array[PickupItem] = []
+var _buff_left: PackedFloat32Array = PackedFloat32Array()
+## Cached products of the active buffs (recomputed only when a buff starts or ends) and the
+## number running, so the per-frame stat queries cost nothing extra without buffs.
+var _buff_move_mult: float = 1.0
+var _buff_cooldown_mult: float = 1.0
+var _buff_attack_mult: float = 1.0
+var _buffs_running: int = 0
 
 
 func _init() -> void:
@@ -273,15 +292,11 @@ func configure(p: EloParams) -> void:
 	attack_range = p.player_attack_range
 	attack_cooldown = p.player_attack_cooldown
 	var ring: TorusMesh = TorusMesh.new()
-	ring.inner_radius = attack_range - MARKER_WIDTH
-	ring.outer_radius = attack_range
 	_marker.mesh = ring
 	_elo_range_marker = p.show_range_markers
 	_marker.visible = _elo_range_marker and show_range_indicators
-	var am_ring: TorusMesh = TorusMesh.new()
-	am_ring.inner_radius = attack_range - ATTACK_MOVE_RING_WIDTH
-	am_ring.outer_radius = attack_range
-	_attack_move_ring.mesh = am_ring
+	_attack_move_ring.mesh = TorusMesh.new()
+	_resize_range_rings()
 
 
 func set_active(active: bool) -> void:
@@ -358,7 +373,7 @@ func _slot_cooldown(i: int) -> float:
 			base = _stat(STAT_HEAL_COOLDOWN)
 		SLOT_W:
 			base = kit.w_cooldown
-	return base * _stat(STAT_COOLDOWN_MULT)
+	return base * _stat(STAT_COOLDOWN_MULT) * _buff_cooldown_mult
 
 
 ## Seconds until `slot` ("q", "w", "e", "r", "d", "f") can be used again; 0 = ready.
@@ -374,8 +389,134 @@ func attack_cooldown_remaining() -> float:
 	return _cooldown_left
 
 
+## D-093: (base + R bonus) x weapon damage_mult (Q bonus and W true damage add outside).
 func attack_damage() -> float:
-	return base_attack_damage + (kit.r_bonus_ad if _r_left > 0.0 else 0.0)
+	return (base_attack_damage + (kit.r_bonus_ad if _r_left > 0.0 else 0.0)) * _weapon_damage_mult
+
+
+# --- D-093 collectible weapons and buffs ----------------------------------------
+
+## D-093: attack_range x weapon range_mult.
+func get_attack_range() -> float:
+	return attack_range * _weapon_range_mult
+
+
+## D-093: seconds between basic attacks: attack_cooldown / (weapon x "attack_speed" buff).
+func get_attack_interval() -> float:
+	return attack_cooldown / (_weapon_speed_mult * _buff_attack_mult)
+
+
+func get_attack_projectile_speed() -> float:
+	return kit.attack_projectile_speed * _weapon_projectile_mult
+
+
+## D-093: area radius (m) of the weapon's hit; 0 = single target.
+func get_attack_aoe_radius() -> float:
+	return _weapon_aoe
+
+
+func get_weapon() -> PickupItem:
+	return _weapon
+
+
+func get_weapon_id() -> String:
+	return _weapon.id if _weapon != null else DEFAULT_WEAPON_ID
+
+
+## D-093: equips `item` (null = default weapon), replacing the current one.
+func equip_weapon(item: Resource) -> void:
+	var w: PickupItem = item as PickupItem
+	if w == _weapon or (w != null and _weapon != null and w.id == _weapon.id):
+		_weapon = w
+		return
+	var from: String = get_weapon_id()
+	_weapon = w
+	_weapon_range_mult = w.range_mult if w != null else 1.0
+	_weapon_speed_mult = maxf(w.attack_speed_mult, 0.01) if w != null else 1.0
+	_weapon_damage_mult = w.damage_mult if w != null else 1.0
+	_weapon_projectile_mult = w.projectile_speed_mult if w != null else 1.0
+	_weapon_aoe = w.aoe_radius if w != null else 0.0
+	_resize_range_rings()
+	Log.event(PICKUP_LOG, "weapon_change", {"from": from, "to": get_weapon_id()})
+
+
+## D-093: starts (or renews to `seconds`, never stacking) the buff `item`.
+func start_buff(item: Resource, seconds: float) -> void:
+	var b: PickupItem = item as PickupItem
+	if b == null:
+		return
+	var i: int = _buff_index(b.id)
+	if i < 0:
+		_buffs.append(b)
+		_buff_left.append(0.0)
+		i = _buffs.size() - 1
+	_buffs[i] = b
+	_buff_left[i] = maxf(seconds, 0.0)
+	_refresh_buff_mults()
+	Log.event(PICKUP_LOG, "buff_start", {"id": b.id, "seconds": seconds})
+
+
+## Seconds left of the buff `id` (0 = off).
+func get_buff_time_left(id: String) -> float:
+	var i: int = _buff_index(id)
+	return _buff_left[i] if i >= 0 else 0.0
+
+
+## D-093/D-037 phase restart: default weapon, no buffs.
+func reset_pickups() -> void:
+	equip_weapon(null)
+	_buff_left.fill(0.0)
+	_refresh_buff_mults()
+
+
+func _buff_index(id: String) -> int:
+	for i: int in _buffs.size():
+		if _buffs[i].id == id:
+			return i
+	return -1
+
+
+## Product of the multipliers of the active buffs on `stat` (1 without any).
+func _buff_mult(stat: String) -> float:
+	var m: float = 1.0
+	for i: int in _buffs.size():
+		if _buff_left[i] > 0.0 and _buffs[i].buff_stat == stat:
+			m *= _buffs[i].buff_mult
+	return m
+
+
+func _refresh_buff_mults() -> void:
+	_buff_move_mult = _buff_mult(PickupItem.STAT_MOVE_SPEED)
+	_buff_cooldown_mult = _buff_mult(PickupItem.STAT_COOLDOWN)
+	_buff_attack_mult = _buff_mult(PickupItem.STAT_ATTACK_SPEED)
+	_buffs_running = 0
+	for i: int in _buffs.size():
+		if _buff_left[i] > 0.0:
+			_buffs_running += 1
+
+
+func _tick_buffs(delta: float) -> void:
+	if _buffs_running == 0:
+		return
+	for i: int in _buffs.size():
+		if _buff_left[i] > 0.0:
+			_buff_left[i] = maxf(_buff_left[i] - delta, 0.0)
+			if _buff_left[i] <= 0.0:
+				_refresh_buff_mults()
+				Log.event(PICKUP_LOG, "buff_end", {"id": _buffs[i].id})
+
+
+## The range rings (RangeMarker, AttackMoveIndicator) follow get_attack_range().
+func _resize_range_rings() -> void:
+	var r: float = get_attack_range()
+	var ring: TorusMesh = _marker.mesh as TorusMesh if _marker != null else null
+	if ring != null:
+		ring.inner_radius = r - MARKER_WIDTH
+		ring.outer_radius = r
+	var am: TorusMesh = _attack_move_ring.mesh as TorusMesh if _attack_move_ring != null else null
+	if am != null:
+		am.inner_radius = r - ATTACK_MOVE_RING_WIDTH
+		am.outer_radius = r
 
 
 func is_stealthed() -> bool:
@@ -391,6 +532,7 @@ func current_move_speed() -> float:
 	var speed: float = _stat(STAT_MOVE_SPEED) + (_stat(STAT_HEAL_SPEED_BONUS) if _haste_left > 0.0 else 0.0)
 	if _w_left > 0.0:
 		speed *= 1.0 + kit.w_speed_bonus
+	speed *= _buff_move_mult
 	speed *= floor_speed_factor
 	return speed * _slow_factor if _slow_left > 0.0 else speed
 
@@ -953,6 +1095,8 @@ func _tick_kit(delta: float) -> void:
 			_fx.show_w(false)
 	_slow_left = maxf(_slow_left - delta, 0.0)
 	_empowered_left = maxf(_empowered_left - delta, 0.0)
+	if _buffs_running > 0:
+		_tick_buffs(delta)
 	if _stealth_left > 0.0:
 		_stealth_left = maxf(_stealth_left - delta, 0.0)
 		if _stealth_left <= 0.0:
@@ -1059,14 +1203,14 @@ func _player_physics(delta: float) -> void:
 		else:
 			var to: Vector3 = _attack_target.global_position - global_position
 			to.y = 0.0
-			if to.length() <= attack_range:
+			if to.length() <= get_attack_range():
 				if _cooldown_left <= 0.0:
 					_attack()
 			else:
 				_step_towards(_attack_target.global_position, delta)
 			return
 	if _attack_moving:
-		var found: Unit = _pick_target_within(global_position, attack_range)
+		var found: Unit = _pick_target_within(global_position, get_attack_range())
 		if found != null:
 			_attack_moving = false
 			_moving = false
@@ -1134,7 +1278,7 @@ func _step_towards(point: Vector3, delta: float) -> bool:
 ## the total (Q bonus and W true damage included), see _shot_arrived.
 func _attack() -> void:
 	var target: Unit = _attack_target
-	_cooldown_left = attack_cooldown
+	_cooldown_left = get_attack_interval()
 	var dmg: float = attack_damage()
 	var empowered: bool = _empowered_left > 0.0
 	if empowered:
@@ -1154,8 +1298,8 @@ func _attack() -> void:
 		_facing = to.normalized()
 	_model.face(_facing)
 	# D-072: the shot leaves this frame (D-031), so the clip starts at its release.
-	_model.play_attack(attack_cooldown, true)
-	_fx.fire_attack(target, dmg, proc, empowered, kit.attack_projectile_speed)
+	_model.play_attack(_cooldown_left, true)
+	_fx.fire_attack(target, dmg, proc, empowered, get_attack_projectile_speed())
 
 
 ## HeroFx: a shot reached its living target.
@@ -1166,7 +1310,25 @@ func _shot_arrived(kind: int, target: Unit, dmg: float, proc: bool) -> void:
 	Log.event("combat", "player_attack_landed", {"target": str(target.name), "dmg": dmg, "w_proc": proc})
 	Sfx.play("player_attack", target.global_position)
 	attack_landed.emit(target)
+	if _weapon_aoe > 0.0:
+		_splash(target, dmg)
 	target.take_damage(dmg, true)
+
+
+## D-093 cannon: every other living target within the weapon's aoe_radius (ground) of
+## `center` takes the same damage (backwards: a death leaves the shared list).
+func _splash(center: Unit, dmg: float) -> void:
+	var c: Vector3 = center.global_position
+	if can_process():
+		_fx.splash(c, _weapon_aoe)
+	var i: int = targets.size() - 1
+	while i >= 0:
+		var u: Unit = targets[i] if i < targets.size() else null
+		i -= 1
+		if u == null or u == center or u.is_dead():
+			continue
+		if _ground_distance_between(u.global_position, c) <= _weapon_aoe:
+			u.take_damage(dmg, true)
 
 
 func _attach_fx_fallback() -> void:

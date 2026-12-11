@@ -98,7 +98,8 @@ func _start(scene_path: String, parent: Node, elo: String) -> Node:
 	ProgressStore.set_default_path(SIM_SAVE_PATH)
 	var packed: PackedScene = load(scene_path) as PackedScene
 	var mode: Node = packed.instantiate()
-	mode.call(&"scenario_setup", {"elo": elo})
+	# D-093: the validated balance table is played without the map collectibles.
+	mode.call(&"scenario_setup", {"elo": elo, "pickups": false})
 	mode.set(&"auto_navigate", false)
 	# The runner drives the physics step; the engine must not run it again.
 	mode.process_mode = Node.PROCESS_MODE_DISABLED

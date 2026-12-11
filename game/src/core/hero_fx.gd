@@ -55,6 +55,11 @@ const HEAL_RING_RADIUS: float = 0.6
 const HEAL_RING_WIDTH: float = 0.06
 const HEAL_RISE: float = 1.4
 const FX_ALPHA: float = 0.75
+## D-093 cannon splash ring (unit radius, scaled to the weapon's aoe_radius) and impact.
+const SPLASH_SECONDS: float = 0.35
+const SPLASH_RING_WIDTH: float = 0.08
+const SPLASH_START_SCALE: float = 0.3
+const SPLASH_IMPACT_SIZE: float = 1.4
 ## D-069 W (Current): ring at the feet plus a wake of flat drops left behind her.
 const W_RING_RADIUS: float = 0.55
 const W_RING_WIDTH: float = 0.05
@@ -116,6 +121,10 @@ var _r_on: bool = false
 var _r_time: float = 0.0
 var _flash_left: float = 0.0
 var _heal_left: float = 0.0
+## D-093 cannon splash: a ring that opens to the area radius around the hit.
+var _splash_fx: Node3D
+var _splash_left: float = 0.0
+var _splash_radius: float = 1.0
 var _w_ring: Node3D
 var _w_on: bool = false
 var _w_spawn_left: float = 0.0
@@ -175,6 +184,7 @@ func _init(player: Player) -> void:
 	_flash_from = _ring_fx("FlashFxFrom", FLASH_RING_RADIUS, FLASH_RING_WIDTH, _flash_mat)
 	_flash_to = _ring_fx("FlashFxTo", FLASH_RING_RADIUS, FLASH_RING_WIDTH, _flash_mat)
 	_heal_fx = _ring_fx("HealFx", HEAL_RING_RADIUS, HEAL_RING_WIDTH, _heal_mat)
+	_splash_fx = _ring_fx("SplashFx", 1.0, SPLASH_RING_WIDTH, _flash_mat)
 	_impacts = ProjectileImpacts.new(IMPACT_POOL)
 	_impacts.name = "Impacts"
 	effects_root.add_child(_impacts)
@@ -232,6 +242,8 @@ func clear() -> void:
 	_flash_from.visible = false
 	_flash_to.visible = false
 	_heal_fx.visible = false
+	_splash_left = 0.0
+	_splash_fx.visible = false
 	show_w(false)
 	for i: int in W_WAKE_POOL:
 		_wake_left[i] = 0.0
@@ -274,6 +286,17 @@ func flash(from: Vector3, to: Vector3) -> void:
 	_flash_to.visible = true
 	_flash_from.reset_physics_interpolation()
 	_flash_to.reset_physics_interpolation()
+
+
+## D-093 cannon hit: a ring opening to `radius` (m) around `at` and a big impact.
+func splash(at: Vector3, radius: float) -> void:
+	_splash_left = SPLASH_SECONDS
+	_splash_radius = maxf(radius, 0.1)
+	_splash_fx.position = Vector3(at.x, R_RING_HEIGHT, at.z)
+	_splash_fx.scale = Vector3.ONE * (_splash_radius * SPLASH_START_SCALE)
+	_splash_fx.visible = true
+	_splash_fx.reset_physics_interpolation()
+	_impacts.spawn(at, ProjectileVfx.STYLE_HERO_STRONG, SPLASH_IMPACT_SIZE)
 
 
 func heal() -> void:
@@ -339,6 +362,12 @@ func tick(delta: float) -> void:
 		_heal_fx.scale = Vector3(hs, 1.0, hs)
 		if _heal_left <= 0.0:
 			_heal_fx.visible = false
+	if _splash_left > 0.0:
+		_splash_left = maxf(_splash_left - delta, 0.0)
+		var ks: float = lerpf(SPLASH_START_SCALE, 1.0, 1.0 - _splash_left / SPLASH_SECONDS) * _splash_radius
+		_splash_fx.scale = Vector3(ks, 1.0, ks)
+		if _splash_left <= 0.0:
+			_splash_fx.visible = false
 	_tick_w(delta)
 	_tick_dust(delta)
 	_tick_glow(delta)
