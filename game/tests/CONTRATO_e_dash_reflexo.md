@@ -43,7 +43,7 @@ Rodar: `.\scripts\test.ps1 -Filter test_e_dash_reflexo` e `-Filter aprimoramento
 
 ## No ar (decisao do testador, D-092 nao diz)
 
-O dash **sai no ar**: anda a distancia cheia no chao (nao vezes `air_control`), a altura continua o arco do salto (sem degrau: `|dy|` por quadro `< 1,5 x dt x 4 x jump_apex / jump_seconds + 0,01`), nao encerra o salto (continua `is_airborne()` se o salto ainda nao acabou) e o pouso acontece no tempo do salto (`jump_seconds` +-2 quadros desde a decolagem). As regras do pouso continuam (pousar no buraco = acerto). Teste: `Player.jump(jump_seconds, jump_apex, air_control)` direto, dash 3 quadros depois.
+O dash **sai no ar**: anda a distancia cheia no chao (nao vezes `air_control`), a altura continua o arco do salto (sem degrau: `|dy|` por quadro `< 1,5 x dt x sqrt(v0^2 + 2 g ramp_height) + 0,01`), nao encerra o salto (continua `is_airborne()` se o salto ainda nao acabou) e o pouso acontece no tempo do salto (o da fisica da D-097, `air_s(estrada)` +-2 quadros desde a decolagem). As regras do pouso continuam (pousar no buraco = acerto). Teste (mudou com a D-097: gravidade fixa `jump_gravity`, sem `jump_seconds`): estrada a 3 m/s, uma rampa de verdade a lanca, dash 3 quadros depois.
 
 ## Barra (D-044)
 

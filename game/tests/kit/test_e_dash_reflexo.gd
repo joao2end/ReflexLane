@@ -438,15 +438,26 @@ func test_estrada_desligada_dash_anda_e_para_na_arena() -> void:
 
 ## Decisao do testador (D-092 nao diz): no ar o dash sai, anda a distancia cheia (nao vezes o
 ## controle no ar) e a altura segue o arco do salto; o pouso continua no tempo do salto.
+## D-097 (gravidade fixa): o salto vem de uma rampa de verdade (estrada a 3 m/s) e o tempo no ar
+## e o da fisica (air_s), nao mais Player.jump(jump_seconds, ...) direto.
 func test_no_ar_o_dash_sai_e_mantem_o_arco() -> void:
-	var s: Array = await reflexo()
+	var road: float = 3.0
+	var s: Array = await reflexo({"road_speed": road})
 	if s.is_empty():
 		return
 	var m: Node = s[0]
 	var p: Player = s[1]
-	var secs: float = g("jump_seconds")
-	var apex: float = g("jump_apex")
-	p.jump(secs, apex, g("air_control"))
+	var length: float = g("ramp_length")
+	add(m, "rampa", at(m, -0.5 - length * 0.5, 0.0))
+	var t_take: float = (0.5 + length) / road + 1.0
+	for i: int in frames_of(t_take):
+		await tick_frames(1)
+		if airborne(p):
+			break
+	if not airborne(p):
+		fail_test("a rampa nao a lancou")
+		return
+	var secs: float = air_s(road)
 	await tick_frames(3)
 	assert_true(airborne(p), "pre-condicao: no ar")
 	var start: Vector3 = p.global_position
@@ -464,8 +475,10 @@ func test_no_ar_o_dash_sai_e_mantem_o_arco() -> void:
 			if dash_frames() + 4 < frames_of(secs) - 3:
 				assert_true(airborne(p), "o dash nao derruba do salto")
 	assert_eq(dash_logs().size(), 1, "dash no ar logado")
-	assert_between(landed + 3, frames_of(secs) - 2, frames_of(secs) + 2, "pousa no tempo do salto (+-2 quadros)")
-	var max_dy: float = 1.5 * dt() * 4.0 * apex / secs + 0.01
+	## decolou ~1 quadro antes da primeira leitura no ar; +3 quadros de espera antes do dash
+	assert_between(landed + 3, frames_of(secs) - 2, frames_of(secs) + 3, "pousa no tempo do salto (+-2 quadros)")
+	var vmax: float = sqrt(pow(takeoff_vy(road), 2.0) + 2.0 * g("jump_gravity") * g("ramp_height"))
+	var max_dy: float = 1.5 * dt() * vmax + 0.01
 	for i: int in range(1, ys.size()):
 		if ys[i] > 0.0:
 			assert_lt(absf(ys[i] - ys[i - 1]), max_dy, "a altura segue o arco (sem degrau no quadro %d)" % i)

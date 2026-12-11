@@ -13,7 +13,7 @@ extends "res://tests/_support/estrada_d088.gd"
 ##   "walk"), ate ser prensada na borda: acerto e teletransporte de 1,35 m para baixo e para o
 ##   lado num quadro. Com a rampa sozinha (o que os testes da D-091 usam) tudo passava.
 ## - DECOLAGEM PARADA: na rampa ela sobe a 1,50 m/s (inclinacao 0,5 x estrada 3 m/s); no 1o
-##   quadro no ar sobe a 3,67 m/s (2,45 x): o arco (pico jump_apex = 2,6 m em jump_seconds) nao
+##   quadro no ar sobe a 3,67 m/s (2,45 x): o arco (pico jump_apex = 2,6 m em jump_seconds = 1,5 s) nao
 ##   nasce da velocidade da rampa, e um "chute" para cima. Andando (rampa a 4,0 m/s) sai a 3,74
 ##   (continuo). Gravidade do arco: constante, 6,3 m/s^2.
 ## - SOMBRA DO SALTO: no 1o quadro visivel ela e desenhada na posicao velha (centro da arena,
@@ -24,6 +24,8 @@ extends "res://tests/_support/estrada_d088.gd"
 ##   a 4,3x + achatamento de 18%); na decolagem sobe 0,14 m num quadro (esticada de 8% instantanea).
 ## - Sem deslocamento de raiz nos clipes (osso root parado; pelvis so ~0,1 m no plano). Camera,
 ##   piso (malha + uniform) e elementos: lisos em todo quadro desenhado (0,025 m/quadro a 120 FPS).
+## Decisao D-097 (Aceita): gravidade FIXA (dado jump_gravity; tempo no ar e pico saem da
+## velocidade de entrada) e corrida no lugar com a estrada correndo (testes no fim do arquivo).
 ## Quadros salvos em out/salto/ (ignorado pelo git). Contrato: tests/CONTRATO_terreno_reflexo.md,
 ## secao "Salto fisico".
 
@@ -156,7 +158,7 @@ func test_parada_rampa_com_barreira_atras_decola_passa_e_pousa() -> void:
 			return
 		var p: Player = player(m)
 		var ids: Array[int] = _ramp_pair(m, -1.0, gap)
-		var limit: float = (1.0 + g("ramp_length") + gap + g("barrier_depth") + 2.0 * body()) / FIXED_ROAD + g("jump_seconds") + 1.5
+		var limit: float = (1.0 + g("ramp_length") + gap + g("barrier_depth") + 2.0 * body()) / FIXED_ROAD + air_s(FIXED_ROAD) + 1.5
 		var rec: Array[Dictionary] = await _rec(m, p, frames_of(limit), ids[1])
 		_check_pair(m, rec, "parada, folga %.2f" % gap, true)
 		drop(m)
@@ -173,7 +175,7 @@ func test_andando_rampa_com_barreira_atras_decola_passa_e_pousa() -> void:
 		var p: Player = player(m)
 		var ids: Array[int] = _ramp_pair(m, -3.0, gap)
 		p.command_move(at(m, -16.0, 0.0))
-		var limit: float = 6.0 / (p.current_move_speed() + FIXED_ROAD) + g("jump_seconds") + 1.5
+		var limit: float = 6.0 / (p.current_move_speed() + FIXED_ROAD) + air_s(FIXED_ROAD, p.current_move_speed()) + 1.5
 		var rec: Array[Dictionary] = await _rec(m, p, frames_of(limit), ids[1])
 		_check_pair(m, rec, "andando, folga %.2f" % gap, false)
 		drop(m)
@@ -235,7 +237,8 @@ func test_padroes_dao_espaco_para_pousar_depois_da_rampa() -> void:
 		if not d088_ok(elo):
 			return
 		var v: float = e_num(elo, "road_speed")
-		var t_land: float = g("ramp_length") / v + g("jump_seconds")
+		## D-097: tempo no ar da fisica; o pior caso e andando contra a estrada (salto mais longo)
+		var t_land: float = g("ramp_length") / v + maxf(air_s(v), air_s(v, speed(elo)))
 		for pt: Variant in pattern_list():
 			if not usable(pt, elo):
 				continue
@@ -313,7 +316,7 @@ func test_arco_com_gravidade_constante_e_pouso_sem_estalo() -> void:
 		return
 	var p: Player = player(m)
 	_ramp_pair(m, -1.0, -1.0)
-	var rec: Array[Dictionary] = await _rec(m, p, frames_of((1.0 + g("ramp_length") + body()) / FIXED_ROAD + g("jump_seconds") / g("hit_slow_factor") + 1.0), -1)
+	var rec: Array[Dictionary] = await _rec(m, p, frames_of((1.0 + g("ramp_length") + body()) / FIXED_ROAD + air_s(FIXED_ROAD) + 1.0), -1)
 	var take: int = _first_air(rec)
 	var land: int = _first_land(rec, take)
 	assert_gt(take, 2, "decolou")
@@ -394,7 +397,7 @@ func test_pose_do_modelo_sem_estalo_na_decolagem_e_no_pouso() -> void:
 	var sk: Skeleton3D = b["skel"]
 	var head: int = b["head"]
 	_ramp_pair(m, -1.0, -1.0)
-	var frames: int = frames_of((1.0 + g("ramp_length") + body()) / FIXED_ROAD + g("jump_seconds") + 1.2)
+	var frames: int = frames_of((1.0 + g("ramp_length") + body()) / FIXED_ROAD + air_s(FIXED_ROAD) + 1.2)
 	var off: Array[float] = []
 	var air: Array[bool] = []
 	for i: int in frames:
@@ -429,7 +432,7 @@ func test_no_ar_o_modelo_toca_um_clipe_o_tempo_todo() -> void:
 		fail_test("heroina sem UnitModel/AnimationPlayer")
 		return
 	_ramp_pair(m, -1.0, -1.0)
-	var frames: int = frames_of((1.0 + g("ramp_length") + body()) / FIXED_ROAD + g("jump_seconds") + 0.3)
+	var frames: int = frames_of((1.0 + g("ramp_length") + body()) / FIXED_ROAD + air_s(FIXED_ROAD) + 0.3)
 	var since: float = -1.0
 	var still: int = 0
 	var air_frames: int = 0
@@ -487,8 +490,193 @@ func test_salto_sem_deslocamento_de_raiz_do_modelo() -> void:
 	var pel: int = b["pelvis"]
 	_ramp_pair(m, -1.0, -1.0)
 	var worst: float = 0.0
-	for i: int in frames_of((1.0 + g("ramp_length") + body()) / FIXED_ROAD + g("jump_seconds") + 1.0):
+	for i: int in frames_of((1.0 + g("ramp_length") + body()) / FIXED_ROAD + air_s(FIXED_ROAD) + 1.0):
 		await get_tree().process_frame
 		var w: Vector3 = sk.global_transform * sk.get_bone_global_pose(pel).origin
 		worst = maxf(worst, flat(w).distance_to(flat(p.global_position)))
 	assert_lte(worst, ROOT_XZ_MAX, "quadril do modelo a <= %.2f m do no no chao (medido %.3f m)" % [ROOT_XZ_MAX, worst])
+
+
+# =============================================================================
+# D-097: gravidade FIXA (dado jump_gravity); tempo no ar e pico saem da velocidade de entrada
+# =============================================================================
+
+## Um salto da rampa com a estrada fixa: parada ou subindo andando contra a estrada.
+## Devolve {g (m/s^2 medida), air (quadros no ar), peak (m), hero (m/s andando)}.
+func _jump_profile(walk: bool) -> Dictionary:
+	var m: Node = await mode({"elo": "ouro", "road_speed": FIXED_ROAD}, false)
+	if m == null:
+		return {}
+	var p: Player = player(m)
+	var hero: float = 0.0
+	if walk:
+		hero = p.current_move_speed()
+		_ramp_pair(m, -3.0, -1.0)
+		p.command_move(at(m, -16.0, 0.0))
+	else:
+		_ramp_pair(m, -1.0, -1.0)
+	var rec: Array[Dictionary] = await _rec(m, p, frames_of(4.0 / (FIXED_ROAD + hero) + air_s(FIXED_ROAD, hero) + 1.0), -1)
+	drop(m)
+	var take: int = _first_air(rec)
+	var land: int = _first_land(rec, take)
+	if take <= 2 or land <= take + 6:
+		return {"take": take, "land": land, "hero": hero}
+	var acc: Array[float] = []
+	for i: int in range(take + 1, land - 1):
+		acc.append(_y(rec, i + 1) - 2.0 * _y(rec, i) + _y(rec, i - 1))
+	acc.sort()
+	var peak: float = 0.0
+	for i: int in range(take, land):
+		peak = maxf(peak, _y(rec, i))
+	return {"take": take, "land": land, "g": -acc[acc.size() / 2] / (dt() * dt()), "air": land - take, "peak": peak, "hero": hero}
+
+
+## A mesma gravidade (o dado jump_gravity) parada e andando; o tempo no ar e o pico sao os da
+## fisica para a velocidade de entrada (parada mais curto e baixo, andando mais longo e alto).
+## Hoje: falta o dado e o arco e montado em jump_seconds (a gravidade muda com a altura de saida).
+func test_gravidade_fixa_igual_parada_e_andando() -> void:
+	var gg: float = g("jump_gravity")
+	if is_nan(gg):
+		return
+	var still: Dictionary = await _jump_profile(false)
+	var walk: Dictionary = await _jump_profile(true)
+	for d: Dictionary in [still, walk]:
+		var hero: float = float(d.get("hero", 0.0))
+		var label: String = "andando" if hero > 0.0 else "parada"
+		if not d.has("g"):
+			fail_test("%s: nao decolou/pousou (decolagem %d, pouso %d)" % [label, int(d.get("take", -1)), int(d.get("land", -1))])
+			continue
+		assert_almost_eq(float(d["g"]), gg, gg * G_TOL_FRAC, "%s: gravidade = jump_gravity (%.2f m/s^2)" % [label, gg])
+		assert_almost_eq(float(d["air"]), float(frames_of(air_s(FIXED_ROAD, hero))), 2.0,
+			"%s: tempo no ar da fisica (%.2f s) para a decolagem a %.2f m/s" % [label, air_s(FIXED_ROAD, hero), takeoff_vy(FIXED_ROAD, hero)])
+		assert_almost_eq(float(d["peak"]), air_peak(FIXED_ROAD, hero), Y_TOL,
+			"%s: pico da fisica (ramp_height + v0^2 / 2g = %.2f m)" % [label, air_peak(FIXED_ROAD, hero)])
+	if still.has("g") and walk.has("g"):
+		assert_almost_eq(float(walk["g"]), float(still["g"]), float(still["g"]) * G_TOL_FRAC,
+			"a mesma gravidade nos dois saltos (parada %.2f, andando %.2f m/s^2)" % [float(still["g"]), float(walk["g"])])
+		assert_gt(int(walk["air"]), int(still["air"]), "entrando mais rapido, fica mais tempo no ar")
+
+
+## Dados coerentes (D-097): o pico do salto PARADO na velocidade inicial de cada elo alcanca
+## jump_apex (jump_apex vira o pico minimo garantido) e passa a barreira com folga. O
+## implementador ajusta jump_apex / rampa / jump_gravity.
+func test_dados_pico_parado_alcanca_jump_apex_em_todo_elo() -> void:
+	if is_nan(g("jump_gravity")):
+		return
+	for elo: String in Rules.ELOS:
+		if not data_ok(elo):
+			return
+		var v: float = road_speed_of(elo)
+		assert_gte(air_peak(v), g("jump_apex") - 0.01,
+			"%s: parada, estrada a %.2f m/s, o pico e %.2f m; jump_apex %.2f precisa ser <= isso" % [elo, v, air_peak(v), g("jump_apex")])
+		assert_gte(air_peak(v), g("barrier_height") + CLEAR_MARGIN, "%s: o pico parado passa a barreira com folga" % elo)
+
+
+# =============================================================================
+# D-097 (4): corrida no lugar com a estrada correndo
+# =============================================================================
+
+## Proporcao: a velocidade do clipe run acompanha a da estrada na faixa dos dados (2,5 e 5 m/s:
+## o dobro, +-10%); fora dela pode ser limitada, mas nunca passa RUN_PLAYBACK_MAX x.
+const RUN_ROADS: Array[float] = [2.5, 5.0]
+const RUN_RATIO_TOL: float = 0.1
+const RUN_PLAYBACK_MAX: float = 3.0
+const RUN_FAST_ROAD: float = 12.0
+const RUN_SETTLE_FRAMES: int = 30
+const RUN_WATCH_FRAMES: int = 90
+
+
+func _model(m: Node) -> UnitModel:
+	var um: UnitModel = player(m).get_model()
+	if um == null or um.player == null:
+		fail_test("heroina sem UnitModel/AnimationPlayer")
+		return null
+	return um
+
+
+## Com a estrada correndo e sem comando, no chao: corre no lugar (clipe run) em todo quadro,
+## nunca idle. Hoje: idle (ela desliza parada sobre a estrada).
+func test_estrada_correndo_parada_corre_no_lugar() -> void:
+	var m: Node = await mode({"elo": "ouro", "road_speed": FIXED_ROAD})
+	if m == null:
+		return
+	var um: UnitModel = _model(m)
+	if um == null:
+		return
+	await tick_frames(RUN_SETTLE_FRAMES)
+	var counts: Dictionary = {}
+	for i: int in RUN_WATCH_FRAMES:
+		await get_tree().process_frame
+		var c: String = str(um.current())
+		counts[c] = int(counts.get(c, 0)) + 1
+	assert_eq(int(counts.get(str(UnitModel.ANIM_RUN), 0)), RUN_WATCH_FRAMES,
+		"parada com a estrada a %.1f m/s: clipe run em todo quadro (visto: %s)" % [FIXED_ROAD, counts])
+	assert_eq(int(counts.get(str(UnitModel.ANIM_IDLE), 0)), 0, "idle nunca toca com a estrada correndo")
+
+
+## A velocidade de reproducao do run acompanha a estrada (proporcional) e e limitada.
+func test_corrida_no_lugar_acompanha_a_velocidade_da_estrada() -> void:
+	var speeds: Array[float] = []
+	var roads: Array[float] = [RUN_ROADS[0], RUN_ROADS[1], RUN_FAST_ROAD]
+	for road: float in roads:
+		var m: Node = await mode({"elo": "ouro", "road_speed": road}, false)
+		if m == null:
+			return
+		var um: UnitModel = _model(m)
+		if um == null:
+			drop(m)
+			return
+		await tick_frames(RUN_SETTLE_FRAMES)
+		await get_tree().process_frame
+		var running: bool = str(um.current()) == str(UnitModel.ANIM_RUN)
+		speeds.append(absf(um.player.get_playing_speed()) if running else 0.0)
+		drop(m)
+	assert_gt(speeds[0], 0.0, "estrada a %.1f m/s: tocando run (velocidade %.2f)" % [roads[0], speeds[0]])
+	if speeds[0] <= 0.0:
+		return
+	var want: float = roads[1] / roads[0]
+	assert_almost_eq(speeds[1] / speeds[0], want, want * RUN_RATIO_TOL,
+		"run a %.2f x com a estrada a %.1f e %.2f x a %.1f m/s: proporcional (razao %.2f, esperada %.2f)" %
+		[speeds[0], roads[0], speeds[1], roads[1], speeds[1] / speeds[0], want])
+	assert_between(speeds[2], 0.01, RUN_PLAYBACK_MAX, "estrada a %.0f m/s: run limitado a %.1f x (medido %.2f)" % [roads[2], RUN_PLAYBACK_MAX, speeds[2]])
+
+
+## Guarda: sem estrada correndo (estrada parada ou terreno desligado), parada fica em idle.
+func test_sem_estrada_correndo_parada_fica_em_idle() -> void:
+	for cfg: Dictionary in [{"elo": "ouro", "road_speed": 0.0}, {"elo": "ouro", "terrain": "off"}]:
+		var m: Node = await mode(cfg, false)
+		if m == null:
+			return
+		var um: UnitModel = _model(m)
+		if um == null:
+			drop(m)
+			return
+		await tick_frames(RUN_SETTLE_FRAMES)
+		await get_tree().process_frame
+		assert_eq(str(um.current()), str(UnitModel.ANIM_IDLE), "%s: parada sem estrada correndo = idle" % str(cfg))
+		drop(m)
+
+
+## Na rampa (a rampa passando por baixo dela parada) continua correndo, ate decolar.
+func test_na_rampa_continua_correndo() -> void:
+	var m: Node = await mode({"elo": "ouro", "road_speed": FIXED_ROAD})
+	if m == null:
+		return
+	var p: Player = player(m)
+	var um: UnitModel = _model(m)
+	if um == null:
+		return
+	_ramp_pair(m, -1.0, -1.0)
+	var on_ramp: int = 0
+	var other: Array[String] = []
+	for i: int in frames_of((1.0 + g("ramp_length") + body()) / FIXED_ROAD + 0.3):
+		await get_tree().process_frame
+		if airborne(p):
+			break
+		if p.global_position.y <= 0.02:
+			continue
+		on_ramp += 1
+		if str(um.current()) != str(UnitModel.ANIM_RUN):
+			other.append(str(um.current()))
+	assert_gt(on_ramp, 5, "subiu na rampa")
+	assert_true(other.is_empty(), "na rampa corre (run) em todo quadro; visto: %s" % ", ".join(other.slice(0, 6)))

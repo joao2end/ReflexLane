@@ -654,13 +654,15 @@ func test_perigo_automatico_escapa_dentro_da_estrada() -> void:
 
 
 # =============================================================================
-# (1)+(4) Salto com a estrada desacelerada (decisao do gerente: a regra mais simples)
+# (1)+(4) Salto com a estrada desacelerada (D-097: gravidade fixa, o tempo no ar nao estica)
 # =============================================================================
 
-func test_salto_com_a_estrada_desacelerada_ainda_alcanca() -> void:
-	## No ar, passa por baixo dela pelo menos a estrada de um salto na velocidade do turno
-	## (velocidade_do_turno x jump_seconds): com a estrada lenta depois de um acerto, o tempo no
-	## ar aumenta na mesma proporcao (sem acerto continua jump_seconds, teste de piso).
+func test_salto_com_a_estrada_desacelerada_segue_a_fisica() -> void:
+	## Mudou com a D-097 (antes: o tempo no ar esticava na proporcao da estrada lenta, para
+	## ainda passar velocidade_do_turno x jump_seconds de estrada). Com gravidade fixa o tempo no
+	## ar sai da velocidade de entrada: com a estrada lenta a rampa a lanca mais devagar e o salto
+	## dura air_s(velocidade na decolagem) (+-2 quadros); a estrada que passa por baixo e a soma
+	## da velocidade nesses quadros.
 	var elo: String = "ouro"
 	if not d088_ok(elo):
 		return
@@ -686,7 +688,7 @@ func test_salto_com_a_estrada_desacelerada_ainda_alcanca() -> void:
 	add(m, "rampa", at(m, s0 - 0.2 + length * 0.5, cross_of(m, here)))
 	var off: Dictionary = {}
 	var spd: Dictionary = {}
-	var limit: int = frames_of(0.2 / maxf(road_speed(m), 0.1) + g("jump_seconds") / g("hit_slow_factor") + 2.0)
+	var limit: int = frames_of(0.2 / maxf(road_speed(m), 0.1) + air_s(v_turn) + 2.0)
 	for i: int in limit:
 		await tick_frames(1)
 		off[Engine.get_physics_frames()] = road_offset(m)
@@ -704,8 +706,8 @@ func test_salto_com_a_estrada_desacelerada_ainda_alcanca() -> void:
 		fail_test("quadros do salto fora da medicao")
 		return
 	assert_lt(float(spd[fj]), v_turn * 0.99, "saltou com a estrada ainda lenta (%.2f de %.2f m/s)" % [float(spd[fj]), v_turn])
+	var v_take: float = float(spd[fj])
+	assert_almost_eq(float(fl - fj), float(frames_of(air_s(v_take))), 2.0,
+		"D-097: no ar o tempo da fisica com a estrada da decolagem (%.2f m/s: %.2f s), sem esticar" % [v_take, air_s(v_take)])
 	var passed: float = float(off[fl]) - float(off[fj])
-	var want: float = v_turn * g("jump_seconds")
-	assert_gte(passed, want - 0.05 - v_turn * dt(), "no ar passaram %.2f m de estrada; precisa %.2f m (turno x jump_seconds)" % [passed, want])
-	assert_lte(float(fl - fj), float(frames_of(g("jump_seconds") / g("hit_slow_factor"))) + 2.0,
-		"o salto nao dura mais que jump_seconds / hit_slow_factor")
+	assert_gt(passed, 0.0, "a estrada continuou correndo por baixo (%.2f m)" % passed)

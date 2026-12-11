@@ -11,7 +11,7 @@ Decisoes: **D-085** (o piso corre como uma estrada num sentido fixo, velocidade 
 | Arquivo | O que prova |
 | --- | --- |
 | `tests/reflexo/test_terreno_reflexo.gd` | Dados por elo e globais (velocidade, agenda, tipos, regra de ver chegar, salto passa um bloqueio, rampa grande/ingreme, materiais); `ReflexoSkill.GROUNDED`; chave `terrain` (padrao `"off"`; menu e "Jogar de novo" = `"auto"`); `"off"` nao muda nada; estrada (deslocamento = velocidade x dt, chave `road_speed`, sentido fixo vindo do fundo da tela, visual pelo shader); elementos (andam com a estrada, somem na borda de perto, nascem no horizonte na agenda do elo, saco embaralhado, determinismo com `seed`, corredor livre em todo quadro, sem sobreposicao); pool; sem alocacao por frame; visual de cada tipo (rampa com o topo na altura dos dados, barreira solida); a rampa sobe para tras. |
-| `tests/reflexo/test_terreno_reflexo_piso.gd` | Heroina parada nao e arrastada; buraco (em cima = 1 acerto, chegando pela estrada, robo com a reacao do elo escapa vendo chegar, entrar andando = 1 por entrada, Flash); molhado (desliza ao parar, demora a virar); pegajoso (fator x W x cartas x lentidao); barreira (empurra, prensada na borda = 1 acerto, bloqueia quem anda contra); rampa e salto (sobe a rampa, salta no topo, arco ate `jump_apex`, `jump_seconds` no ar, nao sai do lugar sem comando, controle `air_control`, passa por cima de buraco e barreira, pousar no buraco = acerto, rasteiro no ar = desvio com `airborne: true`, voador no ar = acerto). |
+| `tests/reflexo/test_terreno_reflexo_piso.gd` | Heroina parada nao e arrastada; buraco (em cima = 1 acerto, chegando pela estrada, robo com a reacao do elo escapa vendo chegar, entrar andando = 1 por entrada, Flash); molhado (desliza ao parar, demora a virar); pegajoso (fator x W x cartas x lentidao); barreira (empurra, prensada na borda = 1 acerto, bloqueia quem anda contra); rampa e salto (sobe a rampa, salta no topo, arco ate `jump_apex`, tempo no ar da fisica (D-097, antes `jump_seconds`), nao sai do lugar sem comando, controle `air_control`, passa por cima de buraco e barreira, pousar no buraco = acerto, rasteiro no ar = desvio com `airborne: true`, voador no ar = acerto). |
 | `tests/reflexo/test_terreno_reflexo_padroes.gd` | **D-088, dados**: curva de velocidade e faixas por elo, campos globais novos, ver chegar no teto, salto alcanca o bloqueio depois da rampa, densidade nao cresce com a velocidade, uniform `lane_count` no shader, biblioteca de padroes (existe, valida, saida garantida, rampa com proposito, introducao so com o tipo novo, cobre cada elo, ver chegar e trocar de faixa cabem na reacao). |
 | `tests/reflexo/test_terreno_reflexo_fluxo.gd` | **D-088, em jogo**: velocidade sobe por turno ate o teto, chave `road_speed` fixa a velocidade, acerto desacelera e volta suave, API das faixas e uniform no material, elementos do `"auto"` em faixas inteiras, blocos = padroes da biblioteca, um tipo novo por vez, rampa logo antes de um bloqueio, obstaculos chegam na batida (velocidade fixa e com a curva), perigo automatico nao empilha com obstaculo, mais velocidade = menos bloqueios vivos e chegadas espacadas em tempo; fora da estrada nao e andavel (guardas, andando e de Flash); perigo automatico escapavel dentro da estrada; salto com a estrada lenta ainda alcanca. |
 | `tests/reflexo/test_terreno_reflexo_d091.gd` | **D-091**: camera em perspectiva atras/acima da heroina (horizonte visivel, elementos crescem), rolagem lisa por quadro desenhado, rampa e salto sem teleporte nem quadro parado, decolagem sem travada, parada sem comando nao anda (secao "D-091" no fim). |
@@ -48,7 +48,7 @@ Recurso `TerrenoReflexoTable` (`res://src/core/terreno_reflexo_table.gd`) com `e
 | `hole_size`, `wet_size`, `sticky_size` | lado (quadrado): 2..6, 2..8, 2..8 |
 | `barrier_width` (atravessada), `barrier_depth` (ao longo), `barrier_height` | 2..8; 0,4..2; `>= 0,8` e `< jump_apex` |
 | `ramp_width` (atravessada), `ramp_length` (ao longo), `ramp_height` (topo) | largura 3..8; comprimento 2..4; altura 1,2..3; `altura / comprimento >= 0,47` (>= 25 graus) |
-| `jump_seconds`, `jump_apex`, `air_control` | 0,4..1,5 s; `ramp_height <= jump_apex <= 4`; 0,2..0,8 |
+| `jump_gravity` (**D-097**, substitui `jump_seconds`), `jump_apex`, `air_control` | gravidade fixa 2..20 m/s^2; `ramp_height <= jump_apex <= 4` e `jump_apex <=` pico parado de todo elo (secao "Salto fisico"); 0,2..0,8 |
 | `wet_inertia`, `sticky_factor` | como na D-079 (`tau = -1/ln` entre 0,25 e 1 s; fator 0,3..0,85) |
 | `road_tile_length` | periodo do padrao do piso (m), 1..10 |
 | `road_material` | `ShaderMaterial` com o uniform `road_offset` |
@@ -60,7 +60,7 @@ Albedos de molhado, pegajoso, buraco, barreira e rampa a >= 0,2 de distancia RGB
 
 Regras de seguranca (todo elo):
 - **Ver chegar (D-055)**: `lead = (spawn_distance - maior meia-profundidade - 18) / road_speed`; `velocidade_heroina * (lead - reacao) * 0,85 >= maior meia-largura de bloqueio + corpo` (heroina na borda de longe da arena sai de lado a tempo).
-- **Salto util**: `road_speed * jump_seconds >= max(hole_size, barrier_depth) + 2 * corpo + 0,5`.
+- **Salto util** (mudou com a D-097): `road_speed * air_s(road_speed) >= max(hole_size, barrier_depth) + 2 * corpo + 0,5`, com `air_s` o tempo no ar da fisica parada (secao "Salto fisico").
 - Um bloqueio sempre deixa corredor: `maior largura de bloqueio + 2 * corpo + escape_gap_min <= 36 - 2 * corpo`.
 
 ## Eixos da estrada
@@ -98,7 +98,7 @@ Regras de seguranca (todo elo):
 - **Buraco**: centro dentro do `rect` de um buraco, no chao = **um** acerto: `hit` +1, `take_hit(dano, "reflexo_buraco", "terrain")`, log `reflexo/hit` com `id`, `type = "buraco"`, `kind = "terrain"`, `rect: [x, z, w, d]` (do buraco no quadro) e `respawn: [x, z]`. No mesmo quadro ela vai para o ponto andavel mais proximo a `>= BODY_RADIUS` do `rect` que **nao** esteja no caminho do buraco (frente dele: `s > frente` com `c` na faixa do buraco +- corpo): lados ou atras; a no maximo (distancia ate essa borda + corpo + 0,3); e **para** (comando cancelado). Um acerto por entrada.
 - **Molhado / pegajoso**: mesmo modelo da D-079 (inercia `wet_inertia`; `current_move_speed() x sticky_factor`), so no chao.
 - **Barreira** (decisao do testador): solida. O corpo nunca entra nela (`rect_dist >= corpo`), nem andando contra. Se a barreira chega nela, empurra no sentido da estrada: `s` dela = frente da barreira + corpo (+-0,05), `c` igual; empurrar nao e acerto. Se o empurrao a levaria alem da borda (`s > 18 - corpo`), ela e **prensada**: um acerto (`reflexo/hit` `type = "barreira"`, `kind = "terrain"`, `id`, `rect`, `respawn`) e vai para o ponto andavel mais proximo ao lado da barreira (fora dela); um acerto so.
-- **Rampa e salto**: com o centro dentro do `rect` da rampa (no chao) ela fica na superficie (`y = get_ground_height` +-0,05). Quando o centro sai do `rect` estando na rampa (passou pelo topo; qualquer borda menos a da frente), ela **salta**: `Player.is_airborne() == true`, log `reflexo/jump` (`id` da rampa, `pos: [x, z]`, `seconds`). Fica no ar `jump_seconds` (+-2 quadros), `y > 0` em todo quadro no ar, arco com pico `>= jump_apex`; pousa com `y = 0`, `is_airborne() == false`, log `reflexo/land` (`pos`, `floor` = piso no pouso). No ar anda `current_move_speed() x air_control` na direcao do comando (+-5%); sem comando, nao sai do lugar.
+- **Rampa e salto**: com o centro dentro do `rect` da rampa (no chao) ela fica na superficie (`y = get_ground_height` +-0,05). Quando o centro sai do `rect` estando na rampa (passou pelo topo; qualquer borda menos a da frente), ela **salta**: `Player.is_airborne() == true`, log `reflexo/jump` (`id` da rampa, `pos: [x, z]`, `seconds`). Fica no ar o tempo da fisica `air_s(estrada)` (+-2 quadros; **mudou com a D-097**, antes `jump_seconds`), `y > 0` em todo quadro no ar, arco com pico `>= jump_apex` e igual ao da fisica (+-0,05); pousa com `y = 0`, `is_airborne() == false`, log `reflexo/land` (`pos`, `floor` = piso no pouso). No ar anda `current_move_speed() x air_control` na direcao do comando (+-5%); sem comando, nao sai do lugar.
 - **No ar** ignora buraco, molhado, pegajoso e barreira (sem empurrao, sem acerto). Pousar dentro de um buraco = o acerto do buraco no quadro do pouso (+-1).
 - **Perigos no ar**: um perigo rasteiro (`GROUNDED[type] == true`) que a pegaria resolve como **desvio**: log `reflexo/dodge` com `airborne: true` (nao e acerto). Voadores acertam normalmente.
 
@@ -165,7 +165,7 @@ Globais (`TerrenoReflexoTable`):
 Regras entre campos (todo elo):
 - **Corredor dentro da estrada**: `2 * maior meia-largura de bloqueio dos dados + 2 * corpo + escape_gap_min <= lane_count * lane_width - 2 * corpo` (o teste antigo, com a arena de 36 m, continua).
 - **Ver chegar no teto** (D-055): a regra antiga com `road_speed_max` no lugar de `road_speed` (o teste antigo, com a inicial, continua).
-- **Salto alcanca o bloqueio**: `road_speed * jump_seconds >= ramp_follow_max + max(hole_size, barrier_depth) + 2 * corpo + 0,5`.
+- **Salto alcanca o bloqueio** (mudou com a D-097): `road_speed * air_s(road_speed) >= ramp_follow_max + max(hole_size, barrier_depth) + 2 * corpo + 0,5`.
 - **Densidade**: `velocidade_do_turno(r) * intervalo(r)` (metros entre linhas) nunca diminui de um turno para o seguinte (turnos 1..10). Vivos ao mesmo tempo ~ distancia / (v x intervalo): mais rapido = igual ou menos.
 
 ### (1) Curva de velocidade
@@ -174,7 +174,7 @@ Regras entre campos (todo elo):
   - o turno 1 comeca em `road_speed`; no turno `r`, a partir de `speed_ease_seconds` depois do inicio do turno, `get_road_speed() = min(road_speed + road_speed_step * (r-1), road_speed_max)` (+-1%); sem acerto nunca desce.
   - **acerto** (qualquer `reflexo/hit`): ate `speed_ease_seconds` depois a velocidade so desce, sem tranco (queda por quadro `<= 2,5 x` a media), ate `v x hit_slow_factor`; fica nisso (+-2% de v) ate `hit_slow_seconds` depois do acerto; entao so sobe, sem tranco (subida por quadro `<= 2,5 x` a media), e `hit_recover_seconds` depois esta de volta a velocidade do turno (+-1%).
   - `get_road_offset()` continua a soma de `get_road_speed() x dt` (a do quadro ou a do anterior, +-0,0001).
-  - **Salto com a estrada lenta** (decisao do gerente; regra mais simples testavel): enquanto ela esta no ar passa por baixo dela pelo menos `velocidade_do_turno x jump_seconds` de estrada (-0,05 m - 1 quadro): com a estrada desacelerada o tempo no ar cresce na mesma proporcao (no maximo `jump_seconds / hit_slow_factor` + 2 quadros). Sem desaceleracao continua `jump_seconds` (teste de piso). Assim a regra "salto alcanca o bloqueio" (velocidade inicial) vale tambem depois de um acerto.
+  - **Salto com a estrada lenta** (**substituida pela D-097**: com gravidade fixa o tempo no ar nao estica; o teste virou `test_salto_com_a_estrada_desacelerada_segue_a_fisica`: no ar `air_s(velocidade na decolagem)` +-2 quadros). Texto antigo, so historico: enquanto ela esta no ar passa por baixo dela pelo menos `velocidade_do_turno x jump_seconds` de estrada (-0,05 m - 1 quadro): com a estrada desacelerada o tempo no ar cresce na mesma proporcao (no maximo `jump_seconds / hit_slow_factor` + 2 quadros). Sem desaceleracao continua `jump_seconds` (teste de piso). Assim a regra "salto alcanca o bloqueio" (velocidade inicial) vale tambem depois de um acerto.
 
 ### (2) Faixas e estrada estreita (decisao do gerente)
 
@@ -277,11 +277,11 @@ Cada passo desenhado fica entre 0,4 e 1,6 x `road_speed / 60` e a media a +-25% 
 
 Quadro a quadro de fisica (`await get_tree().physics_frame`), com `v` = `current_move_speed()`:
 - **sem teleporte**: o passo no chao por quadro `<= max(v antes, v depois) x dt x 1,1 + 0,01`;
-- **sem degrau de altura**: `|dy|` por quadro `<= 1,5 x dt x max(4 (jump_apex + ramp_height) / jump_seconds, ramp_height / ramp_length x (v + estrada))`;
+- **sem degrau de altura**: `|dy|` por quadro `<= 1,5 x dt x max(sqrt(v0^2 + 2 jump_gravity ramp_height), ramp_height / ramp_length x (v + estrada))` (mudou com a D-097; antes `4 (jump_apex + ramp_height) / jump_seconds`);
 - subindo a rampa andando contra a estrada: mais de 5 quadros na superficie (`y = get_ground_height +-0,05`), decola, pousa em `y = 0`; no ar, com o comando ativo, anda pelo menos `0,5 x v x air_control` por quadro;
 - **sem quadro parado na decolagem**: `dy` do primeiro quadro no ar `>= 0,5 x dy` do ultimo quadro na rampa (andando e parada com a rampa passando por baixo);
 - **entrar na rampa pelo lado** (estrada parada, rampa ao lado, ela anda atravessado para o meio dela) **ou pela borda alta de tras** (andando no sentido da estrada): nenhum teleporte nem degrau de altura. Como resolver (lado/fundo solidos, subir suave, nao subir) e do implementador.
-As regras antigas da rampa (salta no topo, `jump_seconds`, pico `>= jump_apex`, `air_control`) continuam.
+As regras antigas da rampa (salta no topo, pico `>= jump_apex`, `air_control`) continuam; o tempo no ar e o da fisica (D-097).
 
 ### (4) Sem travada na decolagem
 
@@ -344,7 +344,7 @@ Todas com estrada fixa (`road_speed` = 3), ouro, heroina parada em `s = 0` (ou a
   - todo quadro com o corpo sobre a barreira (`rect_dist < corpo`): no ar e `y >= barrier_height + 0,2`;
   - pousa fora da barreira (`rect_dist >= corpo`) e nenhum acerto.
   Como resolver (a barreira nao empurra quem esta na rampa, decolar quando o corpo chega ao topo, ou `ramp_follow_max >= corpo` com folga) e do implementador; os testes so medem o comportamento.
-- **Espaco para pousar** (dados): em todo padrao usavel pelo elo, uma linha `j > k` com bloqueio nas faixas de uma rampa da linha `k` chega `>= reacao do elo` depois do pouso: `(j - k) x menor intervalo do elo - (ramp_length / road_speed + jump_seconds) >= reacao`. (Hoje verde: guarda.)
+- **Espaco para pousar** (dados): em todo padrao usavel pelo elo, uma linha `j > k` com bloqueio nas faixas de uma rampa da linha `k` chega `>= reacao do elo` depois do pouso: `(j - k) x menor intervalo do elo - (ramp_length / road_speed + max(air_s parada, air_s andando)) >= reacao` (D-097: tempo no ar da fisica). Guarda.
 - **Decolagem continua**: velocidade vertical do 1o quadro no ar / do ultimo na rampa entre 0,75 e 1,25, parada (rampa a `ramp_height / ramp_length x estrada`) e andando.
 - **Gravidade constante**: do 2o quadro no ar ao penultimo, a segunda diferenca de `y` fica a +-5% da mediana (para baixo); o passo do pouso segue o arco (+-50%). (Hoje verde: guarda.)
 - **Sombra**: com 4 quadros desenhados por passo de fisica (`physics_ticks_per_second = 15`, `--fixed-fps 60`), em todo quadro desenhado com a `SombraSalto` visivel, a origem interpolada dela fica a `<= 0,25 m` (no chao) da origem interpolada da heroina, desde o primeiro.
@@ -353,13 +353,33 @@ Todas com estrada fixa (`road_speed` = 3), ouro, heroina parada em `s = 0` (ou a
 - **Manifesto x modelo importado**: todo nome em `animations` de `heroina.manifest.json` existe no `AnimationPlayer` do modelo importado (renomear o clipe no Blender/manifesto, ou o codigo usar o nome importado e o manifesto dizer o mesmo).
 - **Sem deslocamento de raiz** (guarda): durante o salto o quadril do modelo fica a `<= 0,25 m` (no chao) do no da heroina.
 
-### Testes antigos e a fisica nova
+### D-097: gravidade fixa e corrida no lugar (decisao do gerente)
 
-- Os testes da D-091 continuam validos: eram fracos, nao errados (`dy` maximo `4 (jump_apex + ramp_height) / jump_seconds` e "1o quadro no ar `>= 0,5 x` o ultimo na rampa" deixavam passar o chute de 2,45 x). Nao foram alterados.
-- `test_rampa_salta_no_topo_e_cai_adiante` (piso, travado) pede, com ela **parada**, `jump_seconds` no ar e pico `>= jump_apex`. Com a decolagem continua e `jump_seconds` fixo, o pico parado e `ramp_height + v0^2 T^2 / (4 (ramp_height + v0 T))`, `v0 = ramp_height / ramp_length x estrada`: no ouro (3,05 m/s) **1,84 m**; no ferro (2,4 m/s) 1,75 m. Para os dois testes passarem juntos o dado `jump_apex` precisa baixar (ex.: 1,7..1,8 m; continua `>= ramp_height` e `> barrier_height`), ou a rampa ficar mais ingreme/alta. Mudar o dado e do implementador (nenhum teste fixa 2,6).
-- Com `jump_seconds` fixo, a gravidade de cada salto depende da velocidade de entrada (parada ~3,3 m/s^2, andando ~5,7 m/s^2); dentro de um salto ela e constante. Ver duvida abaixo.
+D-097 (Aceita): (1) a barreira atras da rampa nunca empurra nem trava quem sobe; decola no topo, passa com folga, padroes com espaco para pousar; (2) velocidade vertical da decolagem = a da subida e **gravidade constante**: o tempo no ar sai da velocidade de entrada; (3) sombra, clipe no ar, sem estalo; (4) corrida no lugar com a estrada correndo.
+
+Dados: novo global **`jump_gravity`** (m/s^2, 2..20). `jump_seconds` deixa de ser usado pelos testes (pode sair dos dados). Apoio (`tests/_support/terreno_reflexo.gd`): `takeoff_vy(estrada, heroina = 0) = ramp_height / ramp_length x (estrada + heroina)`, `air_s(estrada, heroina = 0) = (v0 + sqrt(v0^2 + 2 g ramp_height)) / g`, `air_peak(...) = ramp_height + v0^2 / 2g`. `jump_gravity` NAO entra em `GLOBAL_FIELDS` (para os outros testes mostrarem a causa real enquanto o dado nao existe); sem ele, cada teste que usa a fisica falha com "nao tem a propriedade jump_gravity" e espera 3 s.
+
+Regras novas (`test_terreno_reflexo_salto_fisico.gd`):
+- `test_gravidade_fixa_igual_parada_e_andando`: parada e andando (ouro, estrada 3 m/s), a gravidade medida (mediana da segunda diferenca de `y` no ar) = `jump_gravity` +-5% nos dois e igual entre os dois; tempo no ar = `air_s(3, heroina)` +-2 quadros; pico = `air_peak` +-0,05; andando fica mais tempo no ar.
+- `test_dados_pico_parado_alcanca_jump_apex_em_todo_elo`: `air_peak(road_speed do elo) >= jump_apex` e `>= barrier_height + 0,2` em todo elo. **O implementador ajusta os dados** (`jump_apex`, rampa, `jump_gravity`) para isso e para as regras de "salto alcanca o bloqueio" (parada, velocidade inicial: com a rampa atual de 0,5 de inclinacao, `g` em torno de 2,5..3 m/s^2 no ferro; ou rampa mais ingreme).
+- Corrida no lugar: com a estrada correndo, no chao e sem comando, o clipe e `run` em todo quadro e `idle` nunca toca (`test_estrada_correndo_parada_corre_no_lugar`); a velocidade de reproducao (`AnimationPlayer.get_playing_speed()`) e proporcional a estrada entre 2,5 e 5 m/s (razao 2 +-10%) e `<= 3 x` com a estrada a 12 m/s (`test_corrida_no_lugar_acompanha_a_velocidade_da_estrada`); na rampa continua `run` ate decolar (`test_na_rampa_continua_correndo`); guarda: estrada parada (`road_speed` 0) ou terreno `"off"`, parada = `idle`.
+
+### Testes travados alterados pela D-097 (gravidade fixa)
+
+| Teste | Mudanca | Por que |
+| --- | --- | --- |
+| `_support/terreno_reflexo.gd` | `GLOBAL_FIELDS` sem `jump_seconds`; `takeoff_vy`, `air_s`, `air_peak` | o tempo no ar sai da fisica |
+| `test_terreno_reflexo.gd` `test_salto_passa_por_cima_de_um_bloqueio` | `road_speed x air_s(road_speed)` em vez de `x jump_seconds` | idem |
+| `test_terreno_reflexo.gd` `test_dados_rampa_grande_e_ingreme_e_salto` | `jump_gravity` 2..20 no lugar de `jump_seconds` 0,4..1,5 | dado novo |
+| `test_terreno_reflexo_padroes.gd` `test_d088_salto_alcanca_o_bloqueio_depois_da_rampa` | `air_s(road_speed)` | idem |
+| `test_terreno_reflexo_piso.gd` `test_rampa_salta_no_topo_e_cai_adiante` | no ar `air_s(estrada)` +-2 quadros (log tambem) em vez de `jump_seconds`; pico `>= jump_apex` continua e `= air_peak` +-0,05 | parada, a decolagem continua da 1,5 m/s: com `jump_seconds` e `jump_apex` fixos o arco era um chute de 2,45 x |
+| demais de `test_terreno_reflexo_piso.gd` (controle no ar, buraco/barreira por baixo, pousar no buraco, perigos no meio do salto) | esperas e alvos com `air_s(road_speed(m))` | so o tempo |
+| `test_terreno_reflexo_fluxo.gd` `test_salto_com_a_estrada_desacelerada_ainda_alcanca` -> `..._segue_a_fisica` | no ar `air_s(velocidade na decolagem)`, sem esticar | gravidade fixa contradiz "o tempo no ar cresce com a estrada lenta" |
+| `test_terreno_reflexo_d091.gd` `_vy_max` e esperas | arco `sqrt(v0^2 + 2 g h)`; esperas com `air_s` | idem |
+| `kit/test_e_dash_reflexo.gd` `test_no_ar_o_dash_sai_e_mantem_o_arco` | salto de uma rampa de verdade (estrada 3 m/s) em vez de `Player.jump(jump_seconds, ...)`; pouso em `air_s(3)` +-2; degrau `< 1,5 dt sqrt(v0^2 + 2 g h) + 0,01` | a API do salto pode mudar; contrato `CONTRATO_e_dash_reflexo.md` atualizado |
+
+Os testes da D-091 eram fracos, nao errados (o `dy` maximo e "1o quadro no ar `>= 0,5 x` o ultimo na rampa" deixavam passar o chute de 2,45 x): so trocaram `jump_seconds` pela fisica.
 
 ### Duvidas para o gerente/usuario
 
-- Fisica "de verdade" seria **gravidade fixa** (um dado) e o tempo no ar saindo da velocidade de entrada (parada: ~1 s e pico ~1,7 m; andando: ~1,6 s e pico ~2,8 m com g = 6,3). Isso troca a regra "fica no ar `jump_seconds`" (piso e D-088 "salto com a estrada lenta") por "fica no ar o suficiente para passar o bloqueio". E decisao de design; os testes novos aceitam os dois caminhos.
-- Corrida no lugar: com a estrada correndo, a heroina parada toca `idle` e desliza sobre o piso (e sobe a rampa em pe, parada). Ver o relatorio do testador; nenhum teste trava isso ainda.
+- **Estrada lenta depois de um acerto**: com gravidade fixa, a estrada a `hit_slow_factor` (0,6) lanca mais devagar e o salto e mais curto; passar um buraco (2 m) parada no ferro lento exigiria `g` ~0,9 m/s^2 (flutuante demais). Hoje nenhum teste exige passar o bloqueio com a estrada lenta. Saidas possiveis: nao mandar padrao de rampa durante a lentidao, ou aceitar que parada depois de um acerto o salto nao alcanca (andando alcanca).
