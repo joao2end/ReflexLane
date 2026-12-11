@@ -132,6 +132,12 @@ var _facing: Vector3 = DEFAULT_FACING
 var _dash_dir: Vector3 = Vector3.ZERO
 var _dash_left: float = 0.0
 var _dash_speed: float = 0.0
+## D-092: the Reflexo turns E into a dash (flag set by the mode); the mode may also set a
+## resolver (from, to) -> Vector3 that clamps the destination (rails, arena) and moves it
+## past a solid it would end inside.
+var e_dash_enabled: bool = false
+var e_dash_resolver: Callable = Callable()
+var _e_dash_active: bool = false
 var _empowered_left: float = 0.0
 var _w_target: Unit = null
 var _w_stacks: int = 0
@@ -343,7 +349,7 @@ func _slot_cooldown(i: int) -> float:
 		SLOT_Q:
 			base = _stat(STAT_Q_COOLDOWN)
 		SLOT_E:
-			base = kit.e_cooldown
+			base = kit.e_dash_cooldown if e_dash_enabled else kit.e_cooldown
 		SLOT_R:
 			base = kit.r_cooldown
 		SLOT_D:
@@ -476,6 +482,11 @@ func is_dashing() -> bool:
 	return _dash_left > 0.0
 
 
+## D-092: true while the E dash is under way (the terrain lets her through solids).
+func is_e_dashing() -> bool:
+	return _e_dash_active and _dash_left > 0.0
+
+
 # --- D-060 augments ---------------------------------------------------------
 
 ## Current value of an augment stat (AUGMENT_STATS): base + augments. 0 if unknown.
@@ -565,6 +576,7 @@ func cast_q(point: Vector3) -> void:
 	# D-056: like Vayne's Tumble, Q resets the basic-attack timer; the empowered
 	# attack fires as soon as the dash ends (the dash blocks attacking).
 	_cooldown_left = 0.0
+	_e_dash_active = false
 	_dash_dir = _ground_dir_to(point)
 	_facing = _dash_dir
 	_dash_left = _stat(STAT_Q_DASH_DISTANCE)
@@ -593,6 +605,32 @@ func cast_w() -> void:
 	Log.event("combat", "ability", {"slot": "w", "duration": kit.w_duration, "speed": current_move_speed()})
 	Sfx.play("ability_w", global_position)
 	ability_cast.emit("w")
+
+
+## D-092 (Reflexo only) E dash: e_dash_distance toward `point` in e_dash_seconds, through
+## barriers and other solids; the resolver keeps it on the road and out of solids.
+func cast_e_dash(point: Vector3) -> void:
+	if not e_dash_enabled or not _active or _cooldowns[SLOT_E] > 0.0:
+		return
+	_cooldowns[SLOT_E] = _slot_cooldown(SLOT_E)
+	var dir: Vector3 = _ground_dir_to(point)
+	var from: Vector3 = global_position
+	var to: Vector3 = from + dir * kit.e_dash_distance
+	if e_dash_resolver.is_valid():
+		to = e_dash_resolver.call(from, to)
+	var move: Vector3 = to - from
+	move.y = 0.0
+	_facing = dir
+	_e_dash_active = true
+	_dash_dir = move.normalized() if move.length() > ARRIVE_EPSILON else dir
+	_dash_left = move.length()
+	_dash_speed = _dash_left / maxf(kit.e_dash_seconds, ARRIVE_EPSILON)
+	_model.play_special(ANIM_CAST_Q, kit.e_dash_seconds)
+	_fx.flash(from, to)
+	Log.event("combat", "ability", {"slot": "e", "kind": "dash", "dir": [dir.x, dir.z]})
+	Sfx.play("e_dash", from)
+	ability_cast.emit("e")
+	command_issued.emit()
 
 
 ## E Tide Lance: fires a bolt at `target`; on arrival it is pushed
@@ -800,6 +838,8 @@ func _handle_ability_input(event: InputEvent) -> bool:
 		cast_q(_aim_point(_stat(STAT_Q_DASH_DISTANCE)))
 	elif event.is_action_pressed(ACTION_W):
 		cast_w()
+	elif event.is_action_pressed(ACTION_E) and e_dash_enabled:
+		cast_e_dash(_aim_point(kit.e_dash_distance))
 	elif event.is_action_pressed(ACTION_E):
 		var cursor: Variant = _ground_point(get_viewport().get_mouse_position())
 		var target: Unit = _attack_target

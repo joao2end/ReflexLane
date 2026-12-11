@@ -579,9 +579,11 @@ func _update_player() -> void:
 		_shadow.position = Vector3(pos_air.x, RIM_Y, pos_air.z)
 		_shadow.scale = Vector3(r, 1.0, r)
 		return
-	_road_push()
+	var dashing: bool = _player.is_e_dashing()
+	if not dashing:
+		_road_push()
 	var pos: Vector3 = _player.global_position
-	if floor_type(pos.x, pos.z) == TYPE_HOLE:
+	if not dashing and floor_type(pos.x, pos.z) == TYPE_HOLE:
 		_fall(pos)
 		pos = _player.global_position
 	var ramp: Patch = _ramp_at(pos.x, pos.z)
@@ -701,11 +703,49 @@ func _guard_player() -> void:
 	_player.global_position = Vector3(to.x, pos.y, to.y)
 
 
+## D-092: where the E dash from `from` aimed at `to` ends: kept on the road and in the arena
+## (her center, body clear of the edges); if it would end inside a barrier, just past it
+## along the dash line. Holes are not checked here (only where she ends counts, afterwards).
+func dash_destination(from: Vector3, to: Vector3) -> Vector3:
+	var body: float = Player.BODY_RADIUS
+	var q: Vector2 = _clamp_dash(Vector2(to.x, to.z), body)
+	var d: Vector2 = Vector2(to.x - from.x, to.z - from.z)
+	if d.length() > ARRIVE_EPS and _player != null and not _player.is_airborne():
+		d = d.normalized()
+		for _i: int in 4:
+			var moved: bool = false
+			for p: Patch in _live:
+				if p.type != TYPE_BARRIER or _rect_dist(q, p.rect) >= body - TOUCH_EPS:
+					continue
+				var g: Rect2 = p.rect.grow(body)
+				var t: float = INF
+				if absf(d.x) > ARRIVE_EPS:
+					t = minf(t, ((g.end.x if d.x > 0.0 else g.position.x) - q.x) / d.x)
+				if absf(d.y) > ARRIVE_EPS:
+					t = minf(t, ((g.end.y if d.y > 0.0 else g.position.y) - q.y) / d.y)
+				if t < INF:
+					q = _clamp_dash(q + d * (maxf(t, 0.0) + RESPAWN_MARGIN * 0.2), body)
+					moved = true
+			if not moved:
+				break
+	return Vector3(q.x, to.y, q.y)
+
+
+func _clamp_dash(q: Vector2, body: float) -> Vector2:
+	var lim: float = ARENA_HALF - body
+	q = Vector2(clampf(q.x, -lim, lim), clampf(q.y, -lim, lim))
+	if _setting != SETTING_OFF:
+		var c: float = q.dot(_cross2)
+		var rail: float = _half_road - body
+		q += _cross2 * (clampf(c, -rail, rail) - c)
+	return q
+
+
 ## She walked into a barrier (before the road moves): out by the shortest way. D-091: the sides
 ## and the back of a ramp are solid too: walking onto a ramp she is not on yet only works where
 ## it is low (up the slope from its front edge), never by stepping up onto its high part.
 func _unblock_player() -> void:
-	if _player == null or _player.is_airborne():
+	if _player == null or _player.is_airborne() or _player.is_e_dashing():
 		return
 	var body: float = Player.BODY_RADIUS
 	for p: Patch in _live:

@@ -107,6 +107,12 @@ static func key_text(action: StringName, fallback: String) -> String:
 	return fallback
 
 
+## D-092: a mode may rename the ability under the key.
+func set_title(title: String) -> void:
+	if _name_label != null:
+		_name_label.text = title
+
+
 func get_key_label() -> String:
 	return _key_text
 

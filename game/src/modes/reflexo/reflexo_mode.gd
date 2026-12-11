@@ -82,6 +82,8 @@ const SFX_BUBBLE_POP: String = "bubble_pop"
 ## D-064: the fan warning layers the enemy shot sound on top of skill_warn.
 const SFX_FAN_WARN: String = "enemy_shot"
 ## D-064: the orb hit reuses the Tide Lance push sound (it knocks the player back).
+## D-092: name of the E slot in the HUD.
+const E_SLOT_TITLE: String = "Investida"
 const SFX_ORB_HIT: String = "ability_e"
 ## D-064: seconds the orb knockback lasts (short push, not a player command).
 const ORB_KNOCKBACK_SECONDS: float = 0.12
@@ -218,6 +220,10 @@ func _ready() -> void:
 		_frame_road(cam)
 	else:
 		CameraCenter.attach(self, cam, _player, Vector3.ZERO)
+	## D-092: here the E is a dash through obstacles, kept on the road by the terrain.
+	_player.e_dash_enabled = true
+	_player.e_dash_resolver = Callable(_terrain, &"dash_destination")
+	_ability_hud.get_slot("e").set_title(E_SLOT_TITLE)
 	_build_prewarm(_player.position)
 	_build_fog()
 	## D-064 cone: the wedge meshes of this elo are built now, never mid-match.
