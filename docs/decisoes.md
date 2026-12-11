@@ -663,3 +663,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: render
 - Decisão: Refina a D-085. Com a estrada ligada, a câmera do Reflexo passa a ser em perspectiva (não ortográfica), atrás e acima da heroína, olhando para a frente da estrada, para o piso e os elementos convergirem para o horizonte e crescerem ao se aproximar. A rolagem do piso e o movimento dos elementos são lisos em todo quadro desenhado (interpolação, não saltos a 60 Hz). Ao subir a rampa, a heroína sobe de verdade pela superfície e sai dela num salto em arco contínuo e visível (sem teleporte nem travada), mantendo o controle reduzido no ar; nenhum recurso é criado ou compilado na hora do salto.
 - Porquê: feedback do usuário ("ao subir na rampa eu deveria conseguir pular da rampa; hoje tá teleportando e o jogo meio que trava; a movimentação do terreno não tá natural, tá travada; não acompanha a perspectiva do jogador"). Câmera em perspectiva é a leitura do gerente para "acompanhar a perspectiva".
+
+### D-092 · No Reflexo, o E vira um dash que atravessa obstáculos
+- Status: Aceita
+- Data: 2026-12-11
+- Área: kit
+- Decisão: Só no Reflexo, o E da heroína é um dash na direção do cursor: avança uma distância fixa (≈5 m) em pouco tempo (≈0,15 s), ignorando a colisão com barreiras, paredes e outros sólidos durante o movimento; passar por cima de um buraco durante o dash não conta como queda, mas terminar dentro de um buraco conta. O dash não sai da estrada (é limitado pelos trilhos das bordas) e, se terminaria dentro de um sólido, termina logo depois dele. Recarga própria em dados (≈6 s), mostrada na barra como as outras; a carta de Recarga (D-067) vale para ele. No Kiting o E continua sendo a Lança da Maré (D-031).
+- Porquê: pedido do usuário ("no modo de reflexo, o E deve conseguir dar um dash e atravessar paredes... um avanço que ignora a colisão com objetos"). Números são proposta do gerente.
