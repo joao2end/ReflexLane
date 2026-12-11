@@ -1,133 +1,125 @@
-# Contrato: terreno dinamico do Reflexo (D-079)
+# Contrato: estrada do Reflexo (D-085, substitui rampas/plato e a mudanca por turno da D-079)
 
 Escrito pelo agente **testador** antes do codigo (D-018). O implementador nao edita estes testes; se um teste contradiz `docs/decisoes.md` ou e impossivel, avisa o gerente.
 
-Decisoes: **D-079** (no Reflexo o terreno muda a cada turno de 30 s com aviso: rampas, buracos, piso molhado, piso pegajoso; buraco = um acerto e volta ao piso mais proximo; nunca bloqueia todas as rotas de fuga de um perigo ativo; valores em dados por elo), **D-068** (turnos de 30 s), **D-055** (reacao tipica por elo), D-064 (perigos escapaveis andando), D-010 (dados por elo, elo alto nunca mais facil), D-061/D-062 (arena modular), D-069 (W), D-067 (cartas de velocidade), D-025 (acerto), D-021 (log estruturado), D-002 (pool, sem alocacao por frame, perf).
+Decisoes: **D-085** (o piso corre como uma estrada num sentido fixo, velocidade por elo; buracos, molhado, pegajoso, barreiras e rampas nascem no horizonte e vem com a estrada; ver chegar e o aviso; a heroina nao e arrastada; rampa = salto, no ar imune a chao/buracos/pisos/rasteiros, controle reduzido; valores em dados), **D-079** (o que continua: buraco = um acerto e volta ao piso; molhado e pegajoso; nunca fechar todas as rotas; dados por elo), **D-055** (reacao tipica por elo), D-068 (turnos de 30 s), D-064 (perigos escapaveis), D-010 (elo alto nunca mais facil), D-069 (W), D-067 (cartas), D-025 (acerto), D-021 (log), D-002 (pool, sem alocacao por frame, perf). Pedido do usuario via gerente: rampa visivelmente maior e mais ingreme (topo >= 1,2 m, >= 25 graus, comprimento 2..4 m, largura >= 3 m, pico do salto >= altura da rampa).
 
 ## Testes
 
 | Arquivo | O que prova |
 | --- | --- |
-| `tests/reflexo/test_terreno_reflexo.gd` | Dados por elo e globais (monotonia, aviso >= reacao, materiais legiveis); chave `terrain` (padrao `"off"`; menu e "Jogar de novo" ligam `"auto"`); `"off"` nao muda nada; mudancas so na virada do turno, com aviso, na quantidade e nos tipos do elo (saco embaralhado); log estruturado; determinismo com `seed`; posicionamento (dentro da arena, sem sobrepor, longe do jogador, rotas de fuga livres); pool de nos; sem alocacao por frame; visual de aviso e de cada tipo com o material dos dados; cenario de perf. |
-| `tests/reflexo/test_terreno_reflexo_piso.gd` | Comportamento no piso: rampa (altura do chao, subir/descer, subir com o jogador em cima, voltar ao fim do turno); buraco (aviso antes, parado = 1 acerto `terrain` e volta ao piso mais proximo, robo com a reacao do elo escapa, entrar andando/Flash = 1 acerto por entrada, fecha no fim do turno); molhado (desliza ao parar e ao virar, modelo de inercia dos dados); pegajoso (fator de velocidade multiplicando W, cartas e lentidao). |
-| `tests/perf/perf_terreno_reflexo.tscn` (+ `.gd`) | Cenario de perf (nao e teste GUT): Reflexo em desafiante com `terrain: "auto"`, turnos curtos, perigos automaticos e a heroina andando pela arena por cima dos pisos. |
+| `tests/reflexo/test_terreno_reflexo.gd` | Dados por elo e globais (velocidade, agenda, tipos, regra de ver chegar, salto passa um bloqueio, rampa grande/ingreme, materiais); `ReflexoSkill.GROUNDED`; chave `terrain` (padrao `"off"`; menu e "Jogar de novo" = `"auto"`); `"off"` nao muda nada; estrada (deslocamento = velocidade x dt, chave `road_speed`, sentido fixo vindo do fundo da tela, visual pelo shader); elementos (andam com a estrada, somem na borda de perto, nascem no horizonte na agenda do elo, saco embaralhado, determinismo com `seed`, corredor livre em todo quadro, sem sobreposicao); pool; sem alocacao por frame; visual de cada tipo (rampa com o topo na altura dos dados, barreira solida); a rampa sobe para tras. |
+| `tests/reflexo/test_terreno_reflexo_piso.gd` | Heroina parada nao e arrastada; buraco (em cima = 1 acerto, chegando pela estrada, robo com a reacao do elo escapa vendo chegar, entrar andando = 1 por entrada, Flash); molhado (desliza ao parar, demora a virar); pegajoso (fator x W x cartas x lentidao); barreira (empurra, prensada na borda = 1 acerto, bloqueia quem anda contra); rampa e salto (sobe a rampa, salta no topo, arco ate `jump_apex`, `jump_seconds` no ar, nao sai do lugar sem comando, controle `air_control`, passa por cima de buraco e barreira, pousar no buraco = acerto, rasteiro no ar = desvio com `airborne: true`, voador no ar = acerto). |
+| `tests/perf/perf_terreno_reflexo.tscn` (+ `.gd`) | Cenario de perf (nao e teste GUT): desafiante com `terrain: "auto"`, turnos curtos, perigos automaticos, a heroina andando. Precisa continuar PERF OK. |
 
-Rodar: `.\scripts\test.ps1 -Filter test_terreno_reflexo` (pega os dois arquivos). Os testes antigos do Reflexo continuam verdes sem mudanca porque o padrao do `scenario_setup` e `terrain: "off"`.
+Rodar: `.\scripts\test.ps1 -Filter test_terreno_reflexo` (pega os dois arquivos). Os testes antigos do Reflexo continuam iguais porque o padrao do `scenario_setup` e `terrain: "off"`.
 
 ## Dados: `res://data/terreno_reflexo.tres`
 
-Recurso (script `res://src/core/terreno_reflexo_table.gd`, classe sugerida `TerrenoReflexoTable`) com `entries: Array` = um recurso por elo de `Rules.ELOS` (script `res://src/core/terreno_reflexo_params.gd`, classe sugerida `TerrenoReflexoParams`).
+Recurso `TerrenoReflexoTable` (`res://src/core/terreno_reflexo_table.gd`) com `entries` = um `TerrenoReflexoParams` por elo de `Rules.ELOS`. Os campos da D-079 que nao valem mais (`changes_per_turn`, `warn_seconds`, `warn_material`, `safe_radius`, `escape_path_min`, `ramp_size`, `ramp_rise_seconds`) podem sair.
 
 ### Por elo (`entries`)
 
-| Campo | Significado | Regras testadas |
-| --- | --- | --- |
-| `elo` | id do elo | todo elo de `Rules.ELOS` tem uma entrada |
-| `changes_per_turn` (int) | mudancas de terreno por turno | 1..4; nao desce com o elo; desafiante > ferro |
-| `warn_seconds` | segundos de aviso antes de a mudanca valer | > 0; nao sobe com o elo; desafiante < ferro; **regra do buraco** (abaixo) |
-| `types` (PackedStringArray) | tipos que podem sair | nao vazio, sem repeticao, so ids de `TYPES`; o conjunto de um elo contem o do elo anterior; desafiante tem os 4 |
+| Campo | Regras testadas |
+| --- | --- |
+| `elo` | todo elo tem entrada |
+| `road_speed` (m/s) | 2..12; nao desce com o elo; desafiante > ferro |
+| `spawn_interval` (s entre elementos no turno 1) | 0,4..6; nao sobe com o elo; desafiante < ferro |
+| `types` (PackedStringArray) | so ids de `TYPES`, sem repeticao; **todo elo tem `"rampa"`**; contem os tipos do elo anterior; desafiante tem os 5 |
 
-**Regra do buraco** (D-055, aviso >= reacao): para todo elo, quem esta no centro de um buraco no aviso sai andando antes de ele abrir:
-`player_move_speed(elo) * (warn_seconds - reacao(elo)) * 0,85 >= hole_size / 2 + Player.BODY_RADIUS`.
+### Globais
 
-### Globais (na tabela)
+| Campo | Regras testadas |
+| --- | --- |
+| `spawn_distance` | centro do elemento nasce em `s = -spawn_distance` (ver eixos); `>= 18 + maior meia-profundidade`; `<= 40` |
+| `despawn_distance` | o elemento some quando a borda de tras (`s` minimo) passa disso; `>= 18 + meia-profundidade + corpo`; `<= 40` |
+| `first_spawn_seconds` | primeiro elemento do `"auto"` (desde o log `reflexo/started`); 0..5 |
+| `turn_interval_factor`, `min_spawn_interval` | intervalo no turno `r` = `max(spawn_interval * factor^(r-1), min_spawn_interval)`; factor 0,8..1; minimo 0,3..`spawn_interval` do desafiante |
+| `escape_gap_min` | corredor livre minimo (m) para o centro da heroina; `3 * corpo`..6 |
+| `hole_size`, `wet_size`, `sticky_size` | lado (quadrado): 2..6, 2..8, 2..8 |
+| `barrier_width` (atravessada), `barrier_depth` (ao longo), `barrier_height` | 2..8; 0,4..2; `>= 0,8` e `< jump_apex` |
+| `ramp_width` (atravessada), `ramp_length` (ao longo), `ramp_height` (topo) | largura 3..8; comprimento 2..4; altura 1,2..3; `altura / comprimento >= 0,47` (>= 25 graus) |
+| `jump_seconds`, `jump_apex`, `air_control` | 0,4..1,5 s; `ramp_height <= jump_apex <= 4`; 0,2..0,8 |
+| `wet_inertia`, `sticky_factor` | como na D-079 (`tau = -1/ln` entre 0,25 e 1 s; fator 0,3..0,85) |
+| `road_tile_length` | periodo do padrao do piso (m), 1..10 |
+| `road_material` | `ShaderMaterial` com o uniform `road_offset` |
+| `wet_material`, `sticky_material`, `hole_material`, `hole_rim_material` | como na D-079 (azul brilhante; verde/roxo fosco; escuro; borda emissiva longe do vermelho) |
+| `barrier_material` | `BaseMaterial3D` opaco, emissivo (energia >= 1), brilho a >= 30 graus de matiz do vermelho |
+| `ramp_material` | `BaseMaterial3D` |
 
-| Campo | Significado | Regras testadas |
-| --- | --- | --- |
-| `safe_radius` | nenhuma mudanca automatica nasce a menos disso do jogador (centro a borda do `outer`) no aviso | 2,5..8 |
-| `escape_path_min` | comprimento de cada rota de fuga (m) | >= a distancia de escape de todo perigo registrado (`Perigos.need`, todo elo); <= 12 |
-| `hole_size` | lado do buraco quadrado (m) | 2..6 |
-| `wet_size`, `sticky_size` | lado do piso molhado / pegajoso (m) | 2..8 |
-| `ramp_size` | lado do plato da rampa (m) | 2..8 |
-| `ramp_length` | largura da rampa em volta do plato (m) | 1..4; `ramp_size + 2 * ramp_length <= 10` |
-| `ramp_height` | altura do plato (m) | 0,3..1,5; `ramp_height / ramp_length <= 0,5` |
-| `ramp_rise_seconds` | tempo para subir (e para descer) | `>= ramp_height / (0,12 * 60)` e <= 2 |
-| `wet_inertia` | fracao da diferenca de velocidade que **sobra depois de 1 s** no molhado | `tau = -1 / ln(wet_inertia)` entre 0,25 e 1,0 s |
-| `sticky_factor` | multiplicador da velocidade no pegajoso | 0,3..0,85 |
-| `warn_material` | material do aviso (todos os tipos) | `BaseMaterial3D` translucido (transparencia ligada, alfa < 1) |
-| `wet_material` | piso molhado | azul (matiz 180..250 graus, saturacao >= 0,3), brilhante (`roughness <= 0,2`) |
-| `sticky_material` | piso pegajoso | gosma verde (matiz 75..165) ou roxa (260..320), saturacao >= 0,3, fosca (`roughness >= 0,5`) |
-| `hole_material` | fundo do buraco | escuro (luminancia <= 0,08) |
-| `hole_rim_material` | borda do buraco | emissiva (`emission_enabled`, energia >= 1), cor da emissao a >= 90 graus de matiz do vermelho |
-| `ramp_material` | placas elevadas da rampa | `BaseMaterial3D` |
+Albedos de molhado, pegajoso, buraco, barreira e rampa a >= 0,2 de distancia RGB entre si.
 
-Os albedos de molhado, pegajoso, buraco e rampa ficam a >= 0,2 de distancia RGB entre si.
+Regras de seguranca (todo elo):
+- **Ver chegar (D-055)**: `lead = (spawn_distance - maior meia-profundidade - 18) / road_speed`; `velocidade_heroina * (lead - reacao) * 0,85 >= maior meia-largura de bloqueio + corpo` (heroina na borda de longe da arena sai de lado a tempo).
+- **Salto util**: `road_speed * jump_seconds >= max(hole_size, barrier_depth) + 2 * corpo + 0,5`.
+- Um bloqueio sempre deixa corredor: `maior largura de bloqueio + 2 * corpo + escape_gap_min <= 36 - 2 * corpo`.
 
-## Tipos: `res://src/modes/reflexo/reflexo_terrain.gd`
+## Eixos da estrada
 
-Script (classe sugerida `ReflexoTerrain`) com `const TYPES = ["rampa", "buraco", "molhado", "pegajoso"]`. E o no que cuida do terreno dinamico, filho **`TerrenoDinamico`** (Node3D) do modo. As funcoes chamadas por frame dele (nome comecando com `_process`, `_physics_process`, `tick`, `_tick`, `update`, `_update`, `advance`, `_advance`) nao alocam (mesma regra de `test_projeteis_sem_alocacao.gd`: sem `.new(`, `.duplicate(`, `.instantiate(`, `load(`, construtor de Array/Packed*Array, `.append(`, `.push_back(`, `.push_front(`, `.insert(`, `.resize(`, `= []`, `= {}`).
+- `get_road_direction() -> Vector3`: sentido em que a estrada corre; unitario, no chao, **alinhado a um eixo** (+X, -X, +Z ou -Z), constante, e vindo do fundo da tela para a camera (`dot(sentido, frente da camera no chao) < -0,1`).
+- `s` = coordenada ao longo (`ponto . sentido`); `c` = atravessada (`ponto . (-sentido.z, sentido.x)`). O horizonte e `s` negativo; a borda de perto, `s` positivo. A "frente" de um elemento e o lado de `s` maior.
+- Retangulos (Rect2 no plano XZ, `position = (x min, z min)`): buraco/molhado/pegajoso quadrados; barreira `barrier_width` atravessada x `barrier_depth` ao longo; rampa `ramp_width` x `ramp_length`.
 
-Geometria (XZ, y ignorado): cada mudanca e um quadrado alinhado aos eixos.
-- `rect`: a area do tipo (lado `hole_size`, `wet_size`, `sticky_size`; na rampa, o plato de lado `ramp_size`).
-- `outer`: a pegada inteira (`rect` nos outros tipos; na rampa, `rect` crescido de `ramp_length` dos 4 lados).
-- "Estar em cima" = o **centro** do jogador dentro do `rect` (na rampa, do `outer`).
+## Tipos e perigos
+
+- `res://src/modes/reflexo/reflexo_terrain.gd` (`ReflexoTerrain`): `const TYPES = ["buraco", "molhado", "pegajoso", "barreira", "rampa"]`; no **`TerrenoDinamico`** (Node3D) filho do modo. Funcoes por frame (prefixos `_process`, `_physics_process`, `tick`, `_tick`, `update`, `_update`, `advance`, `_advance`) sem alocacao (mesma regex de `test_projeteis_sem_alocacao.gd`).
+- `ReflexoSkill.GROUNDED: Dictionary` (tipo -> bool) com **todo** tipo de `ReflexoSkill.TYPES` (tipo novo precisa declarar). Decisao do testador (ajustavel pelo gerente): rasteiros = `circle`, `anel`, `cone`; voadores = `skillshot`, `dash`, `bolha`, `leque`, `orbe`, `bumerangue`. Futuros: `poca` (Poca Persistente), `chuva`, `muralha` seriam rasteiros.
 
 ## Modo (`reflexo_mode.gd`)
 
-- `scenario_setup` ganha a chave **`terrain`**: `"auto"` (muda sozinho a cada turno), `"manual"` (so `add_terrain`) ou `"off"` (nada muda). **Padrao `"off"`** — os testes e cenarios antigos continuam iguais.
-- O jogo de verdade liga: `menu.start()` com o modo Reflexo e a tela de resultado (`play_again()`) de uma partida do Reflexo constroem o modo com `terrain: "auto"` (ex.: passando `{"terrain": "auto"}` como `extra` de `Flow.build_mode`). `Flow.build_mode("reflexo", elo)` sem `extra` continua `"off"`.
-- `get_terrain_setting() -> String`.
-- `add_terrain(type: String, center: Vector3, size: float = -1.0) -> int`: cria agora uma mudanca do tipo (aviso neste frame), quadrada, centrada em `center` (y ignorado), de lado `size` (`<= 0` = lado dos dados). Devolve o id (>= 0). Devolve `-1` com `terrain: "off"`, tipo desconhecido ou partida encerrada. Ignora `safe_radius` (os testes poem buracos em cima do jogador).
-- `get_terrain_patches() -> Array`: um Dictionary por mudanca viva: `id`, `type`, `state` (`"warning"`, `"active"`, `"ending"` — so a rampa descendo), `rect: Rect2`, `outer: Rect2` (Rect2 no plano XZ: `position = (x min, z min)`), `height: float` (altura atual do plato da rampa; 0 nos outros), `node: Node3D` (o no visual, dentro de `TerrenoDinamico`). Terminada, sai da lista.
-- `get_floor_type(x: float, z: float) -> String`: `"normal"`, `"rampa"`, `"buraco"`, `"molhado"` ou `"pegajoso"` (so mudancas ativas — e a rampa descendo; durante o aviso o piso ainda e `"normal"`).
-- `get_ground_height(x: float, z: float) -> float`: 0 no piso; na rampa, a altura do plato dentro do `rect` e interpolada linearmente na faixa (0 na borda do `outer`, altura na borda do `rect`; a distancia de Chebyshev ate o `rect` decide).
-- `is_walkable(x: float, z: float) -> bool`: dentro da arena (`|x|, |z| < 18`) e fora de buraco aberto.
+- `scenario_setup`: `terrain` = `"auto"` (estrada + elementos na agenda), `"manual"` (estrada corre, so `add_terrain` cria) ou `"off"` (**padrao**; nada muda: sem no `Estrada`, `get_road_offset() = 0`, `get_road_speed() = 0`). Chave nova **`road_speed`** (float >= 0) sobrescreve a velocidade do elo (0 = estrada parada, usada nos testes de piso). `seed` e `round_seconds` como antes.
+- `menu.start()` do Reflexo e `play_again()` do resultado do Reflexo constroem com `terrain: "auto"`; `Flow.build_mode("reflexo", elo)` sem `extra` continua `"off"`.
+- `get_road_offset() -> float`: soma `road_speed * delta` a cada quadro de fisica (so com a partida rodando e sem oferta de carta aberta).
+- `get_road_speed() -> float`, `get_road_direction() -> Vector3`, `get_terrain_setting() -> String`.
+- `add_terrain(type, center: Vector3, size := -1.0) -> int`: cria **agora** o elemento centrado em `center` (y ignorado), ja valendo, andando com a estrada; `size > 0` troca o lado (quadrados) ou a largura atravessada (barreira/rampa). `-1` com `"off"`, tipo desconhecido ou partida encerrada. Loga `terrain_spawn`.
+- `get_terrain_patches() -> Array`: um Dictionary por elemento vivo: `id`, `type`, `rect: Rect2` (posicao atual), `node: Node3D` (visual, dentro de `TerrenoDinamico`).
+- `get_floor_type(x, z)`: `"normal"`, `"buraco"`, `"molhado"`, `"pegajoso"`, `"barreira"`, `"rampa"`.
+- `get_ground_height(x, z)`: 0; na rampa, a superficie: 0 na frente (`s` maximo) subindo linear ate `ramp_height` atras (`s` minimo).
+- `is_walkable(x, z)`: dentro da arena (`|x|, |z| < 18`) e fora de buraco e de barreira.
 
-### Tempo (D-068)
+### Movimento e agenda
 
-- Mudanca vale `warn_seconds` (do elo) depois do aviso (`ceil(warn_seconds * 60)` quadros, +-2). A rampa sobe de 0 a `ramp_height` em `ramp_rise_seconds` a partir dai.
-- `"auto"`: o turno 1 e o terreno original. Em cada virada de turno (o quadro do log `reflexo/round` do turno `r >= 2`, +-1) as mudancas do turno anterior terminam e nascem **exatamente** `changes_per_turn` mudancas novas (aviso no mesmo quadro). Tipos sorteados de um **saco embaralhado** dos `types` do elo (cada tipo uma vez por saco; saco vazio = novo saco). RNG pela chave `seed` (mesma seed + jogador parado = mesma sequencia de tipos e retangulos).
-- Toda mudanca (automatica ou `add_terrain`) termina na proxima virada de turno: buraco fecha, pisos somem, a rampa desce em `ramp_rise_seconds` (estado `"ending"`) e entao sai.
+- Todo elemento anda exatamente `road_speed * delta * sentido` por quadro (nada atravessado). Some (log `terrain_end`, sai da lista, no volta ao pool) quando a borda de tras passa `despawn_distance`.
+- `"auto"`: primeiro elemento `first_spawn_seconds` depois do inicio; depois um a cada intervalo do turno (acima), +-1 quadro dentro do mesmo turno. Cada um nasce com o centro em `s = -spawn_distance` (+-0,05) e `c` tal que fica dentro da largura da estrada (`|c| <= 18` nas bordas). Tipos de um **saco embaralhado** dos `types` do elo. RNG pela `seed` (mesma seed + heroina parada = mesmos tipos, retangulos e quadros).
+- **Nunca fechar todos os caminhos**: em todo quadro, as faixas atravessadas dos bloqueios vivos (`buraco`, `barreira`), crescidas de `BODY_RADIUS` dos dois lados, deixam dentro de `[-18 + corpo, 18 - corpo]` um intervalo livre `>= escape_gap_min`. Elementos vivos nunca se sobrepoem. (Rampa, molhado e pegajoso nao bloqueiam.)
 
-### Posicionamento automatico (nunca bloquear todas as rotas)
+### A heroina na estrada
 
-No quadro do aviso, com o jogador em `P` (chao):
-- `outer` inteiro dentro da arena (`|x|, |z| <= 18`); os `outer` das mudancas do mesmo turno nao se sobrepoem.
-- Distancia de `P` ao `outer` de cada mudanca nova `>= safe_radius` (nada nasce em cima do jogador).
-- **Rotas de fuga**: das 8 direcoes (0, 45, ..., 315 graus), contam as "da arena" (o ponto `P + dir * escape_path_min` fica com `|x|, |z| <= 18 - BODY_RADIUS`). Uma rota esta livre se o segmento `P -> P + dir * escape_path_min` passa a mais de `BODY_RADIUS` do `outer` de todo buraco e todo pegajoso vivo (aviso ou ativo). Rotas livres `>= min(4, rotas da arena)`.
+- **Nao e arrastada**: parada, a posicao no chao dela nao muda (< 1 mm) com molhado/pegajoso/rampa passando por baixo. So o comando do jogador (e o empurrao da barreira) a move.
+- **Buraco**: centro dentro do `rect` de um buraco, no chao = **um** acerto: `hit` +1, `take_hit(dano, "reflexo_buraco", "terrain")`, log `reflexo/hit` com `id`, `type = "buraco"`, `kind = "terrain"`, `rect: [x, z, w, d]` (do buraco no quadro) e `respawn: [x, z]`. No mesmo quadro ela vai para o ponto andavel mais proximo a `>= BODY_RADIUS` do `rect` que **nao** esteja no caminho do buraco (frente dele: `s > frente` com `c` na faixa do buraco +- corpo): lados ou atras; a no maximo (distancia ate essa borda + corpo + 0,3); e **para** (comando cancelado). Um acerto por entrada.
+- **Molhado / pegajoso**: mesmo modelo da D-079 (inercia `wet_inertia`; `current_move_speed() x sticky_factor`), so no chao.
+- **Barreira** (decisao do testador): solida. O corpo nunca entra nela (`rect_dist >= corpo`), nem andando contra. Se a barreira chega nela, empurra no sentido da estrada: `s` dela = frente da barreira + corpo (+-0,05), `c` igual; empurrar nao e acerto. Se o empurrao a levaria alem da borda (`s > 18 - corpo`), ela e **prensada**: um acerto (`reflexo/hit` `type = "barreira"`, `kind = "terrain"`, `id`, `rect`, `respawn`) e vai para o ponto andavel mais proximo ao lado da barreira (fora dela); um acerto so.
+- **Rampa e salto**: com o centro dentro do `rect` da rampa (no chao) ela fica na superficie (`y = get_ground_height` +-0,05). Quando o centro sai do `rect` estando na rampa (passou pelo topo; qualquer borda menos a da frente), ela **salta**: `Player.is_airborne() == true`, log `reflexo/jump` (`id` da rampa, `pos: [x, z]`, `seconds`). Fica no ar `jump_seconds` (+-2 quadros), `y > 0` em todo quadro no ar, arco com pico `>= jump_apex`; pousa com `y = 0`, `is_airborne() == false`, log `reflexo/land` (`pos`, `floor` = piso no pouso). No ar anda `current_move_speed() x air_control` na direcao do comando (+-5%); sem comando, nao sai do lugar.
+- **No ar** ignora buraco, molhado, pegajoso e barreira (sem empurrao, sem acerto). Pousar dentro de um buraco = o acerto do buraco no quadro do pouso (+-1).
+- **Perigos no ar**: um perigo rasteiro (`GROUNDED[type] == true`) que a pegaria resolve como **desvio**: log `reflexo/dodge` com `airborne: true` (nao e acerto). Voadores acertam normalmente.
 
-### Rampa (`"rampa"`)
+### Visual
 
-- O jogador (vivo, em qualquer estado de movimento) fica na altura do chao: `global_position.y = get_ground_height(x, z)` (+-0,05) em todo quadro, inclusive enquanto a rampa sobe/desce com ele em cima, sem variar mais de 0,12 m por quadro. Andar por cima da rampa de um lado ao outro sobe ate o plato e desce ao chao. Rampa nao bloqueia (sem penhasco: a faixa liga o chao ao plato pelos 4 lados).
-
-### Buraco (`"buraco"`)
-
-- Antes de `warn_seconds` nada acontece (sem acerto, piso `"normal"`).
-- **Acerto**: o centro do jogador dentro do `rect` de um buraco aberto (andando, parado em cima quando abre, Flash, Q, empurrao) = **um** acerto: `hit` +1 (conta para `max_hits`), `player.take_hit(dano, "reflexo_buraco", "terrain")` (sinal `hit_taken` com `kind = "terrain"`), log `reflexo/hit` com `id` (da mudanca), `type = "buraco"`, `kind = "terrain"` e `respawn: [x, z]`.
-- **Volta ao piso**: no mesmo quadro o jogador vai para o ponto andavel mais proximo de onde caiu, a `>= BODY_RADIUS` do `rect` (tolerancia 0,01), a no maximo `distancia ate a borda + BODY_RADIUS + 0,3` dele, e **para** (o comando de movimento pendente e cancelado). Um acerto por entrada: entrar de novo = outro acerto.
-- Fecha na virada do turno: depois disso andar por ali nao acerta.
-
-### Piso molhado (`"molhado"`)
-
-Com o centro do jogador no `rect` ativo, a velocidade no chao segue, em cada quadro de fisica:
-`v = v_desejada + (v - v_desejada) * pow(wet_inertia, delta)` e a posicao anda `v * delta` (`v_desejada` = direcao do comando x `current_move_speed()`, ou zero parado/depois de `stop()`). Fora do molhado, `v = v_desejada` (como hoje).
-- Parar (`stop()`) andando a `V`: desliza `V * tau` (+-35%), `>= 0,5 m` e `>= 3 x` o deslize no piso normal `+ 0,3 m`; fica parado em ate `2 + 5 * tau` s.
-- Virar (comando para tras andando a `V`): continua indo para frente (ate 2,5 s depois ja voltou) `>= 0,8 * 0,307 * V * tau` (e >= 0,15 m) antes de voltar; no piso normal, no maximo um quadro de passo.
-
-### Piso pegajoso (`"pegajoso"`)
-
-- Com o centro do jogador no `rect` ativo, `current_move_speed()` = velocidade sem o pegajoso x `sticky_factor` (multiplica junto com o W, as cartas de velocidade e a lentidao da bolha), e o `command_move` anda de fato nessa velocidade. Saiu, volta ao normal.
-
-### Visual (dados, nao pixels)
-
-- `TerrenoDinamico` guarda **nos reutilizados** (pool): o numero de nos dentro dele nao cresce de um turno para outro (`"auto"`), e fica <= 64.
-- Aviso: o `node` da mudanca fica visivel com uma `MeshInstance3D` visivel usando `warn_material` (por `material_override`, override de superficie ou material da malha) cuja caixa no mundo (XZ) cobre o `outer` (>= 90% de cada lado, centro a <= 0,25 m).
-- Ativa: `MeshInstance3D` visivel com o material do tipo (`wet_material`, `sticky_material`, `hole_material` + outra com `hole_rim_material`, `ramp_material`) cobrindo o `rect` (rampa: o `outer`) do mesmo jeito; a da rampa tem o topo da caixa no mundo na altura do plato (+-0,1) depois de subir.
-- Sem alocacao por frame: com mudancas ativas e o jogador andando no molhado/pegajoso, `Performance.OBJECT_COUNT` nao muda em 60 quadros sem virada de turno.
+- `Estrada` (MeshInstance3D dentro de `TerrenoDinamico`, so com terreno ligado): cobre a arena (>= 36 x 36, centro a < 0,5 m), material `ShaderMaterial` com o shader de `road_material`; o uniform `road_offset` = `fposmod(get_road_offset(), road_tile_length)` (+-0,01) a cada quadro.
+- Cada elemento: `node` visivel com `MeshInstance3D` do material do tipo cobrindo o `rect` (>= 90% de cada lado, centro a <= 0,25 m); buraco com outra malha `hole_rim_material`; rampa com o topo da caixa no mundo `>= ramp_height - 0,05`; barreira `>= barrier_height - 0,05`.
+- Pool: nos dentro de `TerrenoDinamico` iguais no turno 3 e no 9 (`"auto"`), <= 64; nos do modo nao crescem.
+- Sem alocacao: `Performance.OBJECT_COUNT` constante por 120 quadros com a estrada `"auto"` correndo (nascendo elementos) e a heroina andando.
 
 ### Log (D-021)
 
 | Evento | Dados |
 | --- | --- |
-| `reflexo/terrain_warn` | `id`, `type`, `rect: [x, z, w, d]`, `outer: [x, z, w, d]`, `warn_s` (= `warn_seconds`), `round` (turno), `player: [x, z]` |
-| `reflexo/terrain_active` | `id`, `type` |
-| `reflexo/terrain_end` | `id`, `type` (na virada do turno) |
-| `reflexo/hit` (buraco) | `id`, `type = "buraco"`, `kind = "terrain"`, `respawn: [x, z]` |
+| `reflexo/terrain_spawn` | `id`, `type`, `rect: [x, z, w, d]`, `round` |
+| `reflexo/terrain_end` | `id`, `type` |
+| `reflexo/jump` | `id`, `pos: [x, z]`, `seconds` |
+| `reflexo/land` | `pos: [x, z]`, `floor` |
+| `reflexo/hit` (terreno) | `id`, `type` (`"buraco"`/`"barreira"`), `kind = "terrain"`, `rect`, `respawn: [x, z]` |
+| `reflexo/dodge` (rasteiro no ar) | campos de sempre + `airborne: true` |
 
 ## Performance (D-002)
 
-- `perf_efeitos_reflexo` continua PERF OK (ele usa `Flow.build_mode` sem `extra`, terreno desligado).
-- Cenario novo, rodado pelo gerente antes de juntar (limites de `scripts/perf-budget.json`):
+- `perf_efeitos_reflexo` continua PERF OK (terreno desligado).
+- `perf_terreno_reflexo` precisa continuar PERF OK:
   ```powershell
   .\scripts\perf.ps1 -Name terreno_reflexo -Scene res://tests/perf/perf_terreno_reflexo.tscn -Seconds 15
   ```
+
+## Duvidas para o gerente/usuario
+
+- Camera: com o iso atual (ortho 24, yaw 45) a arena 36 x 36 nao cabe inteira na tela; o horizonte pode ficar fora de vista. Os testes so garantem a regra de tempo (ver chegar >= reacao); enquadrar a estrada e decisao visual.
+- A agenda acelera por turno (`turn_interval_factor`); se o usuario preferir intervalo fixo, factor = 1 passa.
