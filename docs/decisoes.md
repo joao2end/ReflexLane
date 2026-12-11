@@ -607,3 +607,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: ui
 - Decisão: No Reflexo não aparecem o círculo de alcance do ataque básico nem os indicadores de alcance/limite dos projéteis e habilidades da heroína (ex.: anel de alcance ao mirar, linha/limite de habilidades). Os avisos dos perigos continuam (D-064). O Kiting segue igual.
 - Porquê: pedido do usuário ("no modo de reflexo não faz sentido mostrar o alcance de ataque nem os limites dos projéteis"). Leitura do gerente: "limites dos projéteis" = indicadores de alcance da heroína, não os avisos dos perigos.
+
+### D-084 · Natureza do cenário com o Ultimate Nature (Quaternius)
+- Status: Aceita
+- Data: 2026-12-11
+- Área: arte
+- Decisão: Elementos da natureza do cenário (árvores, arbustos, pedras, grama, flores) vêm do pacote Ultimate Nature da Quaternius (CC0), baixado em `art/vendor/quaternius/nature/` (FBX). Usados no trabalho de mais detalhes no cenário, combinando com o estilo cartunizado e respeitando o orçamento de performance.
+- Porquê: indicação do usuário ("para elementos da natureza, utilize essa biblioteca de assets").

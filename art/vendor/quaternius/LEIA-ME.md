@@ -8,3 +8,4 @@ Arquivos originais usados pelo pipeline do Blender (`art/blender/assets/`). Não
 | `outfits_fantasy/` | Modular Character Outfits - Fantasy (Standard): Female_Ranger | CC0 |
 | `base_characters/` | Universal Base Characters (Standard): corpo/cabeça feminina, cabelo, sobrancelha | CC0 |
 | `animation_library/` | Universal Animation Library (Standard): UAL1_Standard.glb | CC0 |
+| `nature/` | Ultimate Nature (Standard): 150 modelos FBX (árvores, arbustos, pedras, grama, flores...) — D-084 | CC0 |
