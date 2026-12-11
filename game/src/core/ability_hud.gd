@@ -12,7 +12,7 @@ const BAR_HEIGHT: float = AbilitySlot.SIZE.y
 ## Slot id -> [Input Map action, ability name shown under the key].
 const SLOTS: Array[Array] = [
 	["q", &"ability_q", "Deslize"],
-	["w", &"ability_w", "Ressaca"],
+	["w", &"ability_w", "Correnteza"],
 	["e", &"ability_e", "Lança da Maré"],
 	["r", &"ability_r", "Hora da Cheia"],
 	["d", &"spell_d", "Flash"],
