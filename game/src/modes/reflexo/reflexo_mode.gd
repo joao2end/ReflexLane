@@ -16,8 +16,10 @@ extends Node3D
 ## round and its countdown); with augments "auto" an offer opens at the end of every
 ## offer_every_rounds rounds (never at the start, never from dodges, never at the end of
 ## the last round). D-067: life cards raise the hit limit (get_max_hits) and heal as much.
-## D-079 terrain ("auto" | "manual" | "off", default "off"): dynamic terrain changing at
-## every round turn (ReflexoTerrain child; tests/CONTRATO_terreno_reflexo.md).
+## D-085 terrain ("auto" | "manual" | "off", default "off"): the floor runs as a road and
+## its elements come with it (ReflexoTerrain child; tests/CONTRATO_terreno_reflexo.md);
+## road_speed (>= 0) overrides the road speed of the elo. With the road on, the camera
+## frames the road toward its horizon (ROAD_CAM_*).
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
@@ -30,6 +32,13 @@ const STATE_TIME_UP: String = "time_up"
 const STATE_MAX_HITS: String = "max_hits"
 const ARENA_SIZE: Vector2 = Vector2(36.0, 36.0)
 const CAMERA_ORTHO_SIZE: float = 24.0
+## D-085 camera with the road on (see _frame_road): ortho size, pitch and how far the framed
+## point sits up the road (toward the horizon), m.
+const ROAD_CAM_SIZE: float = 28.0
+const ROAD_CAM_PITCH_DEG: float = -40.0
+const ROAD_CAM_SHIFT: float = 3.5
+## Small turn off the road axis so ramps and barriers show a side face (they read as 3D).
+const ROAD_CAM_YAW_OFFSET_DEG: float = 18.0
 const ACTION_MENU_BACK: StringName = &"menu_back"
 const MS_PER_SECOND: float = 1000.0
 ## Automatic launch: skills come from this far around the player...
@@ -52,7 +61,7 @@ const HIT_KINDS: Dictionary = {
 	ReflexoSkill.TYPE_CONE: KitingRun.HIT_ABILITY,
 	ReflexoSkill.TYPE_BUMERANGUE: KitingRun.HIT_PROJECTILE,
 }
-## D-079/D-025: hit kind of falling in a hole of the dynamic terrain.
+## D-079/D-085/D-025: hit kind of the road elements (hole, barrier crushing at the edge).
 const HIT_TERRAIN: String = "terrain"
 ## D-064 bumerangue: the hit log says which pass touched ("ida" out, "volta" back).
 const PASS_OUT: String = "ida"
@@ -157,6 +166,7 @@ var _offer_frame: int = 0
 ## D-079 dynamic terrain (TerrenoDinamico child) and its setup key.
 var _terrain: ReflexoTerrain
 var _terrain_setting: String = ReflexoTerrain.SETTING_OFF
+var _road_speed_override: float = -1.0
 
 @onready var _player: Player = $Player
 @onready var _skills_root: Node3D = $Skills
@@ -182,6 +192,8 @@ func scenario_setup(cfg: Dictionary) -> void:
 	if cfg.has("round_seconds"):
 		_round_override = float(cfg["round_seconds"])
 	_terrain_setting = str(cfg.get("terrain", ReflexoTerrain.SETTING_OFF))
+	if cfg.has("road_speed"):
+		_road_speed_override = maxf(float(cfg["road_speed"]), 0.0)
 
 
 func _ready() -> void:
@@ -192,7 +204,10 @@ func _ready() -> void:
 		_rng.randomize()
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
 	_build_arena()
-	CameraCenter.attach(self, cam, _player, Vector3.ZERO)
+	var home: Vector3 = Vector3.ZERO
+	if _terrain_setting == ReflexoTerrain.SETTING_AUTO or _terrain_setting == ReflexoTerrain.SETTING_MANUAL:
+		home = _frame_road(cam)
+	CameraCenter.attach(self, cam, _player, home)
 	_hud = Arena.build_hud(self)
 	_ability_hud = AbilityHud.build(self, _player)
 	_clock = MatchClock.new()
@@ -379,19 +394,54 @@ func get_stats() -> Dictionary:
 	}
 
 
-# --- D-079 dynamic terrain (tests/CONTRATO_terreno_reflexo.md) -----------------------
+# --- D-085 moving road (tests/CONTRATO_terreno_reflexo.md) --------------------------
 
 func _build_terrain() -> void:
 	_terrain = ReflexoTerrain.new()
 	add_child(_terrain)
-	_terrain.setup(_player, _terrain_setting, _elo, _augment_seed, _terrain_running, _on_terrain_hole)
+	_terrain.setup(_player, _terrain_setting, _elo, _augment_seed, _road_speed_override, _terrain_running,
+		_on_terrain_hit)
+	## The road (with its own shoulders and rails) replaces the arena layout: its walls would
+	## cut the road and hide the elements coming from the horizon.
+	var arena: Node3D = get_node_or_null(NodePath(ARENA_NODE)) as Node3D
+	if arena != null and _terrain.get_setting() != ReflexoTerrain.SETTING_OFF:
+		arena.visible = false
+
+
+## D-085 camera with the road on: looks down the road (yaw = the road direction, coming from
+## the top of the screen), a bit flatter and wider than the iso view and shifted toward the
+## horizon, so the elements are seen coming from the spawn line while the whole play area
+## stays in view. Returns the framed point (CameraCenter home).
+func _frame_road(cam: Camera3D) -> Vector3:
+	var dir: Vector3 = ReflexoTerrain.ROAD_DIRECTION
+	var home: Vector3 = -dir * ROAD_CAM_SHIFT
+	cam.size = ROAD_CAM_SIZE
+	cam.rotation_degrees = Vector3(ROAD_CAM_PITCH_DEG, rad_to_deg(atan2(dir.x, dir.z)) + ROAD_CAM_YAW_OFFSET_DEG, 0.0)
+	cam.position = home + cam.basis.z * Arena.CAMERA_DISTANCE
+	## The depth of field was set for the iso view: recompute it for this framing.
+	for n: Node in get_children():
+		if n is SceneEnvironment:
+			(n as SceneEnvironment).apply_all()
+	return home
+
+
+func get_road_offset() -> float:
+	return _terrain.get_road_offset() if _terrain != null else 0.0
+
+
+func get_road_speed() -> float:
+	return _terrain.get_road_speed() if _terrain != null else 0.0
+
+
+func get_road_direction() -> Vector3:
+	return ReflexoTerrain.ROAD_DIRECTION
 
 
 func get_terrain_setting() -> String:
 	return _terrain.get_setting() if _terrain != null else ReflexoTerrain.SETTING_OFF
 
 
-## A terrain change warned now; -1 with terrain "off", an unknown type or the match over.
+## A road element live now at `center`; -1 with terrain "off", an unknown type or the match over.
 func add_terrain(type: String, center: Vector3, size: float = -1.0) -> int:
 	if _terrain == null or _state != STATE_RUNNING:
 		return -1
@@ -420,22 +470,24 @@ func _terrain_running() -> bool:
 	return _state == STATE_RUNNING and not is_choosing_augment()
 
 
-## D-079: the player fell in hole `id` and is back on the floor at `respawn`: one hit.
-func _on_terrain_hole(id: int, respawn: Vector3) -> void:
+## D-085: the player fell in hole `id` (or barrier `id` crushed her at the edge) and is back
+## on the floor at `respawn`: one hit.
+func _on_terrain_hit(id: int, type: String, rect: Rect2, respawn: Vector3) -> void:
 	if _state != STATE_RUNNING:
 		return
 	var kind: String = HIT_TERRAIN
 	if _player.get_shield_charges() > 0:
 		_blocked += 1
-		Log.event("reflexo", "blocked", {"id": id, "type": ReflexoTerrain.TYPE_HOLE})
-		_player.take_hit(_hit_damage, "reflexo_" + ReflexoTerrain.TYPE_HOLE, kind)
+		Log.event("reflexo", "blocked", {"id": id, "type": type})
+		_player.take_hit(_hit_damage, "reflexo_" + type, kind)
 		_update_hud()
 		return
 	_hit += 1
 	Log.event("reflexo", "hit", {
-		"id": id, "type": ReflexoTerrain.TYPE_HOLE, "kind": kind, "respawn": [respawn.x, respawn.z],
+		"id": id, "type": type, "kind": kind, "rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y],
+		"respawn": [respawn.x, respawn.z],
 	})
-	_player.take_hit(_hit_damage, "reflexo_" + ReflexoTerrain.TYPE_HOLE, kind)
+	_player.take_hit(_hit_damage, "reflexo_" + type, kind)
 	_update_hud()
 	if _hit >= get_max_hits():
 		_end(STATE_MAX_HITS)
@@ -848,6 +900,9 @@ static func _ring_touches(s: ReflexoSkill, d: float, body: float) -> bool:
 ## `pass_name`: boomerang pass that touched ("" for the other types; not logged then).
 func _resolve_hit(index: int, pass_name: String = "") -> void:
 	var s: ReflexoSkill = _active[index]
+	if bool(ReflexoSkill.GROUNDED.get(s.type, false)) and _player.is_airborne():
+		_resolve_dodge(index, true)  # D-085: in the air over a ground hazard
+		return
 	var kind: String = str(HIT_KINDS[s.type])
 	if _player.get_shield_charges() > 0:
 		_resolve_block(index, kind)
@@ -906,7 +961,7 @@ func _show_impact(s: ReflexoSkill) -> void:
 		_impacts.spawn(_player.global_position, style, s.impact_size())
 
 
-func _resolve_dodge(index: int) -> void:
+func _resolve_dodge(index: int, airborne: bool = false) -> void:
 	var s: ReflexoSkill = _active[index]
 	var reaction: float = -1.0
 	if s.reaction_frame >= 0:
@@ -914,7 +969,10 @@ func _resolve_dodge(index: int) -> void:
 		_reaction_sum_ms += reaction
 		_reaction_count += 1
 	_dodged += 1
-	Log.event("reflexo", "dodge", {"id": s.id, "type": s.type, "reaction_ms": reaction})
+	var dodge_data: Dictionary = {"id": s.id, "type": s.type, "reaction_ms": reaction}
+	if airborne:
+		dodge_data["airborne"] = true
+	Log.event("reflexo", "dodge", dodge_data)
 	_recycle(index)
 	_update_hud()
 

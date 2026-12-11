@@ -1,43 +1,59 @@
 class_name TerrenoReflexoTable
 extends Resource
-## D-079: res://data/terreno_reflexo.tres. One TerrenoReflexoParams per elo of Rules.ELOS
-## plus the global numbers and materials of the dynamic terrain of the Reflexo mode.
-## Contract: tests/CONTRATO_terreno_reflexo.md.
+## D-085: res://data/terreno_reflexo.tres. One TerrenoReflexoParams per elo of Rules.ELOS
+## plus the global numbers and materials of the moving road of the Reflexo mode.
+## Along = the road direction (s), across = perpendicular (c). Contract:
+## tests/CONTRATO_terreno_reflexo.md.
 
 const DATA_PATH: String = "res://data/terreno_reflexo.tres"
 
 @export var entries: Array[TerrenoReflexoParams] = []
-@export_group("Placement")
-## No automatic change is born closer than this to the player (center to `outer` edge, m).
-@export var safe_radius: float = 4.0
-## Length of each escape route kept free of holes and sticky floor (m).
-@export var escape_path_min: float = 7.0
+@export_group("Schedule")
+## Elements are born with their center this far up the road (s = -spawn_distance, m).
+@export var spawn_distance: float = 30.0
+## An element ends when its back edge passes s = despawn_distance (m).
+@export var despawn_distance: float = 22.0
+## First element of the "auto" road, after the match start (s).
+@export var first_spawn_seconds: float = 1.5
+## Interval of round r = max(spawn_interval * factor ^ (r - 1), min_spawn_interval).
+@export var turn_interval_factor: float = 0.95
+@export var min_spawn_interval: float = 0.8
+## Free corridor (m) always left for the player center across the live blockers.
+@export var escape_gap_min: float = 3.0
 @export_group("Sizes")
-## Side of the square hole (m).
+## Side of the square hole / wet floor / sticky floor (m).
 @export var hole_size: float = 3.0
-## Side of the wet floor (m).
 @export var wet_size: float = 5.0
-## Side of the sticky floor (m).
 @export var sticky_size: float = 4.0
-## Side of the ramp plateau (m).
-@export var ramp_size: float = 4.0
-## Width of the slope around the plateau, on all four sides (m).
-@export var ramp_length: float = 1.6
-## Height of the plateau (m).
-@export var ramp_height: float = 0.6
-## Seconds for the plateau to rise (and to go back down).
-@export var ramp_rise_seconds: float = 0.8
+## Barrier: across the road, along it, height (m).
+@export var barrier_width: float = 5.0
+@export var barrier_depth: float = 0.8
+@export var barrier_height: float = 1.1
+## Ramp: across, along (slope run) and top height (m); rises toward the back (s min).
+@export var ramp_width: float = 4.0
+@export var ramp_length: float = 3.0
+@export var ramp_height: float = 1.5
+@export_group("Jump")
+## Seconds in the air after leaving the top of a ramp, apex of the arc (m) and the
+## fraction of the move speed kept in the air.
+@export var jump_seconds: float = 1.2
+@export var jump_apex: float = 2.6
+@export var air_control: float = 0.5
 @export_group("Floors")
 ## Fraction of the speed difference left after 1 s on wet floor (tau = -1 / ln).
 @export var wet_inertia: float = 0.19
 ## Move speed multiplier on sticky floor.
 @export var sticky_factor: float = 0.6
-@export_group("Materials")
-@export var warn_material: BaseMaterial3D
+@export_group("Look")
+## Period of the scrolling road pattern (m).
+@export var road_tile_length: float = 4.0
+## ShaderMaterial of the road with the uniform road_offset (m, mod road_tile_length).
+@export var road_material: ShaderMaterial
 @export var wet_material: BaseMaterial3D
 @export var sticky_material: BaseMaterial3D
 @export var hole_material: BaseMaterial3D
 @export var hole_rim_material: BaseMaterial3D
+@export var barrier_material: BaseMaterial3D
 @export var ramp_material: BaseMaterial3D
 
 

@@ -184,6 +184,16 @@ var floor_inertia: float = 0.0
 var _ground_velocity: Vector3 = Vector3.ZERO
 ## D-079: below this speed (m/s) a body sliding with no command rests.
 const SLIDE_REST_SPEED: float = 0.02
+## D-085: jump off a ramp of the Reflexo road. The body flies on a parabola from the takeoff
+## height to the ground (peak at the apex) for _air_total seconds, moving at
+## current_move_speed() x _air_control toward the move command (0 = on the ground).
+var _air_total: float = 0.0
+var _air_t: float = 0.0
+var _air_a: float = 0.0
+var _air_b: float = 0.0
+var _air_base: float = 0.0
+var _air_control: float = 1.0
+const AIR_EPSILON: float = 0.000001
 
 
 func _init() -> void:
@@ -412,6 +422,39 @@ func halt() -> void:
 
 func is_pushed() -> bool:
 	return _push_left > 0.0
+
+
+## D-085: takes off now from the current height: `seconds` in the air, arc peak at `apex` m,
+## `control` = fraction of the move speed kept in the air.
+func jump(seconds: float, apex: float, control: float) -> void:
+	_air_total = maxf(seconds, AIR_EPSILON * 10.0)
+	_air_t = 0.0
+	_air_base = maxf(global_position.y, 0.0)
+	var k: float = maxf(apex - _air_base, 0.0)
+	## y(u) = a u^2 + b u + base: y(1) = 0 and max y = apex.
+	_air_b = 2.0 * k + 2.0 * sqrt(k * k + k * _air_base)
+	_air_a = -(_air_base + _air_b)
+	_air_control = control
+
+
+func is_airborne() -> bool:
+	return _air_total > 0.0
+
+
+func _tick_air(delta: float) -> void:
+	if _air_total <= 0.0:
+		return
+	_air_t += delta
+	if _air_t >= _air_total - AIR_EPSILON:
+		_air_total = 0.0
+		global_position.y = 0.0
+		return
+	var u: float = _air_t / _air_total
+	global_position.y = _air_a * u * u + _air_b * u + _air_base
+
+
+func _air_factor() -> float:
+	return _air_control if _air_total > 0.0 else 1.0
 
 
 func is_dashing() -> bool:
@@ -916,6 +959,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var before: Vector3 = global_position
 	_player_physics(delta)
+	_tick_air(delta)
 	if terrain != null:
 		global_position = terrain.settle(before, global_position)
 	if _active:
@@ -1020,7 +1064,7 @@ func _step_towards(point: Vector3, delta: float) -> bool:
 	if dist <= ARRIVE_EPSILON:
 		return true
 	_facing = to / dist
-	var step: float = current_move_speed() * delta
+	var step: float = current_move_speed() * _air_factor() * delta
 	if step >= dist:
 		global_position += to
 		return true
