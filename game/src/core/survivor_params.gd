@@ -12,7 +12,7 @@ static var _cached: SurvivorParams
 ## Units (heroine and enemies) use Difficulty.params(base_elo), whatever elo was picked.
 @export var base_elo: String = "ouro"
 ## Curve points (s): start at 0, strictly increasing; the last one is the cap.
-@export var times: PackedFloat32Array = PackedFloat32Array([0.0, 300.0])
+@export var times: PackedFloat32Array = PackedFloat32Array([0.0, 480.0])
 ## Seconds between two spawns.
 @export var spawn_interval_s: PackedFloat32Array = PackedFloat32Array([3.0, 1.0])
 ## Enemy move speed = base.enemy_move_speed x this.
