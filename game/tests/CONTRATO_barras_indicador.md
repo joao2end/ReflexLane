@@ -36,6 +36,8 @@ Hoje a barra é uma caixa deitada no plano do chão e aparece como um traço ver
   - some com S (parar, D-033);
   - repete corretamente em vários ciclos A + clique.
 - Elo usado nos testes: Ouro (marcadores de alcance visíveis, D-026).
+- **D-083:** no Reflexo o A continua armando, mas o indicador **nunca** aparece
+  (`Player.show_range_indicators = false`; ver `CONTRATO_reflexo_sem_alcance.md`). Os ciclos acima valem para o Kiting.
 
 ## Dúvidas para o usuário (não decididas)
 

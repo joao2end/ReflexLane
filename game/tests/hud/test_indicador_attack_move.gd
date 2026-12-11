@@ -150,15 +150,19 @@ func test_acompanha_varios_ciclos() -> void:
 		assert_eq(_shown(s[2]), false, "ciclo %d: escondido depois do clique" % i)
 
 
-## D-077: o outro modo do jogo (antes era o Farm).
-func test_reflexo_tambem_mostra() -> void:
+## D-077: o outro modo do jogo (antes era o Farm). D-083 substitui o "tambem mostra": no Reflexo o A
+## continua armando o attack-move, mas o anel NAO aparece (Reflexo sem indicadores de alcance).
+## Cobertura completa em tests/hud/test_reflexo_sem_alcance.gd.
+func test_reflexo_a_arma_sem_mostrar_indicador() -> void:
 	var s: Array = await _setup(spawn_mode(REFLEXO, {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0], "max_hits": 999, "augments": "off"}))
 	if s.is_empty():
 		return
 	assert_false(_shown(s[2]))
 	await _key(KEY_A)
 	await wait_physics_frames(1)
-	assert_true(_shown(s[2]), "Reflexo: indicador visivel com A")
+	assert_true(bool(s[1].call(&"is_attack_move_armed")), "Reflexo: A continua armando (D-039)")
+	assert_false(_shown(s[2]), "D-083: Reflexo nao mostra o anel do A")
 	await _click(s[0], Vector3(-2, 0, 0), MOUSE_BUTTON_RIGHT)
 	await wait_physics_frames(1)
-	assert_false(_shown(s[2]), "Reflexo: some com o clique direito")
+	assert_false(bool(s[1].call(&"is_attack_move_armed")), "clique direito cancela o A")
+	assert_false(_shown(s[2]), "Reflexo: continua escondido")
