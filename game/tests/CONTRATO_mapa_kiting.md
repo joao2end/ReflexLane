@@ -102,3 +102,14 @@ Antes (D-074) a camera enquadrava o centro (0, 0) enquanto a heroina estava na c
 - **Arrastar com o meio** (camera livre): eventos reais `InputEventMouseButton` (meio) + `InputEventMouseMotion` (`relative`, `button_mask` do meio). 10 passos de 20 px para a direita movem o foco >= 1,5 m para a direita da tela; 10 passos de 20 px para baixo (y da tela crescendo) movem >= 1,5 m para baixo da tela; desvio lateral <= 35% do movimento. A camera vai no mesmo sentido do mouse (como no LoL). Soltou o botao, parou.
 - **Espaco segurado**: centraliza na heroina enquanto segurado (< 1,5 m em 0,5 s, e < 2,5 m a cada frame com ela andando). Ao soltar, a camera fica onde esta (nao salta de volta para onde estava antes) e o modo nao muda; na camera livre, depois de soltar, ela volta a nao seguir. Na travada, segurar e soltar nao muda nada (continua na heroina, continua travada).
 - **Limites**: com o mouse num canto por ate 10 s, o foco nunca sai de `get_map_bounds()` (pode ficar mais para dentro, ex.: a margem `CAMERA_EDGE_MARGIN`), mas chega longe do centro (> 1/4 do lado menor).
+
+
+## Camera lisa no kiting (bug do usuario: "a camera no modo kiting em alguns momentos esta tremendo")
+
+Testes: `tests/kiting/test_camera_kiting_suave.gd`.
+
+Causa medida: quadro a quadro de fisica o foco e liso (ease exponencial; so inverte quando a heroina inverte; aceleracao <= 0,011 m/frame^2 num kiting com atacar/recuar/atacar andando). O tremor e de **fase**: a heroina e a camera so andam em `_physics_process` (60 Hz) e o projeto nao tem interpolacao de fisica, enquanto o jogo desenha a >= 240 FPS sem vsync (`docs/performance.md`). Em cada ~4 quadros desenhados, 1 move o mapa inteiro de uma vez e 3 repetem a imagem. Antes da D-086 a camera era fixa e so a heroina dava o tranco; agora a tela toda da.
+
+- **Quadros desenhados lisos**: com `--fixed-fps 60` e `Engine.physics_ticks_per_second = 15` (4 quadros desenhados por passo de fisica, a razao de 240 FPS / 60 Hz), com a heroina andando em linha reta e a camera travada ja na velocidade dela, em 24 quadros seguidos o passo desenhado (no chao) de `get_global_transform_interpolated().origin` da `Camera3D` ativa e da heroina fica entre 0,4x e 1,6x o passo medio (nenhum quadro parado, nenhum salto), e a distancia heroina-camera desenhada muda no maximo 0,5x o passo medio da camera por quadro (a heroina nao treme na tela). Caminhos possiveis: ligar `physics/common/physics_interpolation` (e conferir o que mais anda fora da fisica) ou mover a camera e o desenho da heroina no `_process` interpolando entre passos; o teste so mede o que e desenhado.
+- **Guarda por frame de fisica** (ja passa): num kiting com inimigos corpo a corpo de verdade, o numero de inversoes de sentido do foco nao passa o numero de inversoes da heroina, e a aceleracao do foco fica <= 0,03 m/frame^2.
+- O teste restaura `Engine.physics_ticks_per_second` no `after_each`.

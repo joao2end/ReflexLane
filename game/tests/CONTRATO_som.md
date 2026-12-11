@@ -76,3 +76,14 @@ Contrato completo em `tests/CONTRATO_musica.md`. O que muda para o `Sfx` (testes
 - `tuned_events()`: os sons da heroína (`hero_shot`, `player_attack`, `ability_q`, `q_dash`, `ability_w`, `ability_e`, `ability_r`, `flash`, `heal`) tocam com `pitch_scale = 2^(s/12)`, `s` numa nota da escala de `musica.tres`; o log `sfx/<evento>` ganha `semitones` e `pitch_scale`. Os outros eventos ficam em `pitch_scale` 1.
 - Volume efetivo de cada som da heroína ≤ `musica.volume_db - 6` e ≤ volume efetivo de `enemy_shot` - 3 (continua ≥ -20 dB, regra da D-058).
 - Nada é quantizado no `Sfx`: o som toca e loga na própria chamada de `play()` (mesmo frame do comando).
+
+
+## Sons da heroina audiveis (bug do usuario: "as habilidades do campeao nao estao com nenhum som")
+
+Testes: `tests/som/test_som_habilidades_audivel.gd`. Aqui o teste mede a **saida de audio**: um `AudioEffectCapture` no barramento `SFX` (antes do fader) le o que o mixer produziu (o driver Dummy do headless mixa em tempo real; nada sai no alto-falante). As opcoes usadas sao as padrao do `AudioSettings` (arquivo inexistente; o do jogador nao e lido nem gravado) e o `after_each` reaplica `AudioSettings.shared()`.
+
+Causa medida: `Sfx.play()` e chamado e uma voz toca o `.wav` certo no `SFX`, mas o nivel que sai e 10 a 25 dB abaixo dos outros efeitos. Somam-se o volume do banco (-15 dB), o som posicional (`AudioStreamPlayer3D`, ouvinte na camera a 30 m, `unit_size` 18) e o filtro de atenuacao padrao do `AudioStreamPlayer3D` (5 kHz, -24 dB), que corta a bateria suave da D-081, quase toda aguda (hi-hat, shaker, crash, brush: 70-80% da energia acima de 5 kHz). Picos hoje: W -36, R -34, Q -28, ataque basico -27, Flash -26, Heal -27 dBFS (E, um tom grave tocado no inimigo, ja passa). Os `.wav` importam bem (QOA, com amostras), o `SFX` nao esta mudo e o export inclui tudo (`all_resources`).
+
+- Cada acao da heroina feita pela API real do `Player` (`command_attack` no ataque basico, `cast_q`, `cast_w`, `cast_e`, `cast_r`, `cast_flash`, `cast_heal`) no Kiting (todas) e no Reflexo (Q, W, R, Flash, Heal) da um pico >= **-25 dBFS** no barramento `SFX` (antes do fader) em ate 0,7 s, e alguma voz do `Sfx` comeca a tocar.
+- Continua valendo a D-080 (`test_heroina_afinada.gd`): volume do banco de cada som da heroina <= `musica.volume_db - 6` e <= `enemy_shot - 3`. Ou seja, a correcao nao e so subir o volume: o caminho natural e tocar os sons da propria heroina sem a atenuacao/filtro de distancia (voz sem posicao, ou 3D com `attenuation_model = ATTENUATION_DISABLED` e `attenuation_filter_db = 0`), e ajustar o R (crash), que sem posicao fica perto de -24 dBFS, dentro da margem da D-080.
+- Guardas (ja passam): opcoes padrao deixam `SFX` e `Master` sem mudo e `SFX` > -30 dB indo para o `Master`; os `.wav` dos eventos da heroina existem, carregam como `AudioStreamWAV` com amostras; cada habilidade poe uma voz do `Sfx` tocando o stream do evento no `SFX` com `pitch_scale > 0` e `volume_db > -30`.
