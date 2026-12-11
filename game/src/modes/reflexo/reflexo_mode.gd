@@ -95,6 +95,17 @@ const ROAD_AIM_SLACK: float = 0.02
 const ROAD_TRAVEL_SPREAD_DEG: float = 30.0
 ## D-095: with the road on the ground marks are more discreet (alpha x this); terrain off = 1.
 const ROAD_MARK_ALPHA: float = 0.45
+## D-098 road fog (m): clear up to this past the spawn line, then a gradual rise this long to
+## full penumbra (horizon); the shoulders stay clear this far past the road edge and darken
+## over FOG_SIDE_RAMP. The fog rectangle reaches this far past the spawn line, this far behind
+## the arena and this far past each road edge.
+const FOG_CLEAR_PAST_SPAWN: float = 1.0
+const FOG_HORIZON_RAMP: float = 18.0
+const FOG_SIDE_CLEAR: float = 1.5
+const FOG_SIDE_RAMP: float = 6.0
+const FOG_PAST_SPAWN: float = 44.0
+const FOG_BEHIND: float = 10.0
+const FOG_SIDE_PAD: float = 10.0
 const SECONDS_PER_MINUTE: int = 60
 ## D-061/D-062: node holding the terrain of the match arena.
 const ARENA_NODE: String = "Arena3D"
@@ -372,14 +383,33 @@ func get_fog() -> FogOfWar:
 
 
 ## Sight map of the arena: its layout over the ARENA_SIZE square (walls and props in it
-## block the sight, the floor does not).
+## block the sight, the floor does not). D-098 with the road on: the fog covers the road from
+## behind the camera to past the horizon gate and only rises past the spawn line (horizon).
 func _build_fog() -> void:
 	var layout: Dictionary = TerrainBuilder.load_layout(ReflexoArenas.layout_path(_arena_id)).duplicate()
 	var half: Vector2 = ARENA_SIZE * 0.5
-	layout[TerrainMap.LAYOUT_BOUNDS] = [-half.x, -half.y, ARENA_SIZE.x, ARENA_SIZE.y]
-	layout["id"] = "reflexo_fog_" + _arena_id
+	var bounds: Rect2 = Rect2(-half, ARENA_SIZE)
+	var road: bool = _terrain != null and _terrain.get_setting() != ReflexoTerrain.SETTING_OFF
+	var spawn: float = TerrenoReflexoTable.load_table().spawn_distance
+	if road:
+		bounds = _road_fog_bounds(spawn)
+	layout[TerrainMap.LAYOUT_BOUNDS] = [bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y]
+	layout["id"] = "reflexo_fog_" + _arena_id + ("_road" if road else "")
 	var map: TerrainMap = TerrainMap.for_layout(layout, ReflexoArenas.library())
 	_fog = FogOfWar.attach(self, map, _elo_params.vision_radius, _player, [])
+	if road:
+		_fog.set_road_horizon(ReflexoTerrain.ROAD_DIRECTION, -spawn - FOG_CLEAR_PAST_SPAWN, FOG_HORIZON_RAMP,
+			_terrain.half_road(), FOG_SIDE_CLEAR, FOG_SIDE_RAMP)
+
+
+## D-098: world rectangle of the road fog: across the road and its shoulders, along it from
+## behind the camera to FOG_PAST_SPAWN m past the spawn line (the gate and the horizon).
+func _road_fog_bounds(spawn: float) -> Rect2:
+	var a: Vector3 = _terrain.road_point(-spawn - FOG_PAST_SPAWN, -_terrain.half_road() - FOG_SIDE_PAD)
+	var b: Vector3 = _terrain.road_point(ReflexoTerrain.ARENA_HALF + FOG_BEHIND, _terrain.half_road() + FOG_SIDE_PAD)
+	var lo: Vector2 = Vector2(minf(a.x, b.x), minf(a.z, b.z))
+	var hi: Vector2 = Vector2(maxf(a.x, b.x), maxf(a.z, b.z))
+	return Rect2(lo, hi - lo)
 
 
 func get_params() -> Resource:

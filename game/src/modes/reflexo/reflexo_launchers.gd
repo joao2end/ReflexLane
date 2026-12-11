@@ -40,7 +40,7 @@ const TRAVEL_SIZE: float = 1.6
 const SKY_SIZE: float = 2.2
 ## Gate glow.
 const GLOW_ENERGY: float = 3.0
-const METAL: Color = Color("#1a1f2c")
+const METAL: Color = Palette.NEUTRO_ESCURO
 
 static var _box: BoxMesh
 static var _torus: TorusMesh
