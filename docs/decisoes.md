@@ -705,3 +705,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: modos-futuros
 - Decisão: Corrige o salto do Reflexo (D-091). (1) A barreira atrás da rampa nunca empurra nem trava quem está subindo a rampa; a decolagem acontece no topo e o arco passa a barreira com folga, e os padrões deixam espaço para pousar. (2) Física contínua: a velocidade vertical na decolagem é a da subida da rampa e a gravidade é constante (o tempo no ar depende da velocidade de entrada); a altura máxima de dados é ajustada a isso. (3) Sombra do salto sempre embaixo dela desde o primeiro quadro; animação de ar tocando o tempo todo; impulso e pouso sem estalo. (4) Estilo runner: com a estrada ligada, a heroína faz animação de corrida no lugar, sincronizada à velocidade da estrada, enquanto está no chão (também quando parada), em vez de deslizar parada.
 - Porquê: feedback do usuário ("o salto permanece com aspecto estranho, parece teleporte, a física não está fazendo sentido"; "quando estou subindo na rampa estou ficando travado pois tem um obstáculo logo após"). Física com gravidade fixa e corrida no lugar são decisões do gerente a partir das medições (e da opção 1, runner, que segue como padrão).
+
+### D-098 · No Reflexo com estrada, a névoa fica só no horizonte
+- Status: Aceita
+- Data: 2026-12-11
+- Área: render
+- Decisão: Refina a D-078 no Reflexo com a estrada ligada: a penumbra não esconde nada dentro da estrada até a linha de surgimento; ela fica só além dela, no horizonte, como um degradê de distância. Obstáculos, lançadores e perigos são vistos vindo de longe durante toda a trajetória. Sem estrada (e no Kiting) a névoa segue como na D-078.
+- Porquê: feedback do usuário ("os objetos aparecem do nada; a penumbra está ocultando os objetos e deixando ver só quando chega perto; preciso que a penumbra fique lá no horizonte").
