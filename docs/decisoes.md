@@ -764,7 +764,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 
 ### D-106 · Reflexo: E avança para frente, R gancho nas argolas, Espaço pula
 - Status: Aceita
-- Data: 2026-12-11
+- Data: 2026-12-14
 - Área: kit
 - Decisão: Só no Reflexo com a estrada ligada. (1) Refina D-092/D-099: a Investida (E) sempre avança para frente na estrada (em direção ao horizonte); o cursor só inclina a direção para os lados, até ≈45°, e nunca para trás; mantém distância, ease-out, atravessar obstáculos e trilhos. (2) O R vira um gancho: argolas flutuam no ar sobre a estrada e vêm junto com ela; apertar R prende a heroína à argola mais próxima dentro de um alcance (dados), ela é puxada até ela e fica pendurada por ≈1,5 s (ou até soltar com R de novo), no ar e imune a obstáculos do chão e perigos rasteiros como no salto (D-085), e então cai seguindo a física do salto (D-097); sem argola no alcance, o R não gasta recarga; recarga ≈6 s; as argolas aparecem com frequência suficiente para ser uma rota de desvio, nunca em cima de outra ameaça. (3) Espaço faz a heroína pular no lugar (física da D-097, pico ≈1,5 m), só no chão, com uma recarga curta (≈0,8 s); no ar ela fica imune ao que é rasteiro como no salto da rampa. No Kiting nada muda (R Hora da Cheia, Espaço centraliza a câmera).
 - Porquê: pedido do usuário ("o dash deve ser um avanço para frente no modo de reflexo"; "o R deve ser um gancho que se prenda à estrutura mais próxima; implemente argolas flutuando; o R vai ser usado para se pendurar, para desviar de obstáculos"; "a tecla espaço deve possibilitar o personagem pular no modo de reflexo"). Números são proposta do gerente.
