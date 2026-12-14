@@ -10,7 +10,8 @@ elo = "ferro"
 road_speed = 2.4
 road_speed_step = 0.15
 road_speed_max = 3.6
-lane_count = 3
+lane_count = 5
+max_blocked_lanes = 2
 spawn_interval = 3.2
 types = PackedStringArray("molhado", "barreira", "rampa")
 
@@ -20,7 +21,8 @@ elo = "bronze"
 road_speed = 2.55
 road_speed_step = 0.15
 road_speed_max = 3.8
-lane_count = 3
+lane_count = 5
+max_blocked_lanes = 2
 spawn_interval = 3.0
 types = PackedStringArray("molhado", "barreira", "rampa")
 
@@ -30,7 +32,8 @@ elo = "prata"
 road_speed = 2.8
 road_speed_step = 0.18
 road_speed_max = 4.1
-lane_count = 3
+lane_count = 5
+max_blocked_lanes = 2
 spawn_interval = 2.8
 types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso")
 
@@ -40,7 +43,8 @@ elo = "ouro"
 road_speed = 3.05
 road_speed_step = 0.2
 road_speed_max = 4.4
-lane_count = 4
+lane_count = 5
+max_blocked_lanes = 3
 spawn_interval = 2.6
 types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso")
 
@@ -50,7 +54,8 @@ elo = "platina"
 road_speed = 3.3
 road_speed_step = 0.2
 road_speed_max = 4.7
-lane_count = 4
+lane_count = 5
+max_blocked_lanes = 3
 spawn_interval = 2.4
 types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
@@ -60,7 +65,8 @@ elo = "esmeralda"
 road_speed = 3.55
 road_speed_step = 0.22
 road_speed_max = 5.0
-lane_count = 4
+lane_count = 5
+max_blocked_lanes = 3
 spawn_interval = 2.25
 types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
@@ -71,6 +77,7 @@ road_speed = 3.8
 road_speed_step = 0.24
 road_speed_max = 5.4
 lane_count = 5
+max_blocked_lanes = 4
 spawn_interval = 2.1
 types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
@@ -81,6 +88,7 @@ road_speed = 4.05
 road_speed_step = 0.25
 road_speed_max = 5.8
 lane_count = 5
+max_blocked_lanes = 4
 spawn_interval = 2.0
 types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
@@ -91,6 +99,7 @@ road_speed = 4.3
 road_speed_step = 0.25
 road_speed_max = 6.1
 lane_count = 5
+max_blocked_lanes = 4
 spawn_interval = 1.9
 types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
@@ -101,6 +110,7 @@ road_speed = 4.5
 road_speed_step = 0.25
 road_speed_max = 6.4
 lane_count = 5
+max_blocked_lanes = 4
 spawn_interval = 1.8
 types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
@@ -109,8 +119,8 @@ shader = ExtResource("3_road")
 shader_parameter/road_offset = 0.0
 shader_parameter/tile_length = 4.0
 shader_parameter/arena_half = 18.0
-shader_parameter/lane_count = 3
-shader_parameter/lane_width = 4.0
+shader_parameter/lane_count = 5
+shader_parameter/lane_width = 4.5
 
 [sub_resource type="StandardMaterial3D" id="Mat_wet"]
 albedo_color = Color(0.12, 0.46, 0.95, 1)
@@ -165,7 +175,7 @@ first_spawn_seconds = 1.5
 turn_interval_factor = 1.0
 min_spawn_interval = 1.4
 escape_gap_min = 3.0
-lane_width = 4.0
+lane_width = 4.5
 speed_ease_seconds = 0.6
 hit_slow_factor = 0.6
 hit_slow_seconds = 2.0

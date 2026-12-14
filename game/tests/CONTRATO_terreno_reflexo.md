@@ -19,6 +19,7 @@ Decisoes: **D-085** (o piso corre como uma estrada num sentido fixo, velocidade 
 | `tests/reflexo/test_terreno_reflexo_salto_fisico.gd` | **Salto fisico** (refina a D-091, secao "Salto fisico" no fim): rampa com a barreira logo atras (padrao D-088) decola, passa e pousa sem empurrao nem acerto; decolagem continua a velocidade vertical da rampa; gravidade constante; sombra sob a heroina em todo quadro desenhado; pose do modelo sem estalo; clipe tocando no ar; clipes do manifesto existem no modelo importado; sem deslocamento de raiz. |
 | `harness/scenes/salto_probe.tscn` (+ `.gd`) | Medidor renderizado (nao e GUT, nao e teste): grava por quadro desenhado heroina, ossos do modelo, sombra, camera, piso, rampa e barreira (CSV), com Movie Maker opcional. Uso no cabecalho do `.gd`. |
 | `tests/perf/perf_terreno_reflexo.tscn` (+ `.gd`) | Cenario de perf (nao e teste GUT): desafiante com `terrain: "auto"`, turnos curtos, perigos automaticos, a heroina andando. Precisa continuar PERF OK. |
+| `tests/reflexo/test_d112_estrada_larga.gd` | **D-112** (secao "D-112" no fim): 5 faixas de 4,5 m em todo elo (dados, API, trilhos, material), ela anda ate um corpo de cada trilho, camera mostra os dois trilhos com a heroina no terco de baixo (1920x1080 e 1280x720), teto de faixas bloqueadas por elo deixa faixa livre, padroes de 5 faixas validos e na reacao, robo de escape da D-110 na estrada larga, guardas Reflexo sem estrada e Kiting. |
 
 Rodar: `.\scripts\test.ps1 -Filter test_terreno_reflexo` (pega os cinco arquivos). Apoio: `tests/_support/terreno_reflexo.gd` e `tests/_support/estrada_d088.gd`. Os testes antigos do Reflexo continuam iguais porque o padrao do `scenario_setup` e `terrain: "off"`.
 
@@ -402,3 +403,44 @@ Testes (`test_terreno_reflexo_salto_fisico.gd`):
 
 Correcao de teste (rampa com barreira atras, folga 0): com `gap = 0` o corpo (raio 0,4) cobre a pegada da barreira nos ultimos quadros ainda na rampa, ja acima dela (a ~0,3 m do topo). A checagem "sobre a barreira" ignora quadros no chao com `y >= barrier_height` (esta acima, nao por baixo); a intencao fica: nunca empurrada/presa, decola no topo, passa a barreira com folga no ar, pousa alem, sem acerto.
 
+## D-112: estrada mais larga em todos os elos
+
+Decisao **D-112** (refina D-088/D-090), so com a estrada ligada: a estrada tem **sempre 5 faixas de 4,5 m (22,5 m)** em todos os elos (antes 3 a 5 faixas de 4 m, 12 a 20 m). A dificuldade por elo vem de quantas faixas sao bloqueadas ao mesmo tempo, da velocidade e da mistura, nao da largura. A camera da estrada mostra as duas bordas (trilhos) sempre, com a heroina no terco de baixo. Saida garantida (D-055/D-064) igual. Kiting e Reflexo sem estrada nao mudam. Testes: `tests/reflexo/test_d112_estrada_larga.gd` (`.\scripts\test.ps1 -Filter test_d112`); os numeros 5 / 4,5 / 22,5 / 11,25 sao constantes do teste (o que os dados precisam ter).
+
+### Dados
+- `terreno_reflexo.tres`: `lane_width = 4,5`; `lane_count = 5` em todo elo; o `road_material` dos dados com `lane_count = 5` e `lane_width = 4,5`. (As faixas antigas dos testes D-088, `lane_count` 3..5 e `lane_width` 3,5..4,5, continuam validas.)
+- **Novo por elo (proposta do testador, a confirmar):** `max_blocked_lanes` (`TerrenoReflexoParams`, int 1..4): teto de faixas bloqueadas ao mesmo tempo do elo; nunca menor num elo mais alto (D-010); Ferro < Desafiante. Proposta = o teto de hoje (`lane_count - 1`): Ferro/Bronze/Prata 2, Ouro/Platina/Esmeralda 3, Diamante/Mestre/Grao-Mestre/Desafiante 4. Assim a estrada larga so ganha espaco; a dificuldade por elo continua a mesma.
+- Valor efetivo no degrau `L` (log `wave.max_blocked`): `min(steps[L].max_blocked, max_blocked_lanes(e), 4)`. Em todo elo e degrau fica entre 1 e 4 (sempre uma das 5 livre, fora de trecho de habilidade).
+
+### Em jogo
+- API: `get_lane_count() = 5`, `get_lane_width() = 4,5`, `get_lane_center(i) = -11,25 + (i + 0,5) x 4,5`, `TerrenoDinamico.half_road() = 11,25`, em todo elo; o no `Guardas` (trilhos) tem a borda de fora a `|x|` entre 11,25 e 12,25 (local da estrada); o material da `Estrada` recebe `lane_count = 5` e `lane_width = 4,5`; `is_walkable` em `c = 11,25 - corpo - 0,1` e nao em `|c| = 11,35`.
+- Trilhos: andando contra um trilho (Ferro e Desafiante, estrada parada) ela para com `|c|` em `[11,25 - corpo - 0,05, 11,25 - corpo + 0,01]`, dos dois lados.
+- **Camera** (Ferro e Desafiante, estrada parada, `"manual"`): com a heroina em cada ponto de `s` em {`18 - corpo - 0,3` (perto da camera), `0`, `-(spawn_distance - corpo - 0,3)` (limite da frente)} x `c` em {`-(11,25 - corpo)`, `0`, `+(11,25 - corpo)`}, 90 quadros depois de chegar, e projetando com a propria camera (fov, `keep_aspect`, `get_camera_transform()` com os offsets) numa tela de **1920x1080** e de **1280x720**:
+  - a heroina (pes) na tela (margem 2%) com `y >= 2/3` da altura (terco de baixo);
+  - as duas bordas de fora dos trilhos (`|c| = 11,25 + 0,45`, no chao e a 0,45 m), na linha dela e na linha de surgimento (`s = -spawn_distance`), dentro da tela.
+  - A projecao do teste e conferida com `unproject_position` da engine na tela atual (1,5 px). Como a camera faz isso (altura, recuo, inclinacao, fov, quanto segue de lado) e livre; o teste de D-091 (horizonte no terco de cima, heroina na metade de baixo, elementos crescem, pico do salto na tela) continua.
+- **Linhas** (levas no degrau mais alto, `wave_start = steps.size()`, `spawn: "manual"`, 2 levas, Ferro e Desafiante): 5 faixas; `max_blocked` do log = valor efetivo acima; toda mascara dentro das 5 faixas; toda linha fora de trecho de habilidade bloqueia `<=` o valor efetivo e `< 5` faixas.
+- **Padroes de 5 faixas** (dados): mascaras contiguas dentro das 5 faixas, pedacos sem dividir faixa (a rampa divide com o bloqueio dela), toda linha com bloqueio tem saida, cada trecho de habilidade (`pulo`, `gancho`, `investida`) existe com 5 faixas e fecha exatamente uma linha; todo elo tem introducao de cada tipo dele com 5 faixas e, em cada degrau, um padrao normal com `<=` o valor efetivo de faixas bloqueadas. Reacao (D-055) com faixas de 4,5 m: (a) ver chegar no teto ate a saida e (b) trocar de faixa entre linhas no menor intervalo do elo (turnos e levas), para os padroes que o elo recebe (bloqueio `<= max_blocked_lanes`).
+- **Robo de escape** (D-110, `hazard_start` no degrau mais alto, levas 3 e 4, Ferro e Desafiante): joga na estrada de 22,5 m, nenhum quadro sem ponto livre, no maximo 2 projeteis por leva. Os robos travados (D-055 `test_perigos_escapaveis`, `test_terreno_reflexo_piso`, D-110) continuam valendo com a estrada nova.
+- **Guardas**: Reflexo `"off"`: camera ortogonal `size 24`, sem `CameraEstrada`, arena inteira andavel (ela anda ate `x = 15`). Kiting: camera ortogonal, sem `CameraEstrada` nem `TerrenoDinamico`.
+
+### Testes travados alterados pela D-112
+| Arquivo | Mudanca | Por que |
+| --- | --- | --- |
+| `tests/_support/levas_d109.gd` (`eff_max_blocked`, usado por `test_leva_segue_a_curva_do_degrau` em `test_d109_levas.gd`) | o teto do elo passa a ser `min(lane_count - 1, max_blocked_lanes)` quando o dado existe (sem ele, igual a antes) | com 5 faixas em todo elo, `lane_count - 1` daria 4 ate no Ferro: o teto por elo vem do dado novo (D-112: dificuldade por faixas bloqueadas) |
+
+Nenhum outro teste travado fixa 3/4 faixas ou faixas de 4 m num elo: todos leem `lane_count`/`lane_width` dos dados ou a API (`get_lane_count() x get_lane_width()`); as faixas de dados da D-088 (3..5, 3,5..4,5) aceitam 5 e 4,5. Comentarios "a menor: 3 x 3,5" em `test_terreno_reflexo.gd`/`_piso.gd` so explicam `NARROW_C = 4` (continua dentro da estrada).
+
+### Estado (vermelho antes da implementacao, main `3153a86`)
+- `dados_cinco_faixas_de_4_5_m_em_todo_elo`: `lane_width` 4,0; 3/3/3/4/4/4/5/5/5/5 faixas (12-20 m); material 3 x 4.
+- `dados_teto_de_faixas_bloqueadas_por_elo`: falta `max_blocked_lanes`.
+- `api_das_faixas_e_trilhos_em_todo_elo`: `get_lane_count` 3-5, largura 4, centros e meia estrada errados, trilhos em `|x|` 6,4-10,4.
+- `heroina_anda_ate_o_trilho_dos_dois_lados`: para em `|c|` 5,6 (Ferro) / 9,6 (Desafiante), nao 10,85.
+- `camera_..._ferro` / `_desafiante`: heroina em `y` = 0,658 da altura (711 de 1080; precisa 720) em todo ponto; com ela a `|c|` 9,6 o trilho do outro lado sai da tela (x = -72 ou 1992 em 1920).
+- `linhas_..._ferro`: estrada de 3 faixas. `robo_de_escape_na_estrada_larga`: meia estrada 6 (Ferro).
+- Verdes hoje (guardas): `dados_toda_leva_deixa_uma_faixa_livre`, `linhas_..._desafiante` (ja tem 5 faixas), `padroes_de_5_faixas_validos_e_cobrem_todo_elo`, `padroes_de_5_faixas_cabem_na_reacao_com_faixas_de_4_5_m`, `guarda_reflexo_sem_estrada_nao_muda`, `guarda_kiting_nao_muda`.
+
+### Duvidas para o gerente/usuario (D-112)
+- `max_blocked_lanes` por elo e leitura do testador para "a dificuldade por elo vem de quantas faixas sao bloqueadas"; sem ele, todo elo bloquearia ate 4 faixas no degrau mais alto. Os valores propostos mantem a dificuldade de hoje; o gerente pode subir (ex.: Ferro 3).
+- "Terco de baixo" lido como os pes dela em `y >= 2/3` da tela; "as duas bordas sempre" como a borda de fora dos trilhos na linha dela e no horizonte (o trecho da estrada atras dela, entre ela e a camera, pode sair pela lateral).
+- Resolucoes so 16:9 (as pedidas); telas mais estreitas (4:3) nao sao testadas.
