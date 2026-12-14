@@ -127,6 +127,8 @@ Afinidades (estatisticas, somando as 20 sementes; "base" = fracao dos pontos nao
 Modo Kiting (`kiting_mode.gd`):
 - `get_map_seed() -> int` (semente usada) e `get_terrain_field() -> Object` (o `TerrainField` da partida).
 - `scenario_setup` aceita **`"map_seed": int`** (fixa a semente; os testes usam). Sem ele vale `rules.map_seed`; com -1, uma semente nova por partida (duas partidas seguidas dao sementes e decoracao diferentes).
+- O modo le `kiting.tres` por `load()`/`preload()` (o mesmo objeto em cache) quando entra na arvore: o teste muda `map_seed` no recurso em cache antes de criar o modo e confere `get_map_seed()`. Nada de copiar o numero para uma constante.
+- O `y` de cada item e a altura onde ele assenta (0 fora do mapa, o topo da ilha em cima dela).
 - `Decoracao3D` = exatamente `DecorationBuilder.build(SemanticMapGenerator.generate(layout, library, rules, get_map_seed()), library)` (mesmos triangulos). `get_terrain_field().type_at` = o do `generate` com a mesma semente.
 - Gera e monta **uma vez** no `_ready` (reinicio de fase nao gera de novo: mesma semente, mesmos nos e buffers; `test_decoracao_kiting` confere os buffers).
 - `SemanticMapGenerator.generate` (dados, sem montar nos) cabe em `max_generation_ms` (<= 50 ms) no headless: mediana de 5 sementes, depois de um aquecimento.
