@@ -188,11 +188,11 @@ func _toggle(text: String) -> CheckButton:
 		b.add_theme_color_override(c, Palette.NEUTRO_CLARO)
 	b.add_theme_color_override(&"font_hover_color", Palette.AGUA_ACENTO)
 	b.add_theme_color_override(&"font_focus_color", Palette.AGUA_ACENTO)
-	b.add_theme_stylebox_override(&"normal", UiStyle.box(Palette.ARENA_CHAO, Palette.ARENA_LINHA))
-	b.add_theme_stylebox_override(&"pressed", UiStyle.box(Palette.ARENA_CHAO, Palette.AGUA_BASE))
-	b.add_theme_stylebox_override(&"hover", UiStyle.box(Palette.ARENA_LINHA, Palette.AGUA_BASE))
-	b.add_theme_stylebox_override(&"hover_pressed", UiStyle.box(Palette.ARENA_LINHA, Palette.AGUA_ACENTO))
-	var focus: StyleBoxFlat = UiStyle.box(Palette.ARENA_CHAO, Palette.AGUA_ACENTO, UiStyle.FOCUS_BORDER)
+	b.add_theme_stylebox_override(&"normal", UiStyle.box(Palette.PEDRA_CHAO, Palette.PEDRA_BLOCO))
+	b.add_theme_stylebox_override(&"pressed", UiStyle.box(Palette.PEDRA_CHAO, Palette.AGUA_BASE))
+	b.add_theme_stylebox_override(&"hover", UiStyle.box(Palette.PEDRA_BLOCO, Palette.AGUA_BASE))
+	b.add_theme_stylebox_override(&"hover_pressed", UiStyle.box(Palette.PEDRA_BLOCO, Palette.AGUA_ACENTO))
+	var focus: StyleBoxFlat = UiStyle.box(Palette.PEDRA_CHAO, Palette.AGUA_ACENTO, UiStyle.FOCUS_BORDER)
 	focus.draw_center = false
 	b.add_theme_stylebox_override(&"focus", focus)
 	b.pressed.connect(func() -> void: Sfx.play("ui_click"))  # D-058

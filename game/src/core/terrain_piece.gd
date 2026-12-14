@@ -13,6 +13,23 @@ const ROLE_ESTRUTURA: StringName = &"estrutura"
 const ROLE_METAL: StringName = &"metal"
 const ROLE_NEON_CIANO: StringName = &"neon_ciano"
 const ROLE_NEON_VIOLETA: StringName = &"neon_violeta"
+## D-104 (estilo B, ruinas bioluminescentes; StonePiece modules): dark slab floor in subtle
+## plates (two plate tones over a darker joint), blue-gray stone, cyan runes/flowers and
+## violet crystals. Only the runes, flowers and crystals glow.
+const ROLE_LAJE: StringName = &"laje"
+const ROLE_LAJE_CLARA: StringName = &"laje_clara"
+const ROLE_REJUNTE: StringName = &"rejunte"
+const ROLE_PEDRA: StringName = &"pedra"
+const ROLE_RUNA: StringName = &"runa"
+const ROLE_CRISTAL: StringName = &"cristal"
+const ROLE_FLOR_ROSA: StringName = &"flor_rosa"
+const LAJE_LIGHTEN: float = 0.04
+const REJUNTE_DARKEN: float = 0.2
+const STONE_ROUGHNESS: float = 0.88
+const SLAB_ROUGHNESS: float = 0.8
+const RUNE_ENERGY: float = 1.4
+const CRYSTAL_ENERGY: float = 1.3
+const FLOWER_ENERGY: float = 1.2
 const NEON_ENERGY: float = 1.4
 const STRUCTURE_DARKEN: float = 0.45
 const METAL_DARKEN: float = 0.25
@@ -57,9 +74,9 @@ static func material_for(role: StringName) -> StandardMaterial3D:
 	m.metallic = METALLIC
 	match role:
 		ROLE_PAINEL:
-			m.albedo_color = Palette.ARENA_CHAO
+			m.albedo_color = Palette.PEDRA_CHAO
 		ROLE_LINHA:
-			m.albedo_color = Palette.ARENA_LINHA
+			m.albedo_color = Palette.PEDRA_BLOCO
 		ROLE_FUNDO:
 			m.albedo_color = Palette.NEUTRO_ESCURO
 		ROLE_ESTRUTURA:
@@ -70,6 +87,23 @@ static func material_for(role: StringName) -> StandardMaterial3D:
 			_neon(m, Palette.ALCANCE)
 		ROLE_NEON_VIOLETA:
 			_neon(m, Palette.VAZIO_BASE)
+		ROLE_LAJE:
+			_stone(m, Palette.PEDRA_CHAO, SLAB_ROUGHNESS)
+		ROLE_LAJE_CLARA:
+			_stone(m, Palette.PEDRA_CHAO.lightened(LAJE_LIGHTEN), SLAB_ROUGHNESS)
+		ROLE_REJUNTE:
+			_stone(m, Palette.PEDRA_CHAO.darkened(REJUNTE_DARKEN), SLAB_ROUGHNESS)
+		ROLE_PEDRA:
+			_stone(m, Palette.PEDRA_BLOCO, STONE_ROUGHNESS)
+		ROLE_RUNA:
+			_neon(m, Palette.AGUA_BASE)
+			m.emission_energy_multiplier = RUNE_ENERGY
+		ROLE_CRISTAL:
+			_neon(m, Palette.CRISTAL_ACENTO)
+			m.emission_energy_multiplier = CRYSTAL_ENERGY
+		ROLE_FLOR_ROSA:
+			_neon(m, Palette.PLANTA_ACENTO)
+			m.emission_energy_multiplier = FLOWER_ENERGY
 		_:
 			return null
 	m.resource_name = "terreno_%s" % role
@@ -81,9 +115,16 @@ static func material_for(role: StringName) -> StandardMaterial3D:
 static func shared_materials() -> Array:
 	var out: Array = []
 	for role: StringName in [ROLE_PAINEL, ROLE_LINHA, ROLE_FUNDO, ROLE_ESTRUTURA, ROLE_METAL,
-			ROLE_NEON_CIANO, ROLE_NEON_VIOLETA]:
+			ROLE_NEON_CIANO, ROLE_NEON_VIOLETA, ROLE_LAJE, ROLE_LAJE_CLARA, ROLE_REJUNTE, ROLE_PEDRA,
+			ROLE_RUNA, ROLE_CRISTAL, ROLE_FLOR_ROSA]:
 		out.append(material_for(role))
 	return out
+
+
+static func _stone(m: StandardMaterial3D, color: Color, roughness: float) -> void:
+	m.albedo_color = color
+	m.metallic = 0.0
+	m.roughness = roughness
 
 
 static func _neon(m: StandardMaterial3D, color: Color) -> void:

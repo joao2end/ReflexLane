@@ -1,11 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://src/core/terrain_piece.gd" id="1"]
-[ext_resource type="PackedScene" path="res://assets/terreno/kenney/space-kit/machine_generator.glb" id="2"]
+[ext_resource type="Script" path="res://src/core/stone_piece.gd" id="1"]
 
 [node name="deco_gerador" type="Node3D"]
 script = ExtResource("1")
-recolor = {"metal": &"estrutura", "metalDark": &"linha", "metalRed": &"neon_ciano", "dark": &"fundo", "_defaultMat": &"linha"}
-
-[node name="Modelo" parent="." instance=ExtResource("2")]
-transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -4, 0, -3)
+parts = [{"shape": "bloco", "role": "pedra", "size": Vector3(1.2, 0.4, 1.2), "pos": Vector3(0, 0, 0), "bevel": 0.1}, {"shape": "coluna", "role": "pedra", "size": Vector3(0.24, 1, 0), "pos": Vector3(0, 0.4, 0), "sides": 6}, {"shape": "bloco", "role": "pedra", "size": Vector3(0.8, 0.1, 0.8), "pos": Vector3(0, 1.4, 0), "bevel": 0.03}, {"shape": "bloco", "role": "runa", "size": Vector3(0.36, 0.38, 0.36), "pos": Vector3(0, 1.5, 0)}, {"shape": "bloco", "role": "pedra", "size": Vector3(1, 0.36, 1), "pos": Vector3(0, 1.88, 0), "bevel": 0.3}]

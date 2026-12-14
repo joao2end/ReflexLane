@@ -43,7 +43,7 @@ static func create(player: Player, slot: String, action: StringName, title: Stri
 	s.custom_minimum_size = SIZE
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = Palette.ARENA_CHAO
+	box.bg_color = Palette.PEDRA_CHAO
 	box.border_color = Palette.TIME_ALIADO
 	box.set_border_width_all(BORDER_WIDTH)
 	box.set_corner_radius_all(CORNER_RADIUS)

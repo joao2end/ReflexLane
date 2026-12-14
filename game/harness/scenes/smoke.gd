@@ -55,7 +55,7 @@ func _build_environment() -> void:
 	plane.size = Vector2(40.0, 40.0)
 	ground.mesh = plane
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Palette.ARENA_CHAO
+	mat.albedo_color = Palette.PEDRA_CHAO
 	ground.material_override = mat
 	add_child(ground)
 

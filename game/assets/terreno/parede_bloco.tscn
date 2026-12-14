@@ -1,11 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://src/core/terrain_piece.gd" id="1"]
-[ext_resource type="PackedScene" path="res://assets/terreno/kenney/space-kit/structure_closed.glb" id="2"]
+[ext_resource type="Script" path="res://src/core/stone_piece.gd" id="1"]
 
 [node name="parede_bloco" type="Node3D"]
 script = ExtResource("1")
-recolor = {"metal": &"estrutura", "metalDark": &"linha", "metalRed": &"neon_ciano", "dark": &"fundo", "_defaultMat": &"linha"}
-
-[node name="Modelo" parent="." instance=ExtResource("2")]
-transform = Transform3D(2, 0, 0, 0, 2.5, 0, 0, 0, 2, -4, 0, -3)
+parts = [{"shape": "bloco", "role": "pedra", "size": Vector3(2, 2.4, 2), "pos": Vector3(0, 0, 0), "bevel": 0.3}, {"shape": "bloco", "role": "runa", "size": Vector3(0.55, 0.05, 0.55), "pos": Vector3(0, 2.4, 0), "bevel": 0.015}]

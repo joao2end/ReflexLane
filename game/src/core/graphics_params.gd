@@ -23,6 +23,12 @@ static var _cached: GraphicsParams
 @export var shadow_blur: float = 1.5
 @export var shadow_opacity: float = 0.8
 
+@export_group("Hero light")
+## D-104: warm omni light following the heroine at night (HeroLight, "LuzHeroina"); its range
+## is the vision radius of the mode, it never casts shadows.
+@export var hero_light_color: Color = Color.WHITE
+@export var hero_light_energy: float = 1.5
+
 @export_group("Rim")
 ## D-076: rim light on the unit materials (BaseMaterial3D.rim, (0, 1]).
 @export var rim_amount: float = 0.5

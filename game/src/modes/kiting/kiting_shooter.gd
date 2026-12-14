@@ -18,7 +18,7 @@ const TELEGRAPH_ALPHA: float = 0.55
 const TINT_ALPHA: float = 0.35
 const TELEGRAPH_NODE: String = "Telegraph"
 
-static var _tint_material: StandardMaterial3D
+static var _tint_material: ShaderMaterial
 static var _line_mesh: BoxMesh
 static var _line_material: StandardMaterial3D
 
@@ -55,8 +55,8 @@ static func _ensure_shared() -> void:
 		return
 	var tint: Color = Palette.VAZIO_BASE
 	tint.a = TINT_ALPHA
-	_tint_material = Arena.material(tint, true)
-	_tint_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# D-104: the void tint rides on the team rim overlay (one material_overlay slot).
+	_tint_material = UnitRim.overlay(Palette.TIME_INIMIGO, tint)
 	var line: Color = Palette.TIME_INIMIGO
 	line.a = TELEGRAPH_ALPHA
 	_line_material = Arena.material(line, true)
