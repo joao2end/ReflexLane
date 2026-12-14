@@ -131,6 +131,10 @@ var _air_time: float = 0.0
 var _land_left: float = 0.0
 ## D-097: speed of the road running under the unit (0 = none).
 var _road_speed: float = 0.0
+## D-109 (heroine on the road): forward lean of the body (degrees, from the motion) and her speed
+## relative to the running ground (m/s; < 0 = off: walk clip at its own pace).
+var _move_lean_deg: float = 0.0
+var _ground_pace: float = -1.0
 
 
 ## Instances `scene` under `owner` (child "Model") with a `team` colored ring of `ring_radius`.
@@ -357,6 +361,17 @@ func set_road_speed(speed: float) -> void:
 	_road_speed = maxf(speed, 0.0)
 
 
+## D-109: forward lean (degrees, positive = forward like the dash pose) from the motion.
+func set_move_lean(deg: float) -> void:
+	_move_lean_deg = deg
+
+
+## D-109: walking on the road she runs at the pace of her speed relative to the running ground
+## (`speed` m/s; < 0 = off).
+func set_ground_pace(speed: float) -> void:
+	_ground_pace = speed
+
+
 ## Playback speed of the run clip in place on a road at `speed` m/s.
 static func road_run_playback(speed: float) -> float:
 	return clampf(speed / RUN_CLIP_SPEED, RUN_PLAYBACK_MIN, RUN_PLAYBACK_MAX)
@@ -525,7 +540,7 @@ func tick(delta: float) -> void:
 		_play(ANIM_JUMP_LAND)
 	elif moving:
 		_attack_left = 0.0
-		_play(ANIM_RUN if _running and _has_run else ANIM_WALK)
+		_play(ANIM_RUN if _has_run and (_running or _ground_pace >= 0.0) else ANIM_WALK)
 	elif _attack_left > 0.0:
 		_play(ANIM_ATTACK)
 	elif _hit_left > 0.0:
@@ -546,6 +561,8 @@ func _apply_road_pace(moving: bool) -> void:
 	var pace: float = 1.0
 	if _road_speed > 0.0 and not moving and not _air and _state == ANIM_RUN and _special_left <= 0.0:
 		pace = road_run_playback(_road_speed)
+	elif _ground_pace >= 0.0 and moving and not _air and _state == ANIM_RUN and _special_left <= 0.0:
+		pace = road_run_playback(_ground_pace)
 	if player.speed_scale != pace:
 		player.speed_scale = pace
 
@@ -563,6 +580,7 @@ func _apply_pose() -> void:
 		var since: float = _attack_total - _attack_left
 		if since < RECOIL_TILT_SECONDS:
 			lean = maxf(lean, RECOIL_TILT_DEG * (1.0 - since / RECOIL_TILT_SECONDS))
+	lean -= _move_lean_deg
 	if _dash_left > 0.0:
 		lean = maxf(lean, 0.0) - DASH_LEAN_DEG * clampf(_dash_left * 3.0 / _dash_total, 0.0, 1.0)
 	var sy: float = 1.0 + BREATH_AMPLITUDE * sin(_breath_time * TAU / BREATH_PERIOD) - HIT_SQUASH * w
