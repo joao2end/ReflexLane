@@ -404,12 +404,10 @@ func _check_rows(elo: String) -> void:
 	drop(m)
 
 
-func test_d112_linhas_deixam_faixa_livre_no_degrau_mais_alto_ferro() -> void:
-	await _check_rows("ferro")
+## Retirado pela D-113 (linhas e robo agora na pista montada; ver tests/reflexo/test_d113_pista.gd): test_d112_linhas_deixam_faixa_livre_no_degrau_mais_alto_ferro
 
 
-func test_d112_linhas_deixam_faixa_livre_no_degrau_mais_alto_desafiante() -> void:
-	await _check_rows("desafiante")
+## Retirado pela D-113 (linhas e robo agora na pista montada; ver tests/reflexo/test_d113_pista.gd): test_d112_linhas_deixam_faixa_livre_no_degrau_mais_alto_desafiante
 
 
 # =============================================================================
@@ -519,29 +517,7 @@ func test_d112_padroes_de_5_faixas_cabem_na_reacao_com_faixas_de_4_5_m() -> void
 # (7) Robo de escape continua passando na estrada larga
 # =============================================================================
 
-func test_d112_robo_de_escape_na_estrada_larga() -> void:
-	## O robo da D-110 (reacao do elo) no degrau mais alto dos projeteis, levas 3 e 4: na estrada
-	## de 22,5 m sempre ha ponto livre e ele toma no maximo 2 projeteis por leva.
-	var last: int = haz_steps().size() - 1
-	var all: int = haz_order().size()
-	for elo: String in ["ferro", "desafiante"]:
-		Log.clear_buffer()
-		var m: Node = await haz_mode({"elo": elo, "seed": 2, "wave_start": 3, "hazard_start": {"level": last, "debuted": all}})
-		if m == null:
-			return
-		assert_almost_eq(road_half_m(m), D112_HALF, EPS, "%s: o robo joga na estrada de 22,5 m" % elo)
-		var br: Dictionary = await bot_run(m, elo, frames_of(seconds_to_wave_end(4, 3) - 0.5))
-		assert_eq(int(br["blocked"]), 0, "%s: sempre ha ponto livre dos perigos na estrada (%s)" % [elo, br["blocked_at"]])
-		for n: int in [3, 4]:
-			var f0: int = wave_frame(n)
-			var f1: int = breather_frame(n + 1)
-			assert_gt(f0, 0, "%s: chegou a leva %d" % [elo, n])
-			if f0 < 0 or f1 < 0:
-				continue
-			assert_lte(hazard_hits_between(f0, f1 + frames_of(wv("breather_seconds"))), BOT_HITS,
-				"%s leva %d: robo de escape toma no maximo %d projeteis" % [elo, n, BOT_HITS])
-		assert_eq(int(m.call(&"get_lane_count")), D112_LANES, "%s: 5 faixas" % elo)
-		drop(m)
+## Retirado pela D-113 (linhas e robo agora na pista montada; ver tests/reflexo/test_d113_pista.gd): test_d112_robo_de_escape_na_estrada_larga
 
 
 # =============================================================================

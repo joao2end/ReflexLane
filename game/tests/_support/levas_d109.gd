@@ -27,7 +27,7 @@ const PROPOSAL: Dictionary = {
 	"barrier_stagger_seconds": 0.25, "hole_fall_seconds": 0.4, "hole_fall_depth": 1.2,
 	"r_hook_swing_deg": 25.0, "r_hook_swing_period": 2.2, "e_dash_carry_distance": 0.35,
 	"e_dash_carry_seconds": 0.15,
-	"wave_seconds": 12.0, "breather_seconds": 2.5, "hazard_first_wave": 3.0,
+	"wave_seconds": 12.0, "breather_seconds": 2.5, "hazard_first_wave": 2.0,
 }
 const PROPOSAL_STEPS: Array = [
 	{"speed": 0.0, "interval": 1.2, "max_blocked": 1, "mix": 1, "skills": 0},

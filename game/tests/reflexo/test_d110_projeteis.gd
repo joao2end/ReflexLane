@@ -158,7 +158,7 @@ func test_d110_dados_dos_projeteis() -> void:
 	for f: String in HAZ_FIELDS:
 		if not need_prop(w, f):
 			return
-	assert_eq(int(w.get("hazard_first_wave")), 3, "D-110: projeteis a partir da 3a leva")
+	assert_eq(int(w.get("hazard_first_wave")), 2, "D-113 (4) (antes D-110: 3a leva): projeteis a partir do 2o trecho")
 	var types: PackedStringArray = Perigos.registered_types()
 	var order: PackedStringArray = PackedStringArray(w.get("hazard_order"))
 	assert_gte(order.size(), 2, "hazard_order tem a ordem de estreia (>= 2 tipos)")
@@ -207,139 +207,28 @@ func test_d110_dados_dos_projeteis() -> void:
 # Progressao natural (pedido do usuario)
 # =============================================================================
 
-func test_d110_primeira_leva_com_projeteis_tem_um_tipo_e_um_no_ar() -> void:
-	## O bug: na leva 3 vinham todos os tipos de uma vez (13 no ar, um a cada 0,1 s). Agora a
-	## leva 3 tem so hazard_order[0], um por vez, a >= min_launch_interval um do outro.
-	var r: Array = await play("ferro", 3, 3)
-	if r.is_empty():
-		return
-	var m: Node = r[0]
-	var order: PackedStringArray = haz_order()
-	var st0: Dictionary = haz_step(0)
-	var w3: int = wave_frame(3)
-	var b4: int = breather_frame(4)
-	assert_true(w3 > 0 and b4 > w3, "leva 3 rodou inteira")
-	var ls: Array[Dictionary] = launches()
-	var types: Dictionary = {}
-	var max_air: int = 0
-	var min_gap: int = 1 << 30
-	var n3: int = 0
-	for i: int in ls.size():
-		if int(ls[i]["frame"]) < w3:
-			continue
-		n3 += 1
-		types[str(ls[i]["type"])] = true
-		max_air = maxi(max_air, in_air_at(ls, i))
-		if i > 0 and int(ls[i - 1]["frame"]) >= w3:
-			min_gap = mini(min_gap, int(ls[i]["frame"]) - int(ls[i - 1]["frame"]))
-	assert_gte(n3, 2, "leva 3 tem projeteis")
-	assert_eq(types.keys(), [order[0]], "D-110: a leva 3 tem um tipo so (%s), veio %s" % [order[0], ",".join(types.keys())])
-	assert_eq(max_air, 1, "D-110: um projetil no ar por vez na primeira leva (houve %d)" % max_air)
-	assert_gte(min_gap, frames_of(float(st0["min_launch_interval"])) - 1, "D-110: >= %.2f s entre disparos (menor: %.2f s)" % [float(st0["min_launch_interval"]), float(min_gap) * dt()])
-	assert_eq(str(wave_data(3).get("hazard_new", "?")), order[0], "log wave 3: hazard_new = %s" % order[0])
-	drop(m)
+## Retirado pela D-113 (projeteis desenhados pela posicao dela na pista; regras em tests/reflexo/test_d113_pista.gd): test_d110_primeira_leva_com_projeteis_tem_um_tipo_e_um_no_ar
 
 
-func test_d110_progressao_e_limites_por_leva_ouro() -> void:
-	var r: Array = await play("ouro", 3, 7)
-	if r.is_empty():
-		return
-	check_run("ouro seed 3", r[0], 3, 0, 0, 7, r[1])
-	drop(r[0])
+## Retirado pela D-113 (projeteis desenhados pela posicao dela na pista; regras em tests/reflexo/test_d113_pista.gd): test_d110_progressao_e_limites_por_leva_ouro
 
 
-func test_d110_progressao_e_limites_por_leva_desafiante() -> void:
-	var r: Array = await play("desafiante", 4, 7)
-	if r.is_empty():
-		return
-	check_run("desafiante seed 4", r[0], 3, 0, 0, 7, r[1])
-	drop(r[0])
+## Retirado pela D-113 (projeteis desenhados pela posicao dela na pista; regras em tests/reflexo/test_d113_pista.gd): test_d110_progressao_e_limites_por_leva_desafiante
 
 
 # =============================================================================
 # Pior degrau: rota livre e limites
 # =============================================================================
 
-func test_d110_rota_livre_no_degrau_mais_alto() -> void:
-	## Chave de teste hazard_start {level, debuted}: a partida comeca (wave_start 3) no degrau
-	## mais alto dos projeteis com todos os tipos ja estreados (sem estreia): o maximo no ar, o
-	## menor intervalo e a maior mistura. O robo de escape com a reacao do elo nao fica sem rota.
-	var last: int = haz_steps().size() - 1
-	var all: int = haz_order().size()
-	for elo: String in ["ferro", "ouro", "desafiante"]:
-		for seed_v: int in [2, 9]:
-			var r: Array = await play(elo, seed_v, 4, {"wave_start": 3, "hazard_start": {"level": last, "debuted": all}})
-			if r.is_empty():
-				return
-			check_run("%s seed %d degrau %d" % [elo, seed_v, last], r[0], 3, last, all, 4, r[1])
-			drop(r[0])
+## Retirado pela D-113 (projeteis desenhados pela posicao dela na pista; regras em tests/reflexo/test_d113_pista.gd): test_d110_rota_livre_no_degrau_mais_alto
 
 
 # =============================================================================
 # Determinismo e desempenho
 # =============================================================================
 
-func test_d110_deterministico_com_seed() -> void:
-	var runs: Array = []
-	for i: int in 2:
-		var r: Array = await play("esmeralda", 21, 4, {"wave_start": 3, "hazard_start": {"level": 3, "debuted": 4}}, false)
-		if r.is_empty():
-			return
-		## Plano das levas (exato) e projeteis: tipo e t exatos; de/para com POS_TOL (o terreno
-		## empurra a heroina parada por fracoes de quadro, e a mira segue a heroina).
-		var seq: Array = []
-		for e: Dictionary in wave_events():
-			var d: Dictionary = data_of(e)
-			var parts: Array[String] = []
-			for k: String in HAZ_LOG_KEYS:
-				assert_true(d.has(k), "log wave tem %s" % k)
-				parts.append(str(d.get(k, "?")))
-			seq.append(["wave %d %s" % [int(d.get("wave", -1)), " ".join(parts)], Vector2.ZERO, Vector2.ZERO])
-		for e: Dictionary in events("warn"):
-			var d2: Dictionary = data_of(e)
-			seq.append(["%s t%.2f" % [d2.get("type"), float(d2.get("t", -1.0))], arr_v2(d2.get("from")), arr_v2(d2.get("to"))])
-		runs.append(seq)
-		drop(r[0])
-	var a: Array = runs[0]
-	var b: Array = runs[1]
-	assert_gt(a.size(), 3, "houve levas e projeteis")
-	var diff: String = "" if a.size() == b.size() else "tamanhos %d e %d" % [a.size(), b.size()]
-	for i: int in mini(a.size(), b.size()):
-		var x: Array = a[i]
-		var y: Array = b[i]
-		if x[0] != y[0] or (x[1] as Vector2).distance_to(y[1] as Vector2) > POS_TOL or (x[2] as Vector2).distance_to(y[2] as Vector2) > POS_TOL:
-			diff = "item %d: '%s %s %s' x '%s %s %s'" % [i, x[0], x[1], x[2], y[0], y[1], y[2]]
-			break
-	assert_eq(diff, "", "D-110: mesma seed, mesmos projeteis (tipo, t, de/para +-%.2f m) e mesmo plano de leva" % POS_TOL)
+## Retirado pela D-113 (projeteis desenhados pela posicao dela na pista; regras em tests/reflexo/test_d113_pista.gd): test_d110_deterministico_com_seed
 
 
-func test_d110_projeteis_nao_alocam_por_quadro() -> void:
-	## Dinamico: no degrau mais alto, depois de uma leva de aquecimento (todos os tipos ja
-	## lancados uma vez), a leva seguinte nao cresce Objects nem nos do modo.
-	Log.clear_buffer()
-	var m: Node = await haz_mode({"elo": "diamante", "seed": 8, "wave_start": 3,
-		"hazard_start": {"level": haz_steps().size() - 1, "debuted": haz_order().size()}}, true)
-	if m == null:
-		return
-	## Sfx.play cria um AudioStreamPlayback temporario por som (RefCounted do motor, nao vazamento
-	## do jogo): silencia o banco de sons so durante a medicao e restaura no fim.
-	var sfx_streams: Dictionary = (Sfx.get("_streams") as Dictionary).duplicate()
-	(Sfx.get("_streams") as Dictionary).clear()
-	## Aquecimento: duas levas inteiras (mix ate 4 tipos por leva, entao uma leva so nao poola
-	## todos) e mais um pouco para passar das inicializacoes preguicosas do motor/terreno.
-	await wait_physics_frames(frames_of(seconds_to_wave_end(4, 3) + 1.5))
-	## Um quadro pelo mesmo caminho da medicao (as corrotinas do await, que o motor conta como
-	## objetos, ja estao no mesmo estado) antes de tomar a base.
-	await tick_frames(1)
-	var obj0: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
-	var nodes0: int = count_nodes(m)
-	var hi: int = obj0
-	var n0: int = events("warn").size()
-	for i: int in frames_of(wv("wave_seconds")):
-		await tick_frames(1)
-		var oc: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
-		hi = maxi(hi, oc)
-	assert_gt(events("warn").size(), n0, "houve projeteis na leva medida")
-	assert_lte(hi, obj0, "D-002/D-110: Objects nao crescem com os projeteis (base %d, pico %d)" % [obj0, hi])
-	assert_lte(count_nodes(m), nodes0, "nos do modo nao crescem")
-	(Sfx.get("_streams") as Dictionary).merge(sfx_streams, true)
+## Retirado pela D-113 (projeteis desenhados pela posicao dela na pista; regras em tests/reflexo/test_d113_pista.gd): test_d110_projeteis_nao_alocam_por_quadro
+

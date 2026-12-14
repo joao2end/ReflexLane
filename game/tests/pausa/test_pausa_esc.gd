@@ -82,6 +82,7 @@ func _running(kind: String, api: bool = true) -> Node:
 	var m: Node = _spawn(kind, api)
 	if m == null:
 		return null
+	m.set_meta(&"road0", _road(m))
 	await wait_physics_frames(45)
 	return m
 
@@ -104,13 +105,22 @@ func _snap(m: Node) -> Dictionary:
 		things = m.call(&"get_enemies")
 	for t: Variant in things:
 		pos.append((t as Node3D).global_position)
-	var road: float = 0.0
-	if m.has_method(&"get_road_offset"):
-		road = float(m.call(&"get_road_offset"))
+	var road: float = _road(m)
 	return {
 		"clock": _clock(m), "road": road, "things": pos,
 		"player": (m.call(&"get_player") as Node3D).global_position,
 	}
+
+
+## O que anda sozinho na estrada do Reflexo: o deslocamento da estrada (D-085) e, com a pista
+## montada da D-113 (a estrada fica parada), a mare que vem por tras.
+func _road(m: Node) -> float:
+	var road: float = 0.0
+	if m.has_method(&"get_road_offset"):
+		road += float(m.call(&"get_road_offset"))
+	if m.has_method(&"get_tide_progress"):
+		road += float(m.call(&"get_tide_progress"))
+	return road
 
 
 func _same(a: Dictionary, b: Dictionary, what: String) -> void:
@@ -215,7 +225,7 @@ func test_nada_avanca_durante_a_pausa() -> void:
 			return
 		var before: Dictionary = _snap(m)
 		if kind == "reflexo":
-			assert_gt(float(before["road"]), 0.0, "pre-condicao: a estrada ja andou antes da pausa")
+			assert_gt(float(before["road"]), float(m.get_meta(&"road0", 0.0)), "pre-condicao: a estrada (D-113: a mare) ja andou antes da pausa")
 		assert_gt(float(before["clock"]), 0.2, "pre-condicao: a partida ja andou antes da pausa")
 		await _esc()
 		var at_pause: Dictionary = _snap(m)
@@ -252,7 +262,7 @@ func _resume_continues(kind: String, via_esc: bool) -> void:
 	var grown: float = _clock(m) - resumed_at
 	assert_between(grown, 0.3, 0.7, "%s: depois de retomar o relogio anda (~0,5 s em 30 quadros), andou %.3f" % [kind, grown])
 	if kind == "reflexo":
-		assert_gt(float(m.call(&"get_road_offset")), float(frozen["road"]), "reflexo: a estrada voltou a andar")
+		assert_gt(_road(m), float(frozen["road"]), "reflexo: a estrada (D-113: a mare) voltou a andar")
 
 
 func test_esc_de_novo_retoma_do_mesmo_ponto() -> void:
