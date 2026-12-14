@@ -267,7 +267,9 @@ func test_tecla_e_no_reflexo_faz_o_dash_para_o_cursor() -> void:
 	var m: Node = s[0]
 	var p: Player = s[1]
 	var start: Vector3 = p.global_position
-	var dir: Vector3 = at(m, 0.0, 1.0)
+	## D-106: com a estrada o dash so vai para frente (cursor inclina ate 45 graus); antes o cursor
+	## ficava de lado (at(m, 0, 1)). Agora 30 graus a frente, que o cursor ainda controla.
+	var dir: Vector3 = at(m, -cos(deg_to_rad(30.0)), sin(deg_to_rad(30.0)))
 	await move_mouse_to(m, start + dir * 2.0)
 	await press(KEY_E)
 	await tick_frames(dash_frames() + 4)
@@ -429,14 +431,15 @@ func test_recarga_bloqueia_novo_dash() -> void:
 	assert_almost_eq(float(p.call(&"cooldown_duration", "e")), kv("e_dash_cooldown"), 0.001,
 		"no Reflexo a recarga cheia do E e a do dash")
 	var here: Vector3 = p.global_position
-	p.call(&"cast_e_dash", here + at(m, 5.0, 0.0))
+	## D-106: com a estrada o dash so vai para frente (-s); antes este teste mirava para tras (+s).
+	p.call(&"cast_e_dash", here + at(m, -5.0, 0.0))
 	await tick_frames(dash_frames() + 2)
 	assert_lt(ground_dist(p.global_position, here), STILL_TOL, "em recarga o dash nao sai")
 	assert_eq(dash_logs().size(), 1, "em recarga nao loga outro dash")
 	await wait_until(func() -> bool: return float(p.call(&"cooldown_remaining", "e")) <= 0.0, kv("e_dash_cooldown") + 1.0)
-	p.call(&"cast_e_dash", here + at(m, 5.0, 0.0))
+	p.call(&"cast_e_dash", here + at(m, -5.0, 0.0))
 	await tick_frames(dash_frames() + 2)
-	assert_lt(ground_dist(p.global_position, here + at(m, dash_dist(), 0.0)), POS_TOL, "recarga acabou: dash de novo")
+	assert_lt(ground_dist(p.global_position, here + at(m, -dash_dist(), 0.0)), POS_TOL, "recarga acabou: dash de novo")
 
 
 func test_barra_mostra_a_recarga_do_dash_no_slot_e() -> void:
@@ -579,11 +582,13 @@ func test_dash_nao_sai_da_estrada() -> void:
 	p.global_position = at(m, 0.0, c0)
 	p.reset_physics_interpolation()
 	await tick_frames(1)
+	## D-106: com a estrada o cursor de lado inclina o dash so ate 45 graus para frente (antes ia
+	## reto para o lado e `s` nao mudava). O trilho corta so o atravessado: `s` = -d cos 45.
 	await dash_track(p, p.global_position + at(m, 0.0, 20.0), dash_frames() + 6)
 	var end2: Vector2 = flat(p.global_position)
 	assert_between(cross_of(m, end2), lim - 0.1, lim + 0.02,
 		"D-090/D-092: o dash para no trilho (c %.2f, limite %.2f)" % [cross_of(m, end2), lim])
-	assert_almost_eq(along_of(m, end2), 0.0, POS_TOL, "s nao muda")
+	assert_almost_eq(along_of(m, end2), -dash_dist() * cos(deg_to_rad(45.0)), POS_TOL, "D-106: anda para frente o componente dos 45 graus")
 	assert_true(walkable(m, end2.x, end2.y), "termina num ponto andavel")
 
 
