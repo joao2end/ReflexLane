@@ -157,6 +157,33 @@ const DUST_ALPHA: float = 0.55
 const DUST_COLOR: Color = Palette.NEUTRO_CLARO
 const GLOW_PULSE_HZ: float = 1.2
 const GLOW_PULSE: float = 0.25
+## D-106 rings floating over the road (the R hook catches them): pooled under RINGS_NODE, one
+## glowing cyan hoop node (agua_base, D-104) per ring facing the road, plus one MultiMesh of faint
+## marks on the ground under them (placed on every drawn frame under the drawn hoops).
+const RINGS_NODE: String = "Argolas"
+const RING_MARKS_NODE: String = "Marcas"
+const RING_POOL: int = 8
+const RING_TUBE: float = 0.09
+const RING_GLOW_ENERGY: float = 2.4
+const RING_MARK_RADIUS: float = 0.45
+const RING_MARK_ALPHA: float = 0.3
+## The hoop sways (yaw, rad) and bobs (m) a little so it reads as floating.
+const RING_SWAY: float = 0.35
+const RING_SWAY_HZ: float = 0.35
+const RING_BOB: float = 0.05
+const RING_BOB_HZ: float = 0.8
+## Free ground (m, on top of the body radius) kept between the spot under a ring and any element.
+const RING_CLEAR: float = 0.3
+## Two rings never closer than this (m, on the ground).
+const RING_SPACING: float = 3.0
+## "auto": where a ring is born (m past the spawn line toward the heroine, tried in order), the
+## first one (fraction of ring_interval_max after first_spawn_seconds) and the next ones
+## (fraction of ring_interval_max after the last; the rest is slack for a busy horizon).
+const RING_SPAWN_BACK: PackedFloat32Array = [0.5, 1.25, 2.0, 2.5]
+const RING_FIRST_MIN: float = 0.3
+const RING_FIRST_MAX: float = 0.55
+const RING_GAP_MIN: float = 0.45
+const RING_GAP_MAX: float = 0.7
 
 
 ## One road element (pooled with its node).
@@ -173,6 +200,19 @@ class Patch:
 	## Lanes it covers (bit i = lane i) and the music time its front crossed the heroine line.
 	var lanes: int = 0
 	var arrived_t: float = -INF
+	var node: MeshInstance3D
+
+
+## D-106: one floating ring (pooled with its nodes).
+class Ring:
+	extends RefCounted
+	var id: int = -1
+	## Along / across the road and height of the center.
+	var s: float = 0.0
+	var c: float = 0.0
+	var y: float = 0.0
+	## Index of its mark in the marks MultiMesh.
+	var slot: int = 0
 	var node: MeshInstance3D
 
 
@@ -266,6 +306,17 @@ var _row_front: float = 0.0
 var _last_t: float = -INF
 var _lane_rear: PackedFloat64Array = PackedFloat64Array()
 var _ramp_gap: float = 0.0
+## D-106 rings: live ones, the free pool, their root node, ids, materials and the "auto" timing
+## (own random stream: the patterns of a seed stay the same).
+var _ring_live: Array[Ring] = []
+var _rings_free: Array[Ring] = []
+var _ring_root: Node3D
+var _next_ring_id: int = 0
+var _ring_mat: StandardMaterial3D
+var _ring_mark_mat: StandardMaterial3D
+var _ring_marks: MultiMesh
+var _ring_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _ring_next_t: float = INF
 
 
 ## `gate` () -> bool: the match is running (false = paused / over, nothing moves).
@@ -289,8 +340,10 @@ func setup(player: Player, setting: String, elo: String, seed_value: int, speed_
 		_setting = SETTING_OFF
 	if seed_value >= 0:
 		_rng.seed = seed_value
+		_ring_rng.seed = seed_value + 1
 	else:
 		_rng.randomize()
+		_ring_rng.randomize()
 	set_physics_process(_setting != SETTING_OFF)
 	if _setting == SETTING_OFF:
 		return
@@ -317,6 +370,7 @@ func setup(player: Player, setting: String, elo: String, seed_value: int, speed_
 	_lane_rear.resize(MAX_LANES)
 	_build_road()
 	_build_shared()
+	_build_rings()
 	_setup_frame = Engine.get_physics_frames()
 	if _setting == SETTING_AUTO:
 		_load_patterns()
@@ -458,6 +512,41 @@ func busy_lanes(t0: float, t1: float) -> int:
 	return mask
 
 
+## D-106: a ring live now with its center at `center` (y = height), riding the road; -1 with "off".
+func add_ring(center: Vector3) -> int:
+	if _setting == SETTING_OFF:
+		return -1
+	var p2: Vector2 = Vector2(center.x, center.z)
+	return _spawn_ring(p2.dot(_dir2), p2.dot(_cross2), center.y)
+
+
+## D-106: the live rings, [{id, position (center now)}].
+func get_rings() -> Array:
+	var out: Array = []
+	for r: Ring in _ring_live:
+		out.append({"id": r.id, "position": _ring_center(r)})
+	return out
+
+
+## Center of ring `id` now; INF when it is not live.
+func ring_position(id: int) -> Vector3:
+	for r: Ring in _ring_live:
+		if r.id == id:
+			return _ring_center(r)
+	return Vector3.INF
+
+
+## D-106: a hazard aimed at `target` that lands in `seconds` does not fall under a ring: false when
+## the ground under a live ring will be closer than `clearance` to it by then.
+func ring_clear(target: Vector3, seconds: float, clearance: float) -> bool:
+	var t2: Vector2 = Vector2(target.x, target.z)
+	var ahead: Vector2 = _dir2 * (_speed * maxf(seconds, 0.0))
+	for r: Ring in _ring_live:
+		if (_dir2 * r.s + _cross2 * r.c + ahead).distance_to(t2) < clearance:
+			return false
+	return true
+
+
 func patches() -> Array:
 	var out: Array = []
 	for p: Patch in _live:
@@ -517,6 +606,10 @@ func _on_drawn_frame() -> void:
 	_road.position = ROAD_DIRECTION * -lag + Vector3(0.0, ROAD_Y, 0.0)
 	## D-097: the jump shadow is put under the heroine as she is drawn (not interpolated on its
 	## own: no slide from an old spot, never a step behind her).
+	## D-106: the ground marks under the drawn rings.
+	for r: Ring in _ring_live:
+		var o: Vector3 = r.node.get_global_transform_interpolated().origin
+		_ring_marks.set_instance_transform(r.slot, Transform3D(Basis.IDENTITY, Vector3(o.x, RIM_Y, o.z)))
 	if _shadow.visible and _player != null:
 		var hp: Vector3 = _player.get_global_transform_interpolated().origin
 		_shadow.global_position = Vector3(hp.x, ground_height(hp.x, hp.z) + RIM_Y, hp.z)
@@ -565,8 +658,12 @@ func _physics_process(delta: float) -> void:
 		if p.s - p.depth * 0.5 > _table.despawn_distance:
 			_end(i)
 		i -= 1
+	_move_rings(step, shift3)
 	if _setting == SETTING_AUTO:
 		_advance_auto(step)
+		_advance_rings()
+	if _player != null:
+		_player.sync_hook()
 	_update_player()
 	if _player != null:
 		_prev_p2 = Vector2(_player.global_position.x, _player.global_position.z)
@@ -742,12 +839,18 @@ func dash_destination(from: Vector3, to: Vector3) -> Vector3:
 	var d: Vector2 = Vector2(to.x - from.x, to.z - from.z)
 	if d.length() > ARRIVE_EPS and _player != null and not _player.is_airborne():
 		d = d.normalized()
+		## D-106 (bug "o dash volta"): the barriers ride the road during the dash; the end is
+		## resolved against where they will be when it ends (past them on the horizon side).
+		var ahead: Vector2 = _dir2 * (_speed * _dash_frames_seconds())
 		for _i: int in 4:
 			var moved: bool = false
 			for p: Patch in _live:
-				if p.type != TYPE_BARRIER or _rect_dist(q, p.rect) >= body - TOUCH_EPS:
+				if p.type != TYPE_BARRIER:
 					continue
-				var g: Rect2 = p.rect.grow(body)
+				var rect: Rect2 = Rect2(p.rect.position + ahead, p.rect.size)
+				if _rect_dist(q, rect) >= body - TOUCH_EPS:
+					continue
+				var g: Rect2 = rect.grow(body)
 				var t: float = INF
 				if absf(d.x) > ARRIVE_EPS:
 					t = minf(t, ((g.end.x if d.x > 0.0 else g.position.x) - q.x) / d.x)
@@ -759,6 +862,12 @@ func dash_destination(from: Vector3, to: Vector3) -> Vector3:
 			if not moved:
 				break
 	return Vector3(q.x, to.y, q.y)
+
+
+## Physics frames the E dash lasts, in seconds (the road moves once per frame).
+func _dash_frames_seconds() -> float:
+	var secs: float = _player.kit.e_dash_seconds if _player.kit != null else 0.0
+	return float(ceili(secs / _dt - ROUND_EPS)) * _dt
 
 
 func _clamp_dash(q: Vector2, body: float) -> Vector2:
@@ -1201,6 +1310,9 @@ func _plan_row() -> bool:
 			for i: int in _lanes:
 				if (_row_lanes[k] & (1 << i)) and _lane_rear[i] - reach < ROW_SPACING:
 					fits = false
+			## D-106: never under a ring (rings and rows ride the road together).
+			if fits and not _ring_live.is_empty() and _row_under_ring(k, front):
+				fits = false
 		if fits:
 			_row_t = t
 			_row_front = front
@@ -1238,6 +1350,34 @@ func _spawn_row() -> void:
 	_row_loaded = false
 	_row_planned = false
 	_last_t = _row_t
+
+
+## Ground rectangle chunk `k` of the loaded row covers when the row front is at `front`.
+func _chunk_rect(k: int, front: float) -> Rect2:
+	var lanes: int = _row_lanes[k]
+	var lo: int = 0
+	while lo < _lanes and not (lanes & (1 << lo)):
+		lo += 1
+	var hi: int = _lanes - 1
+	while hi > lo and not (lanes & (1 << hi)):
+		hi -= 1
+	var s_lo: float = front - (_dims[_row_type[k]] as Vector2).y
+	var s_hi: float = front
+	if _row_type[k] == TYPE_RAMP:
+		s_lo = front + _ramp_gap
+		s_hi = s_lo + _table.ramp_length
+	var a: Vector2 = _dir2 * s_lo + _cross2 * (-_half_road + float(lo) * _lane_w)
+	var b: Vector2 = _dir2 * s_hi + _cross2 * (-_half_road + float(hi + 1) * _lane_w)
+	return Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (a - b).abs())
+
+
+func _row_under_ring(k: int, front: float) -> bool:
+	var rect: Rect2 = _chunk_rect(k, front)
+	var clear: float = Player.BODY_RADIUS + RING_CLEAR
+	for r: Ring in _ring_live:
+		if _rect_dist(_dir2 * r.s + _cross2 * r.c, rect) < clear:
+			return true
+	return false
 
 
 func _spawn_chunk(k: int, s: float, depth: float) -> void:
@@ -1380,6 +1520,154 @@ func _auto_slots() -> int:
 	var length: float = _table.spawn_distance + _table.despawn_distance + depth + _table.ramp_length
 	var rows: int = ceili(length / maxf(v * _interval(1), 0.5)) + 2
 	return clampi(rows * chunks + SLOT_SPARE, 1, MAX_SLOTS)
+
+
+# --- D-106 rings ------------------------------------------------------------------
+
+func _ring_center(r: Ring) -> Vector3:
+	return road_point(r.s, r.c) + Vector3.UP * r.y
+
+
+func _spawn_ring(s: float, c: float, y: float) -> int:
+	var r: Ring = null
+	if not _rings_free.is_empty():
+		r = _rings_free.pop_back()
+	else:
+		## Pool full: the ring furthest down the road (not the one she hangs from) is reused.
+		var hooked: int = _player.get_hook_ring() if _player != null else -1
+		var best: int = -1
+		for i: int in _ring_live.size():
+			if _ring_live[i].id != hooked and (best < 0 or _ring_live[i].s > _ring_live[best].s):
+				best = i
+		if best < 0:
+			return -1
+		_end_ring(best)
+		r = _rings_free.pop_back()
+	r.id = _next_ring_id
+	_next_ring_id += 1
+	r.s = s
+	r.c = c
+	r.y = y
+	r.node.position = _ring_center(r)
+	r.node.visible = true
+	r.node.reset_physics_interpolation()
+	_ring_live.append(r)
+	var at: Vector3 = r.node.position
+	Log.event("reflexo", "ring_spawn", {"id": r.id, "pos": [at.x, at.y, at.z]})
+	return r.id
+
+
+func _end_ring(index: int) -> void:
+	var r: Ring = _ring_live[index]
+	Log.event("reflexo", "ring_end", {"id": r.id})
+	_ring_live.remove_at(index)
+	r.node.visible = false
+	_ring_marks.set_instance_transform(r.slot, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	_rings_free.append(r)
+
+
+## The rings ride the road like the elements (and sway a little); past the end they go back to
+## the pool.
+func _move_rings(step: float, shift3: Vector3) -> void:
+	var i: int = _ring_live.size() - 1
+	while i >= 0:
+		var r: Ring = _ring_live[i]
+		r.s += step
+		r.node.position += shift3
+		var ph: float = _time + float(r.id) * 0.7
+		r.node.rotation = Vector3(PI * 0.5, RING_SWAY * sin(ph * TAU * RING_SWAY_HZ), 0.0)
+		r.node.position.y = r.y + RING_BOB * sin(ph * TAU * RING_BOB_HZ)
+		if r.s > _table.despawn_distance:
+			_end_ring(i)
+		i -= 1
+
+
+## "auto": a ring at least every ring_interval_max, born at the horizon over a free spot.
+func _advance_rings() -> void:
+	var gap: float = _table.ring_interval_max
+	var now: float = float(_rf) * _dt
+	if _ring_next_t == INF:
+		_ring_next_t = _table.first_spawn_seconds + _ring_rng.randf_range(RING_FIRST_MIN, RING_FIRST_MAX) * gap
+	if now + ROUND_EPS < _ring_next_t:
+		return
+	if _spawn_auto_ring():
+		_ring_next_t = now + _ring_rng.randf_range(RING_GAP_MIN, RING_GAP_MAX) * gap
+
+
+func _spawn_auto_ring() -> bool:
+	var start: int = _ring_rng.randi_range(0, _lanes - 1)
+	var h: float = _ring_rng.randf_range(_table.ring_height_min, _table.ring_height_max)
+	for k: int in _lanes:
+		var c: float = get_lane_center((start + k) % _lanes)
+		for back: float in RING_SPAWN_BACK:
+			var s: float = -_table.spawn_distance + back
+			if _ring_spot_free(s, c):
+				return _spawn_ring(s, c, h) >= 0
+	return false
+
+
+## The ground under a ring at (s, c) is clear of every element, of the row on its way (they ride
+## the road together, so clear now = clear always) and of the other rings.
+func _ring_spot_free(s: float, c: float) -> bool:
+	var g: Vector2 = _dir2 * s + _cross2 * c
+	var clear: float = Player.BODY_RADIUS + RING_CLEAR
+	for p: Patch in _live:
+		if _rect_dist(g, p.rect) < clear:
+			return false
+	for r: Ring in _ring_live:
+		if Vector2(r.s - s, r.c - c).length() < RING_SPACING:
+			return false
+	if _row_loaded and _row_planned:
+		for k: int in _row_n:
+			if _row_done[k] == 0 and _rect_dist(g, _chunk_rect(k, _row_front)) < clear:
+				return false
+	return true
+
+
+func _build_rings() -> void:
+	_ring_root = Node3D.new()
+	_ring_root.name = RINGS_NODE
+	add_child(_ring_root)
+	var hoop: TorusMesh = TorusMesh.new()
+	hoop.inner_radius = _table.ring_radius - RING_TUBE
+	hoop.outer_radius = _table.ring_radius + RING_TUBE
+	hoop.rings = 32
+	hoop.ring_segments = 8
+	_ring_mat = _glow(Palette.AGUA_BASE, RING_GLOW_ENERGY)
+	var mark: CylinderMesh = CylinderMesh.new()
+	mark.top_radius = RING_MARK_RADIUS
+	mark.bottom_radius = RING_MARK_RADIUS
+	mark.height = 0.004
+	mark.radial_segments = 24
+	mark.rings = 1
+	_ring_mark_mat = _tint(Palette.AGUA_BASE, RING_MARK_ALPHA)
+	_extra_mats.append(_ring_mat)
+	_extra_mats.append(_ring_mark_mat)
+	_ring_marks = MultiMesh.new()
+	_ring_marks.transform_format = MultiMesh.TRANSFORM_3D
+	_ring_marks.mesh = mark
+	_ring_marks.instance_count = RING_POOL
+	var marks: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	marks.name = RING_MARKS_NODE
+	marks.multimesh = _ring_marks
+	marks.material_override = _ring_mark_mat
+	marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	## Placed by hand on every drawn frame (_on_drawn_frame), never interpolated.
+	marks.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_ring_root.add_child(marks)
+	for i: int in RING_POOL:
+		var r: Ring = Ring.new()
+		r.slot = i
+		r.node = MeshInstance3D.new()
+		r.node.name = "Argola%d" % i
+		r.node.mesh = hoop
+		r.node.material_override = _ring_mat
+		r.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r.node.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+		r.node.visible = false
+		_ring_root.add_child(r.node)
+		_ring_marks.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+		_rings_free.append(r)
 
 
 # --- pool, road and meshes ---------------------------------------------------------
