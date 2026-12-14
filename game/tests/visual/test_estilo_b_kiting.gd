@@ -17,6 +17,10 @@ extends "res://tests/_support/contract_test.gd"
 ## - Rim na cor do time (heroina azul, inimigos vermelhos); cores de time/alcance/dano iguais.
 ## - Orcamento estrutural (draws/tris/luzes) mantido; perf_kiting_mapa = passo manual do gerente.
 ## Contrato: tests/CONTRATO_estilo_b.md.
+## D-107 (tests/CONTRATO_mapa_semantico.md): o chao andavel e o Chao3D, um material misturado por
+## tipos de terreno; o chao e medido pela cor de cada tipo x a fracao do chao andavel que ele cobre
+## (get_terrain_field), alem de qualquer tampo que sobrar no Arena3D. A laje continua ~ pedra_chao;
+## os outros tipos do chao andavel ficam perto da luminancia dela ("tipos sutis"). Semente fixa.
 
 const Deco = preload("res://tests/_support/decoracao.gd")
 const Estilo = preload("res://tests/_support/estilo_d104.gd")
@@ -30,6 +34,10 @@ const PARAMS_DATA: String = "res://data/graficos.tres"
 const ARENA_NODE: String = "Arena3D"
 const DECO_NODE: String = "Decoracao3D"
 const FIREFLIES_NODE: String = "Vagalumes"
+## D-107: chao misturado, regras semanticas (cores dos tipos) e semente fixa das partidas do teste.
+const GROUND_NODE: String = "Chao3D"
+const RULES_DATA: String = "res://data/terreno/semantico/kiting.tres"
+const MAP_SEED: int = 1001
 const MODE_API: PackedStringArray = ["get_map_bounds", "is_walkable", "get_ground_height", "get_player",
 	"get_enemies", "get_fog"]
 
@@ -107,7 +115,7 @@ func before_each() -> void:
 
 func _mode(cfg: Dictionary = {}) -> Node:
 	var full: Dictionary = {"elo": "bronze", "player_pos": [0, 0, 0], "enemies": [[-10, 0, -10]],
-		"enemies_passive": true}
+		"enemies_passive": true, "map_seed": MAP_SEED}
 	full.merge(cfg, true)
 	var m: Node = spawn_mode(SCENE, full)
 	if m == null:
@@ -235,8 +243,36 @@ func _ensure() -> bool:
 	var arena_tris: Array[Dictionary] = Deco.triangles(arena)
 	var tris: Array[Dictionary] = arena_tris.duplicate()
 	tris.append_array(Deco.triangles(deco))
+	# D-107: tipo de terreno de cada ponto andavel (campo da partida) e cores dos tipos (dados).
+	var walk_types: Dictionary = {}
+	if m.has_method(&"get_terrain_field") and m.get_node_or_null(GROUND_NODE) != null:
+		var field: Object = m.call(&"get_terrain_field") as Object
+		if field != null and field.has_method(&"type_at"):
+			for k: Vector2i in walk:
+				walk_types[k] = str(field.call(&"type_at", (float(k.x) + 0.5) * 0.5, (float(k.y) + 0.5) * 0.5))
+	var type_colors: Dictionary = {}
+	if ResourceLoader.exists(RULES_DATA):
+		var rules: Resource = load(RULES_DATA)
+		if rules != null and "terrain_types" in rules:
+			for t: Resource in rules.get("terrain_types"):
+				if t != null:
+					type_colors[str(t.get("id"))] = t.get("color")
+	var ground_emits: bool = false
+	var ground: Node = m.get_node_or_null(GROUND_NODE)
+	if ground != null:
+		for n: Node in ground.find_children("*", "MeshInstance3D", true, false):
+			var mi: MeshInstance3D = n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for si: int in mi.mesh.get_surface_count():
+				var mat: Material = mi.get_active_material(si)
+				if mat is ShaderMaterial and (mat as ShaderMaterial).shader != null 						and (mat as ShaderMaterial).shader.code.contains("EMISSION"):
+					ground_emits = true
+				elif mat is BaseMaterial3D and Estilo.emission_level(mat) > FLOOR_MAX_EMISSION:
+					ground_emits = true
 	_c = {"ok": true, "bounds": b, "walk": walk, "tris": tris, "arena_tris": arena_tris, "nature": nature,
-		"islands": islands, "border_ids": border_ids.keys(), "island_ids": inner_ids.keys(), "cell_size": cs}
+		"islands": islands, "border_ids": border_ids.keys(), "island_ids": inner_ids.keys(), "cell_size": cs,
+		"walk_types": walk_types, "type_colors": type_colors, "ground_emits": ground_emits}
 	return true
 
 
@@ -462,7 +498,9 @@ func test_cada_ilha_tem_plantas_cristal_violeta_e_flores_ciano() -> void:
 
 # === chao ======================================================================================
 
-## {cores: {html: {c, area, emission}}, area} do chao andavel (faces para cima, na altura do chao).
+## {cores: {chave: {c, area, emission, tipo}}, area} do chao andavel: tampos do Arena3D (faces para
+## cima, na altura do chao; tipo "") e, D-107, os tipos de terreno do Chao3D (cor do tipo x fracao
+## dos pontos andaveis da grade de 0,5 m).
 func _floor() -> Dictionary:
 	var tones: Dictionary = {}
 	var total: float = 0.0
@@ -488,6 +526,16 @@ func _floor() -> Dictionary:
 		tones[key]["area"] = float(tones[key]["area"]) + a
 		tones[key]["emission"] = maxf(float(tones[key]["emission"]), Estilo.emission_level(mat))
 		total += a
+	var types: Dictionary = _c.get("type_colors", {})
+	var walk_types: Dictionary = _c.get("walk_types", {})
+	for k: Vector2i in walk_types:
+		var id: String = walk_types[k]
+		var key: String = "tipo " + id
+		if not tones.has(key):
+			var col: Color = types.get(id, Color(1, 0, 1))
+			tones[key] = {"c": col, "area": 0.0, "emission": 1.0 if bool(_c.get("ground_emits", false)) else 0.0, "tipo": id}
+		tones[key]["area"] = float(tones[key]["area"]) + 0.25
+		total += 0.25
 	return {"tones": tones, "area": total}
 
 
@@ -496,7 +544,7 @@ func test_chao_de_laje_escura_sem_grade_neon() -> void:
 		return
 	var f: Dictionary = _floor()
 	var total: float = float(f["area"])
-	assert_gt(total, 0.0, "nenhum chao andavel no Arena3D")
+	assert_gt(total, 0.0, "nenhum chao andavel no Arena3D nem no Chao3D")
 	if total <= 0.0:
 		return
 	var problems: PackedStringArray = []
@@ -508,8 +556,12 @@ func test_chao_de_laje_escura_sem_grade_neon() -> void:
 		var share: float = float(d["area"]) / total
 		if float(d["emission"]) > FLOOR_MAX_EMISSION:
 			problems.append("chao %s (%.1f%% da area): emissao %.2f > %.2f, sem grade/linhas neon (D-104)" % [k, share * 100.0, d["emission"], FLOOR_MAX_EMISSION])
-		if Estilo.rgb_dist(c, ref) > FLOOR_COLOR_TOL or absf(c.get_luminance() - ref.get_luminance()) > FLOOR_LUMA_TOL:
+		# D-107: a laje (e todo tampo de piso) ~ pedra_chao; os outros tipos do chao andavel so perto da luminancia.
+		var tipo: String = str(d.get("tipo", ""))
+		if (tipo == "" or tipo == "laje") and Estilo.rgb_dist(c, ref) > FLOOR_COLOR_TOL:
 			problems.append("chao %s (%.1f%% da area): laje escura azulada ~ pedra_chao #1d2a33" % [k, share * 100.0])
+		if absf(c.get_luminance() - ref.get_luminance()) > FLOOR_LUMA_TOL:
+			problems.append("chao %s %s (%.1f%% da area): escuro e calmo, luminancia a <= %.2f da pedra_chao" % [k, c.to_html(false), share * 100.0, FLOOR_LUMA_TOL])
 		if share >= FLOOR_TONE_MIN_SHARE:
 			big.append(c)
 	if big.size() < FLOOR_MIN_TONES:

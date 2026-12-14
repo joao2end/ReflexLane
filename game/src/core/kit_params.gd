@@ -52,8 +52,10 @@ extends Resource
 @export var r_hook_cooldown: float = 6.0
 @export_group("Space - Jump (Reflexo with the road, D-106)")
 ## Apex (m) of the jump in place (physics of D-097: fixed jump_gravity) and its cooldown.
-@export var space_jump_apex: float = 1.5
-@export var space_jump_cooldown: float = 0.8
+@export var space_jump_apex: float = 2.2
+## Own strong gravity (m/s2) of the Space jump and of the fall after the R hook release (D-108).
+@export var space_jump_gravity: float = 25.0
+@export var space_jump_cooldown: float = 0.7
 @export_group("D - Flash")
 @export var flash_distance: float = 4.0
 @export var flash_cooldown: float = 30.0

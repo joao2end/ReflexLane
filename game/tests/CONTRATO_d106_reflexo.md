@@ -2,7 +2,7 @@
 
 Escrito pelo agente **testador** antes do codigo (D-018). O implementador nao edita estes testes; se um teste contradiz `docs/decisoes.md` ou e impossivel, avisa o gerente.
 
-Decisoes: **D-106** (tudo abaixo vale **so no Reflexo com a estrada ligada**, `terrain` = `"auto"` ou `"manual"`), D-092/D-099 (Investida: distancia, ease-out, atravessa solidos, trilhos), D-085/D-097/D-100 (salto: imunidade no ar, gravidade fixa `jump_gravity`), D-088 (5) (sem empilhar ameacas), D-090 (trilhos), D-091 (camera em perspectiva), D-104 (estilo B: ciano `Palette.AGUA_BASE`), D-067 (carta de Recarga), D-102 (pausa), D-105 (atordoamento `apply_stun`), D-033/D-086 (Espaco centraliza a camera no Kiting e no Reflexo sem estrada), D-021 (log), D-002 (pool).
+Decisoes: **D-106**, **D-108** (pulo do Espaco mais alto e rapido, gravidade propria `space_jump_gravity`) (tudo abaixo vale **so no Reflexo com a estrada ligada**, `terrain` = `"auto"` ou `"manual"`), D-092/D-099 (Investida: distancia, ease-out, atravessa solidos, trilhos), D-085/D-097/D-100 (salto: imunidade no ar, gravidade fixa `jump_gravity`), D-088 (5) (sem empilhar ameacas), D-090 (trilhos), D-091 (camera em perspectiva), D-104 (estilo B: ciano `Palette.AGUA_BASE`), D-067 (carta de Recarga), D-102 (pausa), D-105 (atordoamento `apply_stun`), D-033/D-086 (Espaco centraliza a camera no Kiting e no Reflexo sem estrada), D-021 (log), D-002 (pool).
 
 ## Testes
 
@@ -33,7 +33,8 @@ Rodar: `.\scripts\test.ps1 -Filter test_d106` (e `-Filter test_e_dash_reflexo`, 
 | `r_hook_pull_seconds` | 0,1..0,45 | 0,25 |
 | `r_hook_hang_seconds` | 1,2..1,8 | 1,5 |
 | `r_hook_cooldown` | 4..8 | 6 |
-| `space_jump_apex` (m) | 1,2..1,8 e `< jump_apex_max` | 1,5 |
+| `space_jump_apex` (m) | 2,0..2,4 (D-108) | 2,2 |
+| `space_jump_gravity` (m/s2, so o pulo do Espaco e a queda do gancho; D-108) | 25..35 e > 3 x `jump_gravity` | 30 |
 | `space_jump_cooldown` | 0,5..1,2 | 0,8 |
 | `r_cooldown`, `e_dash_*` | continuam (Hora da Cheia, Investida) | |
 
@@ -46,7 +47,7 @@ Rodar: `.\scripts\test.ps1 -Filter test_d106` (e `-Filter test_e_dash_reflexo`, 
 | `ring_interval_max` (s, maior intervalo entre duas argolas no `"auto"`) | 3..12 | 6 |
 | `ring_radius` (m, visual) | 0,3..1,2 | 0,6 |
 
-A gravidade do pulo e da queda do gancho e `jump_gravity` (D-097).
+A gravidade do pulo do Espaco **e da queda depois do gancho** e `space_jump_gravity` (D-108): `vy0 = sqrt(2 x space_jump_gravity x space_jump_apex)`, tempo no ar `2 vy0 / g` ~0,77 s (testes: < 0,9 s). A **rampa** continua com `jump_gravity` de `terreno_reflexo.tres` (4,4, D-097/D-100), travada por guarda.
 
 ## (1) E para frente (`Player.cast_e_dash`, tecla E)
 
@@ -77,7 +78,7 @@ Regras:
 - `is_hooked() -> bool` (da lancada ate soltar: puxada + pendurada), `is_hanging() -> bool` (presa embaixo da argola), `get_hook_ring() -> int` (id ou -1). `is_airborne()` e verdadeiro desde o primeiro quadro da puxada ate pousar.
 - Puxada: em ate `frames_of(r_hook_pull_seconds) + 2` quadros fica pendurada; a distancia no chao ate a argola nunca aumenta; nenhum passo de quadro maior que 60% da distancia inicial (sem teleporte).
 - Pendurada: o ponto do chao dela fica a < 0,05 m do da argola **a cada quadro** (a argola anda com a estrada e ela vai junto), altura entre `argola.y - 2,3` e `argola.y - 0,8` e >= 0,2. Dura `frames_of(r_hook_hang_seconds)` +-2 quadros, ou ate R de novo (solta no quadro da tecla, sem novo gancho, recarga segue correndo).
-- Soltou: `is_hooked() == false`, cai so com a gravidade `jump_gravity` partindo de velocidade vertical 0 (pousa em `frames_of(sqrt(2 y / g))` +-3 quadros), sempre descendo, sem degrau (`|dy| < 1,5 x sqrt(2 g y) x dt + 0,01`). As regras do pouso valem (pousar no buraco = acerto).
+- Soltou: `is_hooked() == false`, cai so com a gravidade `space_jump_gravity` (D-108) partindo de velocidade vertical 0 (pousa em `frames_of(sqrt(2 y / g))` +-3 quadros; a queda da altura pendurada leva < 0,6 s), sempre descendo, sem degrau (`|dy| < 1,5 x sqrt(2 g y) x dt + 0,01`). As regras do pouso valem (pousar no buraco = acerto).
 - Imunidade enquanto no ar (como o salto, D-085): buraco embaixo nao conta, barreira nao empurra, perigo rasteiro (`ReflexoSkill.GROUNDED`) resolve como desvio com `airborne: true`.
 - Recarga: `cooldown_duration("r") = r_hook_cooldown x cooldown_mult` com `r_hook_enabled`; o gancho que prende poe `cooldown_remaining("r")` nesse valor.
 - Log (D-021): `combat/ability` `{slot: "r", kind: "hook", ring: id}` (um por gancho); `combat/hook_release` `{ring: id}` (um por soltura, por tempo ou tecla).
@@ -89,7 +90,7 @@ Regras:
 ## (4) Espaco pula (`Player`)
 
 - `space_jump_enabled: bool` (padrao `false`); o Reflexo liga **so com a estrada**.
-- `cast_space_jump()` e a tecla Espaco (o evento fisico `KEY_SPACE`; hoje a acao `center_camera`, ou uma acao nova so do pulo, tanto faz para os testes) com `space_jump_enabled`: so no chao, fora do gancho, nao atordoada (`apply_stun`, D-105) e sem recarga, pula no lugar: `Player.jump(vy0 = sqrt(2 g space_jump_apex), g = jump_gravity, ...)` ou equivalente. Pico `space_jump_apex` (+-0,06), tempo no ar `frames_of(2 vy0 / g)` +-2 quadros, ja sobe no primeiro quadro, arco sem degrau, sem comando nao anda. No ar (pulo, rampa ou queda) e pendurada: ignorado.
+- `cast_space_jump()` e a tecla Espaco (o evento fisico `KEY_SPACE`; hoje a acao `center_camera`, ou uma acao nova so do pulo, tanto faz para os testes) com `space_jump_enabled`: so no chao, fora do gancho, nao atordoada (`apply_stun`, D-105) e sem recarga, pula no lugar: `Player.jump(vy0 = sqrt(2 g space_jump_apex), g = space_jump_gravity, ...)` ou equivalente (D-108). Pico `space_jump_apex` (+-0,06; ~2,2 m), tempo no ar `frames_of(2 vy0 / g)` +-2 quadros (< 0,9 s), ja sobe no primeiro quadro, arco sem degrau, sem comando nao anda. No ar (pulo, rampa ou queda) e pendurada: ignorado.
 - Recarga: `cooldown_remaining("jump")` = `space_jump_cooldown` logo depois do pulo (+-2 quadros) e chega a 0.
 - Imunidade igual ao salto da rampa (buraco e barreira passam embaixo sem queda/empurrao; rasteiro vira desvio no ar).
 - Log `combat/ability` com `slot: "jump"`; um som por pulo (`space_jump` ou `jump`, precisa existir em `data/sons.tres`).

@@ -1,6 +1,7 @@
 extends "res://tests/_support/terreno_reflexo.gd"
-## D-106 (3): so no Reflexo com a estrada ligada, Espaco faz a heroina pular no lugar com a fisica
-## da D-097 (gravidade fixa jump_gravity, pico ~1,5 m nos dados), so no chao, com recarga curta
+## D-106 (3) + D-108: so no Reflexo com a estrada ligada, Espaco faz a heroina pular no lugar com
+## gravidade propria e forte (dado space_jump_gravity ~30 m/s2, pico space_jump_apex ~2,2 m, ~0,77 s
+## no ar; a rampa segue com jump_gravity, D-097), so no chao, com recarga curta
 ## (~0,8 s); no ar ela fica imune ao que e do chao e aos perigos rasteiros como no salto da rampa
 ## (D-085). Ignorado no ar, pendurada no gancho ou atordoada. Com a estrada, Espaco nao centraliza
 ## a camera (ela ja segue). Estrada desligada e Kiting: Espaco continua centralizando a camera
@@ -8,7 +9,7 @@ extends "res://tests/_support/terreno_reflexo.gd"
 
 const KIT_PATH: String = "res://data/kit_jogavel.tres"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const JUMP_FIELDS: PackedStringArray = ["space_jump_apex", "space_jump_cooldown"]
+const JUMP_FIELDS: PackedStringArray = ["space_jump_apex", "space_jump_gravity", "space_jump_cooldown"]
 const PLAYER_API: PackedStringArray = ["cast_space_jump", "is_airborne", "cooldown_remaining"]
 const FLAG: String = "space_jump_enabled"
 const JUMP_SOUNDS: PackedStringArray = ["space_jump", "jump"]
@@ -37,13 +38,13 @@ func kv(field: String) -> float:
 	return num(kit(), field)
 
 
-## Velocidade vertical de saida e tempo no ar do pulo (D-097: gravidade fixa).
+## Velocidade vertical de saida e tempo no ar do pulo (D-108: gravidade propria space_jump_gravity).
 func vy0() -> float:
-	return sqrt(2.0 * g("jump_gravity") * kv("space_jump_apex"))
+	return sqrt(2.0 * kv("space_jump_gravity") * kv("space_jump_apex"))
 
 
 func air_frames() -> int:
-	return frames_of(2.0 * vy0() / g("jump_gravity"))
+	return frames_of(2.0 * vy0() / kv("space_jump_gravity"))
 
 
 func reflexo(cfg: Dictionary = {}) -> Array:
@@ -116,9 +117,11 @@ func jump_track(p: Player) -> Array:
 func test_dados_do_pulo() -> void:
 	if not kit_ok():
 		return
-	assert_between(kv("space_jump_apex"), 1.2, 1.8, "D-106: pico ~1,5 m")
+	assert_between(kv("space_jump_apex"), 2.0, 2.4, "D-108: pico ~2,2 m")
+	assert_between(kv("space_jump_gravity"), 25.0, 35.0, "D-108: gravidade propria forte ~30 m/s2")
+	assert_gt(kv("space_jump_gravity"), 3.0 * g("jump_gravity"), "D-108: bem mais forte que a da rampa")
 	assert_between(kv("space_jump_cooldown"), 0.5, 1.2, "D-106: recarga curta ~0,8 s")
-	assert_lt(kv("space_jump_apex"), g("jump_apex_max"), "abaixo do teto do salto da rampa (D-100)")
+	assert_between(2.0 * vy0() / kv("space_jump_gravity"), 0.6, 0.9, "D-108: ~0,77 s no ar")
 
 
 func test_reflexo_com_estrada_liga_o_pulo() -> void:
@@ -130,7 +133,13 @@ func test_reflexo_com_estrada_liga_o_pulo() -> void:
 
 # --- fisica --------------------------------------------------------------------------------
 
-func test_pulo_no_lugar_com_a_fisica_do_salto() -> void:
+func test_pulo_da_rampa_segue_com_a_gravidade_da_rampa() -> void:
+	## Guarda (D-108): a rampa continua com terreno_reflexo.jump_gravity (D-097); so o Espaco mudou.
+	assert_almost_eq(g("jump_gravity"), 4.4, 0.001, "D-108: jump_gravity da rampa inalterada (4,4 m/s2)")
+	assert_lt(g("jump_gravity"), 10.0, "a rampa nao usa a gravidade forte do Espaco")
+
+
+func test_pulo_no_lugar_com_a_fisica_do_pulo_do_espaco() -> void:
 	var s: Array = await reflexo()
 	if s.is_empty():
 		return
@@ -142,7 +151,8 @@ func test_pulo_no_lugar_com_a_fisica_do_salto() -> void:
 	var peak: float = float(r[1])
 	var ys: Array[float] = r[2]
 	assert_almost_eq(peak, kv("space_jump_apex"), 0.06, "D-106: pico = space_jump_apex")
-	assert_between(air, air_frames() - 2, air_frames() + 2, "D-097: tempo no ar da gravidade fixa (%d, queria %d)" % [air, air_frames()])
+	assert_between(air, air_frames() - 2, air_frames() + 2, "D-108: tempo no ar da space_jump_gravity (%d, queria %d)" % [air, air_frames()])
+	assert_lt(float(air) * dt(), 0.9, "D-108: o pulo dura menos de 0,9 s no ar (%d quadros)" % air)
 	assert_gt(ys[1], 0.0, "sai do chao no primeiro quadro")
 	for i: int in range(1, ys.size()):
 		assert_lt(absf(ys[i] - ys[i - 1]), 1.5 * vy0() * dt() + 0.01, "arco liso (quadro %d)" % i)

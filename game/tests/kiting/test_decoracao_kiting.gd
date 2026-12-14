@@ -2,25 +2,30 @@ extends "res://tests/_support/contract_test.gd"
 ## D-101 (Kiting): camada de decoracao do mapa. Natureza do Ultimate Nature (D-084, modelos do
 ## pipeline res://assets/natureza/) misturada a props futuristas da biblioteca de terreno,
 ## FORA da area de jogo e em ilhas/canteiros nao andaveis; nada dentro de ponto andavel, nada
-## tapando a visao da camera, sem colisao propria; variacao de escala e giro; montada uma vez a
-## partir de dados (res://data/terreno/decoracao/kiting_futurista.json) pelo DecorationBuilder,
-## com MultiMesh (poucos nos), deterministica, dentro do orcamento (D-002) e legivel (D-019).
+## tapando a visao da camera, sem colisao propria; variacao de escala e giro; montada uma vez
+## pelo DecorationBuilder com MultiMesh (poucos nos), dentro do orcamento (D-002) e legivel (D-019).
+## D-107: os itens vem do gerador semantico (SemanticMapGenerator.generate com a semente da
+## partida), nao mais de uma lista fixa em JSON; mesma semente, mesma decoracao. As partidas deste
+## teste fixam a semente (scenario_setup "map_seed"); as regras valem para qualquer semente
+## (tests/kiting/test_mapa_semantico.gd testa 20).
 ## A decoracao e cenario estatico: a nevoa (D-075/D-078) cobre ela como cobre o terreno.
 ## D-103: a natureza e do Kiting e aparece de verdade na camera do jogo: de posicoes normais da
 ## heroina (centro da clareira, meio de cada rota, perto das plataformas) varias instancias de
 ## natureza, dentro dos muros, caem no quadro da camera e com a nevoa clara (dentro/perto da
 ## visao). Ilhas e canteiros nao andaveis dentro do mapa valem (obstaculos, cantos, beiradas).
-## Contrato: tests/CONTRATO_cenario_detalhes.md.
+## Contrato: tests/CONTRATO_cenario_detalhes.md (+ tests/CONTRATO_mapa_semantico.md, D-107).
 
 const Deco = preload("res://tests/_support/decoracao.gd")
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const LIBRARY: String = "res://data/terreno/modulos.tres"
 const LAYOUT: String = "res://data/terreno/layouts/kiting_futurista.json"
-const DATA: String = "res://data/terreno/decoracao/kiting_futurista.json"
-const DATA_ID: String = "kiting_futurista"
 const BUILDER: String = "res://src/core/decoration_builder.gd"
-const GENERATOR: String = "art/terreno/gerar_decoracao_kiting.py"
+## D-107: gerador semantico e regras (tests/CONTRATO_mapa_semantico.md).
+const GENERATOR: String = "res://src/core/semantic_map_generator.gd"
+const RULES_DATA: String = "res://data/terreno/semantico/kiting.tres"
+## Semente fixa das partidas deste teste (D-107: sem ela cada partida tem um mapa novo).
+const MAP_SEED: int = 1001
 const NODE: String = "Decoracao3D"
 const ARENA_NODE: String = "Arena3D"
 const MAP_SCRIPT: String = "res://src/core/terrain_map.gd"
@@ -100,7 +105,7 @@ var _cache: Dictionary = {}
 
 func _mode() -> Node:
 	var m: Node = spawn_mode(SCENE, {"elo": "bronze", "player_pos": [0, 0, 0], "enemies": [[-10, 0, -10]],
-		"enemies_passive": true})
+		"enemies_passive": true, "map_seed": MAP_SEED})
 	if m == null:
 		return null
 	if "auto_navigate" in m:
@@ -191,53 +196,29 @@ func _nature(insts: Array) -> Array[Dictionary]:
 
 # --- dados ----------------------------------------------------------------------------------------
 
-func test_dados_da_decoracao_existem_e_sao_gerados_por_script() -> void:
-	if not FileAccess.file_exists(DATA):
-		fail_test("contrato: falta %s (posicoes da decoracao do Kiting, D-101)" % DATA)
-		return
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA))
-	if not (d is Dictionary):
-		fail_test("%s invalido" % DATA)
-		return
-	var data: Dictionary = d
-	assert_eq(str(data.get("id", "")), DATA_ID)
-	assert_eq(str(data.get("layout", "")), DATA_ID, "a decoracao e do layout kiting_futurista")
-	var items: Variant = data.get("items", [])
-	assert_true(items is Array and (items as Array).size() >= MIN_NATURE + MIN_PROPS, "items: >= %d" % (MIN_NATURE + MIN_PROPS))
-	var nm: Dictionary = Deco.nature_models()
-	var props: Dictionary = _prop_ids()
-	var bad: PackedStringArray = []
-	if items is Array:
-		for v: Variant in items:
-			var it: Dictionary = v if v is Dictionary else {}
-			var mid: String = str(it.get("m", ""))
-			if not nm.has(mid) and not props.has(mid):
-				bad.append(mid)
-			for f: String in ["x", "z", "rot", "scale"]:
-				if not it.has(f):
-					bad.append("%s sem %s" % [mid, f])
-	assert_eq(bad.size(), 0, "itens com modelo desconhecido ou campo faltando (m, x, z, rot, scale): %s" % ", ".join(bad.slice(0, 8)))
-	var gen: String = Deco.repo_path(GENERATOR)
-	assert_true(FileAccess.file_exists(gen), "dados, nao numeros soltos: o gerador %s escreve %s" % [GENERATOR, DATA])
-	if FileAccess.file_exists(gen):
-		assert_true(FileAccess.get_file_as_string(gen).contains("kiting_futurista.json"), "o gerador escreve kiting_futurista.json")
-
+## D-107: a lista fixa (data/terreno/decoracao/kiting_futurista.json, gerada offline) saiu; os
+## dados agora sao as regras semanticas (test_mapa_semantico.gd testa dados, regras e sementes).
 
 func test_decoracao_vem_dos_dados_pelo_builder() -> void:
 	var g: Dictionary = await _geo()
 	if not bool(g["ok"]):
 		return
 	var b: GDScript = need_script(BUILDER)
+	var gen: GDScript = need_script(GENERATOR)
 	var lib: Resource = _library()
-	if b == null or lib == null or not need_method(b, "build") or not FileAccess.file_exists(DATA):
+	if b == null or gen == null or lib == null or not need_method(b, "build") or not need_method(gen, "generate"):
 		return
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	if not ResourceLoader.exists(RULES_DATA):
+		fail_test("contrato: falta %s (D-107)" % RULES_DATA)
+		return
+	var tb: GDScript = need_script(LAYOUT_BUILDER)
+	var data: Dictionary = gen.call(&"generate", tb.call(&"load_layout", LAYOUT), lib, load(RULES_DATA), MAP_SEED)
 	var parent: Node3D = Node3D.new()
 	add_child_autofree(parent)
 	var ref: Node3D = b.call(&"build", parent, data, lib) as Node3D
 	var ref_tris: Array[Dictionary] = Deco.triangles(ref)
 	var mine: Array[Dictionary] = g["tris"]
-	assert_eq(mine.size(), ref_tris.size(), "%s tem exatamente a geometria de DecorationBuilder.build(%s)" % [NODE, DATA])
+	assert_eq(mine.size(), ref_tris.size(), "%s tem exatamente a geometria de DecorationBuilder.build(SemanticMapGenerator.generate(..., %d))" % [NODE, MAP_SEED])
 	assert_almost_eq(Deco.sum(mine).distance_to(Deco.sum(ref_tris)), 0.0, 1.0, "mesmas posicoes")
 	# O terreno (Arena3D) continua sendo so o layout: a decoracao fica fora dele.
 	var m: Node = await _mode()
@@ -404,8 +385,8 @@ func test_montada_uma_vez_e_deterministica() -> void:
 	if d == null:
 		return
 	var tris: Array[Dictionary] = Deco.triangles(d)
-	assert_eq(tris.size(), (g["tris"] as Array).size(), "mesma decoracao em duas partidas")
-	assert_almost_eq(Deco.sum(tris).distance_to(Deco.sum(g["tris"])), 0.0, 1.0, "mesmas posicoes em duas partidas")
+	assert_eq(tris.size(), (g["tris"] as Array).size(), "mesma decoracao em duas partidas com a mesma semente (D-107)")
+	assert_almost_eq(Deco.sum(tris).distance_to(Deco.sum(g["tris"])), 0.0, 1.0, "mesmas posicoes em duas partidas com a mesma semente")
 	var before: Dictionary = {}
 	for n: Node in d.find_children("*", "", true, false):
 		before[n.get_instance_id()] = true
@@ -458,10 +439,10 @@ func test_decoracao_legivel_perto_da_area_de_jogo() -> void:
 ## origem dentro dos limites do mapa (dentro dos muros), com o centro da caixa no quadro da
 ## camera do jogo (_in_game_frame: frustum da Camera3D na resolucao do projeto, com margem) e
 ## nevoa clara em parte da pegada (min de FogOfWar.get_density <= MAX_VIEW_FOG). Devolve {n, kinds, trees, ok, why}.
-func _seen_from(spot: Vector3) -> Dictionary:
+func _seen_from(spot: Vector3, seed: int) -> Dictionary:
 	var out: Dictionary = {"ok": false, "n": 0, "kinds": {}, "trees": 0, "why": "", "stages": ""}
 	var m: Node = spawn_mode(SCENE, {"elo": "bronze", "player_pos": [spot.x, spot.y, spot.z],
-		"enemies": [[-10, 0, -10]], "enemies_passive": true})
+		"enemies": [[-10, 0, -10]], "enemies_passive": true, "map_seed": seed})
 	if m == null:
 		out["why"] = "modo nao abriu"
 		return out
@@ -594,9 +575,12 @@ func test_natureza_aparece_na_camera_do_jogo() -> void:
 	# tudo ficava fora dos muros, sob a penumbra ou escondido atras deles.
 	var report: PackedStringArray = []
 	var problems: PackedStringArray = []
+	var k: int = 0
 	for spot_name: String in VIEW_SPOTS:
 		var spot: Vector3 = VIEW_SPOTS[spot_name]
-		var r: Dictionary = await _seen_from(spot)
+		# D-107: uma semente diferente por posicao (a regra vale para qualquer mapa gerado).
+		var r: Dictionary = await _seen_from(spot, MAP_SEED + k)
+		k += 1
 		if str(r["why"]) != "":
 			problems.append("%s: %s" % [spot_name, r["why"]])
 		if not bool(r["ok"]):

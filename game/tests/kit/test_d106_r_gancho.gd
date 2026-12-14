@@ -2,7 +2,7 @@ extends "res://tests/_support/terreno_reflexo.gd"
 ## D-106 (3): so no Reflexo com a estrada ligada, o R vira um gancho: apertar R prende a heroina a
 ## argola mais proxima dentro do alcance (dados; prefere a mais proxima A FRENTE), ela e puxada ate
 ## ela em pouco tempo, fica pendurada ~1,5 s (ou ate R de novo), no ar e imune ao que e do chao e
-## aos perigos rasteiros como no salto (D-085), e cai com a fisica do salto (D-097, gravidade fixa).
+## aos perigos rasteiros como no salto (D-085), e cai com a gravidade forte do pulo do Espaco (D-108, space_jump_gravity).
 ## Sem argola no alcance nada acontece e a recarga nao e gasta. Recarga ~6 s (a carta de Recarga
 ## vale), barra com o slot R "Gancho", log, som e a linha do gancho. Estrada desligada e Kiting:
 ## R continua Hora da Cheia (guardas). Contrato: tests/CONTRATO_d106_reflexo.md.
@@ -223,19 +223,23 @@ func test_pendura_o_tempo_dos_dados_e_cai_com_gravidade_fixa() -> void:
 		"D-106: fica pendurada r_hook_hang_seconds (%d quadros)" % hang)
 	assert_true(bool(p.call(&"is_airborne")), "solta: caindo, ainda no ar")
 	assert_false(bool(p.call(&"is_hooked")), "solta do gancho")
-	var gg: float = g("jump_gravity")
+	if not need_prop(kit(), "space_jump_gravity"):
+		return
+	var gg: float = kv("space_jump_gravity")
 	var want: int = frames_of(sqrt(2.0 * y_rel / gg))
+	assert_lt(sqrt(2.0 * y_rel / gg), 0.6, "D-108: cair da altura pendurada leva menos de 0,6 s (%.2f m)" % y_rel)
 	var fall: int = 0
 	var ys: Array[float] = [p.global_position.y]
 	while bool(p.call(&"is_airborne")) and fall < want + 30:
 		await tick_frames(1)
 		fall += 1
 		ys.append(p.global_position.y)
-	assert_between(fall, want - 3, want + 3, "D-097: cai com a gravidade fixa jump_gravity a partir de %.2f m (%d quadros, queria %d)" % [y_rel, fall, want])
+	assert_between(fall, want - 3, want + 3, "D-108: cai com a space_jump_gravity a partir de %.2f m (%d quadros, queria %d)" % [y_rel, fall, want])
 	var vmax: float = sqrt(2.0 * gg * y_rel)
 	for i: int in range(1, ys.size()):
 		assert_lte(ys[i], ys[i - 1] + 0.001, "a queda so desce")
 		assert_lt(absf(ys[i] - ys[i - 1]), 1.5 * vmax * dt() + 0.01, "sem degrau na queda (quadro %d)" % i)
+	assert_lt(float(fall) * dt(), 0.6, "D-108: a queda depois do gancho leva menos de 0,6 s")
 	assert_almost_eq(p.global_position.y, 0.0, Y_TOL, "pousa no chao")
 
 
