@@ -151,7 +151,7 @@ static func _describe(mat: Material) -> String:
 
 # --- modos ---------------------------------------------------------------------------
 
-## Kiting: ataque basico, ataque fortalecido (Q) e Lanca (E) da heroina, ate acertar.
+## Kiting: ataque basico e ataque fortalecido (Q) da heroina, ate acertar (D-105: o E agora levanta o escudo).
 func test_kiting_preaquece_os_visuais_da_heroina() -> void:
 	var m: Node = _start(KITING, {
 		"elo": "ouro", "player_pos": [0, 0, 0], "enemies": [[HERO_ENEMY_POS.x, 0, HERO_ENEMY_POS.z]],

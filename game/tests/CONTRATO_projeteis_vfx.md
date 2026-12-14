@@ -95,3 +95,7 @@ Rodar: `.\scripts\test.ps1 -Filter projeteis`
 1. **Bolha de Lentidao** e hoje agua/ciano (`AGUA_BASE`/`AGUA_ACENTO`), a mesma familia de cor da heroina, embora seja inimiga. Os testes exigem nucleo emissivo, rastro e impacto nela, mas a deixam fora da regra de cor por dono. Mudar a cor dela (ex.: para vazio/roxo) e decisao do usuario.
 2. **Impacto no erro**: o contrato so exige impacto quando o projetil acerta. Um pequeno "apagar" no fim do voo de quem erra fica a criterio do implementador.
 3. **Bumerangue** e os outros perigos do D-064 ainda nao implementados entram neste contrato quando existirem (mesma API de `projectile_vfx`).
+
+## D-105
+
+O tipo `hero_e` (Lanca da Mare) saiu: o E do Kiting e um escudo, sem projetil. Entram `kiting_stun` (projetil do Atordoador, `fire_stun`; acerto = sinal `Player.stunned`, com impacto) e `kiting_goo` (gosma do Gosmento em arco, `fire_goo`; nucleo e rastro, sem impacto: a queda vira poca). O atordoante entra na regra de cor por dono e tem cor distinta do tiro de fogo (`tests/visual/test_projeteis_vfx_d105.gd`).

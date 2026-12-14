@@ -71,8 +71,9 @@ func test_impacto_do_ataque_fortalecido() -> void:
 	await _check_impact("hero_q")
 
 
-func test_impacto_da_lanca_e() -> void:
-	await _check_impact("hero_e")
+## D-105: a Lanca (E) saiu; o projetil atordoante mostra o impacto onde atordoa.
+func test_impacto_do_projetil_atordoante() -> void:
+	await _check_impact("kiting_stun")
 
 
 ## O acerto reinicia a fase (D-023/D-037), mas o impacto aparece no ponto do acerto.

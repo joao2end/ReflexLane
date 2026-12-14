@@ -88,3 +88,7 @@ Imprime `BalanceRunner.table_text(root, sementes, elos)` e sai com código 0. Nu
 
 - Os valores de `game/data/elos.tres` (respeitando os testes de relação já travados, ex.: `tests/core/test_difficulty.gd`, `tests/kiting/test_inimigo_atirador.gd`).
 - Não pode: mudar a tabela de reação, a precisão, o jitter, a faixa, as sementes, ou fazer o bot jogar diferente por elo.
+
+## D-105
+
+O Misto (fases altas), o Range e o Survivor ganham o Gosmento e o Atordoador. Os testes de balanceamento continuam iguais e precisam passar com eles. O `KitingBot` pode ler as ameacas novas so pela API publica (`get_goo_throws()`, `get_puddles()`, `kind` dos projeteis, `Player.is_stunned()`) e continua sem habilidades (`cast_e` proibido). Detalhes em `CONTRATO_monstros_escudo.md`.

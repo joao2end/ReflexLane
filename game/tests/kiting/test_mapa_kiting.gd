@@ -919,61 +919,8 @@ func test_borda_do_mapa_tem_parede_visivel_onde_esta_a_colisao() -> void:
 			"borda %s em %s: parede visivel a %.2f m, colisao a %.2f m (tem que coincidir)" % [n, spot["w"], dv, dc])
 
 
-func test_e_atordoa_contra_a_parede_da_borda() -> void:
-	if not await _ensure_geo():
-		return
-	var probe: Node = await _mode({})
-	if probe == null:
-		return
-	for n: Vector3 in [Vector3(1, 0, 0), Vector3(0, 0, -1)]:
-		var spot: Dictionary = _border_spot(probe, n)
-		if spot.is_empty():
-			fail_test("contrato: borda %s sem chao andavel encostado na parede" % n)
-			continue
-		var w: Vector3 = spot["w"]
-		var pp: Vector3 = w - n * 2.5
-		var m: Node = await _mode({"player_pos": [pp.x, 0, pp.z], "enemies": [[w.x, 0, w.z]], "enemies_passive": true})
-		if m == null:
-			return
-		var p: Node3D = m.call(&"get_player") as Node3D
-		var e: Node3D = (m.call(&"get_enemies") as Array)[0] as Node3D
-		p.call(&"cast_e", e)
-		await wait_seconds(0.6)
-		assert_true(bool(e.call(&"is_stunned")), "E contra a parede da borda %s: deveria atordoar" % n)
-		var ep: Vector3 = e.global_position
-		assert_true(_walk(m, ep.x, ep.z), "o alvo para antes da parede (ficou em %s)" % ep)
-
-
-func test_e_atordoa_contra_obstaculo_do_mapa() -> void:
-	if not await _ensure_geo():
-		return
-	var probe: Node = await _mode({})
-	if probe == null:
-		return
-	var cross: Array[Dictionary] = _obstacle_crossings(probe)
-	var used: bool = false
-	for c: Dictionary in cross:
-		var dir: Vector3 = c["dir"]
-		var wall: Vector3 = c["wall"]
-		var ep: Vector3 = wall - dir * 0.8
-		var pp: Vector3 = wall - dir * 3.0
-		if not (_walk(probe, ep.x, ep.z) and _walk(probe, pp.x, pp.z)):
-			continue
-		if absf(_h(probe, ep.x, ep.z)) > FLOOR_TOL or absf(_h(probe, pp.x, pp.z)) > FLOOR_TOL:
-			continue
-		used = true
-		var m: Node = await _mode({"player_pos": [pp.x, 0, pp.z], "enemies": [[ep.x, 0, ep.z]], "enemies_passive": true})
-		if m == null:
-			return
-		var p: Node3D = m.call(&"get_player") as Node3D
-		var e: Node3D = (m.call(&"get_enemies") as Array)[0] as Node3D
-		p.call(&"cast_e", e)
-		await wait_seconds(0.6)
-		assert_true(bool(e.call(&"is_stunned")), "E contra o obstaculo %s: deveria atordoar" % c["o"])
-		var at: Vector3 = e.global_position
-		assert_true(_walk(m, at.x, at.z), "o alvo para antes do obstaculo (ficou em %s)" % at)
-		break
-	assert_true(used, "contrato: nenhum obstaculo com chao plano antes dele para testar o E (D-074)")
+## D-105: o E do Kiting virou escudo; sairam test_e_atordoa_contra_a_parede_da_borda e
+## test_e_atordoa_contra_obstaculo_do_mapa (as paredes continuam colidindo, testes acima).
 
 
 # === camera ======================================================================================

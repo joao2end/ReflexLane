@@ -3,7 +3,7 @@ extends "res://tests/_support/contract_test.gd"
 ##   Q rolamento curto + proximo ataque basico fortalecido
 ##   passiva inata "Ressaca" (D-069, sem tecla; era o W): 3 acertos seguidos no mesmo alvo = dano verdadeiro extra
 ##   (o W ativo "Correnteza" da D-069 fica em tests/kit/test_w_correnteza.gd)
-##   E empurra o alvo; se bater numa parede, atordoa
+##   E: D-105 trocou a Lanca (empurrao) por um escudo no Kiting; testes em tests/kit/test_escudo_e.gd
 ##   R bonus de dano de ataque por um tempo; durante o R, o Q deixa invisivel
 ## D-032: D = Flash, F = Curar.  D-037: reinicio de fase volta tudo (inclusive recargas e buffs).
 ## Os numeros vem de res://data/kit_jogavel.tres (D-029: balanceamento por teste, nao por chute);
@@ -15,7 +15,7 @@ const WALL_LAYER: int = 2  ## camada de fisica das paredes (bit 2, valor 2)
 const KIT_FIELDS: PackedStringArray = [
 	"q_dash_distance", "q_bonus_damage", "q_cooldown",
 	"w_hits_to_proc", "w_true_damage",
-	"e_knockback_distance", "e_stun_seconds", "e_cooldown",
+	"e_shield_seconds", "e_shield_cooldown",
 	"r_duration", "r_bonus_ad", "r_stealth_seconds", "r_cooldown",
 	"flash_distance", "flash_cooldown",
 	"heal_amount", "heal_speed_bonus", "heal_speed_seconds", "heal_cooldown",
@@ -199,52 +199,9 @@ func test_w_trocar_de_alvo_zera_a_contagem() -> void:
 
 
 # --- E ---------------------------------------------------------------------
-
-func test_e_empurra_sem_parede_e_nao_atordoa() -> void:
-	var m: Node = _mode([[2, 0, 0]])
-	if m == null:
-		return
-	var p: Node3D = _player(m)
-	var e: Node3D = _enemy(m, 0)
-	if p == null or e == null or not need_method(e, "is_stunned"):
-		return
-	await wait_physics_frames(2)
-	var start: Vector3 = e.global_position
-	p.call(&"cast_e", e)
-	await wait_seconds(1.0)
-	var pushed: Vector3 = e.global_position - start
-	assert_almost_eq(pushed.length(), _k("e_knockback_distance"), 0.3, "distancia do empurrao")
-	assert_gt(pushed.x, 0.0, "empurrado para longe do jogador")
-	assert_false(bool(e.call(&"is_stunned")), "sem parede nao atordoa")
-	assert_gt(_cd(p, "e"), 0.0, "E entra em recarga")
-
-
-func test_e_contra_parede_atordoa() -> void:
-	var m: Node = _mode([[2, 0, 0]])
-	if m == null:
-		return
-	var p: Node3D = _player(m)
-	var e: Node3D = _enemy(m, 0)
-	if p == null or e == null or not need_method(e, "is_stunned"):
-		return
-	var wall: StaticBody3D = StaticBody3D.new()
-	wall.collision_layer = WALL_LAYER
-	wall.collision_mask = 0
-	var shape: CollisionShape3D = CollisionShape3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3(0.5, 3.0, 10.0)
-	shape.shape = box
-	wall.add_child(shape)
-	m.add_child(wall)
-	var wall_x: float = 2.0 + _k("e_knockback_distance") * 0.5
-	wall.global_position = Vector3(wall_x, 1.0, 0.0)
-	await wait_physics_frames(3)
-	p.call(&"cast_e", e)
-	await wait_seconds(0.5)
-	assert_lt(e.global_position.x, wall_x, "o alvo para na parede")
-	assert_true(bool(e.call(&"is_stunned")), "bateu na parede: atordoado")
-	await wait_seconds(_k("e_stun_seconds") + 0.3)
-	assert_false(bool(e.call(&"is_stunned")), "o atordoamento acaba")
+## D-105: o E do Kiting deixou de empurrar (Lanca da Mare) e virou escudo. Os testes antigos
+## (empurrao sem parede, atordoar na parede) sairam; o escudo e testado em
+## tests/kit/test_escudo_e.gd (CONTRATO_monstros_escudo.md).
 
 
 # --- R ---------------------------------------------------------------------

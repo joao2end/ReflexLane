@@ -3,8 +3,8 @@ extends "res://tests/_support/terreno_reflexo.gd"
 ## dos dados), que ignora barreiras e outros solidos no caminho; passar por cima de um buraco nao
 ## conta, terminar dentro de um conta; termina logo depois de um solido em que terminaria dentro;
 ## nunca sai da estrada (trilhos, D-090) nem da arena (estrada desligada); recarga propria nos
-## dados, na barra como as outras, carta de Recarga (D-067) vale. No Kiting o E continua a Lanca
-## da Mare (D-031). Contrato: tests/CONTRATO_e_dash_reflexo.md.
+## dados, na barra como as outras, carta de Recarga (D-067) vale. No Kiting o E e o escudo (D-105;
+## antes a Lanca da Mare, D-031). Contrato: tests/CONTRATO_e_dash_reflexo.md.
 ##
 ## Os testes andam quadro a quadro de fisica (tick_frames = await get_tree().physics_frame) com a
 ## estrada "manual" parada (road_speed 0), salvo onde dito.
@@ -171,7 +171,7 @@ func test_dados_do_dash_no_kit() -> void:
 		return
 	assert_between(kv("e_dash_graze_refund"), 0.5, 1.5, "D-099: desvio por pouco devolve ~1 s")
 	assert_between(kv("e_dash_graze_distance"), 0.5, 1.5, "D-099: por pouco = a menos de ~1 m")
-	assert_gt(kv("e_cooldown"), 0.0, "a Lanca da Mare (Kiting) continua com a recarga dela")
+	assert_gt(kv("e_shield_cooldown"), 0.0, "D-105: o escudo (E do Kiting) tem a recarga dele")
 
 
 # --- dash basico ---------------------------------------------------------------------------
@@ -655,9 +655,9 @@ func test_no_ar_o_dash_sai_e_mantem_o_arco() -> void:
 			assert_lt(absf(ys[i] - ys[i - 1]), max_dy, "a altura segue o arco (sem degrau no quadro %d)" % i)
 
 
-# --- Kiting inalterado (D-031) -------------------------------------------------------------
+# --- Kiting: E = escudo (D-105), nunca dash -----------------------------------------------
 
-func test_kiting_e_continua_lanca() -> void:
+func test_kiting_e_e_escudo_e_nao_dash() -> void:
 	var m: Node = spawn_mode(KITING, {"elo": "ouro", "player_pos": [0, 0, 0], "enemies": [[-12, 0, -12]], "enemies_passive": true})
 	if m == null:
 		return
@@ -667,15 +667,18 @@ func test_kiting_e_continua_lanca() -> void:
 		fail_test("sem heroina")
 		return
 	if kit_ok():
-		assert_almost_eq(p.cooldown_duration("e"), kv("e_cooldown"), 0.001, "no Kiting a recarga do E e a da Lanca")
+		assert_almost_eq(p.cooldown_duration("e"), kv("e_shield_cooldown"), 0.001, "no Kiting a recarga do E e a do escudo (D-105)")
 	if need_prop(p, FLAG):
 		assert_false(bool(p.get(FLAG)), "no Kiting o E nao e dash")
 	var start: Vector3 = p.global_position
 	await move_mouse_to(m, start + Vector3(3, 0, 0))
 	await press(KEY_E)
 	await tick_frames(12)
-	assert_lt(ground_dist(p.global_position, start), STILL_TOL, "E sem alvo no Kiting nao anda")
-	assert_eq(p.cooldown_remaining("e"), 0.0, "E sem alvo no Kiting nao gasta")
+	assert_lt(ground_dist(p.global_position, start), STILL_TOL, "E no Kiting nao anda (nao e dash)")
+	## D-105: sem alvo o E levanta o escudo e entra em recarga (antes, sem alvo a Lanca nao fazia nada).
+	assert_almost_eq(p.cooldown_remaining("e"), kv("e_shield_cooldown"), 0.4, "E sem alvo no Kiting levanta o escudo e gasta")
+	if need_method(p, "is_e_shield_up"):
+		assert_true(bool(p.call(&"is_e_shield_up")), "E no Kiting = escudo de pe")
 	if need_method(p, "cast_e_dash"):
 		p.call(&"cast_e_dash", start + Vector3(5, 0, 0))
 		await tick_frames(12)

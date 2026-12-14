@@ -81,3 +81,7 @@ Testes novos/alterados em `test_e_dash_reflexo.gd`: `test_dados_do_dash_no_kit` 
 - Durante o dash ela fica imune a perigos? D-092 nao diz; nenhum teste fixa (hoje os perigos a acertam normalmente).
 - Um comando de mover dado antes do dash continua depois dele? Nao testado (o Q continua).
 - Visual (rastro) do dash: nao testado.
+
+## D-105
+
+No Kiting o E agora e o escudo (`CONTRATO_monstros_escudo.md`): `cooldown_duration("e")` no Kiting = `e_shield_cooldown x cooldown_mult`; a tecla E sem alvo levanta o escudo (gasta). `test_kiting_e_continua_lanca` virou `test_kiting_e_e_escudo_e_nao_dash`. O dash do Reflexo nao muda.

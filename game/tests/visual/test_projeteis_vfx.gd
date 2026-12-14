@@ -1,5 +1,5 @@
 extends "res://tests/_support/projeteis_vfx.gd"
-## D-073: todo projetil (ataque basico, Q e E da heroina, tiro do atirador do Kiting,
+## D-073: todo projetil (ataque basico e Q da heroina, tiro do atirador, projetil atordoante e gosma do Kiting,
 ## projeteis do Reflexo; D-077 tirou as torres) ganha (a) nucleo emissivo, (b) rastro e mantem a cor
 ## por dono legivel (heroina != inimigo). Contrato: tests/CONTRATO_projeteis_vfx.md.
 ## O impacto, o pool, o reuso do rastro e o pre-aquecimento ficam em
@@ -38,8 +38,10 @@ func test_ataque_fortalecido_pelo_q() -> void:
 	await _check_kind("hero_q")
 
 
-func test_lanca_da_mare_e() -> void:
-	await _check_kind("hero_e")
+## D-105: o E do Kiting virou escudo (sem projetil); entram o atordoante e a gosma
+## (tests/visual/test_projeteis_vfx_d105.gd tem a gosma e a cor do atordoante).
+func test_projetil_atordoante_do_kiting() -> void:
+	await _check_kind("kiting_stun")
 
 
 func test_tiro_do_atirador_do_kiting() -> void:
@@ -81,10 +83,10 @@ func test_reflexo_bolha() -> void:
 ## A Bolha de Lentidao fica de fora: hoje e agua/ciano de proposito (ver Duvidas no contrato).
 func test_cor_por_dono_heroina_diferente_de_inimigo() -> void:
 	var hero: Dictionary = {}
-	for kind: String in ["hero_attack", "hero_q", "hero_e"]:
+	for kind: String in ["hero_attack", "hero_q"]:
 		hero[kind] = await _check_kind(kind)
 	var enemy: Dictionary = {}
-	for kind: String in ["kiting_shot", "reflexo_skillshot", "reflexo_leque", "reflexo_orbe"]:
+	for kind: String in ["kiting_shot", "kiting_stun", "reflexo_skillshot", "reflexo_leque", "reflexo_orbe"]:
 		enemy[kind] = await _check_kind(kind)
 	for h: String in hero:
 		for e: String in enemy:

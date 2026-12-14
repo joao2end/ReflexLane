@@ -25,3 +25,7 @@ Escrito pelo testador antes do código. O implementador não edita os testes (`t
 ## Modo Kiting (setup)
 - `enemies_passive: true`: inimigos não andam nem atacam (para testes de habilidade).
 - `enemies: [[x,y,z], ...]`: cria exatamente esses inimigos na fase inicial (mesmo que a lista tenha mais inimigos que o número da fase).
+
+## D-105 (E do Kiting = escudo)
+
+O `cast_e` deixou de empurrar: no Kiting o E levanta o **Escudo da Maré** (`e_shield_seconds`, `e_shield_cooldown` no lugar de `e_knockback_distance`/`e_stun_seconds`/`e_cooldown`). Os testes do empurrao sairam de `test_kit_jogavel.gd`; o escudo esta em `tests/kit/test_escudo_e.gd` e em `CONTRATO_monstros_escudo.md`.

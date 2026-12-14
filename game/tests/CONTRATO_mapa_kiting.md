@@ -113,3 +113,7 @@ Causa medida: quadro a quadro de fisica o foco e liso (ease exponencial; so inve
 - **Quadros desenhados lisos**: com `--fixed-fps 60` e `Engine.physics_ticks_per_second = 15` (4 quadros desenhados por passo de fisica, a razao de 240 FPS / 60 Hz), com a heroina andando em linha reta e a camera travada ja na velocidade dela, em 24 quadros seguidos o passo desenhado (no chao) de `get_global_transform_interpolated().origin` da `Camera3D` ativa e da heroina fica entre 0,4x e 1,6x o passo medio (nenhum quadro parado, nenhum salto), e a distancia heroina-camera desenhada muda no maximo 0,5x o passo medio da camera por quadro (a heroina nao treme na tela). Caminhos possiveis: ligar `physics/common/physics_interpolation` (e conferir o que mais anda fora da fisica) ou mover a camera e o desenho da heroina no `_process` interpolando entre passos; o teste so mede o que e desenhado.
 - **Guarda por frame de fisica** (ja passa): num kiting com inimigos corpo a corpo de verdade, o numero de inversoes de sentido do foco nao passa o numero de inversoes da heroina, e a aceleracao do foco fica <= 0,03 m/frame^2.
 - O teste restaura `Engine.physics_ticks_per_second` no `after_each`.
+
+## D-105
+
+O "E na parede" saiu (o E do Kiting virou escudo): `test_e_atordoa_contra_a_parede_da_borda` e `test_e_atordoa_contra_obstaculo_do_mapa` foram removidos. As paredes continuam com colisao (camada `Player.WALL_LAYER`) e os demais testes do mapa nao mudam.
