@@ -8,6 +8,9 @@ extends "res://tests/_support/progress_test.gd"
 ## Contrato: tests/CONTRATO_iluminacao_cinematica.md. Headless: so objetos (Environment,
 ## DirectionalLight3D, materiais), nunca pixels. Perf (D-002) e passo do gerente (perf.ps1).
 ## Modos: Kiting e Reflexo (D-077).
+## D-104: o rim das unidades pode vir de um overlay na cor do time (ShaderMaterial com rim_color e
+## rim_strength); o "neon" do cenario passa a ser runas/cristais/flores, mas continua emissivo
+## acima do limiar do glow (check_neon vale como antes).
 ## Nunca toca nos arquivos reais do jogador: graficos, controles e progresso temporarios.
 
 const SETTINGS: String = "res://src/core/graphics_settings.gd"
@@ -451,6 +454,11 @@ func check_rim(mode: String, m: Node, p: Object) -> void:
 			var overlay: BaseMaterial3D = gi.material_overlay as BaseMaterial3D
 			if overlay != null and overlay.rim_enabled and overlay.rim > 0.0:
 				continue
+			# D-104: rim leve na cor do time por um ShaderMaterial em material_overlay (uniforms
+			# rim_color e rim_strength > 0); o BaseMaterial3D.rim so faz rim branco/da cor do albedo.
+			var sm: ShaderMaterial = gi.material_overlay as ShaderMaterial
+			if sm != null and sm.shader != null and _rim_strength(sm) > 0.0:
+				continue
 			for mat: Material in materials_of(gi):
 				var b: BaseMaterial3D = mat as BaseMaterial3D
 				var ok: bool = b != null and b.rim_enabled and absf(b.rim - rim) <= EPS
@@ -458,6 +466,16 @@ func check_rim(mode: String, m: Node, p: Object) -> void:
 					mode, (u as Node).name, gi.name, rim, mat])
 				if not ok:
 					return  # uma falha por modo basta
+
+
+## rim_strength de um overlay de rim (D-104); 0 se o shader nao tem rim_color/rim_strength.
+## Le os uniforms pelo codigo do shader (o render "dummy" do headless nao lista uniforms).
+func _rim_strength(sm: ShaderMaterial) -> float:
+	var Estilo: GDScript = load("res://tests/_support/estilo_d104.gd")
+	if Estilo.call(&"shader_param", sm, &"rim_color") == null:
+		return 0.0
+	var v: Variant = Estilo.call(&"shader_param", sm, &"rim_strength")
+	return float(v) if v != null else 0.0
 
 
 func check_neon(mode: String, m: Node, p: Object) -> void:
