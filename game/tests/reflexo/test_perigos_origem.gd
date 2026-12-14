@@ -467,7 +467,7 @@ func test_auto_origem_coerente_e_tempos_dos_dados() -> void:
 	var spawn_d: float = Perigos.spawn_distance()
 	for elo: String in ["ferro", "desafiante"]:
 		Log.clear_buffer()
-		var m: Node = await mode({"elo": elo, "terrain": "auto", "spawn": "auto", "round_seconds": 30.0, "seed": 7}, false)
+		var m: Node = await mode({"elo": elo, "terrain": "auto", "spawn": "auto", "round_seconds": 30.0, "seed": 7, "waves": false}, false)
 		if m == null:
 			return
 		if not _api(m):
@@ -526,7 +526,7 @@ func test_auto_origem_coerente_e_tempos_dos_dados() -> void:
 
 func test_lancadores_em_pool_e_pre_aquecidos() -> void:
 	var elo: String = "desafiante"
-	var m: Node = await mode({"elo": elo, "terrain": "auto", "spawn": "auto", "round_seconds": 4.0, "seed": 3})
+	var m: Node = await mode({"elo": elo, "terrain": "auto", "spawn": "auto", "round_seconds": 4.0, "seed": 3, "waves": false})
 	if m == null or not _api(m):
 		return
 	var root: Node = m.find_child(LAUNCH_ROOT, true, false)

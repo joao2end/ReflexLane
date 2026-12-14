@@ -171,7 +171,7 @@ func test_manual_nao_cria_argolas_sozinho() -> void:
 # --- "auto": frequencia, altura, horizonte, nunca em cima de ameaca ------------------------
 
 func test_auto_argolas_com_frequencia_minima_no_horizonte_e_sem_ameaca_embaixo() -> void:
-	var m: Node = await road_mode({"terrain": "auto", "seed": 7})
+	var m: Node = await road_mode({"terrain": "auto", "seed": 7, "waves": false})
 	if m == null:
 		return
 	var root: Node = rings_root(m)
@@ -225,7 +225,7 @@ func test_auto_argolas_com_frequencia_minima_no_horizonte_e_sem_ameaca_embaixo()
 ## uma argola que chega conta como ocupada para os perigos). Conferido no disparo: o alvo do
 ## perigo contra onde a argola estara no fim do aviso.
 func test_auto_perigo_nao_cai_embaixo_da_argola() -> void:
-	var m: Node = await road_mode({"terrain": "auto", "spawn": "auto", "seed": 11})
+	var m: Node = await road_mode({"terrain": "auto", "spawn": "auto", "seed": 11, "waves": false})
 	if m == null or not need_method(m, "get_active_skills"):
 		return
 	var total: float = g("first_spawn_seconds") + 4.0 * g("ring_interval_max")

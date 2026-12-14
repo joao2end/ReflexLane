@@ -21,6 +21,17 @@ const NARROW_C: float = 4.0
 const RUN_FRAMES: int = 120
 
 
+## D-109: dado novo ou 0 sem ele (os testes valem antes e depois da implementacao).
+func _opt0(field: String) -> float:
+	var v: float = g_opt(field)
+	return 0.0 if is_nan(v) else v
+
+
+## D-109: quadros da queda visivel no buraco antes do acerto (0 sem o dado).
+func _fall_frames() -> int:
+	return frames_of(_opt0("hole_fall_seconds")) if _opt0("hole_fall_seconds") > 0.0 else 0
+
+
 func _tau() -> float:
 	return -1.0 / log(g("wet_inertia"))
 
@@ -99,7 +110,8 @@ func test_buraco_em_cima_dela_conta_um_acerto() -> void:
 	var id: int = add(m, "buraco", Vector3.ZERO)
 	assert_gte(id, 0, "add_terrain(buraco)")
 	assert_false(event_for("terrain_spawn", id).is_empty(), "log reflexo/terrain_spawn")
-	await tick_frames(2)
+	## D-109: o acerto sai depois da queda visivel (hole_fall_seconds).
+	await tick_frames(2 + _fall_frames() + 2)
 	assert_eq(hits(m), 1, "centro dentro do buraco = um acerto")
 	var hh: Array[Dictionary] = _hits_of("buraco")
 	assert_eq(hh.size(), 1, "um log reflexo/hit do buraco")
@@ -190,7 +202,8 @@ func test_buraco_flash_para_dentro_conta() -> void:
 	await tick_frames(2)
 	var p: Player = player(m)
 	p.cast_flash(center)
-	await wait_physics_frames(5)
+	## D-109: mais a queda visivel.
+	await wait_physics_frames(5 + _fall_frames() + 2)
 	assert_eq(hits(m), 1, "Flash para dentro do buraco = um acerto")
 	var pos: Vector2 = flat(p.global_position)
 	assert_true(walkable(m, pos.x, pos.y), "voltou para piso andavel")
@@ -297,7 +310,9 @@ func test_molhado_demora_a_virar() -> void:
 	var v: float = float(w[0])
 	var over: float = float(w[1])
 	var want: float = 0.8 * (1.0 - log(2.0)) * v * tau
-	assert_lte(float(n[1]), speed(elo) / tps() * 1.5 + 0.01, "piso normal vira na hora")
+	## D-109: no piso normal a freada e curta (move_decel_seconds), nao mais instantanea.
+	var turn_max: float = maxf(speed(elo) / tps() * 1.5 + 0.01, speed(elo) * _opt0("move_decel_seconds") * 0.75 + 0.05)
+	assert_lte(float(n[1]), turn_max, "piso normal vira logo (freada curta)")
 	assert_gte(over, maxf(want, 0.15), "no molhado ainda vai %.2f m para frente antes de virar (min %.2f)" % [over, want])
 	assert_gte(over, 2.0 * float(n[1]) + 0.1, "vira bem mais devagar que no piso normal")
 	assert_lt(float(w[2]), 0.0, "depois de 2,5 s ja voltou")
@@ -313,21 +328,26 @@ func test_pegajoso_multiplica_a_velocidade() -> void:
 		return
 	var p: Player = player(m)
 	var base: float = p.current_move_speed()
+	## D-109: o pegajoso prende e solta aos poucos (sticky_release_seconds) e ela acelera
+	## (move_accel_seconds): as comparacoes sao em regime.
+	var settle: int = 2 + frames_of(_opt0("sticky_release_seconds") + 0.1)
+	var accel: int = frames_of(_opt0("move_accel_seconds") + 0.1)
 	add(m, "pegajoso", Vector3.ZERO, 12.0)
-	await tick_frames(2)
+	await tick_frames(settle)
 	assert_eq(floor_at(m, 0, 0), "pegajoso")
 	assert_almost_eq(p.current_move_speed(), base * f, EPS, "velocidade x sticky_factor")
+	p.command_move(p.global_position + at(m, 40.0, 0.0))
+	await tick_frames(accel)
 	var start: Vector3 = p.global_position
-	p.command_move(start + at(m, 40.0, 0.0))
 	await wait_physics_frames(30)
 	var walked: float = flat(p.global_position).distance_to(flat(start))
 	p.stop()
 	assert_almost_eq(walked, base * f * 0.5, base * f * 2.0 / tps(), "anda %.2f m em 0,5 s" % (base * f * 0.5))
 	p.global_position = at(m, 10.0, 0.0)
-	await wait_physics_frames(2)
+	await wait_physics_frames(settle)
 	assert_almost_eq(p.current_move_speed(), base, EPS, "fora do pegajoso = velocidade normal")
 	p.global_position = Vector3.ZERO
-	await wait_physics_frames(2)
+	await wait_physics_frames(settle)
 	var aug_script: GDScript = need_script("res://src/core/augment.gd")
 	if aug_script == null:
 		return
@@ -522,8 +542,18 @@ func test_salto_controle_reduzido_no_ar() -> void:
 	await tick_frames(n)
 	var v: float = (_c(m, p) - c0) / (float(n) * dt())
 	assert_true(airborne(p), "ainda no ar")
-	assert_almost_eq(v, base * g("air_control"), base * g("air_control") * 0.05 + 0.05,
-		"no ar anda current_move_speed x air_control (%.2f m/s)" % v)
+	var steer: float = g_opt("air_steer")
+	if is_nan(steer):
+		assert_almost_eq(v, base * g("air_control"), base * g("air_control") * 0.05 + 0.05,
+			"no ar anda current_move_speed x air_control (%.2f m/s)" % v)
+		return
+	## D-109: no ar o controle lateral e reduzido e com embalo: a velocidade de lado sobe aos
+	## poucos (aceleracao x air_steer) e nunca passa de current_move_speed x air_control.
+	assert_gt(v, 0.0, "no ar ainda vai para o lado")
+	assert_lte(v, base * g("air_control") + 0.05, "nunca mais rapido que current_move_speed x air_control (%.2f m/s)" % v)
+	var a_air: float = steer * base / g("move_accel_seconds")
+	var t_all: float = float(n + 2) * dt()
+	assert_lte(_c(m, p) - c0, 0.5 * a_air * t_all * t_all * 1.15 + 0.02, "acelera de lado so com air_steer")
 
 
 func test_salto_passa_por_cima_de_buraco_e_barreira() -> void:
@@ -564,7 +594,8 @@ func test_cair_no_buraco_conta() -> void:
 	var lands: Array[Dictionary] = events("land")
 	if hh.size() == 1 and lands.size() == 1:
 		assert_eq(int(data_of(hh[0]).get("id", -1)), hid, "acerto do buraco do pouso")
-		assert_almost_eq(int(hh[0].get("frame", 0)), int(lands[0].get("frame", 0)), 1, "no quadro do pouso")
+		## D-109: o acerto sai depois da queda visivel (no quadro do pouso + hole_fall_seconds).
+		assert_almost_eq(int(hh[0].get("frame", 0)), int(lands[0].get("frame", 0)) + _fall_frames(), 2, "no pouso + a queda")
 	else:
 		fail_test("esperava um pouso e um acerto de buraco (land %d, hit %d)" % [lands.size(), hh.size()])
 

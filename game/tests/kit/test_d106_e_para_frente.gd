@@ -35,6 +35,28 @@ func dash_frames() -> int:
 	return frames_of(num(kit(), "e_dash_seconds"))
 
 
+## D-109: com a estrada a investida termina com um embalo para frente (dado do kit; 0 sem ele).
+func carry() -> float:
+	var k: Resource = kit()
+	return float(k.get("e_dash_carry_distance")) if k != null and "e_dash_carry_distance" in k else 0.0
+
+
+func carry_frames() -> int:
+	var k: Resource = kit()
+	if k == null or not ("e_dash_carry_seconds" in k):
+		return 0
+	return frames_of(float(k.get("e_dash_carry_seconds")))
+
+
+## Deslocamento total com a estrada (dash + embalo, D-109) e a tolerancia do embalo (x0,8..1,1).
+func road_dist() -> float:
+	return dash_dist() + carry()
+
+
+func road_tol() -> float:
+	return POS_TOL + carry() * 0.2
+
+
 func reflexo(cfg: Dictionary = {}) -> Array:
 	var full: Dictionary = {"elo": "ouro", "road_speed": 0.0}
 	full.merge(cfg, true)
@@ -69,11 +91,11 @@ func ground_dist(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
-## Dash para `point`; devolve o deslocamento no chao depois de dash_frames + 4 quadros.
+## Dash para `point`; devolve o deslocamento no chao depois de dash_frames + embalo (D-109) + 4 quadros.
 func dash_to(p: Player, point: Vector3) -> Vector3:
 	var start: Vector3 = p.global_position
 	p.call(&"cast_e_dash", point)
-	await tick_frames(dash_frames() + 4)
+	await tick_frames(dash_frames() + carry_frames() + 4)
 	var d: Vector3 = p.global_position - start
 	d.y = 0.0
 	return d
@@ -119,7 +141,7 @@ func check_tilt(deg: float, want: float, why: String) -> void:
 	var m: Node = s[0]
 	var p: Player = s[1]
 	var d: Vector3 = await dash_to(p, aim(m, p.global_position, deg))
-	assert_almost_eq(d.length(), dash_dist(), POS_TOL, "%s: distancia cheia (D-092/D-099)" % why)
+	assert_almost_eq(d.length(), road_dist(), road_tol(), "%s: distancia cheia + embalo (D-092/D-099/D-109)" % why)
 	assert_almost_eq(angle_of(m, d), want, ANG_TOL, "%s: cursor a %.0f graus -> dash a %.0f graus (saiu %.1f)" % [why, deg, want, angle_of(m, d)])
 	assert_gt(-along_of(m, flat(d)), 0.0, "%s: sempre para frente (D-106)" % why)
 
@@ -165,7 +187,7 @@ func test_cursor_em_cima_dela_depois_de_andar_para_tras_vai_para_frente() -> voi
 	p.command_move(p.global_position + at(m, 1.5, 0.0))
 	await tick_frames(40)
 	var d: Vector3 = await dash_to(p, p.global_position)
-	assert_almost_eq(d.length(), dash_dist(), POS_TOL, "distancia cheia")
+	assert_almost_eq(d.length(), road_dist(), road_tol(), "distancia cheia + embalo (D-109)")
 	assert_almost_eq(angle_of(m, d), 0.0, ANG_TOL, "D-106: sem direcao do cursor, reto para frente (saiu %.1f graus)" % angle_of(m, d))
 
 
@@ -199,9 +221,9 @@ func test_tecla_e_com_cursor_atras_na_tela_avanca() -> void:
 		"pre-condicao: o chao atras dela fica mais embaixo na tela (camera atras, D-091)")
 	await move_mouse_to(m, start + at(m, 3.0, 0.0))
 	await press(KEY_E)
-	await tick_frames(dash_frames() + 4)
+	await tick_frames(dash_frames() + carry_frames() + 4)
 	var d: Vector3 = p.global_position - start
-	assert_almost_eq(d.length(), dash_dist(), POS_TOL, "dash cheio")
+	assert_almost_eq(d.length(), road_dist(), road_tol(), "dash cheio + embalo (D-109)")
 	assert_almost_eq(angle_of(m, d), 0.0, ANG_TOL, "D-106: E com o cursor atras dela avanca reto (saiu %.1f graus)" % angle_of(m, d))
 
 

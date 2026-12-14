@@ -13,7 +13,9 @@ const EPS: float = 0.001
 func _auto(elo: String, seed_value: int, rs: float, extra: Dictionary = {}, autofree: bool = false) -> Node:
 	if not d088_ok(elo):
 		return null
-	var cfg: Dictionary = {"elo": elo, "terrain": "auto", "round_seconds": rs, "seed": seed_value}
+	## D-109: "waves": false = agenda continua da D-088 (a maquinaria de linhas testada aqui); as levas
+	## estao em test_d109_levas.gd.
+	var cfg: Dictionary = {"elo": elo, "terrain": "auto", "round_seconds": rs, "seed": seed_value, "waves": false}
 	cfg.merge(extra, true)
 	var m: Node = await mode(cfg, autofree)
 	if m == null:

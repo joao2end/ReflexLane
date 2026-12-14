@@ -29,7 +29,9 @@ func _auto_run(elo: String, seed_value: int, pos: Vector2, seconds: float, rs: f
 		autofree: bool = true, extra: Dictionary = {}) -> Node:
 	if not data_ok(elo):
 		return null
-	var cfg: Dictionary = {"elo": elo, "terrain": "auto", "round_seconds": rs, "seed": seed_value,
+	## D-109: "waves": false = agenda continua da D-088 (a maquinaria de linhas testada aqui); as levas
+	## estao em test_d109_levas.gd.
+	var cfg: Dictionary = {"elo": elo, "terrain": "auto", "round_seconds": rs, "seed": seed_value, "waves": false,
 		"player_pos": [pos.x, 0, pos.y]}
 	cfg.merge(extra, true)
 	var m: Node = await mode(cfg, autofree)
@@ -541,7 +543,7 @@ func test_auto_nunca_fecha_todos_os_caminhos() -> void:
 	var gap_min: float = g("escape_gap_min")
 	var follow: float = g("ramp_follow_max") if "ramp_follow_max" in table() else 0.0
 	for seed_value: int in [1, 2, 3]:
-		var m: Node = await mode({"elo": elo, "terrain": "auto", "round_seconds": 3.0, "seed": seed_value}, false)
+		var m: Node = await mode({"elo": elo, "terrain": "auto", "round_seconds": 3.0, "seed": seed_value, "waves": false}, false)
 		if m == null:
 			return
 		var d: Vector2 = dir2(m)

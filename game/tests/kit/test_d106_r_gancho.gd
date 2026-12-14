@@ -42,6 +42,20 @@ func kv(field: String) -> float:
 	return num(kit(), field)
 
 
+## D-109: pendurada ela balanca em pendulo (amplitude r_hook_swing_deg; 0 sem o dado): o ponto
+## do chao dela fica a ate (corda <= 2,3 m) x sin(amplitude) do da argola.
+func swing_off() -> float:
+	var k: Resource = kit()
+	var deg: float = float(k.get("r_hook_swing_deg")) if k != null and "r_hook_swing_deg" in k else 0.0
+	return 2.3 * sin(deg_to_rad(deg)) + 0.05
+
+
+## D-109: quadros da queda visivel no buraco (0 sem o dado).
+func fall_frames() -> int:
+	var v: float = g_opt("hole_fall_seconds")
+	return 0 if is_nan(v) else frames_of(v)
+
+
 func ring_h() -> float:
 	return g("ring_height_min") + RING_LIFT
 
@@ -197,7 +211,7 @@ func test_gancho_puxa_ate_a_argola_e_pendura() -> void:
 	assert_true(bool(p.call(&"is_hanging")), "pendurada em ate r_hook_pull_seconds (+2 quadros)")
 	assert_lt(max_step, start.distance_to(rp) * 0.6, "puxada continua (sem teleporte)")
 	var q2: Vector3 = p.global_position
-	assert_lt(Vector2(q2.x - rp.x, q2.z - rp.z).length(), 0.05, "pendurada embaixo da argola")
+	assert_lte(Vector2(q2.x - rp.x, q2.z - rp.z).length(), swing_off(), "pendurada embaixo da argola (dentro do pendulo, D-109)")
 	assert_between(q2.y, rp.y - 2.3, rp.y - 0.8, "o corpo fica pendurado logo abaixo da argola")
 	assert_gte(q2.y, 0.2, "pendurada no ar")
 
@@ -215,7 +229,9 @@ func test_pendura_o_tempo_dos_dados_e_cai_com_gravidade_fixa() -> void:
 		return
 	var hang: int = 0
 	var y_rel: float = p.global_position.y
+	var y_prev: float = y_rel
 	while bool(p.call(&"is_hanging")) and hang < frames_of(kv("r_hook_hang_seconds")) + 10:
+		y_prev = y_rel
 		y_rel = p.global_position.y
 		await tick_frames(1)
 		hang += 1
@@ -226,8 +242,11 @@ func test_pendura_o_tempo_dos_dados_e_cai_com_gravidade_fixa() -> void:
 	if not need_prop(kit(), "space_jump_gravity"):
 		return
 	var gg: float = kv("space_jump_gravity")
-	var want: int = frames_of(sqrt(2.0 * y_rel / gg))
-	assert_lt(sqrt(2.0 * y_rel / gg), 0.6, "D-108: cair da altura pendurada leva menos de 0,6 s (%.2f m)" % y_rel)
+	## D-109: solta com o embalo do balanco: a velocidade vertical de saida e a do pendulo (antes 0).
+	var vy0: float = (y_rel - y_prev) * tps() if "r_hook_swing_deg" in kit() else 0.0
+	var t_fall: float = (vy0 + sqrt(vy0 * vy0 + 2.0 * gg * y_rel)) / gg
+	var want: int = frames_of(t_fall)
+	assert_lt(t_fall, 0.6, "D-108: cair da altura pendurada leva menos de 0,6 s (%.2f m)" % y_rel)
 	var fall: int = 0
 	var ys: Array[float] = [p.global_position.y]
 	while bool(p.call(&"is_airborne")) and fall < want + 30:
@@ -235,9 +254,14 @@ func test_pendura_o_tempo_dos_dados_e_cai_com_gravidade_fixa() -> void:
 		fall += 1
 		ys.append(p.global_position.y)
 	assert_between(fall, want - 3, want + 3, "D-108: cai com a space_jump_gravity a partir de %.2f m (%d quadros, queria %d)" % [y_rel, fall, want])
-	var vmax: float = sqrt(2.0 * gg * y_rel)
+	var vmax: float = sqrt(vy0 * vy0 + 2.0 * gg * y_rel)
+	var top: int = 0
+	for i: int in ys.size():
+		if ys[i] > ys[top]:
+			top = i
 	for i: int in range(1, ys.size()):
-		assert_lte(ys[i], ys[i - 1] + 0.001, "a queda so desce")
+		if i > top:
+			assert_lte(ys[i], ys[i - 1] + 0.001, "a queda so desce depois do pico (D-109: pode subir um pouco com o balanco)")
 		assert_lt(absf(ys[i] - ys[i - 1]), 1.5 * vmax * dt() + 0.01, "sem degrau na queda (quadro %d)" % i)
 	assert_lt(float(fall) * dt(), 0.6, "D-108: a queda depois do gancho leva menos de 0,6 s")
 	assert_almost_eq(p.global_position.y, 0.0, Y_TOL, "pousa no chao")
@@ -277,7 +301,7 @@ func test_pendurada_acompanha_a_argola_que_vem_com_a_estrada() -> void:
 			break
 		var rp: Vector3 = ring_pos(m, id)
 		var q: Vector3 = p.global_position
-		assert_lt(Vector2(q.x - rp.x, q.z - rp.z).length(), 0.05, "presa a argola enquanto ela anda (quadro %d)" % i)
+		assert_lte(Vector2(q.x - rp.x, q.z - rp.z).length(), swing_off(), "presa a argola enquanto ela anda (quadro %d; D-109: dentro do pendulo)" % i)
 
 
 # --- imunidade como no salto (D-085) -------------------------------------------------------
@@ -288,7 +312,8 @@ func test_pendurada_sobre_buraco_nao_cai_e_pousar_nele_conta() -> void:
 		return
 	var m: Node = s[0]
 	var p: Player = s[1]
-	var hole: int = add(m, "buraco", at(m, -4.0, 0.0), 2.0)
+	## D-109: ela solta com o embalo do balanco (cai mais longe): buraco largo o bastante.
+	var hole: int = add(m, "buraco", at(m, -4.0, 0.0), 6.0)
 	assert_gt(hole, -1, "pre-condicao: buraco")
 	ring_at(m, -4.0, 0.0)
 	var got: int = await hook_and_wait(p)
@@ -297,8 +322,8 @@ func test_pendurada_sobre_buraco_nao_cai_e_pousar_nele_conta() -> void:
 		await tick_frames(1)
 	assert_eq(hits(m), 0, "D-106: pendurada sobre o buraco nao conta (no ar, como no salto)")
 	await wait_until(func() -> bool: return not bool(p.call(&"is_airborne")), 3.0)
-	await tick_frames(2)
-	assert_eq(hits(m), 1, "D-085: pousar dentro do buraco conta (regra do pouso)")
+	await tick_frames(2 + fall_frames() + 2)
+	assert_eq(hits(m), 1, "D-085: pousar dentro do buraco conta (regra do pouso; D-109: depois da queda)")
 
 
 func test_pendurada_a_barreira_nao_empurra() -> void:
@@ -316,7 +341,7 @@ func test_pendurada_a_barreira_nao_empurra() -> void:
 	for i: int in 20:
 		await tick_frames(1)
 		var q: Vector3 = p.global_position
-		assert_lt(Vector2(q.x - rp.x, q.z - rp.z).length(), 0.05, "a barreira nao a empurra (quadro %d)" % i)
+		assert_lte(Vector2(q.x - rp.x, q.z - rp.z).length(), swing_off(), "a barreira nao a empurra (quadro %d; D-109: dentro do pendulo)" % i)
 	assert_eq(hits(m), 0, "sem acerto")
 
 

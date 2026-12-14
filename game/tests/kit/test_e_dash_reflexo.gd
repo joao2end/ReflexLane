@@ -66,6 +66,30 @@ func dash_frames() -> int:
 	return frames_of(kv("e_dash_seconds"))
 
 
+## D-109: com a estrada a investida termina com um embalo para frente (dado do kit; 0 sem ele).
+func carry() -> float:
+	var k: Resource = kit()
+	return float(k.get("e_dash_carry_distance")) if k != null and "e_dash_carry_distance" in k else 0.0
+
+
+func carry_frames() -> int:
+	var k: Resource = kit()
+	if k == null or not ("e_dash_carry_seconds" in k):
+		return 0
+	return frames_of(float(k.get("e_dash_carry_seconds")))
+
+
+## Tolerancia extra do embalo (x0,8..1,1 no contrato da D-109).
+func carry_tol() -> float:
+	return carry() * 0.2
+
+
+## D-109: quadros da queda visivel no buraco (0 sem o dado).
+func fall_frames() -> int:
+	var v: float = g_opt("hole_fall_seconds")
+	return 0 if is_nan(v) else frames_of(v)
+
+
 ## Modo Reflexo (estrada "manual" parada) + heroina com a API do dash. [] se faltar algo.
 func reflexo(cfg: Dictionary = {}) -> Array:
 	if not kit_ok():
@@ -193,17 +217,20 @@ func test_dash_anda_a_distancia_fixa_no_tempo_dos_dados() -> void:
 	## Ponto bem mais longe que a distancia: a distancia e fixa, nao ate o cursor.
 	var far: Vector3 = start + at(m, -20.0, 0.0)
 	var n: int = dash_frames()
-	var track: Array[Vector3] = await dash_track(p, far, n + 6)
+	var nc: int = carry_frames()
+	var track: Array[Vector3] = await dash_track(p, far, n + nc + 6)
 	var want: Vector3 = start + at(m, -dash_dist(), 0.0)
 	var end: Vector3 = track[track.size() - 1]
-	assert_lt(ground_dist(end, want), 0.01, "D-099: termina exatamente a e_dash_distance na direcao do ponto (%s, queria %s)" % [end, want])
+	## D-109: o dash anda e_dash_distance; depois o embalo leva mais e_dash_carry_distance.
+	assert_lt(ground_dist(track[n], want), 0.01 + 0.002, "D-099: o dash anda exatamente e_dash_distance (%s, queria %s)" % [track[n], want])
+	assert_lt(ground_dist(end, start + at(m, -dash_dist() - carry(), 0.0)), 0.01 + carry_tol(), "D-109: termina e_dash_distance + embalo na direcao do ponto (%s)" % [end])
 	## Chega em e_dash_seconds (ease-out: a ponta final e lenta, entao chega a 1 cm um pouco antes).
 	var arrive: int = -1
 	for i: int in range(1, track.size()):
 		if arrive < 0 and ground_dist(track[i], want) < 0.01:
 			arrive = i
 	assert_between(arrive, n - 2, n + 1, "chega em e_dash_seconds (%d quadros; chegou em %d)" % [n, arrive])
-	assert_lt(ground_dist(track[n + 6], track[n + 1]), STILL_TOL, "D-099: termina parada (sem comando, nao desliza)")
+	assert_lt(ground_dist(track[n + nc + 6], track[n + nc + 1]), STILL_TOL, "D-099: termina parada depois do embalo (sem comando, nao desliza)")
 
 
 ## D-099: ease-out. Passo por quadro nunca cresce, o primeiro e bem maior que o medio, e o
@@ -238,11 +265,11 @@ func test_dash_cancela_a_ordem_de_movimento() -> void:
 	p.command_move(p.global_position + at(m, 0.0, 10.0))
 	await tick_frames(5)
 	var before: Vector3 = p.global_position
-	var track: Array[Vector3] = await dash_track(p, before + at(m, -20.0, 0.0), dash_frames() + 20)
+	var track: Array[Vector3] = await dash_track(p, before + at(m, -20.0, 0.0), dash_frames() + carry_frames() + 20)
 	var end: Vector3 = track[track.size() - 1]
-	assert_lt(ground_dist(end, before + at(m, -dash_dist(), 0.0)), 0.01,
-		"D-099: o dash anda so a distancia dele (o movimento antigo foi cancelado)")
-	assert_lt(ground_dist(track[track.size() - 1], track[dash_frames() + 2]), STILL_TOL,
+	assert_lt(ground_dist(end, before + at(m, -dash_dist() - carry(), 0.0)), 0.01 + carry_tol(),
+		"D-099: o dash anda so a distancia dele + o embalo da D-109 (o movimento antigo foi cancelado)")
+	assert_lt(ground_dist(track[track.size() - 1], track[dash_frames() + carry_frames() + 2]), STILL_TOL,
 		"D-099: depois do dash fica parada, nao retoma o comando de andar")
 
 
@@ -254,9 +281,9 @@ func test_dash_vai_na_direcao_do_ponto_mesmo_perto() -> void:
 	var p: Player = s[1]
 	var start: Vector3 = p.global_position
 	var dir: Vector3 = (at(m, -1.0, 1.0)).normalized()
-	var track: Array[Vector3] = await dash_track(p, start + dir * 1.5, dash_frames() + 4)
+	var track: Array[Vector3] = await dash_track(p, start + dir * 1.5, dash_frames() + carry_frames() + 4)
 	var end: Vector3 = track[track.size() - 1]
-	assert_lt(ground_dist(end, start + dir * dash_dist()), POS_TOL,
+	assert_lt(ground_dist(end, start + dir * (dash_dist() + carry())), POS_TOL + carry_tol(),
 		"D-092: distancia fixa mesmo com o cursor a 1,5 m (veio %s)" % [end - start])
 
 
@@ -501,10 +528,10 @@ func test_dash_atravessa_barreira_e_termina_depois_dela() -> void:
 	assert_true(r.has_point(Vector2(0.0, 0.0) + dir2(m) * (-dash_dist() * 0.5)), "pre-condicao: barreira no caminho")
 	assert_lt(r.size.dot(dir2(m).abs()) * 0.5 + body(), dash_dist() * 0.5, "pre-condicao: o fim do dash fica fora dela")
 	var start: Vector3 = p.global_position
-	var track: Array[Vector3] = await dash_track(p, start + at(m, -20.0, 0.0), dash_frames() + 10)
+	var track: Array[Vector3] = await dash_track(p, start + at(m, -20.0, 0.0), dash_frames() + carry_frames() + 10)
 	var end: Vector3 = track[track.size() - 1]
-	assert_lt(ground_dist(end, start + at(m, -dash_dist(), 0.0)), POS_TOL,
-		"D-092: atravessa a barreira e termina na distancia cheia (veio s=%.2f c=%.2f)" % [along_of(m, flat(end)), cross_of(m, flat(end))])
+	assert_lt(ground_dist(end, start + at(m, -dash_dist() - carry(), 0.0)), POS_TOL + carry_tol(),
+		"D-092/D-109: atravessa a barreira e termina na distancia cheia + embalo (veio s=%.2f c=%.2f)" % [along_of(m, flat(end)), cross_of(m, flat(end))])
 	var prev: float = along_of(m, flat(track[0]))
 	var passed_inside: bool = false
 	for q: Vector3 in track:
@@ -515,7 +542,7 @@ func test_dash_atravessa_barreira_e_termina_depois_dela() -> void:
 			passed_inside = true
 	assert_true(passed_inside, "o corpo passou por dentro da barreira")
 	assert_eq(hits(m), 0, "atravessar a barreira nao e acerto")
-	assert_lt(ground_dist(track[track.size() - 1], track[dash_frames() + 2]), STILL_TOL, "a barreira nao a empurra depois")
+	assert_lt(ground_dist(track[track.size() - 1], track[dash_frames() + carry_frames() + 2]), STILL_TOL, "a barreira nao a empurra depois")
 
 
 func test_dash_que_terminaria_dentro_de_solido_termina_logo_depois() -> void:
@@ -529,10 +556,11 @@ func test_dash_que_terminaria_dentro_de_solido_termina_logo_depois() -> void:
 	var r: Rect2 = rect_of(patch(m, bar))
 	var sp: Vector2 = span(r, dir2(m))
 	var start: Vector3 = p.global_position
-	await dash_track(p, start + at(m, -20.0, 0.0), dash_frames() + 10)
+	await dash_track(p, start + at(m, -20.0, 0.0), dash_frames() + carry_frames() + 10)
 	var end2: Vector2 = flat(p.global_position)
-	var exit_s: float = sp.x - body()
-	assert_between(along_of(m, end2), exit_s - 0.1, exit_s + 0.02,
+	## D-109: depois de sair da barreira o embalo leva mais e_dash_carry_distance para frente.
+	var exit_s: float = sp.x - body() - carry()
+	assert_between(along_of(m, end2), exit_s - 0.1 - carry_tol(), exit_s + 0.02 + carry_tol(),
 		"D-092: termina logo depois da barreira, do lado de saida (s %.2f, saida %.2f)" % [along_of(m, end2), exit_s])
 	assert_almost_eq(cross_of(m, end2), 0.0, POS_TOL, "na mesma linha do dash")
 	assert_gte(rect_dist(end2, r), body() - 0.02, "o corpo nao fica dentro do solido")
@@ -548,10 +576,10 @@ func test_dash_por_cima_do_buraco_nao_conta() -> void:
 	var hole: int = add(m, "buraco", at(m, -dash_dist() * 0.5, 0.0), 2.0)
 	assert_gt(hole, -1, "pre-condicao: buraco criado")
 	var start: Vector3 = p.global_position
-	await dash_track(p, start + at(m, -20.0, 0.0), dash_frames() + 10)
+	await dash_track(p, start + at(m, -20.0, 0.0), dash_frames() + carry_frames() + 10)
 	assert_eq(hits(m), 0, "D-092: passar por cima do buraco no dash nao e queda")
 	assert_eq(events("hit").size(), 0, "sem reflexo/hit")
-	assert_lt(ground_dist(p.global_position, start + at(m, -dash_dist(), 0.0)), POS_TOL, "termina do outro lado")
+	assert_lt(ground_dist(p.global_position, start + at(m, -dash_dist() - carry(), 0.0)), POS_TOL + carry_tol(), "termina do outro lado (+ embalo, D-109)")
 
 
 func test_dash_que_termina_no_buraco_conta() -> void:
@@ -563,7 +591,8 @@ func test_dash_que_termina_no_buraco_conta() -> void:
 	var hole: int = add(m, "buraco", at(m, -dash_dist(), 0.0), 2.0)
 	assert_gt(hole, -1, "pre-condicao: buraco criado")
 	var start: Vector3 = p.global_position
-	await dash_track(p, start + at(m, -20.0, 0.0), dash_frames() + 6)
+	## D-109: o acerto sai depois da queda visivel.
+	await dash_track(p, start + at(m, -20.0, 0.0), dash_frames() + carry_frames() + fall_frames() + 6)
 	assert_eq(hits(m), 1, "D-092: terminar dentro do buraco = um acerto (regra do buraco)")
 	var ev: Dictionary = event_for("hit", hole)
 	assert_eq(str(data_of(ev).get("type", "")), "buraco", "reflexo/hit do buraco")
@@ -584,11 +613,11 @@ func test_dash_nao_sai_da_estrada() -> void:
 	await tick_frames(1)
 	## D-106: com a estrada o cursor de lado inclina o dash so ate 45 graus para frente (antes ia
 	## reto para o lado e `s` nao mudava). O trilho corta so o atravessado: `s` = -d cos 45.
-	await dash_track(p, p.global_position + at(m, 0.0, 20.0), dash_frames() + 6)
+	await dash_track(p, p.global_position + at(m, 0.0, 20.0), dash_frames() + carry_frames() + 6)
 	var end2: Vector2 = flat(p.global_position)
 	assert_between(cross_of(m, end2), lim - 0.1, lim + 0.02,
 		"D-090/D-092: o dash para no trilho (c %.2f, limite %.2f)" % [cross_of(m, end2), lim])
-	assert_almost_eq(along_of(m, end2), -dash_dist() * cos(deg_to_rad(45.0)), POS_TOL, "D-106: anda para frente o componente dos 45 graus")
+	assert_almost_eq(along_of(m, end2), -(dash_dist() + carry()) * cos(deg_to_rad(45.0)), POS_TOL + carry_tol(), "D-106: anda para frente o componente dos 45 graus (+ embalo, D-109)")
 	assert_true(walkable(m, end2.x, end2.y), "termina num ponto andavel")
 
 
