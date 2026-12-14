@@ -804,3 +804,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: kit
 - Decisão: Correção de bug (reforça D-106). Com a estrada ligada, depois de um E ela nunca termina atrás de onde apertou E, nem volta sozinha depois (só uma nova ordem de andar para trás a leva para trás). Três causas medidas e corrigidas: (1) o fim do dash era preso ao limite antigo da arena, que o embalo da D-109 e a caminhada ultrapassavam; agora andar, o dash e o embalo têm um só limite à frente (a linha onde os elementos nascem) e no limite o dash não anda em vez de voltar; (2) o E não cancelava o tropeço da barreira (D-109), que voltava depois do dash; agora cancela; (3) uma barreira que chegava durante o embalo a jogava para trás dela; com a estrada andando o fim do dash e do embalo é resolvido contra onde as barreiras vão estar, e ela fica do lado do horizonte (com a estrada parada o embalo continua parando na barreira).
 - Porquê: relato do usuário ("o avanço do personagem no modo de reflexo ainda está voltando para posições anteriores... deve avançar para frente, não para trás, não voltar no tempo").
+
+### D-112 · Estrada do Reflexo mais larga em todos os elos
+- Status: Aceita
+- Data: 2026-12-14
+- Área: modos-futuros
+- Decisão: Refina a D-088/D-090. Com a estrada ligada, a estrada tem sempre 5 faixas de 4,5 m (22,5 m) em todos os elos, em vez de 3 a 5 faixas de 4 m (12 a 20 m). A dificuldade por elo vem de quantas faixas são bloqueadas ao mesmo tempo, da velocidade e da mistura, não da largura. A câmera da estrada se ajusta para mostrar as duas bordas sempre, com a heroína no terço de baixo. Sempre há saída garantida (D-055/D-064). O plano maior (ordem de estreia por leva, troca de Q e W) está no documento "Plano do Reflexo: progressão, área e habilidades" e aguarda aprovação.
+- Porquê: pedido do usuário ("a área atual onde posso me movimentar no jogo de reflexo está muito reduzida").
