@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/core/stone_piece.gd" id="1"]
+
+[node name="junco" type="Node3D"]
+script = ExtResource("1")
+parts = [{"shape": "espinho", "role": "junco", "size": Vector3(0.03, 1.15, 0), "pos": Vector3(0, 0, 0), "rot": Vector3(4, 0, -3), "sides": 4}, {"shape": "espinho", "role": "junco", "size": Vector3(0.03, 0.95, 0), "pos": Vector3(0.16, 0, 0.08), "rot": Vector3(-6, 0, 5), "sides": 4}, {"shape": "espinho", "role": "junco", "size": Vector3(0.03, 1.05, 0), "pos": Vector3(-0.14, 0, 0.1), "rot": Vector3(5, 0, 8), "sides": 4}, {"shape": "espinho", "role": "junco", "size": Vector3(0.03, 0.85, 0), "pos": Vector3(0.08, 0, -0.17), "rot": Vector3(-8, 0, -4), "sides": 4}, {"shape": "espinho", "role": "junco", "size": Vector3(0.03, 0.75, 0), "pos": Vector3(-0.2, 0, -0.1), "rot": Vector3(7, 0, -9), "sides": 4}, {"shape": "espinho", "role": "junco", "size": Vector3(0.03, 0.7, 0), "pos": Vector3(0.25, 0, -0.05), "rot": Vector3(-4, 0, 10), "sides": 4}, {"shape": "espinho", "role": "junco", "size": Vector3(0.03, 0.9, 0), "pos": Vector3(-0.05, 0, 0.24), "rot": Vector3(9, 0, 2), "sides": 4}, {"shape": "espinho", "role": "junco", "size": Vector3(0.03, 0.65, 0), "pos": Vector3(0.1, 0, 0.22), "rot": Vector3(-10, 0, -6), "sides": 4}, {"shape": "espinho", "role": "junco", "size": Vector3(0.03, 0.6, 0), "pos": Vector3(-0.24, 0, 0.18), "rot": Vector3(3, 0, 12), "sides": 4}]

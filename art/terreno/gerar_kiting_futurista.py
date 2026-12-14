@@ -22,29 +22,20 @@ def put(i, j, m, rot=0, y=0.0):
 
 
 # --- floors -------------------------------------------------------------------
+# D-107: every floor cell is a top-less "chao_misturado": the blended ground of the
+# semantic map (Chao3D, SemanticMapGenerator types + BlendedGround) paints the floor in
+# organic patches instead of tiles. Same cells, so the walkable map does not change.
+FLOOR = "chao_misturado"
 for i in range(N0, N1 + 1):
     for j in range(N0, N1 + 1):
-        in_clear = -8 <= i <= 7 and -8 <= j <= 7
-        lane = (i in (-1, 0)) or (j in (-1, 0))
-        if in_clear:
-            ring = i in (-8, 7) or j in (-8, 7)
-            put(i, j, "piso_neon" if ring else "piso_painel")
-        elif lane:
-            put(i, j, "piso_painel")
-        else:
-            # Smooth outer zones; a darker gutter along the border walls frames the map.
-            # D-104: the outer slabs mix two plate tones (deterministic hash), the subtle
-            # plates of the ancient stone floor.
-            gutter = i in (N0, N1) or j in (N0, N1)
-            light = ((i * 7 + j * 13) ^ (i * j)) % 5 == 0
-            put(i, j, "piso_fundo" if gutter else ("piso_painel" if light else "piso_liso"))
+        put(i, j, FLOOR)
 
 # --- raised platforms (y = 1 m) with ramps -------------------------------------
 PLAT_Y = 1.0
 def platform(i0, i1, j0, j1):
     for i in range(i0, i1 + 1):
         for j in range(j0, j1 + 1):
-            put(i, j, "plataforma_bloco", 0, PLAT_Y)
+            put(i, j, "plataforma_base", 0, PLAT_Y)
 
 # D-104: inner obstacles are low stone islands; the low near border walls are their own
 # module (stone wall with a rune), so the two roles never share a module id.
@@ -52,14 +43,14 @@ OB = "ilha_pedra"
 LOW_WALL = "muro_pedra_baixo"
 # P1: x 18..26, z -26..-18; ramps from the west (high +X) and from the north (high -Z).
 platform(9, 12, -13, -10)
-put(8, -12, "rampa_neon", 0); put(8, -13, OB); put(8, -11, OB)
-put(10, -9, "rampa_neon", 90); put(9, -9, OB); put(11, -9, OB)
+put(8, -12, "rampa_base", 0); put(8, -13, OB); put(8, -11, OB)
+put(10, -9, "rampa_base", 90); put(9, -9, OB); put(11, -9, OB)
 # P2: x -26..-18, z 18..26; ramp from the east (high -X).
 platform(-13, -10, 9, 12)
-put(-9, 10, "rampa_neon", 180); put(-9, 9, OB); put(-9, 11, OB)
+put(-9, 10, "rampa_base", 180); put(-9, 9, OB); put(-9, 11, OB)
 # P3 (small lookout): x -26..-22, z -26..-22; ramp from the south (high -Z... from +z side).
 platform(-13, -12, -13, -12)
-put(-12, -11, "rampa_neon", 90); put(-13, -11, OB); put(-11, -11, OB)
+put(-12, -11, "rampa_base", 90); put(-13, -11, OB); put(-11, -11, OB)
 
 # --- obstacles (cover for kiting, walls for the E) --------------------------------
 def block(i0, i1, j0, j1):
@@ -94,7 +85,7 @@ for i in range(N0 - 9, N1 + 10):
             continue
         if N0 - 1 <= i <= N1 + 1 and N0 - 1 <= j <= N1 + 1:
             continue
-        put(i, j, "piso_fundo")
+        put(i, j, FLOOR)
 
 deco = [
     ("deco_hangar", -21, -6, 90), ("deco_hangar", -6, -21, 0), ("deco_hangar", -21, 8, 90),

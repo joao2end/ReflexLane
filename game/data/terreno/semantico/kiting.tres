@@ -1,0 +1,342 @@
+[gd_resource type="Resource" script_class="SemanticMapRules" load_steps=41 format=3]
+
+[ext_resource type="Script" path="res://src/core/semantic_map_rules.gd" id="rules"]
+[ext_resource type="Script" path="res://src/core/terrain_type.gd" id="type"]
+[ext_resource type="Script" path="res://src/core/asset_module.gd" id="asset"]
+[ext_resource type="Script" path="res://src/core/placement_rule.gd" id="rule"]
+
+[sub_resource type="Resource" id="t_laje"]
+script = ExtResource("type")
+id = "laje"
+color = Color(0.1137, 0.1647, 0.2000, 1)
+walkable = true
+tags = PackedStringArray("chao", "ruina")
+roughness = 0.85
+
+[sub_resource type="Resource" id="t_grama"]
+script = ExtResource("type")
+id = "grama"
+color = Color(0.1098, 0.2078, 0.1843, 1)
+walkable = true
+tags = PackedStringArray("chao", "planta")
+roughness = 0.92
+
+[sub_resource type="Resource" id="t_trilha"]
+script = ExtResource("type")
+id = "trilha"
+color = Color(0.1961, 0.1882, 0.1647, 1)
+walkable = true
+tags = PackedStringArray("chao", "terra")
+roughness = 0.95
+
+[sub_resource type="Resource" id="t_clareira"]
+script = ExtResource("type")
+id = "clareira"
+color = Color(0.1412, 0.2275, 0.2000, 1)
+walkable = true
+tags = PackedStringArray("chao", "planta")
+roughness = 0.92
+
+[sub_resource type="Resource" id="t_rocha"]
+script = ExtResource("type")
+id = "rocha"
+color = Color(0.2118, 0.2588, 0.3216, 1)
+walkable = false
+tags = PackedStringArray("pedra")
+roughness = 0.88
+
+[sub_resource type="Resource" id="t_agua"]
+script = ExtResource("type")
+id = "agua"
+color = Color(0.0549, 0.2392, 0.2667, 1)
+walkable = false
+tags = PackedStringArray("agua")
+roughness = 0.28
+
+[sub_resource type="Resource" id="a_CommonTree_3"]
+script = ExtResource("asset")
+id = "CommonTree_3"
+tags = PackedStringArray("arvore")
+cast_shadow = true
+
+[sub_resource type="Resource" id="a_PineTree_2"]
+script = ExtResource("asset")
+id = "PineTree_2"
+tags = PackedStringArray("arvore")
+cast_shadow = true
+
+[sub_resource type="Resource" id="a_PineTree_4"]
+script = ExtResource("asset")
+id = "PineTree_4"
+tags = PackedStringArray("arvore")
+
+[sub_resource type="Resource" id="a_CommonTree_4"]
+script = ExtResource("asset")
+id = "CommonTree_4"
+tags = PackedStringArray("arvore")
+
+[sub_resource type="Resource" id="a_Bush_1"]
+script = ExtResource("asset")
+id = "Bush_1"
+tags = PackedStringArray("arbusto")
+
+[sub_resource type="Resource" id="a_Bush_2"]
+script = ExtResource("asset")
+id = "Bush_2"
+tags = PackedStringArray("arbusto")
+
+[sub_resource type="Resource" id="a_Grass"]
+script = ExtResource("asset")
+id = "Grass"
+tags = PackedStringArray("grama")
+
+[sub_resource type="Resource" id="a_Grass_Short"]
+script = ExtResource("asset")
+id = "Grass_Short"
+tags = PackedStringArray("grama")
+
+[sub_resource type="Resource" id="a_Rock_1"]
+script = ExtResource("asset")
+id = "Rock_1"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="a_Rock_3"]
+script = ExtResource("asset")
+id = "Rock_3"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="a_Rock_Moss_2"]
+script = ExtResource("asset")
+id = "Rock_Moss_2"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="a_Flowers"]
+script = ExtResource("asset")
+id = "Flowers"
+tags = PackedStringArray("flor")
+
+[sub_resource type="Resource" id="a_Plant_5"]
+script = ExtResource("asset")
+id = "Plant_5"
+tags = PackedStringArray("flor")
+
+[sub_resource type="Resource" id="a_junco"]
+script = ExtResource("asset")
+id = "junco"
+tags = PackedStringArray("junco", "planta")
+
+[sub_resource type="Resource" id="a_cristal_violeta"]
+script = ExtResource("asset")
+id = "cristal_violeta"
+tags = PackedStringArray("cristal")
+
+[sub_resource type="Resource" id="a_ruina_coluna"]
+script = ExtResource("asset")
+id = "ruina_coluna"
+tags = PackedStringArray("ruina")
+
+[sub_resource type="Resource" id="a_ruina_arco"]
+script = ExtResource("asset")
+id = "ruina_arco"
+tags = PackedStringArray("ruina")
+
+[sub_resource type="Resource" id="a_poste_runa"]
+script = ExtResource("asset")
+id = "poste_runa"
+tags = PackedStringArray("poste_runa")
+
+[sub_resource type="Resource" id="r_arvores_ilha"]
+script = ExtResource("rule")
+id = "arvores_ilha"
+terrain = "clareira"
+assets = PackedStringArray("PineTree_4", "CommonTree_4")
+density = 2.5
+min_spacing = 3.0
+scale_range = Vector2(0.3, 0.5)
+yaw_range = Vector2(0, 360)
+affinity = "andavel"
+affinity_distance = 2.0
+avoid = ""
+avoid_distance = 0.0
+max_top = 2.4
+
+[sub_resource type="Resource" id="r_plantas_ilha"]
+script = ExtResource("rule")
+id = "plantas_ilha"
+terrain = "clareira"
+assets = PackedStringArray("Bush_2", "Grass_Short", "Flowers", "Rock_Moss_2")
+density = 9.0
+min_spacing = 0.8
+scale_range = Vector2(0.55, 0.95)
+yaw_range = Vector2(0, 360)
+affinity = "andavel"
+affinity_distance = 2.0
+avoid = ""
+avoid_distance = 0.0
+max_top = 1.9
+
+[sub_resource type="Resource" id="r_flores_clareira"]
+script = ExtResource("rule")
+id = "flores_clareira"
+terrain = "clareira"
+assets = PackedStringArray("Flowers")
+density = 3.0
+min_spacing = 1.5
+scale_range = Vector2(0.8, 1.25)
+yaw_range = Vector2(0, 360)
+affinity = ""
+affinity_distance = 0.0
+avoid = ""
+avoid_distance = 0.0
+max_top = 0.0
+
+[sub_resource type="Resource" id="r_grama_clareira"]
+script = ExtResource("rule")
+id = "grama_clareira"
+terrain = "clareira"
+assets = PackedStringArray("Grass_Short")
+density = 2.0
+min_spacing = 1.3
+scale_range = Vector2(0.9, 1.4)
+yaw_range = Vector2(0, 360)
+affinity = ""
+affinity_distance = 0.0
+avoid = ""
+avoid_distance = 0.0
+max_top = 0.0
+
+[sub_resource type="Resource" id="r_arvores_rio"]
+script = ExtResource("rule")
+id = "arvores_rio"
+terrain = "grama"
+assets = PackedStringArray("CommonTree_3", "PineTree_2")
+density = 1.1
+min_spacing = 3.6
+scale_range = Vector2(0.95, 1.35)
+yaw_range = Vector2(0, 360)
+affinity = "agua"
+affinity_distance = 8.0
+avoid = ""
+avoid_distance = 0.0
+max_top = 0.0
+
+[sub_resource type="Resource" id="r_arbustos_grama"]
+script = ExtResource("rule")
+id = "arbustos_grama"
+terrain = "grama"
+assets = PackedStringArray("Bush_1", "Bush_2")
+density = 0.6
+min_spacing = 2.4
+scale_range = Vector2(0.8, 1.3)
+yaw_range = Vector2(0, 360)
+affinity = ""
+affinity_distance = 0.0
+avoid = ""
+avoid_distance = 0.0
+max_top = 0.0
+
+[sub_resource type="Resource" id="r_tufos_grama"]
+script = ExtResource("rule")
+id = "tufos_grama"
+terrain = "grama"
+assets = PackedStringArray("Grass", "Grass_Short")
+density = 1.0
+min_spacing = 1.6
+scale_range = Vector2(0.8, 1.4)
+yaw_range = Vector2(0, 360)
+affinity = ""
+affinity_distance = 0.0
+avoid = ""
+avoid_distance = 0.0
+max_top = 0.0
+
+[sub_resource type="Resource" id="r_pedras_margem"]
+script = ExtResource("rule")
+id = "pedras_margem"
+terrain = "rocha"
+assets = PackedStringArray("Rock_1", "Rock_3", "Rock_Moss_2")
+density = 5.0
+min_spacing = 1.4
+scale_range = Vector2(0.7, 1.5)
+yaw_range = Vector2(0, 360)
+affinity = "agua"
+affinity_distance = 4.0
+avoid = ""
+avoid_distance = 0.0
+max_top = 0.0
+
+[sub_resource type="Resource" id="r_juncos_rio"]
+script = ExtResource("rule")
+id = "juncos_rio"
+terrain = "agua"
+assets = PackedStringArray("junco")
+density = 3.5
+min_spacing = 1.1
+scale_range = Vector2(0.8, 1.3)
+yaw_range = Vector2(0, 360)
+affinity = ""
+affinity_distance = 0.0
+avoid = ""
+avoid_distance = 0.0
+max_top = 0.0
+
+[sub_resource type="Resource" id="r_ruinas_laje"]
+script = ExtResource("rule")
+id = "ruinas_laje"
+terrain = "laje"
+assets = PackedStringArray("ruina_coluna", "ruina_arco")
+density = 0.25
+min_spacing = 4.0
+scale_range = Vector2(0.85, 1.2)
+yaw_range = Vector2(0, 360)
+affinity = ""
+affinity_distance = 0.0
+avoid = ""
+avoid_distance = 0.0
+max_top = 0.0
+
+[sub_resource type="Resource" id="r_cristais_laje"]
+script = ExtResource("rule")
+id = "cristais_laje"
+terrain = "laje"
+assets = PackedStringArray("cristal_violeta")
+density = 0.25
+min_spacing = 2.5
+scale_range = Vector2(0.8, 1.3)
+yaw_range = Vector2(0, 360)
+affinity = ""
+affinity_distance = 0.0
+avoid = ""
+avoid_distance = 0.0
+max_top = 0.0
+
+[sub_resource type="Resource" id="r_postes_trilha"]
+script = ExtResource("rule")
+id = "postes_trilha"
+terrain = "trilha"
+assets = PackedStringArray("poste_runa")
+density = 1.2
+min_spacing = 7.0
+scale_range = Vector2(0.9, 1.1)
+yaw_range = Vector2(0, 360)
+affinity = ""
+affinity_distance = 0.0
+avoid = ""
+avoid_distance = 0.0
+max_top = 0.0
+
+[resource]
+script = ExtResource("rules")
+terrain_types = Array[ExtResource("type")]([SubResource("t_laje"), SubResource("t_grama"), SubResource("t_trilha"), SubResource("t_clareira"), SubResource("t_rocha"), SubResource("t_agua")])
+assets = Array[ExtResource("asset")]([SubResource("a_CommonTree_3"), SubResource("a_PineTree_2"), SubResource("a_PineTree_4"), SubResource("a_CommonTree_4"), SubResource("a_Bush_1"), SubResource("a_Bush_2"), SubResource("a_Grass"), SubResource("a_Grass_Short"), SubResource("a_Rock_1"), SubResource("a_Rock_3"), SubResource("a_Rock_Moss_2"), SubResource("a_Flowers"), SubResource("a_Plant_5"), SubResource("a_junco"), SubResource("a_cristal_violeta"), SubResource("a_ruina_coluna"), SubResource("a_ruina_arco"), SubResource("a_poste_runa")])
+rules = Array[ExtResource("rule")]([SubResource("r_arvores_ilha"), SubResource("r_plantas_ilha"), SubResource("r_flores_clareira"), SubResource("r_grama_clareira"), SubResource("r_arvores_rio"), SubResource("r_arbustos_grama"), SubResource("r_tufos_grama"), SubResource("r_pedras_margem"), SubResource("r_juncos_rio"), SubResource("r_ruinas_laje"), SubResource("r_cristais_laje"), SubResource("r_postes_trilha")])
+map_seed = -1
+max_generation_ms = 50.0
+max_instances = 900
+outer_margin = 17.5
+field_step = 2.0
+island_halo = 1.6
+lane_half_width = 1.3
+trail_half_width = 1.2
+ring_exponent = 8.0
+river_arc = Vector2(120, 165)
