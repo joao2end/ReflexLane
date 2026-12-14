@@ -321,14 +321,25 @@ func test_d110_projeteis_nao_alocam_por_quadro() -> void:
 		"hazard_start": {"level": haz_steps().size() - 1, "debuted": haz_order().size()}}, true)
 	if m == null:
 		return
-	await wait_physics_frames(frames_of(seconds_to_wave_end(3, 3) + 0.5))
+	## Sfx.play cria um AudioStreamPlayback temporario por som (RefCounted do motor, nao vazamento
+	## do jogo): silencia o banco de sons so durante a medicao e restaura no fim.
+	var sfx_streams: Dictionary = (Sfx.get("_streams") as Dictionary).duplicate()
+	(Sfx.get("_streams") as Dictionary).clear()
+	## Aquecimento: duas levas inteiras (mix ate 4 tipos por leva, entao uma leva so nao poola
+	## todos) e mais um pouco para passar das inicializacoes preguicosas do motor/terreno.
+	await wait_physics_frames(frames_of(seconds_to_wave_end(4, 3) + 1.5))
+	## Um quadro pelo mesmo caminho da medicao (as corrotinas do await, que o motor conta como
+	## objetos, ja estao no mesmo estado) antes de tomar a base.
+	await tick_frames(1)
 	var obj0: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	var nodes0: int = count_nodes(m)
 	var hi: int = obj0
 	var n0: int = events("warn").size()
 	for i: int in frames_of(wv("wave_seconds")):
 		await tick_frames(1)
-		hi = maxi(hi, int(Performance.get_monitor(Performance.OBJECT_COUNT)))
+		var oc: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+		hi = maxi(hi, oc)
 	assert_gt(events("warn").size(), n0, "houve projeteis na leva medida")
 	assert_lte(hi, obj0, "D-002/D-110: Objects nao crescem com os projeteis (base %d, pico %d)" % [obj0, hi])
 	assert_lte(count_nodes(m), nodes0, "nos do modo nao crescem")
+	(Sfx.get("_streams") as Dictionary).merge(sfx_streams, true)

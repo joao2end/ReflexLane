@@ -271,11 +271,16 @@ func spot_free(m: Node, elo: String, skills: Array[Object], q: Vector2, pad: flo
 
 
 ## Caminho reto de a ate b sem atravessar bloqueios (amostras a cada BOT_STEP).
-func path_free(m: Node, a: Vector2, b: Vector2) -> bool:
+func path_free(m: Node, a: Vector2, b: Vector2, elo: String = "", skills: Array[Object] = []) -> bool:
 	var n: int = maxi(ceili(a.distance_to(b) / BOT_STEP), 1)
 	for i: int in range(1, n + 1):
-		if not terrain_free(m, a.lerp(b, float(i) / float(n)), body() + 0.05):
+		var q: Vector2 = a.lerp(b, float(i) / float(n))
+		if not terrain_free(m, q, body() + 0.05):
 			return false
+		## Nao atravessa a zona de um perigo ja visto (so no aviso; zona do disco/caminho).
+		for s: Object in skills:
+			if zone_clearance(elo, s, q) < body() + 0.05:
+				return false
 	return true
 
 
@@ -295,7 +300,7 @@ func free_spot(m: Node, elo: String, skills: Array[Object], me: Vector2, need_pa
 			var q3: Vector3 = at(m, sa, c)
 			var q: Vector2 = Vector2(q3.x, q3.z)
 			var dd: float = q.distance_to(me)
-			if dd < best_d and spot_free(m, elo, skills, q, pad) and (not need_path or path_free(m, me, q)):
+			if dd < best_d and spot_free(m, elo, skills, q, pad) and (not need_path or path_free(m, me, q, elo, skills)):
 				best = q
 				best_d = dd
 			c += BOT_STEP
@@ -315,6 +320,7 @@ func bot_tick(m: Node, elo: String, st: Dictionary) -> void:
 			known.append(s)
 	var me: Vector2 = flat(p.global_position)
 	var pad: float = body() + BOT_MARGIN
+	var frozen: int = _frozen_frames(st, me)
 	var safe_here: bool = spot_free(m, elo, known, me, body() + 0.15)
 	var tgt: Vector2 = st.get("target", Vector2.INF) as Vector2
 	if safe_here and (tgt == Vector2.INF or me.distance_to(tgt) < 0.15):
@@ -322,7 +328,12 @@ func bot_tick(m: Node, elo: String, st: Dictionary) -> void:
 			p.stop()
 			st["target"] = Vector2.INF
 		return
-	if tgt != Vector2.INF and spot_free(m, elo, known, tgt, pad):
+	if tgt != Vector2.INF and spot_free(m, elo, known, tgt, pad) and path_free(m, me, tgt, elo, known):
+		## Alvo ainda livre: so reemite a ordem se ela foi cancelada (D-109: tropeco/parada na
+		## barreira) e a heroina parou antes de chegar; sem isso ela fica parada a leva toda.
+		if me.distance_to(tgt) >= 0.15 and not p.is_staggered() and frozen >= 3:
+			p.command_move(Vector3(tgt.x, 0.0, tgt.y))
+			st["still"] = 0
 		return
 	var best: Vector2 = free_spot(m, elo, known, me, true)
 	if best == Vector2.INF:
@@ -330,6 +341,16 @@ func bot_tick(m: Node, elo: String, st: Dictionary) -> void:
 	if best != Vector2.INF:
 		st["target"] = best
 		p.command_move(Vector3(best.x, 0.0, best.y))
+
+
+## Quadros seguidos em que a heroina nao saiu do lugar (para o robo reemitir a ordem).
+func _frozen_frames(st: Dictionary, me: Vector2) -> int:
+	var last: Vector2 = st.get("last", Vector2.INF) as Vector2
+	var n: int = int(st.get("still", 0))
+	n = n + 1 if last != Vector2.INF and last.distance_to(me) < 0.001 else 0
+	st["last"] = me
+	st["still"] = n
+	return n
 
 
 func road_half_m(m: Node) -> float:
