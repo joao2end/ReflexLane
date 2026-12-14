@@ -84,6 +84,12 @@ const SFX_FAN_WARN: String = "enemy_shot"
 ## D-064: the orb hit reuses the Tide Lance push sound (it knocks the player back).
 ## D-092: name of the E slot in the HUD.
 const E_SLOT_TITLE: String = "Investida"
+## D-106: name of the R slot with the road on (the hook).
+const R_SLOT_TITLE: String = "Gancho"
+## D-106: an automatic hazard never lands this close (m, on top of the body radius) to the
+## ground under a ring (+ slack for the road speed changing during the warning).
+const RING_HAZARD_CLEAR: float = 0.5
+const RING_HAZARD_SLACK: float = 0.35
 const SFX_ORB_HIT: String = "ability_e"
 ## D-064: seconds the orb knockback lasts (short push, not a player command).
 const ORB_KNOCKBACK_SECONDS: float = 0.12
@@ -247,6 +253,8 @@ func _ready() -> void:
 	_player.e_dash_enabled = true
 	_player.e_dash_resolver = Callable(_terrain, &"dash_destination")
 	_ability_hud.get_slot("e").set_title(E_SLOT_TITLE)
+	if road_on and _terrain.get_setting() != ReflexoTerrain.SETTING_OFF:
+		_setup_road_kit()
 	_build_prewarm(_player.position)
 	_build_fog()
 	## D-064 cone: the wedge meshes of this elo are built now, never mid-match.
@@ -469,6 +477,32 @@ func _build_terrain() -> void:
 	var arena: Node3D = get_node_or_null(NodePath(ARENA_NODE)) as Node3D
 	if arena != null and _terrain.get_setting() != ReflexoTerrain.SETTING_OFF:
 		arena.visible = false
+
+
+## D-106 (road on only): E always dashes forward, R is the hook on the floating rings, Space
+## jumps in place (the jump physics of the road, D-097).
+func _setup_road_kit() -> void:
+	var table: TerrenoReflexoTable = TerrenoReflexoTable.load_table()
+	_player.road_forward = -ReflexoTerrain.ROAD_DIRECTION
+	_player.r_hook_enabled = true
+	_player.space_jump_enabled = true
+	_player.hook_rings = Callable(_terrain, &"get_rings")
+	_player.hook_ring_position = Callable(_terrain, &"ring_position")
+	_player.road_gravity = table.jump_gravity
+	_player.road_air_control = table.air_control
+	_ability_hud.get_slot("r").set_title(R_SLOT_TITLE)
+
+
+## D-106: a floating ring now at `center` (y = height of its center), riding the road; -1 with
+## terrain "off" or the match over.
+func add_ring(center: Vector3) -> int:
+	if _terrain == null or _state != STATE_RUNNING:
+		return -1
+	return _terrain.add_ring(center)
+
+
+func get_rings() -> Array:
+	return _terrain.get_rings() if _terrain != null else []
 
 
 ## D-091 camera with the road on (replaces the D-085 orthographic framing): a perspective
@@ -883,18 +917,18 @@ func _fire_auto() -> void:
 	if type == ReflexoSkill.TYPE_CIRCLE:
 		var b: float = _rng.randf() * TAU
 		var off: float = _rng.randf() * _params.circle_radius * CIRCLE_OFFSET_FRACTION
-		fire_skill(type, from, me + Vector3(cos(b), 0.0, sin(b)) * off)
+		_fire_auto_clear(type, from, me + Vector3(cos(b), 0.0, sin(b)) * off, road)
 		return
 	if type == ReflexoSkill.TYPE_ANEL:
 		var c: float = _rng.randf() * TAU
 		var ring_off: float = _rng.randf() * _params.anel_max_radius * RING_OFFSET_FRACTION
-		fire_skill(type, from, me + Vector3(cos(c), 0.0, sin(c)) * ring_off)
+		_fire_auto_clear(type, from, me + Vector3(cos(c), 0.0, sin(c)) * ring_off, road)
 		return
 	if type == ReflexoSkill.TYPE_CONE:
 		## Vertex CONE_ORIGIN_DISTANCE away, axis toward the player turned a bit (still inside).
 		var apex: Vector3 = me + dir * CONE_ORIGIN_DISTANCE
 		var turn: float = _rng.randf_range(-1.0, 1.0) * deg_to_rad(_params.cone_angle_deg) * 0.5 * CONE_AIM_FRACTION
-		fire_skill(type, apex, apex + (-dir).rotated(Vector3.UP, turn) * _params.cone_range)
+		_fire_auto_clear(type, apex, apex + (-dir).rotated(Vector3.UP, turn) * _params.cone_range, road)
 		return
 	var width: float = _params.dash_width
 	match type:
@@ -909,7 +943,18 @@ func _fire_auto() -> void:
 		ReflexoSkill.TYPE_BUMERANGUE:
 			width = _params.bumerangue_width
 	var side: Vector3 = Vector3(-dir.z, 0.0, dir.x) * _rng.randf_range(-1.0, 1.0) * width * LINE_OFFSET_FRACTION
-	fire_skill(type, from + side, me + side - dir * LINE_OVERSHOOT)
+	_fire_auto_clear(type, from + side, me + side - dir * LINE_OVERSHOOT, road)
+
+
+## D-106: with the road on, an automatic hazard whose target would land under a ring waits for
+## the next grid point (the ring is an escape route; like D-088 (5), no stacking on it).
+func _fire_auto_clear(type: String, from: Vector3, to: Vector3, road: bool) -> void:
+	if road:
+		var warn: float = _warn_of(type) + _player.get_stat("warn_bonus_seconds")
+		var clear: float = _player.get_stat("body_radius") + RING_HAZARD_CLEAR + RING_HAZARD_SLACK
+		if not _terrain.ring_clear(to, warn, clear):
+			return
+	fire_skill(type, from, to)
 
 
 ## D-088 item 5: the point an automatic hazard aims at with the road on: the player (or, if an

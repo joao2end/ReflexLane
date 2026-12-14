@@ -85,3 +85,7 @@ Testes novos/alterados em `test_e_dash_reflexo.gd`: `test_dados_do_dash_no_kit` 
 ## D-105
 
 No Kiting o E agora e o escudo (`CONTRATO_monstros_escudo.md`): `cooldown_duration("e")` no Kiting = `e_shield_cooldown x cooldown_mult`; a tecla E sem alvo levanta o escudo (gasta). `test_kiting_e_continua_lanca` virou `test_kiting_e_e_escudo_e_nao_dash`. O dash do Reflexo nao muda.
+
+## D-106
+
+Com a estrada ligada o dash sempre vai para frente (cursor inclina ate 45 graus, nunca para tras) e o fim e resolvido contra as barreiras onde estarao no fim do dash. Contrato completo e testes novos: `CONTRATO_d106_reflexo.md` / `tests/kit/test_d106_e_para_frente.gd`. Alterados aqui: `test_tecla_e_no_reflexo_faz_o_dash_para_o_cursor` (cursor a 30 graus a frente, antes de lado), `test_recarga_bloqueia_novo_dash` (mira para frente, antes para tras), `test_dash_nao_sai_da_estrada` (sai a 45 graus: para no trilho com `s = -d cos 45`, antes `s` igual). Estrada desligada segue como acima.

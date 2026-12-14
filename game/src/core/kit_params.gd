@@ -44,6 +44,16 @@ extends Resource
 @export var r_bonus_ad: float = 30.0
 @export var r_stealth_seconds: float = 1.0
 @export var r_cooldown: float = 40.0
+@export_group("R - Hook (Reflexo with the road, D-106)")
+## Reach (m, ground distance) to a ring, pull time, hang time and cooldown of the hook.
+@export var r_hook_range: float = 8.0
+@export var r_hook_pull_seconds: float = 0.25
+@export var r_hook_hang_seconds: float = 1.5
+@export var r_hook_cooldown: float = 6.0
+@export_group("Space - Jump (Reflexo with the road, D-106)")
+## Apex (m) of the jump in place (physics of D-097: fixed jump_gravity) and its cooldown.
+@export var space_jump_apex: float = 1.5
+@export var space_jump_cooldown: float = 0.8
 @export_group("D - Flash")
 @export var flash_distance: float = 4.0
 @export var flash_cooldown: float = 30.0

@@ -2,7 +2,8 @@ extends "res://tests/_support/contract_test.gd"
 ## Dica de controles do HUD no Reflexo com a estrada ligada (D-085/D-091/D-092/D-099/D-083).
 ## Com a estrada, a camera sempre segue (nao existe centralizar com Espaco) e nao ha indicador de
 ## alcance nem attack-move (D-083): a dica nao pode citar "Espaço" nem "attack-move", e deve citar o
-## dash do E ("E: investida") e o clique direito para mover. Decisao do testador: com terrain
+## dash do E ("E: investida") e o clique direito para mover. D-106: com a estrada a dica passa a citar
+## "Espaço: pular" e "R: gancho" (sem centralizar). Decisao do testador: com terrain
 ## "off" o Reflexo segue como hoje (dica completa, ainda valida: Espaco centraliza a camera e o
 ## attack-move continua existindo; D-083 so esconde indicadores). Kiting inalterado (guarda).
 
@@ -23,15 +24,19 @@ func _hint(m: Node) -> String:
 	return str(h.call(&"get_controls_hint"))
 
 
-func test_estrada_sem_espaco_nem_attack_move() -> void:
+## D-106 (substitui o "sem Espaço" daqui): com a estrada, Espaço pula e R e o gancho. A dica cita
+## "Espaço: pular" e "R: gancho", e continua sem centralizar camera e sem attack-move.
+func test_estrada_sem_centralizar_nem_attack_move() -> void:
 	var m: Node = _reflexo("auto")
 	if m == null:
 		return
 	await wait_physics_frames(2)
 	var hint: String = _hint(m)
 	assert_ne(hint, "", "dica vazia")
-	assert_false(hint.to_lower().contains("espaço"), "dica cita Espaço com a estrada ligada: " + hint)
+	assert_false(hint.to_lower().contains("centraliz"), "dica cita centralizar camera com a estrada ligada: " + hint)
 	assert_false(hint.to_lower().contains("attack-move"), "dica cita attack-move com a estrada ligada: " + hint)
+	assert_string_contains(hint, "Espaço: pular", true)
+	assert_string_contains(hint, "R: gancho", true)
 
 
 func test_estrada_cita_dash_e_mover() -> void:
