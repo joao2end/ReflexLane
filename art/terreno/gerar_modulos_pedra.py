@@ -10,7 +10,7 @@ the repository root:
     python art/terreno/gerar_modulos_pedra.py
 
 Part fields (src/core/stone_piece.gd): shape (bloco, espinho, flor, coluna), role
-(TerrainPiece role: laje, laje_clara, rejunte, pedra, runa, cristal, flor_rosa), size,
+(TerrainPiece role: laje, laje_clara, rejunte, pedra, runa, cristal, flor_rosa, junco), size,
 pos (center of the base), rot (degrees), bevel, sides. Deterministic.
 """
 import math
@@ -113,6 +113,15 @@ length = math.hypot(CELL, RAMP_RISE)
 off = (SLAB_T * math.sin(ang), RAMP_RISE * 0.5 - SLAB_T * math.cos(ang), 0.0)
 write("rampa_neon", [part("bloco", "laje", (length, SLAB_T, CELL), off, (0, 0, math.degrees(ang)))])
 
+# --- D-107: floors of the semantic map (the blended ground Chao3D draws their top) ---------
+# Same cells, heights, ramps and collision (TerrainMap reads the layout), no tiles on top.
+SKIRT = 0.25              # Chao3D drops a rim this deep around a raised floor
+FOOTING = 0.25            # buried footing slab: the floor's thickness at the outer map edge
+footing = [part("bloco", "rejunte", (CELL, FOOTING, CELL), (0, -SKIRT - FOOTING, 0))]
+write("chao_misturado", footing)
+write("plataforma_base", [part("bloco", "pedra", (CELL, RAMP_RISE - SKIRT, CELL), (0, -RAMP_RISE, 0))])
+write("rampa_base", footing)
+
 # --- walls and islands (blocked cells) -----------------------------------------------------
 write("parede_bloco", wall(WALL_H, WALL_BEVEL))
 write("muro_pedra_baixo", wall(LOW_WALL_H, LOW_WALL_BEVEL))
@@ -165,6 +174,39 @@ write("luz_pilar", [     # rune pillar with its light
     part("bloco", "runa", (0.84, 0.12, 0.84), (0, 2.55, 0)),
     part("bloco", "runa", (0.3, RUNE_T, 0.3), (0, 3.2, 0)),
 ], light=(3.5, 1.2, 7.0))
+# --- D-107: asset modules of the semantic map (scenery, placed by SemanticMapGenerator) ----
+reeds = []
+REEDS = [(0.0, 0.0, 1.15, 4, -3), (0.16, 0.08, 0.95, -6, 5), (-0.14, 0.1, 1.05, 5, 8),
+         (0.08, -0.17, 0.85, -8, -4), (-0.2, -0.1, 0.75, 7, -9), (0.25, -0.05, 0.7, -4, 10),
+         (-0.05, 0.24, 0.9, 9, 2), (0.1, 0.22, 0.65, -10, -6), (-0.24, 0.18, 0.6, 3, 12)]
+for (x, z, h, rx, rz) in REEDS:
+    reeds.append(part("espinho", "junco", (0.03, h, 0), (x, 0, z), (rx, 0, rz), sides=4))
+write("junco", reeds)
+write("cristal_violeta", [   # violet crystal cluster on a stone shard
+    part("bloco", "pedra", (0.6, 0.16, 0.5), (0, 0, 0), (0, 18, 0), bevel=0.06),
+    part("espinho", "cristal", (0.13, 0.9, 0), (0.04, 0.12, 0), (6, 0, -8), sides=5),
+    part("espinho", "cristal", (0.09, 0.6, 0), (-0.18, 0.1, 0.1), (-10, 0, 16), sides=5),
+    part("espinho", "cristal", (0.07, 0.45, 0), (0.16, 0.1, 0.15), (14, 0, 10), sides=5),
+])
+write("ruina_coluna", [      # broken column on its plinth, a fallen drum
+    part("bloco", "pedra", (0.9, 0.22, 0.9), bevel=0.06),
+    part("coluna", "pedra", (0.3, 1.35, 0), (0, 0.22, 0), sides=8),
+    part("bloco", "pedra", (0.5, 0.2, 0.45), (0.05, 1.57, 0.02), (0, 25, 9), bevel=0.06),
+    part("coluna", "pedra", (0.27, 0.6, 0), (0.85, 0.27, 0.35), (0, 30, 90), sides=8),
+])
+write("ruina_arco", [        # a small ruined gate with a rune on its lintel
+    part("bloco", "pedra", (0.45, 2.0, 0.45), (-0.85, 0, 0), bevel=0.08),
+    part("bloco", "pedra", (0.45, 1.3, 0.45), (0.85, 0, 0), bevel=0.08),
+    part("bloco", "pedra", (2.3, 0.35, 0.55), (-0.25, 2.0, 0), (0, 0, -6), bevel=0.1),
+    part("bloco", "runa", (0.3, 0.18, 0.04), (-0.3, 2.06, 0.28)),
+    part("bloco", "pedra", (0.5, 0.3, 0.4), (0.9, 0, 0.7), (0, 35, 0), bevel=0.08),
+])
+write("poste_runa", [        # rune post along the trail
+    part("bloco", "pedra", (0.42, 0.2, 0.42), bevel=0.05),
+    part("coluna", "pedra", (0.12, 1.3, 0), (0, 0.2, 0), sides=6),
+    part("bloco", "runa", (0.27, 0.07, 0.27), (0, 1.12, 0)),
+    part("bloco", "pedra", (0.34, 0.12, 0.34), (0, 1.5, 0), bevel=0.05),
+])
 write("luz_poste", [     # stone lantern post
     part("coluna", "pedra", (0.12, 1.4, 0), sides=6),
     part("bloco", "runa", (0.26, 0.26, 0.26), (0, 1.4, 0)),

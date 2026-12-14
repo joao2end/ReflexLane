@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="TerrainLibrary" load_steps=61 format=3]
+[gd_resource type="Resource" script_class="TerrainLibrary" load_steps=77 format=3]
 
 [ext_resource type="Script" path="res://src/core/terrain_library.gd" id="lib"]
 [ext_resource type="Script" path="res://src/core/terrain_module.gd" id="mod"]
@@ -31,6 +31,14 @@
 [ext_resource type="PackedScene" path="res://assets/terreno/rampa_neon.tscn" id="s26"]
 [ext_resource type="PackedScene" path="res://assets/terreno/muro_pedra_baixo.tscn" id="s27"]
 [ext_resource type="PackedScene" path="res://assets/terreno/ilha_pedra.tscn" id="s28"]
+[ext_resource type="PackedScene" path="res://assets/terreno/chao_misturado.tscn" id="s29"]
+[ext_resource type="PackedScene" path="res://assets/terreno/plataforma_base.tscn" id="s30"]
+[ext_resource type="PackedScene" path="res://assets/terreno/rampa_base.tscn" id="s31"]
+[ext_resource type="PackedScene" path="res://assets/terreno/junco.tscn" id="s32"]
+[ext_resource type="PackedScene" path="res://assets/terreno/cristal_violeta.tscn" id="s33"]
+[ext_resource type="PackedScene" path="res://assets/terreno/ruina_coluna.tscn" id="s34"]
+[ext_resource type="PackedScene" path="res://assets/terreno/ruina_arco.tscn" id="s35"]
+[ext_resource type="PackedScene" path="res://assets/terreno/poste_runa.tscn" id="s36"]
 
 [sub_resource type="Resource" id="m0"]
 script = ExtResource("mod")
@@ -294,7 +302,80 @@ tags = PackedStringArray("parede", "obstaculo")
 walkable = false
 cast_shadow = true
 
+[sub_resource type="Resource" id="m29"]
+script = ExtResource("mod")
+id = "chao_misturado"
+scene = ExtResource("s29")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("chao")
+walkable = true
+cast_shadow = false
+
+[sub_resource type="Resource" id="m30"]
+script = ExtResource("mod")
+id = "plataforma_base"
+scene = ExtResource("s30")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("plataforma")
+walkable = true
+cast_shadow = true
+
+[sub_resource type="Resource" id="m31"]
+script = ExtResource("mod")
+id = "rampa_base"
+scene = ExtResource("s31")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("rampa")
+walkable = true
+cast_shadow = false
+rise = 1.0
+
+[sub_resource type="Resource" id="m32"]
+script = ExtResource("mod")
+id = "junco"
+scene = ExtResource("s32")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("decoracao", "planta")
+walkable = false
+cast_shadow = false
+
+[sub_resource type="Resource" id="m33"]
+script = ExtResource("mod")
+id = "cristal_violeta"
+scene = ExtResource("s33")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("decoracao")
+walkable = false
+cast_shadow = false
+
+[sub_resource type="Resource" id="m34"]
+script = ExtResource("mod")
+id = "ruina_coluna"
+scene = ExtResource("s34")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("decoracao")
+walkable = false
+cast_shadow = false
+
+[sub_resource type="Resource" id="m35"]
+script = ExtResource("mod")
+id = "ruina_arco"
+scene = ExtResource("s35")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("decoracao")
+walkable = false
+cast_shadow = false
+
+[sub_resource type="Resource" id="m36"]
+script = ExtResource("mod")
+id = "poste_runa"
+scene = ExtResource("s36")
+footprint = Vector2i(1, 1)
+tags = PackedStringArray("decoracao")
+walkable = false
+cast_shadow = false
+
 [resource]
 script = ExtResource("lib")
 cell_size = 2.0
-modules = Array[ExtResource("mod")]([SubResource("m0"), SubResource("m1"), SubResource("m2"), SubResource("m3"), SubResource("m4"), SubResource("m5"), SubResource("m6"), SubResource("m7"), SubResource("m8"), SubResource("m9"), SubResource("m10"), SubResource("m11"), SubResource("m12"), SubResource("m13"), SubResource("m14"), SubResource("m15"), SubResource("m16"), SubResource("m17"), SubResource("m18"), SubResource("m19"), SubResource("m20"), SubResource("m21"), SubResource("m22"), SubResource("m23"), SubResource("m24"), SubResource("m25"), SubResource("m26"), SubResource("m27"), SubResource("m28")])
+modules = Array[ExtResource("mod")]([SubResource("m0"), SubResource("m1"), SubResource("m2"), SubResource("m3"), SubResource("m4"), SubResource("m5"), SubResource("m6"), SubResource("m7"), SubResource("m8"), SubResource("m9"), SubResource("m10"), SubResource("m11"), SubResource("m12"), SubResource("m13"), SubResource("m14"), SubResource("m15"), SubResource("m16"), SubResource("m17"), SubResource("m18"), SubResource("m19"), SubResource("m20"), SubResource("m21"), SubResource("m22"), SubResource("m23"), SubResource("m24"), SubResource("m25"), SubResource("m26"), SubResource("m27"), SubResource("m28"), SubResource("m29"), SubResource("m30"), SubResource("m31"), SubResource("m32"), SubResource("m33"), SubResource("m34"), SubResource("m35"), SubResource("m36")])

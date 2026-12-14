@@ -20,10 +20,15 @@ const FLOATS_PER_XFORM: int = 12
 
 ## Baked modules by wrapper scene path: {mesh: ArrayMesh, lights: Array[PackedScene]}.
 static var _baked: Dictionary = {}
+## Parsed layouts by path (load_layout).
+static var _layouts: Dictionary = {}
 
 
-## Layout dictionary from a JSON file ({} on failure).
+## Layout dictionary from a JSON file ({} on failure). Parsed once per path and shared
+## (read-only data: a match start or the semantic generator never parses it again, D-002).
 static func load_layout(path: String) -> Dictionary:
+	if _layouts.has(path):
+		return _layouts[path]
 	if not FileAccess.file_exists(path):
 		push_warning("terreno: layout %s nao existe" % path)
 		return {}
@@ -31,6 +36,7 @@ static func load_layout(path: String) -> Dictionary:
 	if not (data is Dictionary):
 		push_warning("terreno: layout %s invalido" % path)
 		return {}
+	_layouts[path] = data
 	return data as Dictionary
 
 

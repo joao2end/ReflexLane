@@ -23,6 +23,10 @@ const ROLE_PEDRA: StringName = &"pedra"
 const ROLE_RUNA: StringName = &"runa"
 const ROLE_CRISTAL: StringName = &"cristal"
 const ROLE_FLOR_ROSA: StringName = &"flor_rosa"
+## D-107: reed stalks (moonlit foliage: dark green pulled to teal, matte).
+const ROLE_JUNCO: StringName = &"junco"
+const REED_DARKEN: float = 0.62
+const REED_TEAL: float = 0.35
 const LAJE_LIGHTEN: float = 0.04
 const REJUNTE_DARKEN: float = 0.2
 const STONE_ROUGHNESS: float = 0.88
@@ -104,6 +108,9 @@ static func material_for(role: StringName) -> StandardMaterial3D:
 		ROLE_FLOR_ROSA:
 			_neon(m, Palette.PLANTA_ACENTO)
 			m.emission_energy_multiplier = FLOWER_ENERGY
+		ROLE_JUNCO:
+			_stone(m, Palette.PLANTA_BASE.darkened(REED_DARKEN).lerp(Palette.AGUA_BASE.darkened(REED_DARKEN), REED_TEAL),
+				STONE_ROUGHNESS)
 		_:
 			return null
 	m.resource_name = "terreno_%s" % role
@@ -116,7 +123,7 @@ static func shared_materials() -> Array:
 	var out: Array = []
 	for role: StringName in [ROLE_PAINEL, ROLE_LINHA, ROLE_FUNDO, ROLE_ESTRUTURA, ROLE_METAL,
 			ROLE_NEON_CIANO, ROLE_NEON_VIOLETA, ROLE_LAJE, ROLE_LAJE_CLARA, ROLE_REJUNTE, ROLE_PEDRA,
-			ROLE_RUNA, ROLE_CRISTAL, ROLE_FLOR_ROSA]:
+			ROLE_RUNA, ROLE_CRISTAL, ROLE_FLOR_ROSA, ROLE_JUNCO]:
 		out.append(material_for(role))
 	return out
 

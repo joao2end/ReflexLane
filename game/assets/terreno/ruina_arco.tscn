@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/core/stone_piece.gd" id="1"]
+
+[node name="ruina_arco" type="Node3D"]
+script = ExtResource("1")
+parts = [{"shape": "bloco", "role": "pedra", "size": Vector3(0.45, 2, 0.45), "pos": Vector3(-0.85, 0, 0), "bevel": 0.08}, {"shape": "bloco", "role": "pedra", "size": Vector3(0.45, 1.3, 0.45), "pos": Vector3(0.85, 0, 0), "bevel": 0.08}, {"shape": "bloco", "role": "pedra", "size": Vector3(2.3, 0.35, 0.55), "pos": Vector3(-0.25, 2, 0), "rot": Vector3(0, 0, -6), "bevel": 0.1}, {"shape": "bloco", "role": "runa", "size": Vector3(0.3, 0.18, 0.04), "pos": Vector3(-0.3, 2.06, 0.28)}, {"shape": "bloco", "role": "pedra", "size": Vector3(0.5, 0.3, 0.4), "pos": Vector3(0.9, 0, 0.7), "rot": Vector3(0, 35, 0), "bevel": 0.08}]

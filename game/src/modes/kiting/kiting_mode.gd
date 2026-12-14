@@ -16,6 +16,8 @@ extends Node3D
 ## D-093: pickups (bool, default true: collectible weapons/buffs on the map, KitingPickups;
 ## false = none, e.g. BalanceRunner) and pickup_respawn_seconds (float, tests only).
 ## The pickups exist in every submode (D-096), the Survivor included.
+## D-107: map_seed (int, fixes the seed of the semantic map; else the data's map_seed, and
+## with -1 a new seed every match).
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
@@ -42,10 +44,14 @@ const ACTION_MENU_BACK: StringName = &"menu_back"
 const LAYOUT_PATH: String = "res://data/terreno/layouts/kiting_futurista.json"
 const LIBRARY_PATH: String = "res://data/terreno/modulos.tres"
 const ARENA_NODE: String = "Arena3D"
-## D-101: scenery decoration (nature + props around the map), built once from data by
-## DecorationBuilder into its own node, outside Arena3D (tests/CONTRATO_cenario_detalhes.md).
-const DECORATION_PATH: String = "res://data/terreno/decoracao/kiting_futurista.json"
+## D-101/D-107: scenery decoration (nature + ruin props around the map) of the semantic map:
+## SemanticMapGenerator applies the rules of SEMANTIC_PATH with the match seed and
+## DecorationBuilder draws the items once into their own node, outside Arena3D; the blended
+## ground (Chao3D, BlendedGround) paints the terrain types (tests/CONTRATO_mapa_semantico.md).
+const SEMANTIC_PATH: String = SemanticMapRules.KITING_PATH
 const DECORATION_NODE: String = "Decoracao3D"
+## New seeds stay positive 31-bit ints.
+const SEED_MASK: int = 0x7fffffff
 ## The camera focus stays this far (m) inside the map edges (D-074).
 const CAMERA_EDGE_MARGIN: float = 8.0
 ## D-096 Survivor spawns: a walkable point between vision + MARGIN and vision + MARGIN + BAND
@@ -118,6 +124,11 @@ var _camera: CameraFollow
 var _pickups_enabled: bool = true
 var _pickup_respawn_override: float = -1.0
 var _pickups: KitingPickups
+## D-107: seed asked by scenario_setup ("map_seed", -1 = none), seed in use and the terrain
+## field of this match.
+var _seed_override: int = -1
+var _map_seed: int = 0
+var _terrain_field: TerrainField
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
@@ -134,6 +145,8 @@ func scenario_setup(cfg: Dictionary) -> void:
 	_enemies_passive = bool(cfg.get("enemies_passive", false))
 	_pickups_enabled = bool(cfg.get("pickups", true))
 	_pickup_respawn_override = float(cfg.get("pickup_respawn_seconds", -1.0))
+	if cfg.has("map_seed"):
+		_seed_override = maxi(int(cfg["map_seed"]), 0)
 	var list: Variant = cfg.get("enemies", [])
 	if list is Array:
 		for v: Variant in list:
@@ -231,6 +244,16 @@ func get_map_bounds() -> Rect2:
 	return _map.bounds
 
 
+## D-107: seed of the semantic map of this match.
+func get_map_seed() -> int:
+	return _map_seed
+
+
+## D-107: terrain-type field of this match (TerrainField: type_at, weights_at, get_rect).
+func get_terrain_field() -> TerrainField:
+	return _terrain_field
+
+
 ## The center of a unit may stand at (x, z).
 func is_walkable(x: float, z: float) -> bool:
 	return _map.is_walkable(x, z)
@@ -250,8 +273,16 @@ func _build_map() -> void:
 	var layout: Dictionary = TerrainBuilder.load_layout(LAYOUT_PATH)
 	var library: TerrainLibrary = load(LIBRARY_PATH) as TerrainLibrary
 	TerrainBuilder.build(self, layout, library).name = ARENA_NODE
-	DecorationBuilder.build(self, DecorationBuilder.load_data(DECORATION_PATH), library).name = DECORATION_NODE
 	_map = TerrainMap.for_layout(layout, library)
+	# D-107: the semantic map of this match (seed: scenario_setup, else the data, else new).
+	var rules: SemanticMapRules = load(SEMANTIC_PATH) as SemanticMapRules
+	_map_seed = _seed_override
+	if _map_seed < 0:
+		_map_seed = rules.map_seed if rules.map_seed >= 0 else (randi() & SEED_MASK)
+	var gen: Dictionary = SemanticMapGenerator.generate(layout, library, rules, _map_seed)
+	_terrain_field = gen["field"] as TerrainField
+	BlendedGround.build(self, layout, library, _terrain_field, rules)
+	DecorationBuilder.build(self, gen, library).name = DECORATION_NODE
 	_map.build_collision(self, Player.WALL_LAYER)
 	Vagalumes.attach(self, _map.bounds)  # D-104: fireflies off the walkable cells (pool)
 
