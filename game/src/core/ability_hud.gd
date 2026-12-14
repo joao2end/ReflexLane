@@ -18,8 +18,9 @@ const SLOTS: Array[Array] = [
 	["d", &"spell_d", "Flash"],
 	["f", &"spell_f", "Curar"],
 ]
-## Dica de controles do Reflexo com a estrada ligada (D-085/D-092): sem Espaço nem attack-move.
-const ROAD_CONTROLS_HINT: String = "Clique direito: mover   |   E: investida   |   S: parar"
+## Dica de controles do Reflexo com a estrada ligada (D-085/D-092/D-106): sem attack-move nem
+## centralizar câmera; Espaço pula e R é o gancho.
+const ROAD_CONTROLS_HINT: String = "Clique direito: mover   |   E: investida   |   R: gancho   |   Espaço: pular   |   S: parar"
 const CONTROLS_HINT: String = "Clique direito: mover/atacar   |   A + clique: attack-move   |   S: parar   |   Espaço (segurar): centralizar câmera"
 ## D-086: extra hint of the Kiting camera (Y locks/frees it).
 const CAMERA_LOCK_HINT: String = "Y: travar/soltar câmera"

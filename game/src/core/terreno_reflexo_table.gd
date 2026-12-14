@@ -63,6 +63,13 @@ const DATA_PATH: String = "res://data/terreno_reflexo.tres"
 @export var jump_vy_max: float = 3.9
 @export var jump_apex_max: float = 3.45
 @export var air_control: float = 0.5
+@export_group("Rings (D-106)")
+## Height (m) of the center of a floating ring, longest gap (s) between two rings in "auto"
+## and the ring radius (m, visual).
+@export var ring_height_min: float = 2.8
+@export var ring_height_max: float = 3.4
+@export var ring_interval_max: float = 6.0
+@export var ring_radius: float = 0.6
 @export_group("Floors")
 ## Fraction of the speed difference left after 1 s on wet floor (tau = -1 / ln).
 @export var wet_inertia: float = 0.19

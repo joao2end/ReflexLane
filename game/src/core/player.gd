@@ -25,6 +25,8 @@ signal knockback_applied(target: Unit, wall: bool)
 signal command_issued
 ## D-060: a shield charge absorbed a hit (no hp lost, not counted as a hit).
 signal hit_blocked(kind: String)
+## D-105: she was stunned for `seconds` (no walking, attacking or casting meanwhile).
+signal stunned(seconds: float)
 
 const BODY_RADIUS: float = 0.4
 ## Heroine model (D-041, art/blender/assets/heroina.py).
@@ -71,7 +73,24 @@ const SLOT_R: int = 2
 const SLOT_D: int = 3
 const SLOT_F: int = 4
 const SLOT_W: int = 5
-const SLOT_COUNT: int = 6
+## D-106: Space jump of the Reflexo with the road (cooldown_remaining("jump")).
+const SLOT_JUMP: int = 6
+const SLOT_COUNT: int = 7
+## D-106 (Reflexo with the road): the E dash always goes forward (road_forward); the cursor
+## only tilts it sideways up to this many degrees. A cursor this close to straight behind (or
+## on her) gives a straight dash.
+const E_DASH_MAX_TILT_DEG: float = 45.0
+const E_DASH_BEHIND_DEG: float = 1.0
+## D-106 hook: hanging, her feet are this far under the ring center (hands on the ring); the
+## line leaves her hands at this height over her feet.
+const HOOK_HANG_DROP: float = 1.9
+const HOOK_HAND_HEIGHT: float = 1.75
+const HOOK_NONE: int = 0
+const HOOK_PULL: int = 1
+const HOOK_HANG: int = 2
+## Slack on the hook timers (float sums of the fixed delta).
+const HOOK_EPSILON: float = 0.0001
+const ACTION_JUMP: StringName = &"center_camera"
 ## D-060 augment stats (tests/CONTRATO_aprimoramentos.md): value = (base + sum of
 ## adds) * product of muls. Index constants follow AUGMENT_STATS.
 const AUGMENT_STATS: PackedStringArray = [
@@ -137,6 +156,25 @@ var _dash_speed: float = 0.0
 ## past a solid it would end inside.
 var e_dash_enabled: bool = false
 var e_dash_resolver: Callable = Callable()
+## D-106: forward of the Reflexo road on the ground (toward the horizon); ZERO = no road (the
+## E dash follows the cursor anywhere, D-092).
+var road_forward: Vector3 = Vector3.ZERO
+## D-106: R is the hook (Reflexo with the road) and Space jumps in place. The mode sets the
+## rings source: hook_rings () -> Array of {id, position}, hook_ring_position (id) -> Vector3
+## (INF when gone), and the fixed gravity / air control of the road jump (D-097).
+var r_hook_enabled: bool = false
+var space_jump_enabled: bool = false
+var hook_rings: Callable = Callable()
+var hook_ring_position: Callable = Callable()
+var road_gravity: float = 9.8
+var road_air_control: float = 1.0
+var _hook_phase: int = HOOK_NONE
+var _hook_ring: int = -1
+var _hook_t: float = 0.0
+## Her offset from the ring when the hook caught it (the pull eases it to the hang point).
+var _hook_rel: Vector3 = Vector3.ZERO
+## D-105: seconds of stun left.
+var _stun_left: float = 0.0
 var _e_dash_active: bool = false
 var _e_dash_total: float = 0.0
 var _e_dash_t: float = 0.0
@@ -357,6 +395,9 @@ func reset_kit() -> void:
 	_slow_left = 0.0
 	_slow_factor = 1.0
 	_push_left = 0.0
+	_stun_left = 0.0
+	_hook_phase = HOOK_NONE
+	_hook_ring = -1
 	_set_stealth(0.0)
 	if _fx != null:
 		_fx.clear()
@@ -378,13 +419,16 @@ func _slot_cooldown(i: int) -> float:
 		SLOT_E:
 			base = kit.e_dash_cooldown if e_dash_enabled else kit.e_cooldown
 		SLOT_R:
-			base = kit.r_cooldown
+			base = kit.r_hook_cooldown if r_hook_enabled else kit.r_cooldown
 		SLOT_D:
 			base = _stat(STAT_FLASH_COOLDOWN)
 		SLOT_F:
 			base = _stat(STAT_HEAL_COOLDOWN)
 		SLOT_W:
 			base = kit.w_cooldown
+		SLOT_JUMP:
+			## D-106: the short jump cooldown is not cut by the Recarga card.
+			return kit.space_jump_cooldown
 	return base * _stat(STAT_COOLDOWN_MULT) * _buff_cooldown_mult
 
 
@@ -617,8 +661,9 @@ func jump(vy0: float, gravity: float, control: float, lead: float = 0.0, base: f
 	global_position.y = maxf(_arc_y(_air_t), 0.0)
 
 
+## In the air: a jump arc (ramp, Space, the fall after the hook) or on the hook (pull + hang).
 func is_airborne() -> bool:
-	return _in_air
+	return _in_air or _hook_phase != HOOK_NONE
 
 
 ## Height of the arc `t` s after the takeoff.
@@ -782,7 +827,7 @@ func cast_e_dash(point: Vector3) -> void:
 	if not e_dash_enabled or not _active or _cooldowns[SLOT_E] > 0.0:
 		return
 	_cooldowns[SLOT_E] = _slot_cooldown(SLOT_E)
-	var dir: Vector3 = _ground_dir_to(point)
+	var dir: Vector3 = _forward_dash_dir(point) if road_forward != Vector3.ZERO else _ground_dir_to(point)
 	var from: Vector3 = global_position
 	var to: Vector3 = from + dir * kit.e_dash_distance
 	if e_dash_resolver.is_valid():
@@ -801,10 +846,28 @@ func cast_e_dash(point: Vector3) -> void:
 	_model.play_dash(kit.e_dash_seconds)
 	_fx.dash_trail(true)
 	_fx.flash(from, to)
-	Log.event("combat", "ability", {"slot": "e", "kind": "dash", "dir": [dir.x, dir.z]})
+	Log.event("combat", "ability", {"slot": "e", "kind": "dash", "dir": [_dash_dir.x, _dash_dir.z]})
 	Sfx.play("e_dash", from)
 	ability_cast.emit("e")
 	command_issued.emit()
+
+
+## D-106: dash direction on the road: the forward tilted toward the cursor by its signed ground
+## angle from the forward, clamped to E_DASH_MAX_TILT_DEG (positive toward the across axis).
+## Cursor on her or straight behind: straight forward.
+func _forward_dash_dir(point: Vector3) -> Vector3:
+	var f: Vector3 = Vector3(road_forward.x, 0.0, road_forward.z).normalized()
+	var side: Vector3 = Vector3(f.z, 0.0, -f.x)
+	var to: Vector3 = point - global_position
+	to.y = 0.0
+	if to.length() <= ARRIVE_EPSILON:
+		return f
+	var a: float = atan2(to.dot(side), to.dot(f))
+	if absf(a) > PI - deg_to_rad(E_DASH_BEHIND_DEG):
+		return f
+	var max_tilt: float = deg_to_rad(E_DASH_MAX_TILT_DEG)
+	var t: float = clampf(a, -max_tilt, max_tilt)
+	return f * cos(t) + side * sin(t)
 
 
 ## E Tide Lance: fires a bolt at `target`; on arrival it is pushed
@@ -823,8 +886,12 @@ func cast_e(target: Node3D) -> void:
 	ability_cast.emit("e")
 
 
-## R Flood Hour: + r_bonus_ad attack damage for r_duration.
+## R Flood Hour: + r_bonus_ad attack damage for r_duration. D-106: with r_hook_enabled (Reflexo
+## with the road) R is the hook instead (see _cast_hook).
 func cast_r() -> void:
+	if r_hook_enabled:
+		_cast_hook()
+		return
 	if not _active or _cooldowns[SLOT_R] > 0.0:
 		return
 	_cooldowns[SLOT_R] = _slot_cooldown(SLOT_R)
@@ -833,6 +900,177 @@ func cast_r() -> void:
 	Log.event("combat", "ability", {"slot": "r"})
 	Sfx.play("ability_r", global_position)
 	ability_cast.emit("r")
+
+
+# --- D-106 hook and jump ------------------------------------------------------------
+
+## R on the road: caught on the ring nearest AHEAD within r_hook_range (ground distance), or the
+## nearest one in reach when none is ahead; pulled to it, hangs, falls. R again lets go. No ring
+## in reach: nothing happens and the cooldown is not spent.
+func _cast_hook() -> void:
+	if not _active:
+		return
+	if _hook_phase != HOOK_NONE:
+		_release_hook()
+		return
+	if _cooldowns[SLOT_R] > 0.0 or is_stunned():
+		return
+	var id: int = _pick_ring()
+	if id < 0:
+		return
+	var rp: Vector3 = _ring_pos(id)
+	if not rp.is_finite():
+		return
+	_cooldowns[SLOT_R] = _slot_cooldown(SLOT_R)
+	stop()
+	_dash_left = 0.0
+	_push_left = 0.0
+	_in_air = false
+	_hook_ring = id
+	_hook_phase = HOOK_PULL
+	_hook_t = 0.0
+	_hook_rel = global_position - rp
+	var to: Vector3 = rp - global_position
+	to.y = 0.0
+	if to.length() > ARRIVE_EPSILON:
+		_facing = to.normalized()
+	_fx.glow(HeroFx.GLOW_WATER)
+	_fx.hook_line(global_position + Vector3.UP * HOOK_HAND_HEIGHT, rp)
+	Log.event("combat", "ability", {"slot": "r", "kind": "hook", "ring": id})
+	Sfx.play("r_hook", global_position)
+	ability_cast.emit("r")
+	command_issued.emit()
+
+
+## Ring to hook: nearest ahead (along road_forward) within reach, else the nearest in reach; -1.
+func _pick_ring() -> int:
+	if not hook_rings.is_valid():
+		return -1
+	var reach: float = kit.r_hook_range
+	var best_ahead: int = -1
+	var d_ahead: float = INF
+	var best_any: int = -1
+	var d_any: float = INF
+	for v: Variant in hook_rings.call() as Array:
+		var d: Dictionary = v as Dictionary
+		if d == null:
+			continue
+		var q: Vector3 = d.get("position", Vector3.INF) as Vector3
+		if not q.is_finite():
+			continue
+		var dist: float = _ground_distance(q)
+		if dist > reach:
+			continue
+		var id: int = int(d.get("id", -1))
+		if dist < d_any:
+			d_any = dist
+			best_any = id
+		var ahead: float = (q - global_position).dot(road_forward)
+		if ahead > 0.0 and dist < d_ahead:
+			d_ahead = dist
+			best_ahead = id
+	return best_ahead if best_ahead >= 0 else best_any
+
+
+func _ring_pos(id: int) -> Vector3:
+	if id < 0 or not hook_ring_position.is_valid():
+		return Vector3.INF
+	return hook_ring_position.call(id) as Vector3
+
+
+func is_hooked() -> bool:
+	return _hook_phase != HOOK_NONE
+
+
+func is_hanging() -> bool:
+	return _hook_phase == HOOK_HANG
+
+
+func get_hook_ring() -> int:
+	return _hook_ring
+
+
+## Hook timers (physics frame): pull for r_hook_pull_seconds, hang r_hook_hang_seconds, let go.
+func _tick_hook(delta: float) -> void:
+	var rp: Vector3 = _ring_pos(_hook_ring)
+	if not rp.is_finite():
+		_release_hook()
+		return
+	_hook_t += delta
+	if _hook_phase == HOOK_PULL:
+		if _hook_t >= kit.r_hook_pull_seconds - HOOK_EPSILON:
+			_hook_phase = HOOK_HANG
+			_hook_t = 0.0
+	elif _hook_t >= kit.r_hook_hang_seconds - HOOK_EPSILON:
+		_release_hook()
+		return
+	_place_on_hook(rp)
+
+
+## The road moved the ring after she moved: she goes with it (called by the road every frame).
+func sync_hook() -> void:
+	if _hook_phase == HOOK_NONE:
+		return
+	var rp: Vector3 = _ring_pos(_hook_ring)
+	if rp.is_finite():
+		_place_on_hook(rp)
+
+
+## Her place on the hook of the ring at `rp`: easing from where she was caught to the hang point.
+func _place_on_hook(rp: Vector3) -> void:
+	var k: float = 1.0
+	if _hook_phase == HOOK_PULL:
+		var u: float = clampf(_hook_t / maxf(kit.r_hook_pull_seconds, 0.001), 0.0, 1.0)
+		k = 1.0 - (1.0 - u) * (1.0 - u)
+	var p: Vector3 = rp + _hook_rel * (1.0 - k) + Vector3.DOWN * (HOOK_HANG_DROP * k)
+	p.y = maxf(p.y, 0.0)
+	global_position = p
+	_fx.hook_line(p + Vector3.UP * HOOK_HAND_HEIGHT, rp)
+
+
+## Lets go of the ring: falls from where she is under the fixed jump gravity (D-097), from a
+## vertical speed of 0.
+func _release_hook() -> void:
+	var id: int = _hook_ring
+	_hook_phase = HOOK_NONE
+	_hook_ring = -1
+	_fx.hide_hook_line()
+	Log.event("combat", "hook_release", {"ring": id})
+	jump(0.0, road_gravity, road_air_control, 0.0, global_position.y)
+
+
+## Space on the road (D-106): a jump in place with the physics of the ramp jump (fixed gravity,
+## apex space_jump_apex), only on the ground, off the hook, not stunned and off cooldown.
+func cast_space_jump() -> void:
+	if not space_jump_enabled or not _active or _frozen:
+		return
+	if is_airborne() or is_stunned() or _cooldowns[SLOT_JUMP] > 0.0:
+		return
+	_cooldowns[SLOT_JUMP] = _slot_cooldown(SLOT_JUMP)
+	var g: float = maxf(road_gravity, 0.01)
+	jump(sqrt(2.0 * g * kit.space_jump_apex), g, road_air_control, 0.0, global_position.y)
+	Log.event("combat", "ability", {"slot": "jump", "apex": kit.space_jump_apex})
+	Sfx.play("space_jump", global_position)
+
+
+# --- D-105 stun (minimal) -------------------------------------------------------------
+
+## Stuns her for `seconds` (a new stun renews to the longer of the two): no walking, attacking
+## or casting meanwhile.
+func apply_stun(seconds: float) -> void:
+	if seconds <= 0.0:
+		return
+	_stun_left = maxf(_stun_left, seconds)
+	stop()
+	stunned.emit(seconds)
+
+
+func is_stunned() -> bool:
+	return _stun_left > 0.0
+
+
+func get_stun_left() -> float:
+	return _stun_left
 
 
 ## D Flash: instant blink to `point`, capped at flash_distance.
@@ -959,6 +1197,12 @@ func _input(event: InputEvent) -> void:
 		PerfProbe.mark_response(ACTION_STOP)
 		get_viewport().set_input_as_handled()
 		return
+	if is_stunned():
+		return
+	if space_jump_enabled and event.is_action_pressed(ACTION_JUMP):
+		cast_space_jump()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(ACTION_ATTACK_MOVE):
 		_attack_move_armed = true
 		get_viewport().set_input_as_handled()
@@ -1083,6 +1327,8 @@ func _slot_index(slot: String) -> int:
 			return SLOT_D
 		"f":
 			return SLOT_F
+		"jump":
+			return SLOT_JUMP
 	return -1
 
 
@@ -1126,6 +1372,7 @@ func _tick_kit(delta: float) -> void:
 		if _w_left <= 0.0:
 			_fx.show_w(false)
 	_slow_left = maxf(_slow_left - delta, 0.0)
+	_stun_left = maxf(_stun_left - delta, 0.0)
 	_empowered_left = maxf(_empowered_left - delta, 0.0)
 	if _buffs_running > 0:
 		_tick_buffs(delta)
@@ -1203,7 +1450,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_model.face(_facing)
 	_model.set_running(_w_left > 0.0)
-	_model.set_airborne(_in_air)
+	_model.set_airborne(is_airborne())
 	_model.set_road_speed(road_run_speed)
 	_model.tick(delta)
 
@@ -1218,6 +1465,10 @@ func _player_physics(delta: float) -> void:
 		PerfProbe.mark_response(ACTION_MOVE)
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
 	_tick_kit(delta)
+	if _hook_phase != HOOK_NONE:
+		_tick_hook(delta)
+		_ground_velocity = Vector3.ZERO
+		return
 	if _push_left > 0.0:
 		var push_step: float = minf(delta, _push_left)
 		global_position += _push_velocity * push_step
@@ -1238,6 +1489,9 @@ func _player_physics(delta: float) -> void:
 			step = minf(_dash_speed * delta, _dash_left)
 		global_position += _dash_dir * step
 		_dash_left -= step
+		_ground_velocity = Vector3.ZERO
+		return
+	if _stun_left > 0.0:
 		_ground_velocity = Vector3.ZERO
 		return
 	if _attack_target != null:
