@@ -1138,7 +1138,10 @@ func _crushed(p: Patch, pos: Vector3) -> void:
 			best_d = d
 			best = q
 	if best == Vector2.INF:
-		best = _clamp_to_road(p2)
+		## A barrier across the whole road (D-112: skill stretch on the 22,5 m road) has no free
+		## side: past it (horizon side), so the next frame does not crush her again and again.
+		var past: Vector2 = _dir2 * (p.s - p.depth * 0.5 - off) + _cross2 * p2.dot(_cross2)
+		best = past if _respawn_ok(past) else _clamp_to_road(p2)
 	_put_back(p, Vector3(best.x, 0.0, best.y))
 
 
@@ -2622,8 +2625,10 @@ func _level_interval(level: int) -> float:
 	return maxf(_params.spawn_interval * _levas.step_value(level, LevasReflexo.KEY_INTERVAL), _table.min_spawn_interval)
 
 
+## D-112: lanes blocked at once on step `level` = min(step, elo cap, lanes - 1).
 func _level_blocked(level: int) -> int:
-	return mini(int(_levas.step_value(level, LevasReflexo.KEY_MAX_BLOCKED)), _lanes - 1)
+	var cap: int = mini(_params.max_blocked_lanes, _lanes - 1)
+	return mini(int(_levas.step_value(level, LevasReflexo.KEY_MAX_BLOCKED)), cap)
 
 
 func _level_mix(level: int) -> int:

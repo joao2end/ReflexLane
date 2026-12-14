@@ -10,12 +10,16 @@ extends Node
 const NODE_NAME: String = "CameraEstrada"
 ## Height over the ground (m), distance behind the heroine along the road (m) and how much the
 ## view looks down (degrees). Framing (16:9 and square): the spawn line near the top of the
-## screen, the heroine a bit under the middle, ~5 m of road visible behind her.
-const HEIGHT: float = 10.5
-const BACK: float = 9.0
-const PITCH_DEG: float = 38.0
-## Fraction of her across position the camera follows (0 = road always centered).
-const FOLLOW_ACROSS: float = 0.5
+## screen, the heroine in the lower third (D-112: her feet ~13 degrees under the center of a
+## 65 degree view), ~5 m of road visible behind her. D-112: ~10% farther than before (10,5 /
+## 9 / 38) so the 22,5 m road fits; the sky carriers (D-095) stay above the top edge.
+const HEIGHT: float = 11.5
+const BACK: float = 10.0
+const PITCH_DEG: float = 36.0
+## Fraction of her across position the camera follows (0 = road always centered). D-112: with
+## her at a rail, 0.3 keeps both rails on a 16:9 screen and her (and her jump peak) on a square
+## one.
+const FOLLOW_ACROSS: float = 0.3
 ## Ease rate (1/s) of the follow (exponential).
 const FOLLOW_RATE: float = 6.0
 

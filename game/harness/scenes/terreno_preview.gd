@@ -8,15 +8,17 @@ extends Node
 ## (--hazard_type=<type> another hazard: D-095 travellers come from the horizon gate down the
 ## road to 10 m in front of her, the area ones fall from the sky). D-106: --rings adds floating
 ## rings over the road; --hook also throws the R hook at HOOK_DELAY s (she hangs ~1.5 s).
+## D-112: --hero_c=<m> starts her that far across the road (e.g. 10.5 = next to a rail).
 
 const ARG_AUTO: String = "--auto"
 const ARG_HAZARD: String = "--hazard"
 const ARG_ELO: String = "--elo="
 const ARG_HAZARD_TYPE: String = "--hazard_type="
+const ARG_HERO_C: String = "--hero_c="
 const AUTO_ELO: String = "desafiante"
 const ELO: String = "ouro"
-## [type, s (along the road, negative = up the road), c (across)]; inside the 4-lane road of
-## the ouro (D-090: 16 m wide).
+## [type, s (along the road, negative = up the road), c (across)]; inside the 5-lane road
+## (D-112: 22,5 m wide in every elo).
 const ELEMENTS: Array = [
 	["rampa", -4.0, 0.0], ["pegajoso", -7.0, 5.0], ["barreira", -12.0, -4.0], ["buraco", -17.0, 4.0],
 	["molhado", -22.0, -4.0], ["rampa", -27.0, 4.0], ["barreira", -30.0, 1.0], ["buraco", -6.0, -5.0],
@@ -36,12 +38,17 @@ var _hook_left: float = HOOK_DELAY
 func _ready() -> void:
 	var auto: bool = OS.get_cmdline_user_args().has(ARG_AUTO)
 	var elo: String = AUTO_ELO if auto else ELO
+	var hero_c: float = 0.0
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with(ARG_ELO):
 			elo = a.substr(ARG_ELO.length())
+		if a.begins_with(ARG_HERO_C):
+			hero_c = a.substr(ARG_HERO_C.length()).to_float()
+	var rd0: Vector3 = ReflexoTerrain.ROAD_DIRECTION
+	var start: Vector3 = Vector3(-rd0.z, 0.0, rd0.x) * hero_c
 	_mode = Flow.build_mode("reflexo", elo, {
 		"augments": "off", "spawn": "manual", "terrain": "auto" if auto else "manual", "seed": 3,
-		"player_pos": [0.0, 0.0, 0.0],
+		"player_pos": [start.x, 0.0, start.z],
 	})
 	_mode.set(&"auto_navigate", false)
 	add_child(_mode)
