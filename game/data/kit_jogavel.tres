@@ -5,7 +5,6 @@
 [resource]
 script = ExtResource("1_kit")
 attack_projectile_speed = 20.0
-e_projectile_speed = 18.0
 q_dash_distance = 2.5
 q_dash_seconds = 0.25
 q_bonus_damage = 25.0
@@ -16,11 +15,8 @@ w_duration = 2.0
 w_cooldown = 10.0
 w_hits_to_proc = 3
 w_true_damage = 40.0
-e_range = 5.5
-e_knockback_distance = 3.5
-e_knockback_seconds = 0.2
-e_stun_seconds = 1.5
-e_cooldown = 8.0
+e_shield_seconds = 2.0
+e_shield_cooldown = 8.0
 e_dash_distance = 4.25
 e_dash_seconds = 0.18
 e_dash_cooldown = 4.0

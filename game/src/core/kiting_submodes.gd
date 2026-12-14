@@ -13,6 +13,9 @@ static var _by_key: Dictionary = {}
 
 ## submode -> {EloParams field name: PackedFloat32Array, one multiplier per Rules.ELOS}.
 @export var multipliers: Dictionary = {}
+## D-105: enemy types of each phase of the Misto and the Range: submode -> 5 lists (list i =
+## the types of phase i + 1, KitingRun.ENEMY_*). The Melee is all melee (not listed here).
+@export var phase_types: Dictionary = {}
 
 
 static func get_default() -> KitingSubmodes:

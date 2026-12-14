@@ -11,8 +11,11 @@ sounds = Dictionary[String, String]({
 "ability_w": "res://assets/sons/hero_shaker.wav",
 "bubble_pop": "res://assets/sons/bubble_pop.wav",
 "e_dash": "res://assets/sons/hero_brush.wav",
+"e_shield_block": "res://assets/sons/e_shield_block.wav",
 "enemy_shot": "res://assets/sons/enemy_shot.wav",
 "flash": "res://assets/sons/hero_zap.wav",
+"goo_splat": "res://assets/sons/goo_splat.wav",
+"goo_throw": "res://assets/sons/goo_throw.wav",
 "heal": "res://assets/sons/hero_bell.wav",
 "hero_shot": "res://assets/sons/hero_hat.wav",
 "match_end": "res://assets/sons/match_end.wav",
@@ -22,8 +25,10 @@ sounds = Dictionary[String, String]({
 "pickup_weapon": "res://assets/sons/pickup_weapon.wav",
 "player_attack": "res://assets/sons/hero_rim.wav",
 "player_hit": "res://assets/sons/player_hit.wav",
+"player_stunned": "res://assets/sons/player_stunned.wav",
 "q_dash": "res://assets/sons/hero_brush.wav",
 "skill_warn": "res://assets/sons/skill_warn.wav",
+"stun_shot": "res://assets/sons/stun_shot.wav",
 "ui_click": "res://assets/sons/ui_click.wav"
 })
 volume_db = -6.0

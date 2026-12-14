@@ -19,8 +19,11 @@ const STYLE_ALLY: int = 4
 const STYLE_VOID: int = 5
 const STYLE_BUBBLE: int = 6
 const STYLE_POKE: int = 7
-const STYLE_COUNT: int = 8
-const HERO_STYLES: PackedInt32Array = [STYLE_HERO, STYLE_HERO_STRONG, STYLE_HERO_LANCE]
+## D-105: the Atordoador's stunning bolt (electric violet) and the Gosmento's goo (toxic green).
+const STYLE_STUN: int = 8
+const STYLE_GOO: int = 9
+const STYLE_COUNT: int = 10
+const HERO_STYLES: PackedInt32Array = [STYLE_HERO, STYLE_HERO_STRONG]
 const TEAM_HERO: String = "hero"
 const TEAM_ALLY: String = "ally"
 const TEAM_ENEMY: String = "enemy"
@@ -264,9 +267,14 @@ static func team_of(style: int) -> String:
 
 
 ## Owner hue of each style (D-073/D-019): water for the heroine, flame (enemy red toward
-## crystal amber) for enemies, team blue for allied towers, void for the orb/poke.
+## crystal amber) for enemies, team blue for allied towers, void for the orb/poke, electric
+## violet for the stunning bolt and toxic green for the goo (D-105).
 static func color_of(style: int) -> Color:
 	match style:
+		STYLE_STUN:
+			return Palette.VAZIO_ACENTO.lerp(Palette.CRISTAL_ACENTO, 0.4)
+		STYLE_GOO:
+			return Palette.PLANTA_BASE.lerp(Palette.CRISTAL_BASE, 0.2)
 		STYLE_FLAME:
 			return Palette.TIME_INIMIGO.lerp(Palette.CRISTAL_BASE, 0.4)
 		STYLE_ALLY:
@@ -282,8 +290,10 @@ static func _energy_of(style: int) -> float:
 	match style:
 		STYLE_HERO_STRONG:
 			return 5.0
-		STYLE_HERO_LANCE, STYLE_FLAME:
+		STYLE_HERO_LANCE, STYLE_FLAME, STYLE_STUN:
 			return 4.0
+		STYLE_GOO:
+			return 3.0
 		STYLE_BUBBLE:
 			return 2.5
 	return 3.2
@@ -305,6 +315,16 @@ static func _ramp_of(style: int) -> PackedColorArray:
 			mid = Palette.TIME_ALIADO.lerp(Color.WHITE, 0.5)
 			body = Palette.TIME_ALIADO
 			end = Palette.TIME_ALIADO.darkened(0.5)
+		STYLE_STUN:
+			hot = Color.WHITE
+			mid = Palette.VAZIO_ACENTO.lerp(Color.WHITE, 0.4)
+			body = color_of(STYLE_STUN)
+			end = Palette.CRISTAL_ACENTO.darkened(0.5)
+		STYLE_GOO:
+			hot = Palette.PLANTA_BASE.lerp(Color.WHITE, 0.5)
+			mid = color_of(STYLE_GOO)
+			body = Palette.PLANTA_BASE.darkened(0.3)
+			end = Palette.PLANTA_BASE.darkened(0.7)
 		STYLE_VOID, STYLE_POKE:
 			hot = Palette.VAZIO_ACENTO.lerp(Color.WHITE, 0.5)
 			mid = Palette.VAZIO_ACENTO
@@ -365,7 +385,7 @@ static func ensure_shared() -> void:
 		pm.spread = 180.0
 		pm.initial_velocity_min = 0.2
 		pm.initial_velocity_max = 0.9
-		pm.gravity = Vector3.UP * (2.2 if flame else 0.0)
+		pm.gravity = Vector3.UP * (2.2 if flame else (-3.0 if style == STYLE_GOO else 0.0))
 		pm.damping_min = 1.0
 		pm.damping_max = 2.5
 		pm.scale_min = 0.6

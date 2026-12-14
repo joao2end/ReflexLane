@@ -6,6 +6,9 @@ extends KitingEnemy
 ## toward the player) and then a projectile aimed at where the player is at the
 ## moment of firing. The mode owns the projectiles (signal fired).
 ## Model: the Imp (D-040/D-042), smaller and with a void tint to tell it apart.
+## D-105: base of the Gosmento (KitingGooThrower) and the Atordoador (KitingStunner), which
+## attack the same way (walk into range, telegraph, release at where she is) with their own
+## numbers (_load_attack), tint, size and telegraph (_look).
 
 ## Emitted when the projectile is released: start point and aimed point (ground).
 signal fired(from: Vector3, aim: Vector3)
@@ -18,9 +21,9 @@ const TELEGRAPH_ALPHA: float = 0.55
 const TINT_ALPHA: float = 0.35
 const TELEGRAPH_NODE: String = "Telegraph"
 
-static var _tint_material: StandardMaterial3D
-static var _line_mesh: BoxMesh
-static var _line_material: StandardMaterial3D
+## enemy_type -> [tint material, telegraph line material, line mesh] (shared by every unit
+## of that type; the mode prewarm lists them).
+static var _looks: Dictionary = {}
 
 var attack_range: float = 5.0
 var windup: float = 0.7
@@ -32,6 +35,11 @@ var _telegraph: Node3D
 
 func configure(p: EloParams, player: Player) -> void:
 	super.configure(p, player)
+	_load_attack(p)
+
+
+## Attack numbers of this type (the shooter: ranged_*).
+func _load_attack(p: EloParams) -> void:
 	enemy_type = KitingRun.ENEMY_RANGED
 	attack_cooldown = p.ranged_attack_cooldown
 	attack_range = p.ranged_attack_range
@@ -41,41 +49,65 @@ func configure(p: EloParams, player: Player) -> void:
 
 
 func _body_height() -> float:
-	return BODY_HEIGHT * MODEL_SCALE
+	return BODY_HEIGHT * _model_scale()
+
+
+func _model_scale() -> float:
+	return MODEL_SCALE
 
 
 ## Shared tint and telegraph materials (same objects every shooter uses; mode prewarm lists).
 static func shared_materials() -> Array[Material]:
-	_ensure_shared()
-	return [_tint_material, _line_material]
+	return materials_for(KitingRun.ENEMY_RANGED)
 
 
-static func _ensure_shared() -> void:
-	if _tint_material != null:
-		return
-	var tint: Color = Palette.VAZIO_BASE
-	tint.a = TINT_ALPHA
-	_tint_material = Arena.material(tint, true)
-	_tint_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var line: Color = Palette.TIME_INIMIGO
+## Shared tint and telegraph materials of `type` ("ranged", "goo" or "stunner").
+static func materials_for(type: String) -> Array[Material]:
+	var look: Array = _look(type)
+	return [look[0] as Material, look[1] as Material]
+
+
+## [tint color, tint alpha, telegraph color, telegraph width] of each type (D-105: the
+## Gosmento toxic green, the Atordoador electric magenta, both readable on the dark map).
+static func _look_spec(type: String) -> Array:
+	match type:
+		KitingRun.ENEMY_GOO:
+			return [Palette.PLANTA_BASE, 0.55, Palette.PLANTA_BASE, 0.16]
+		KitingRun.ENEMY_STUNNER:
+			return [Palette.VAZIO_ACENTO, 0.5, Palette.VAZIO_ACENTO, 0.24]
+	return [Palette.VAZIO_BASE, TINT_ALPHA, Palette.TIME_INIMIGO, TELEGRAPH_WIDTH]
+
+
+static func _look(type: String) -> Array:
+	if _looks.has(type):
+		return _looks[type]
+	var spec: Array = _look_spec(type)
+	var tint: Color = spec[0]
+	tint.a = spec[1]
+	var tint_mat: StandardMaterial3D = Arena.material(tint, true)
+	tint_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var line: Color = spec[2]
 	line.a = TELEGRAPH_ALPHA
-	_line_material = Arena.material(line, true)
-	_line_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_line_mesh = BoxMesh.new()
-	_line_mesh.size = Vector3(TELEGRAPH_WIDTH, TELEGRAPH_HEIGHT, 1.0)
+	var line_mat: StandardMaterial3D = Arena.material(line, true)
+	line_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = Vector3(float(spec[3]), TELEGRAPH_HEIGHT, 1.0)
+	var look: Array = [tint_mat, line_mat, mesh]
+	_looks[type] = look
+	return look
 
 
 func _build_visuals() -> void:
 	super._build_visuals()
-	_ensure_shared()
-	_model.model.scale = Vector3.ONE * MODEL_SCALE
+	var look: Array = _look(enemy_type)
+	_model.model.scale = Vector3.ONE * _model_scale()
 	for g: Node in _model.model.find_children("*", "GeometryInstance3D", true, false):
-		(g as GeometryInstance3D).material_overlay = _tint_material
+		(g as GeometryInstance3D).material_overlay = look[0] as Material
 	_telegraph = Node3D.new()
 	_telegraph.name = TELEGRAPH_NODE
 	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.mesh = _line_mesh
-	mi.material_override = _line_material
+	mi.mesh = look[2] as Mesh
+	mi.material_override = look[1] as Material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Unit box along +Z from the shooter, stretched to the attack range.
 	mi.position = Vector3(0.0, TELEGRAPH_HEIGHT, attack_range * 0.5)

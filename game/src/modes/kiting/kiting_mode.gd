@@ -1,12 +1,14 @@
 extends Node3D
 ## Kiting mode (D-006, D-024): survive enemies that chase you, phase n has n enemies
-## (melee chasers and, from phase 3, shooters: KitingRun.enemy_types_for_phase, D-030).
+## (melee chasers and, from phase 3, shooters: KitingRun.enemy_types_for_phase, D-030; D-105
+## adds the Gosmento, whose goo leaves slowing puddles (KitingHazards), and the Atordoador,
+## whose slow bolt stuns; the composition comes from res://data/kiting_submodos.tres).
 ## D-023/D-037: a hit restarts the current phase: enemies (position, hp) and the
 ## player (position, hp, target, pending commands) go back to the phase start
 ## state (plus a short grace period) and projectiles in flight vanish; the run
 ## only ends on win or time up.
 ## scenario_setup keys: elo, phase, player_pos [x,y,z], enemies: each [x,y,z]
-## (melee) or {"pos": [x,y,z], "type": "melee" | "ranged"} (the starting phase
+## (melee) or {"pos": [x,y,z], "type": "melee" | "ranged" | "goo" | "stunner"} (the starting phase
 ## spawns exactly these, whatever the phase count), and enemies_passive (bool:
 ## enemies neither move nor attack, for ability drills), duration_s (D-094) and submode
 ## (D-096: "misto" default, "range" only shooters, "melee" only melee, "survivor").
@@ -58,6 +60,10 @@ const SURVIVOR_SPAWN_TRIES: int = 48
 const SURVIVOR_SPAWN_SEED: int = 96
 ## How often (s) the Survivor HUD clock is redrawn.
 const SURVIVOR_HUD_PERIOD: float = 0.25
+## D-105: flight look of the goo (D-073).
+const GOO_VFX_STYLES: PackedInt32Array = [ProjectileVfx.STYLE_GOO]
+## Shield block flash (the water of the heroine).
+const BLOCK_IMPACT_SIZE: float = 1.2
 
 var auto_navigate: bool = true
 var _result: Dictionary = {}
@@ -77,6 +83,9 @@ var _survivor: SurvivorParams
 var _kills: int = 0
 var _since_spawn: float = 0.0
 var _shooter_acc: float = 0.0
+## D-105: the Gosmento / Atordoador accumulators of the Survivor mix.
+var _goo_acc: float = 0.0
+var _stunner_acc: float = 0.0
 var _spawn_rng: RandomNumberGenerator
 var _spawned: int = 0
 var _hud_left: float = 0.0
@@ -118,6 +127,8 @@ var _camera: CameraFollow
 var _pickups_enabled: bool = true
 var _pickup_respawn_override: float = -1.0
 var _pickups: KitingPickups
+## D-105: goos in flight, puddles and the gooed state of the heroine.
+var _hazards: KitingHazards
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
@@ -186,6 +197,7 @@ func _ready() -> void:
 	_player.targets = _enemies
 	_player.hit_taken.connect(_on_player_hit)
 	_player.attach_fx(self)
+	_hazards = KitingHazards.attach(self, _player, _params, _on_ground)
 	_impacts = ProjectileImpacts.new(KitingProjectile.IMPACT_POOL)
 	add_child(_impacts)
 	# D-059: nobody stands on top of anybody (runs after every unit moved).
@@ -271,14 +283,22 @@ func _build_prewarm(at: Vector3) -> void:
 	var list: Array = Prewarm.base_list()
 	Prewarm.add_unit(list, KitingEnemy.MODEL, Palette.TIME_INIMIGO, KitingEnemy.BODY_RADIUS, Palette.TIME_INIMIGO)
 	Prewarm.add_all(list, KitingShooter.shared_materials())
+	# D-105: the Gosmento and the Atordoador (tints, telegraphs), goo, mark, puddle, the
+	# stunning bolt, the shield bubble and the stun sparks.
+	Prewarm.add_all(list, KitingShooter.materials_for(KitingRun.ENEMY_GOO))
+	Prewarm.add_all(list, KitingShooter.materials_for(KitingRun.ENEMY_STUNNER))
+	Prewarm.add_all(list, KitingHazards.shared_materials())
+	Prewarm.add_all(list, _player.get_fx().shield_and_stun_materials())
 	Prewarm.add_all(list, KitingProjectile.shared_materials())
 	Prewarm.add_all(list, TerrainPiece.shared_materials())
 	ProjectileVfx.add_prewarm(list, KitingProjectile.VFX_STYLES)
+	ProjectileVfx.add_prewarm(list, GOO_VFX_STYLES)
 	if _pickups_enabled:
 		Prewarm.add_all(list, KitingPickups.shared_materials(PickupSet.get_default()))
 	_prewarm_list = list
 	var warm: Prewarm = Prewarm.attach(self, list, at)
 	ProjectileVfx.add_prewarm_copies(warm, KitingProjectile.VFX_STYLES)
+	ProjectileVfx.add_prewarm_copies(warm, GOO_VFX_STYLES)
 
 
 func get_hud() -> AbilityHud:
@@ -331,6 +351,43 @@ func get_projectiles() -> Array[KitingProjectile]:
 	return _projectiles
 
 
+## D-105: the numbers in use (submode multipliers applied; the Survivor: its base elo).
+func get_params() -> EloParams:
+	return _params
+
+
+## D-105: a goo from `from` that lands on `to` after goo_flight_seconds (the Gosmento's path).
+func fire_goo(from: Vector3, to: Vector3, by: String = "test") -> Node3D:
+	return _hazards.throw_goo(from, to, by)
+
+
+## D-105: a stunning bolt from `from` toward `to` (the Atordoador's path).
+func fire_stun(from: Vector3, to: Vector3, by: String = "test") -> Node3D:
+	var pr: KitingProjectile = _take_projectile()
+	pr.launch_stun(from, to, _params, by)
+	pr.visible = _fog.is_point_visible(from.x, from.z)
+	_projectiles_root.add_child(pr)
+	_projectiles.append(pr)
+	Log.event("combat", "stun_fired", {"by": by})
+	Sfx.play("stun_shot", from)
+	return pr
+
+
+## D-105: a puddle at `at` for `seconds` (< 0 = goo_puddle_seconds).
+func spawn_puddle(at: Vector3, seconds: float = -1.0, by: String = "test") -> Node3D:
+	return _hazards.spawn_puddle(at, seconds, by)
+
+
+## D-105: goos in flight.
+func get_goo_throws() -> Array[KitingGoo]:
+	return _hazards.get_throws()
+
+
+## D-105: puddles on the ground.
+func get_puddles() -> Array[KitingPuddle]:
+	return _hazards.get_puddles()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		# Pooled projectiles are out of the tree: free them with the mode.
@@ -349,6 +406,7 @@ func _physics_process(delta: float) -> void:
 	MusicDirector.follow_match_time(_run.clock.elapsed)
 	MusicDirector.set_intensity(MusicDirector.intensity_for(_enemies.size()))
 	_tick_projectiles(delta)
+	_hazards.tick(delta)
 	if _run.is_survivor():
 		_tick_survivor(delta)
 		return
@@ -434,12 +492,21 @@ func _place_enemies() -> void:
 ## A new configured enemy of type `kind` (not in the tree yet).
 func _new_enemy(kind: String) -> KitingEnemy:
 	var e: KitingEnemy
-	if kind == KitingRun.ENEMY_RANGED:
-		var s: KitingShooter = KitingShooter.new()
-		s.fired.connect(_on_shooter_fired.bind(s))
-		e = s
-	else:
-		e = KitingEnemy.new()
+	match kind:
+		KitingRun.ENEMY_RANGED:
+			var s: KitingShooter = KitingShooter.new()
+			s.fired.connect(_on_shooter_fired.bind(s))
+			e = s
+		KitingRun.ENEMY_GOO:
+			var g: KitingGooThrower = KitingGooThrower.new()
+			g.fired.connect(_on_goo_fired.bind(g))
+			e = g
+		KitingRun.ENEMY_STUNNER:
+			var st: KitingStunner = KitingStunner.new()
+			st.fired.connect(_on_stunner_fired.bind(st))
+			e = st
+		_:
+			e = KitingEnemy.new()
 	e.configure(_params, _player)
 	e.died.connect(_on_enemy_died.bind(e))
 	e.passive = _enemies_passive
@@ -472,12 +539,21 @@ func _spawn_survivor_enemy(lv: Dictionary) -> bool:
 	var at: Variant = _survivor_spawn_point()
 	if at == null:
 		return false
-	# Deterministic mix: the accumulated shooter share turns into a shooter at 1.
+	# Deterministic mix: each share accumulates; the first (shooter, goo, stunner) that reaches
+	# 1 is the type of this spawn and loses 1; otherwise a melee (D-105).
 	_shooter_acc += float(lv["shooter_share"])
+	_goo_acc += float(lv.get("goo_share", 0.0))
+	_stunner_acc += float(lv.get("stunner_share", 0.0))
 	var kind: String = KitingRun.ENEMY_MELEE
 	if _shooter_acc >= 1.0 - 0.000001:
 		_shooter_acc -= 1.0
 		kind = KitingRun.ENEMY_RANGED
+	elif _goo_acc >= 1.0 - 0.000001:
+		_goo_acc -= 1.0
+		kind = KitingRun.ENEMY_GOO
+	elif _stunner_acc >= 1.0 - 0.000001:
+		_stunner_acc -= 1.0
+		kind = KitingRun.ENEMY_STUNNER
 	var e: KitingEnemy = _new_enemy(kind)
 	e.move_speed = _params.enemy_move_speed * float(lv["enemy_speed_mult"])
 	e.name = "Survivor%d" % _spawned
@@ -547,12 +623,22 @@ func _on_enemy_died(by_player: bool, e: Unit) -> void:
 	_update_hud()
 
 
-func _on_shooter_fired(from: Vector3, aim: Vector3, shooter: KitingShooter) -> void:
-	var pr: KitingProjectile
+func _take_projectile() -> KitingProjectile:
 	if _projectile_pool.is_empty():
-		pr = KitingProjectile.new()
-	else:
-		pr = _projectile_pool.pop_back() as KitingProjectile
+		return KitingProjectile.new()
+	return _projectile_pool.pop_back() as KitingProjectile
+
+
+func _on_goo_fired(from: Vector3, aim: Vector3, thrower: KitingGooThrower) -> void:
+	fire_goo(from, aim, str(thrower.name))
+
+
+func _on_stunner_fired(from: Vector3, aim: Vector3, stunner: KitingStunner) -> void:
+	fire_stun(from, aim, str(stunner.name))
+
+
+func _on_shooter_fired(from: Vector3, aim: Vector3, shooter: KitingShooter) -> void:
+	var pr: KitingProjectile = _take_projectile()
 	pr.launch(from, aim, _params, str(shooter.name))
 	pr.visible = _fog.is_point_visible(from.x, from.z)
 	_projectiles_root.add_child(pr)
@@ -563,17 +649,32 @@ func _on_shooter_fired(from: Vector3, aim: Vector3, shooter: KitingShooter) -> v
 	MusicDirector.enemy_hit(MusicDirector.enemy_voice(0), _beat.next_grid_time(_run.clock.elapsed))
 
 
-## Moves the projectiles; a hit restarts the phase (D-023), which clears them all.
+## Moves the projectiles; a fire hit restarts the phase (D-023), which clears them all; a
+## stunning bolt stuns (D-105, not a hit); the E shield blocks both (D-105).
 func _tick_projectiles(delta: float) -> void:
 	var i: int = _projectiles.size() - 1
 	while i >= 0:
 		var pr: KitingProjectile = _projectiles[i]
 		var flying: bool = pr.advance(delta)
-		if not _player.is_invulnerable() and \
-				pr.ground_distance(_player.global_position) <= pr.hit_radius + Player.BODY_RADIUS:
+		var touching: bool = pr.ground_distance(_player.global_position) <= pr.hit_radius + Player.BODY_RADIUS
+		if touching and _player.is_e_shield_up():
+			var at: Vector3 = pr.global_position
+			_recycle_projectile(i)
+			if can_process():
+				_impacts.spawn(at, ProjectileVfx.STYLE_HERO, BLOCK_IMPACT_SIZE)
+			Log.event("combat", "projectile_blocked", {"by": pr.source, "kind": pr.kind})
+			Sfx.play("e_shield_block", _player.global_position)
+			i -= 1
+			continue
+		if touching and not _player.is_invulnerable():
 			_recycle_projectile(i)
 			if can_process():  # nothing to draw in a hand-stepped simulation (BalanceRunner)
-				_impacts.spawn(_player.global_position, KitingProjectile.VFX_STYLE, pr.vfx_size())
+				_impacts.spawn(_player.global_position, pr.style, pr.vfx_size())
+			if pr.kind == KitingProjectile.KIND_STUN:
+				Log.event("combat", "stun_hit", {"by": pr.source})
+				_player.apply_stun(_params.stun_seconds)
+				i -= 1
+				continue
 			Log.event("combat", "projectile_hit", {"by": pr.source})
 			_player.take_hit(pr.damage, pr.source, KitingRun.HIT_PROJECTILE)
 			# The hit restarted the phase: the remaining projectiles are already gone.
@@ -581,7 +682,8 @@ func _tick_projectiles(delta: float) -> void:
 			continue
 		if not flying:
 			_recycle_projectile(i)
-			Log.event("combat", "projectile_missed", {"by": pr.source})
+			var missed: String = "stun_missed" if pr.kind == KitingProjectile.KIND_STUN else "projectile_missed"
+			Log.event("combat", missed, {"by": pr.source})
 		i -= 1
 
 
@@ -610,6 +712,7 @@ func _on_player_hit(_amount: float, kind: String) -> void:
 func _on_phase_restarted(phase: int) -> void:
 	_clear_enemies()
 	_clear_projectiles()
+	_hazards.clear()
 	_break_left = -1.0
 	_player.reset_to(_phase_player_position)
 	# D-093: default weapon again, buffs over (the items on the map stay as they are).

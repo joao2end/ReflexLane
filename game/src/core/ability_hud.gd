@@ -13,7 +13,7 @@ const BAR_HEIGHT: float = AbilitySlot.SIZE.y
 const SLOTS: Array[Array] = [
 	["q", &"ability_q", "Deslize"],
 	["w", &"ability_w", "Correnteza"],
-	["e", &"ability_e", "Lança da Maré"],
+	["e", &"ability_e", "Escudo da Maré"],
 	["r", &"ability_r", "Hora da Cheia"],
 	["d", &"spell_d", "Flash"],
 	["f", &"spell_f", "Curar"],

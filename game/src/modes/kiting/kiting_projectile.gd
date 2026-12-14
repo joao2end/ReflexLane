@@ -1,6 +1,7 @@
 class_name KitingProjectile
 extends Node3D
-## Shooter projectile (D-030). A small glowing sphere that flies in a straight
+## Straight projectile of a Kiting monster: the shooter's fire shot (D-030, kind "fire") or the
+## Atordoador's stunning bolt (D-105, kind "stun"). A small glowing sphere that flies in a straight
 ## line (it does not follow the player) at a fixed speed, with a shadow on the
 ## ground. Pure motion: the mode moves it (advance) and checks hits/misses,
 ## and pools the nodes (no allocation per shot after the first ones).
@@ -16,7 +17,10 @@ const MAX_TRAVEL_FACTOR: float = 1.5
 ## D-073: a fireball (ProjectileVfx flame: glowing core, ribbon trail, embers) replaces the
 ## plain sphere; its bright core reads as the hit radius. The mode shows the hit flash.
 const VFX_STYLE: int = ProjectileVfx.STYLE_FLAME
-const VFX_STYLES: PackedInt32Array = [ProjectileVfx.STYLE_FLAME]
+const VFX_STYLE_STUN: int = ProjectileVfx.STYLE_STUN
+const VFX_STYLES: PackedInt32Array = [ProjectileVfx.STYLE_FLAME, ProjectileVfx.STYLE_STUN]
+const KIND_FIRE: String = "fire"
+const KIND_STUN: String = "stun"
 const IMPACT_POOL: int = 5
 
 static var _sphere_mesh: SphereMesh
@@ -30,6 +34,10 @@ var speed: float = 8.0
 var damage: float = 0.0
 ## Name of the shooter (log/take_hit source).
 var source: String = ""
+## KIND_FIRE (damage, D-030) or KIND_STUN (stuns, no damage, D-105).
+var kind: String = KIND_FIRE
+## ProjectileVfx style of this shot (fire or stun).
+var style: int = VFX_STYLE
 
 var _dir: Vector3 = Vector3.FORWARD
 var _traveled: float = 0.0
@@ -91,20 +99,35 @@ func _init() -> void:
 	add_child(_shadow)
 
 
-## Sets up a shot from `from` toward `aim` (ground points); call before add_child.
+## Sets up a fire shot from `from` toward `aim` (ground points); call before add_child.
 func launch(from: Vector3, aim: Vector3, p: EloParams, shooter: String) -> void:
-	hit_radius = p.ranged_projectile_radius
-	speed = p.ranged_projectile_speed
-	damage = p.enemy_attack_damage
+	kind = KIND_FIRE
+	style = VFX_STYLE
+	_start(from, aim, p.ranged_projectile_radius, p.ranged_projectile_speed, p.enemy_attack_damage,
+		p.ranged_attack_range, shooter)
+
+
+## D-105: sets up a stunning bolt (no damage) from `from` toward `aim`; call before add_child.
+func launch_stun(from: Vector3, aim: Vector3, p: EloParams, shooter: String) -> void:
+	kind = KIND_STUN
+	style = VFX_STYLE_STUN
+	_start(from, aim, p.stun_projectile_radius, p.stun_projectile_speed, 0.0, p.stun_attack_range, shooter)
+
+
+func _start(from: Vector3, aim: Vector3, radius: float, p_speed: float, p_damage: float, reach: float,
+		shooter: String) -> void:
+	hit_radius = radius
+	speed = p_speed
+	damage = p_damage
 	source = shooter
-	_max_travel = MAX_TRAVEL_FACTOR * p.ranged_attack_range
+	_max_travel = MAX_TRAVEL_FACTOR * reach
 	_traveled = 0.0
 	position = Vector3(from.x, 0.0, from.z)
 	var d: Vector3 = Vector3(aim.x - from.x, 0.0, aim.z - from.z)
 	_dir = d.normalized() if d.length_squared() > 0.0 else Vector3.FORWARD
 	_sphere.scale = Vector3.ONE * hit_radius
 	_shadow.scale = Vector3(hit_radius, 1.0, hit_radius)
-	_vfx.launch(_sphere, VFX_STYLE, vfx_size(), Vector3(from.x, FLIGHT_HEIGHT, from.z))
+	_vfx.launch(_sphere, style, vfx_size(), Vector3(from.x, FLIGHT_HEIGHT, from.z))
 	reset_physics_interpolation()
 
 
