@@ -12,7 +12,7 @@ const ACTION_NAMES: Dictionary = {
 	"attack_move": "Attack-move",
 	"ability_q": "Habilidade Q (Deslize)",
 	"ability_w": "Habilidade W (Correnteza)",
-	"ability_e": "Habilidade E (Lança da Maré)",
+	"ability_e": "Habilidade E (Escudo da Maré)",
 	"ability_r": "Habilidade R (Hora da Cheia)",
 	"spell_d": "Feitiço D (Flash)",
 	"spell_f": "Feitiço F (Curar)",

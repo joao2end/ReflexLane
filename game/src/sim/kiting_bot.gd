@@ -8,12 +8,21 @@ extends RefCounted
 ## Reaction: it sees the enemies and projectiles as they were r ms ago (r drawn per
 ## command, normal around reaction_ms); its own position and attack timer are current.
 ## Accuracy: each command is lost with probability 1 - accuracy (tried again later).
+## D-105: it also sees the goos in flight (landing point, puddle radius, time left: the mark on
+## the ground) and the puddles, keeps out of both, and treats the Gosmento and the Atordoador
+## as ranged enemies (their telegraph line, their stunning bolts are projectiles it dodges).
 
 const REACTION_JITTER: float = 0.2
 const REACTION_MIN_FACTOR: float = 0.5
 const REACTION_MAX_FACTOR: float = 1.5
 const MAX_ENEMIES: int = 8
 const MAX_PROJECTILES: int = 16
+## D-105: goos in flight and puddles it keeps track of.
+const MAX_GOO: int = 8
+const MAX_PUDDLES: int = 12
+## Extra room (m) it keeps from a landing zone or a puddle, and the cost of being in one.
+const GOO_MARGIN: float = 0.35
+const GOO_PENALTY: float = 6.0
 ## Seconds between movement decisions (a human clicks about this often).
 const MOVE_PERIOD: float = 0.2
 ## Seconds before an attack command that did not fire is tried again.
@@ -89,6 +98,16 @@ var _p_count: PackedInt32Array = PackedInt32Array()
 var _p_pos: PackedVector3Array = PackedVector3Array()
 var _p_radius: PackedFloat32Array = PackedFloat32Array()
 var _p_ref: Array[Object] = []
+## D-105 history: goo landing zones (point, radius, time left as seen) and puddles.
+var _goo: Array[KitingGoo] = []
+var _puddles: Array[KitingPuddle] = []
+var _g_count: PackedInt32Array = PackedInt32Array()
+var _g_pos: PackedVector2Array = PackedVector2Array()
+var _g_r: PackedFloat32Array = PackedFloat32Array()
+var _g_left: PackedFloat32Array = PackedFloat32Array()
+var _d_count: PackedInt32Array = PackedInt32Array()
+var _d_pos: PackedVector2Array = PackedVector2Array()
+var _d_r: PackedFloat32Array = PackedFloat32Array()
 # Own state.
 var _prev_shots: int = 0
 var _last_fire: float = -INF
@@ -115,6 +134,9 @@ var _c_winding: PackedByteArray = PackedByteArray()
 var _c_ppos: PackedVector2Array = PackedVector2Array()
 var _c_pdir: PackedVector2Array = PackedVector2Array()
 var _c_pneed: PackedFloat32Array = PackedFloat32Array()
+var _c_g: int = 0
+var _c_gpos: PackedVector2Array = PackedVector2Array()
+var _c_gneed: PackedFloat32Array = PackedFloat32Array()
 
 
 func _init(reaction_ms: float, accuracy: float, seed: int) -> void:
@@ -136,6 +158,8 @@ func _init(reaction_ms: float, accuracy: float, seed: int) -> void:
 	_c_ppos.resize(MAX_PROJECTILES)
 	_c_pdir.resize(MAX_PROJECTILES)
 	_c_pneed.resize(MAX_PROJECTILES)
+	_c_gpos.resize(MAX_GOO + MAX_PUDDLES)
+	_c_gneed.resize(MAX_GOO + MAX_PUDDLES)
 
 
 ## Binds the bot to a Kiting mode (its player, enemies and projectiles).
@@ -145,6 +169,9 @@ func attach(mode: Node) -> void:
 	_run = mode.call(&"get_run") as KitingRun
 	_enemies = mode.call(&"get_enemies")
 	_shots = mode.call(&"get_projectiles")
+	if mode.has_method(&"get_goo_throws"):
+		_goo = mode.call(&"get_goo_throws")
+		_puddles = mode.call(&"get_puddles")
 	_tps = float(Engine.physics_ticks_per_second)
 	_hist = int(ceil(reaction_ms * REACTION_MAX_FACTOR / 1000.0 * _tps)) + SPEED_WINDOW + 2
 	_e_count.resize(_hist)
@@ -155,6 +182,13 @@ func attach(mode: Node) -> void:
 	_p_pos.resize(_hist * MAX_PROJECTILES)
 	_p_radius.resize(_hist * MAX_PROJECTILES)
 	_p_ref.resize(_hist * MAX_PROJECTILES)
+	_g_count.resize(_hist)
+	_g_pos.resize(_hist * MAX_GOO)
+	_g_r.resize(_hist * MAX_GOO)
+	_g_left.resize(_hist * MAX_GOO)
+	_d_count.resize(_hist)
+	_d_pos.resize(_hist * MAX_PUDDLES)
+	_d_r.resize(_hist * MAX_PUDDLES)
 	_prev_shots = _player.get_fx().active_shots()
 	_restarts = _run.phase_restarts
 	_draw_reaction()
@@ -196,9 +230,9 @@ func step(delta: float) -> void:
 
 # --- perception ------------------------------------------------------------------
 
-## Seen telegraphs + projectiles in frame slot `vs` (grows when a new threat shows up).
+## Seen telegraphs + projectiles + goos in frame slot `vs` (grows when a new threat shows up).
 func _threat_signature(vs: int) -> int:
-	var n: int = _p_count[vs]
+	var n: int = _p_count[vs] + _g_count[vs]
 	for i: int in _e_count[vs]:
 		if (_e_flags[vs * MAX_ENEMIES + i] & FLAG_WINDING) != 0:
 			n += 1
@@ -218,7 +252,8 @@ func _record() -> void:
 		var f: int = 0
 		var ke: KitingEnemy = e as KitingEnemy
 		if ke != null:
-			if ke.enemy_type == KitingRun.ENEMY_RANGED:
+			# Shooter, Gosmento and Atordoador all attack from range with a telegraph.
+			if ke.enemy_type != KitingRun.ENEMY_MELEE:
 				f |= FLAG_RANGED
 			if ke.is_winding_up():
 				f |= FLAG_WINDING
@@ -231,6 +266,22 @@ func _record() -> void:
 		_p_pos[k] = pr.global_position
 		_p_radius[k] = pr.hit_radius
 		_p_ref[k] = pr
+	var g: int = mini(_goo.size(), MAX_GOO)
+	_g_count[s] = g
+	for i: int in g:
+		var t: KitingGoo = _goo[i]
+		var at: Vector3 = t.get_landing_point()
+		var k: int = s * MAX_GOO + i
+		_g_pos[k] = Vector2(at.x, at.z)
+		_g_r[k] = t.radius
+		_g_left[k] = t.get_time_left()
+	var d: int = mini(_puddles.size(), MAX_PUDDLES)
+	_d_count[s] = d
+	for i: int in d:
+		var pd: KitingPuddle = _puddles[i]
+		var k: int = s * MAX_PUDDLES + i
+		_d_pos[k] = Vector2(pd.global_position.x, pd.global_position.z)
+		_d_r[k] = pd.radius
 
 
 ## Own attack timer (a new shot in flight = the attack went off) and phase restarts.
@@ -300,6 +351,16 @@ func _threat_time(vs: int, pos: Vector3) -> float:
 		w.y = 0.0
 		if w.length() < _p_radius[vs * MAX_PROJECTILES + i] + BODY_RADIUS + DODGE_MARGIN:
 			best = minf(best, t)
+	# D-105: a goo landing on it, or a puddle under it.
+	var me: Vector2 = Vector2(pos.x, pos.z)
+	for i: int in _g_count[vs]:
+		var k: int = vs * MAX_GOO + i
+		if me.distance_to(_g_pos[k]) < _g_r[k] + BODY_RADIUS + GOO_MARGIN:
+			best = minf(best, _g_left[k])
+	for i: int in _d_count[vs]:
+		var k: int = vs * MAX_PUDDLES + i
+		if me.distance_to(_d_pos[k]) < _d_r[k] + BODY_RADIUS + GOO_MARGIN:
+			best = 0.0
 	return best
 
 
@@ -373,6 +434,17 @@ func _prepare(vs: int, pos: Vector3) -> void:
 		_c_ppos[i] = Vector2(pp.x, pp.z)
 		_c_pdir[i] = Vector2(_view_dir[i].x, _view_dir[i].z)
 		_c_pneed[i] = _p_radius[k] + BODY_RADIUS + DODGE_MARGIN
+	_c_g = 0
+	for i: int in _g_count[vs]:
+		var k: int = vs * MAX_GOO + i
+		_c_gpos[_c_g] = _g_pos[k]
+		_c_gneed[_c_g] = _g_r[k] + BODY_RADIUS + GOO_MARGIN
+		_c_g += 1
+	for i: int in _d_count[vs]:
+		var k: int = vs * MAX_PUDDLES + i
+		_c_gpos[_c_g] = _d_pos[k]
+		_c_gneed[_c_g] = _d_r[k] + BODY_RADIUS + GOO_MARGIN
+		_c_g += 1
 
 
 ## Index of the nearest seen enemy when it is out of attack range, or -1.
@@ -466,6 +538,16 @@ func _penalty(d: Vector2) -> float:
 				if lateral < need:
 					penalty += (DODGE_PENALTY + (need - lateral) * DODGE_PENALTY) / float(DODGE_SAMPLES)
 			x += v
+	# D-105: landing zones and puddles: every sample of its path inside one costs.
+	for i: int in _c_g:
+		var c: Vector2 = _c_gpos[i]
+		var need: float = _c_gneed[i]
+		var q: Vector2 = _c_me
+		for k: int in DODGE_SAMPLES + 1:
+			var dist: float = q.distance_to(c)
+			if dist < need:
+				penalty += (GOO_PENALTY + (need - dist) * GOO_PENALTY) / float(DODGE_SAMPLES + 1)
+			q += v
 	return penalty
 
 

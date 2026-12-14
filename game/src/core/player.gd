@@ -8,8 +8,9 @@ extends Node3D
 ##   W Current (D-069) - instant move speed boost (x (1 + w_speed_bonus)) for w_duration.
 ##   Undertow (innate passive, no key; was the old W) - every 3rd consecutive hit on the
 ##     same target adds true damage.
-##   E Tide Lance - pushes the target under the cursor away; stuns it if it hits a wall
-##     (physics layer WALL_LAYER).
+##   E Tide Shield (Kiting, D-105) - a water bubble for e_shield_seconds that blocks every
+##     monster projectile that would reach her (the mode asks is_e_shield_up()); no target.
+##     In the Reflexo the E is a dash instead (D-092/D-099, e_dash_enabled).
 ##   R Flood Hour - bonus attack damage for a while; Q also grants brief stealth.
 ##   D Flash - instant blink toward the cursor, capped at flash_distance.
 ##   F Heal - instant heal plus a short move speed bonus.
@@ -19,14 +20,12 @@ signal hit_taken(amount: float, kind: String)
 signal attack_landed(target: Unit)
 ## A kit ability actually went off (not on cooldown / out of range): "q", "w", "e", "r", "d" or "f".
 signal ability_cast(slot: String)
-## The E push was applied to `target`; `wall` = it is heading into a wall (stun on arrival).
-signal knockback_applied(target: Unit, wall: bool)
+## D-105: she was stunned for `seconds` (Atordoador bolt): no moving, attacking or abilities.
+signal stunned(seconds: float)
 ## A movement command was accepted: command_move, cast_flash or cast_q (D-051 reaction time).
 signal command_issued
 ## D-060: a shield charge absorbed a hit (no hp lost, not counted as a hit).
 signal hit_blocked(kind: String)
-## D-105: she was stunned for `seconds` (no walking, attacking or casting meanwhile).
-signal stunned(seconds: float)
 
 const BODY_RADIUS: float = 0.4
 ## Heroine model (D-041, art/blender/assets/heroina.py).
@@ -56,10 +55,8 @@ const ACTION_R: StringName = &"ability_r"
 const ACTION_D: StringName = &"spell_d"
 const ACTION_F: StringName = &"spell_f"
 const KIT_PATH: String = "res://data/kit_jogavel.tres"
-## Physics layer value of walls that stop a knockback (layer 2).
+## Physics layer value of the map walls (layer 2, TerrainMap.build_collision).
 const WALL_LAYER: int = 2
-## Height above the ground of the ray that looks for walls behind a pushed target.
-const WALL_RAY_HEIGHT: float = 0.5
 const DEFAULT_FACING: Vector3 = Vector3(0.0, 0.0, -1.0)
 const STEALTH_ALPHA: float = 0.35
 ## Rendered frames the shader prewarm copies (stealth model, projectiles, effects) stay
@@ -173,8 +170,6 @@ var _hook_ring: int = -1
 var _hook_t: float = 0.0
 ## Her offset from the ring when the hook caught it (the pull eases it to the hang point).
 var _hook_rel: Vector3 = Vector3.ZERO
-## D-105: seconds of stun left.
-var _stun_left: float = 0.0
 var _e_dash_active: bool = false
 var _e_dash_total: float = 0.0
 var _e_dash_t: float = 0.0
@@ -186,9 +181,10 @@ var _stealth_left: float = 0.0
 var _haste_left: float = 0.0
 ## D-069: seconds left of the W (Current) speed boost.
 var _w_left: float = 0.0
-## Push direction of the pending E, fixed when it is cast (a Flash after the cast does not redirect it).
-var _e_dir: Vector3 = Vector3.ZERO
-var _wall_query: PhysicsRayQueryParameters3D
+## D-105: seconds left of the E shield (Kiting) and of a stun; goo slow factor (1 = none).
+var _e_shield_left: float = 0.0
+var _stun_left: float = 0.0
+var _goo_factor: float = 1.0
 var _model: UnitModel
 var _bar: HealthBar
 var _attack_move_ring: MeshInstance3D
@@ -289,8 +285,6 @@ func _ready() -> void:
 		kit = load(KIT_PATH) as KitParams
 	_cooldowns.resize(SLOT_COUNT)
 	_cooldowns.fill(0.0)
-	_wall_query = PhysicsRayQueryParameters3D.new()
-	_wall_query.collision_mask = WALL_LAYER
 	_model = UnitModel.attach(self, MODEL, Palette.TIME_ALIADO, BODY_RADIUS)
 	UnitRim.apply(_model.model, Palette.TIME_ALIADO)  # D-104: team-colored rim overlay
 	_model.face(_facing)
@@ -395,7 +389,9 @@ func reset_kit() -> void:
 	_slow_left = 0.0
 	_slow_factor = 1.0
 	_push_left = 0.0
+	_e_shield_left = 0.0
 	_stun_left = 0.0
+	_goo_factor = 1.0
 	_hook_phase = HOOK_NONE
 	_hook_ring = -1
 	_set_stealth(0.0)
@@ -417,7 +413,7 @@ func _slot_cooldown(i: int) -> float:
 		SLOT_Q:
 			base = _stat(STAT_Q_COOLDOWN)
 		SLOT_E:
-			base = kit.e_dash_cooldown if e_dash_enabled else kit.e_cooldown
+			base = kit.e_dash_cooldown if e_dash_enabled else kit.e_shield_cooldown
 		SLOT_R:
 			base = kit.r_hook_cooldown if r_hook_enabled else kit.r_cooldown
 		SLOT_D:
@@ -594,13 +590,15 @@ func has_empowered_attack() -> bool:
 	return _empowered_left > 0.0
 
 
-## D-069 stacking: (move_speed stat + Heal bonus) x (1 + w_speed_bonus while W) x slow factor.
+## D-069 stacking: (move_speed stat + Heal bonus) x (1 + w_speed_bonus while W) x slow factor
+## (x the goo slow, D-105).
 func current_move_speed() -> float:
 	var speed: float = _stat(STAT_MOVE_SPEED) + (_stat(STAT_HEAL_SPEED_BONUS) if _haste_left > 0.0 else 0.0)
 	if _w_left > 0.0:
 		speed *= 1.0 + kit.w_speed_bonus
 	speed *= _buff_move_mult
 	speed *= floor_speed_factor
+	speed *= _goo_factor
 	return speed * _slow_factor if _slow_left > 0.0 else speed
 
 
@@ -617,7 +615,46 @@ func apply_slow(factor: float, seconds: float) -> void:
 
 
 func is_slowed() -> bool:
-	return _slow_left > 0.0
+	return _slow_left > 0.0 or _goo_factor < 1.0
+
+
+## D-105: the goo of the Kiting puddles (KitingHazards) sets her speed factor while she is
+## gooed (1 = off). One factor: overlapping puddles never stack.
+func set_goo_slow(factor: float) -> void:
+	_goo_factor = clampf(factor, 0.0, 1.0)
+
+
+## D-105: stuns her for `seconds` (renews to the longer of what is left and the new one):
+## she does not move, attack or cast; move/attack orders given meanwhile are kept (the last
+## wins) and carried out when it ends; abilities asked for meanwhile are dropped.
+func apply_stun(seconds: float) -> void:
+	if not _active or seconds <= 0.0:
+		return
+	_stun_left = maxf(_stun_left, seconds)
+	_dash_left = 0.0
+	_e_dash_active = false
+	_ground_velocity = Vector3.ZERO
+	_fx.show_stun(true)
+	Log.event("combat", "player_stunned", {"seconds": seconds})
+	Sfx.play("player_stunned", global_position)
+	stunned.emit(seconds)
+
+
+func is_stunned() -> bool:
+	return _stun_left > 0.0
+
+
+func get_stun_left() -> float:
+	return _stun_left
+
+
+## D-105: the E shield (Kiting) is up.
+func is_e_shield_up() -> bool:
+	return _e_shield_left > 0.0
+
+
+func get_e_shield_left() -> float:
+	return _e_shield_left
 
 
 ## D-064: pushes the player by `offset` (ground) over `seconds` (0 = at once). It is not a
@@ -784,7 +821,7 @@ func _stat_base(i: int) -> float:
 ## Q Slick Glide: dash q_dash_distance toward `point` (facing if `point` is on
 ## the player) and empower the next basic attack. During R, also stealth.
 func cast_q(point: Vector3) -> void:
-	if not _active or _cooldowns[SLOT_Q] > 0.0:
+	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_Q] > 0.0:
 		return
 	_cooldowns[SLOT_Q] = _slot_cooldown(SLOT_Q)
 	# D-056: like Vayne's Tumble, Q resets the basic-attack timer; the empowered
@@ -810,7 +847,7 @@ func cast_q(point: Vector3) -> void:
 ## W Current (D-069): instant + w_speed_bonus move speed for w_duration. Does not touch
 ## the attack timer, the target, the move order, the other cooldowns or the passive count.
 func cast_w() -> void:
-	if not _active or _cooldowns[SLOT_W] > 0.0:
+	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_W] > 0.0:
 		return
 	_cooldowns[SLOT_W] = _slot_cooldown(SLOT_W)
 	_w_left = kit.w_duration
@@ -824,7 +861,7 @@ func cast_w() -> void:
 ## D-092 (Reflexo only) E dash: e_dash_distance toward `point` in e_dash_seconds, through
 ## barriers and other solids; the resolver keeps it on the road and out of solids.
 func cast_e_dash(point: Vector3) -> void:
-	if not e_dash_enabled or not _active or _cooldowns[SLOT_E] > 0.0:
+	if not e_dash_enabled or not _active or _stun_left > 0.0 or _cooldowns[SLOT_E] > 0.0:
 		return
 	_cooldowns[SLOT_E] = _slot_cooldown(SLOT_E)
 	var dir: Vector3 = _forward_dash_dir(point) if road_forward != Vector3.ZERO else _ground_dir_to(point)
@@ -870,19 +907,18 @@ func _forward_dash_dir(point: Vector3) -> Vector3:
 	return f * cos(t) + side * sin(t)
 
 
-## E Tide Lance: fires a bolt at `target`; on arrival it is pushed
-## e_knockback_distance away from the player (stunned if it hits a wall).
-func cast_e(target: Node3D) -> void:
-	var u: Unit = target as Unit
-	if not _active or _cooldowns[SLOT_E] > 0.0 or u == null or u.is_dead():
-		return
-	if _ground_distance(u.global_position) > kit.e_range:
+## D-105 E Tide Shield (Kiting): a water bubble for e_shield_seconds that blocks every monster
+## projectile that would reach her (fire shots, stunning bolts and a goo landing on her; the
+## mode checks is_e_shield_up()). It does not stop melee swings nor puddles. `_target` is
+## ignored (old calls with a target still raise the shield). The Reflexo E is cast_e_dash.
+func cast_e(_target: Node3D = null) -> void:
+	if e_dash_enabled or not _active or _stun_left > 0.0 or _cooldowns[SLOT_E] > 0.0:
 		return
 	_cooldowns[SLOT_E] = _slot_cooldown(SLOT_E)
-	_e_dir = _ground_dir_to(u.global_position)
-	_fx.fire_e(u, kit.e_projectile_speed)
-	Log.event("combat", "ability", {"slot": "e", "target": str(u.name)})
-	Sfx.play("ability_e", u.global_position)
+	_e_shield_left = kit.e_shield_seconds
+	_fx.show_shield(true)
+	Log.event("combat", "ability", {"slot": "e", "kind": "shield", "seconds": kit.e_shield_seconds})
+	Sfx.play("ability_e", global_position)
 	ability_cast.emit("e")
 
 
@@ -892,7 +928,7 @@ func cast_r() -> void:
 	if r_hook_enabled:
 		_cast_hook()
 		return
-	if not _active or _cooldowns[SLOT_R] > 0.0:
+	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_R] > 0.0:
 		return
 	_cooldowns[SLOT_R] = _slot_cooldown(SLOT_R)
 	_r_left = kit.r_duration
@@ -1053,29 +1089,9 @@ func cast_space_jump() -> void:
 	Sfx.play("space_jump", global_position)
 
 
-# --- D-105 stun (minimal) -------------------------------------------------------------
-
-## Stuns her for `seconds` (a new stun renews to the longer of the two): no walking, attacking
-## or casting meanwhile.
-func apply_stun(seconds: float) -> void:
-	if seconds <= 0.0:
-		return
-	_stun_left = maxf(_stun_left, seconds)
-	stop()
-	stunned.emit(seconds)
-
-
-func is_stunned() -> bool:
-	return _stun_left > 0.0
-
-
-func get_stun_left() -> float:
-	return _stun_left
-
-
 ## D Flash: instant blink to `point`, capped at flash_distance.
 func cast_flash(point: Vector3) -> void:
-	if not _active or _cooldowns[SLOT_D] > 0.0:
+	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_D] > 0.0:
 		return
 	_cooldowns[SLOT_D] = _slot_cooldown(SLOT_D)
 	var reach: float = _stat(STAT_FLASH_DISTANCE)
@@ -1101,7 +1117,7 @@ func cast_flash(point: Vector3) -> void:
 
 ## F Heal: + heal_amount hp (capped) and + heal_speed_bonus move speed for heal_speed_seconds.
 func cast_heal() -> void:
-	if not _active or _cooldowns[SLOT_F] > 0.0:
+	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_F] > 0.0:
 		return
 	_cooldowns[SLOT_F] = _slot_cooldown(SLOT_F)
 	hp = minf(hp + _stat(STAT_HEAL_AMOUNT), max_hp)
@@ -1259,13 +1275,7 @@ func _handle_ability_input(event: InputEvent) -> bool:
 	elif event.is_action_pressed(ACTION_E) and e_dash_enabled:
 		cast_e_dash(_aim_point(kit.e_dash_distance))
 	elif event.is_action_pressed(ACTION_E):
-		var cursor: Variant = _ground_point(get_viewport().get_mouse_position())
-		var target: Unit = _attack_target
-		if cursor != null:
-			var cursor_point: Vector3 = cursor
-			target = _pick_target(cursor_point)
-		if target != null:
-			cast_e(target)
+		cast_e()
 	elif event.is_action_pressed(ACTION_R):
 		cast_r()
 	elif event.is_action_pressed(ACTION_D):
@@ -1371,8 +1381,12 @@ func _tick_kit(delta: float) -> void:
 		_w_left = maxf(_w_left - delta, 0.0)
 		if _w_left <= 0.0:
 			_fx.show_w(false)
+	if _e_shield_left > 0.0:
+		_e_shield_left = maxf(_e_shield_left - delta, 0.0)
+		if _e_shield_left <= 0.0:
+			_fx.show_shield(false)
+			Log.event("combat", "e_shield_end", {})
 	_slow_left = maxf(_slow_left - delta, 0.0)
-	_stun_left = maxf(_stun_left - delta, 0.0)
 	_empowered_left = maxf(_empowered_left - delta, 0.0)
 	if _buffs_running > 0:
 		_tick_buffs(delta)
@@ -1380,27 +1394,6 @@ func _tick_kit(delta: float) -> void:
 		_stealth_left = maxf(_stealth_left - delta, 0.0)
 		if _stealth_left <= 0.0:
 			_set_stealth(0.0)
-
-
-## E: pushes `u` away from where the player stood when casting it; a wall (layer
-## WALL_LAYER) in the way stops it and stuns.
-func _apply_knockback(u: Unit) -> void:
-	var dir: Vector3 = _e_dir
-	var start: Vector3 = u.global_position
-	var dest: Vector3 = start + dir * kit.e_knockback_distance
-	var stun_seconds: float = 0.0
-	var lift: Vector3 = Vector3.UP * WALL_RAY_HEIGHT
-	_wall_query.from = start + lift
-	_wall_query.to = dest + dir * u.body_radius() + lift
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(_wall_query)
-	if not hit.is_empty():
-		var wall_point: Vector3 = hit["position"]
-		var travel: float = maxf(_ground_distance_between(start, wall_point) - u.body_radius(), 0.0)
-		dest = start + dir * travel
-		stun_seconds = kit.e_stun_seconds
-	u.knock_back(dest, kit.e_knockback_seconds, stun_seconds)
-	Log.event("combat", "knockback", {"target": str(u.name), "wall": stun_seconds > 0.0})
-	knockback_applied.emit(u, stun_seconds > 0.0)
 
 
 static func _ground_distance_between(a: Vector3, b: Vector3) -> float:
@@ -1465,6 +1458,13 @@ func _player_physics(delta: float) -> void:
 		PerfProbe.mark_response(ACTION_MOVE)
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
 	_tick_kit(delta)
+	if _stun_left > 0.0:
+		# D-105: stunned: she stays put; the orders wait for the end of the stun.
+		_stun_left = maxf(_stun_left - delta, 0.0)
+		_ground_velocity = Vector3.ZERO
+		if _stun_left <= 0.0:
+			_fx.show_stun(false)
+		return
 	if _hook_phase != HOOK_NONE:
 		_tick_hook(delta)
 		_ground_velocity = Vector3.ZERO
@@ -1605,10 +1605,7 @@ func _attack() -> void:
 
 
 ## HeroFx: a shot reached its living target.
-func _shot_arrived(kind: int, target: Unit, dmg: float, proc: bool) -> void:
-	if kind == HeroFx.KIND_E:
-		_apply_knockback(target)
-		return
+func _shot_arrived(_kind: int, target: Unit, dmg: float, proc: bool) -> void:
 	Log.event("combat", "player_attack_landed", {"target": str(target.name), "dmg": dmg, "w_proc": proc})
 	Sfx.play("player_attack", target.global_position)
 	attack_landed.emit(target)

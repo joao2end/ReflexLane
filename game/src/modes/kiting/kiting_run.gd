@@ -2,10 +2,13 @@ class_name KitingRun
 extends RefCounted
 ## Pure rules of the Kiting mode (D-006, D-008, D-023, D-024, D-025). No scene, no nodes.
 
-## D-030: the two Kiting enemy types.
+## D-030: the Kiting enemy types; D-105 adds the Gosmento (goo puddles) and the Atordoador
+## (stunning projectile).
 const ENEMY_MELEE: String = "melee"
 const ENEMY_RANGED: String = "ranged"
-## Shooters in phase n (index n - 1); the rest of the phase is melee (D-024: n enemies).
+const ENEMY_GOO: String = "goo"
+const ENEMY_STUNNER: String = "stunner"
+## Fallback shooters in phase n (index n - 1) when the data has no list for a submode.
 const RANGED_PER_PHASE: Array[int] = [0, 0, 1, 1, 2]
 
 ## D-096 submodes: Misto (today's Kiting), Range (only shooters), Melee (only melee) and
@@ -64,10 +67,20 @@ static func enemies_for_phase(p: int) -> int:
 	return clampi(p, Rules.KITING_MIN_ENEMIES, Rules.KITING_MAX_ENEMIES)
 
 
-## Enemy types of phase `p`, melee first then shooters (deterministic). D-096: Range is
-## all shooters, Melee all melee, anything else today's mix.
+## Enemy types of phase `p` (deterministic). D-105: the Misto and the Range read them from
+## res://data/kiting_submodos.tres (phase_types); the Melee is all melee.
 static func enemy_types_for_phase(p: int, p_submode: String = SUBMODE_MISTO) -> Array[String]:
 	var n: int = enemies_for_phase(p)
+	var sub: String = p_submode if p_submode == SUBMODE_RANGE or p_submode == SUBMODE_MELEE else SUBMODE_MISTO
+	var table: Dictionary = KitingSubmodes.get_default().phase_types
+	if sub != SUBMODE_MELEE and table.has(sub):
+		var phases: Array = table[sub] as Array
+		var idx: int = clampi(p, 1, LAST_PHASE) - 1
+		if idx < phases.size():
+			var listed: Array[String] = []
+			for t: Variant in phases[idx] as Array:
+				listed.append(str(t))
+			return listed
 	var ranged: int = clampi(RANGED_PER_PHASE[clampi(p, 1, RANGED_PER_PHASE.size()) - 1], 0, n)
 	if p_submode == SUBMODE_RANGE:
 		ranged = n

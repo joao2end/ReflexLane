@@ -4,13 +4,12 @@ extends Resource
 ## res://data/kit_jogavel.tres. Initial values are guesses; balancing comes
 ## from tests later (D-029). Distances in meters, times in seconds.
 ## Ability names are original (D-013): Q Slick Glide, W Current (active, D-069),
-## E Tide Lance, R Flood Hour; D Flash, F Heal; innate passive Undertow.
+## E Tide Shield (Kiting, D-105; the Reflexo E is a dash, D-092), R Flood Hour; D Flash,
+## F Heal; innate passive Undertow.
 
 @export_group("Projectiles")
 ## Basic attack shot speed (m/s, homing; damage on arrival). Faster than she walks.
 @export var attack_projectile_speed: float = 20.0
-## E (Tide Lance) bolt speed (m/s); the knockback starts on arrival.
-@export var e_projectile_speed: float = 18.0
 @export_group("Q - Slick Glide")
 @export var q_dash_distance: float = 2.5
 @export var q_dash_seconds: float = 0.25
@@ -28,12 +27,10 @@ extends Resource
 ## (names kept from the old passive W).
 @export var w_hits_to_proc: int = 3
 @export var w_true_damage: float = 40.0
-@export_group("E - Tide Lance")
-@export var e_range: float = 5.5
-@export var e_knockback_distance: float = 3.5
-@export var e_knockback_seconds: float = 0.2
-@export var e_stun_seconds: float = 1.5
-@export var e_cooldown: float = 8.0
+@export_group("E - Tide Shield (Kiting, D-105)")
+## A water bubble that blocks every monster projectile that would reach her while it is up.
+@export var e_shield_seconds: float = 2.0
+@export var e_shield_cooldown: float = 8.0
 ## D-092: the E of the Reflexo is a dash toward the cursor (distance m, seconds, cooldown s).
 ## D-099: fast ease-out dash; a dodged hazard that grazes her refunds e_dash_graze_refund s of
 ## the cooldown when its area edge is within e_dash_graze_distance m of her body.

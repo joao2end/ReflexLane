@@ -31,3 +31,8 @@ afinados em Dó (D-080/D-081). Rode `python art/sons/gerar_efeitos.py` para refa
 | `hero_bell.wav` | Curar (F) (sino suave) | `art/sons/gerar_efeitos.py` + Kenney Impact Sounds / `impactBell_heavy_000.ogg` + Kenney Interface Sounds / `glass_001.ogg` | CC0 |
 | `pickup_weapon.wav` | Kiting: pega uma arma do mapa (D-093) | `art/sons/gerar_efeitos.py` + Kenney RPG Audio / `metalLatch.ogg`, `drawKnife1.ogg` | CC0 |
 | `pickup_buff.wav` | Kiting: pega um aprimoramento do mapa (D-093) | `art/sons/gerar_efeitos.py` + Kenney Interface Sounds / `pluck_002.ogg`, `glass_003.ogg` | CC0 |
+| `goo_throw.wav` | Kiting: Gosmento lança a gosma (D-105) | `art/sons/gerar_efeitos.py` + Kenney Interface Sounds / `drop_004.ogg` + Kenney Impact Sounds / `impactSoft_medium_002.ogg` | CC0 |
+| `goo_splat.wav` | Kiting: a gosma cai e vira poça (D-105) | `art/sons/gerar_efeitos.py` + Kenney Impact Sounds / `impactSoft_medium_001.ogg` + Kenney Sci-fi Sounds / `slime_000.ogg` | CC0 |
+| `stun_shot.wav` | Kiting: Atordoador dispara o projétil atordoante (D-105) | `art/sons/gerar_efeitos.py` + Kenney Sci-fi Sounds / `laserSmall_002.ogg`, `forceField_002.ogg` | CC0 |
+| `player_stunned.wav` | Kiting: a heroína fica atordoada (D-105) | `art/sons/gerar_efeitos.py` + Kenney Interface Sounds / `glitch_002.ogg` + Kenney Impact Sounds / `impactBell_heavy_002.ogg` | CC0 |
+| `e_shield_block.wav` | Kiting: o Escudo da Maré (E) bloqueia um projétil (D-105) | `art/sons/gerar_efeitos.py` + Kenney Interface Sounds / `drop_003.ogg` + Kenney Impact Sounds / `impactGlass_medium_001.ogg` | CC0 |

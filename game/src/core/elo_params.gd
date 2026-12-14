@@ -29,6 +29,32 @@ extends Resource
 @export var ranged_windup: float = 0.7
 ## Seconds between shots.
 @export var ranged_attack_cooldown: float = 2.0
+@export_group("Goo thrower")
+## D-105: the Gosmento (KitingGooThrower). hp/damage/walk speed use enemy_*.
+## Distance (m) it throws from; telegraph (s); release -> landing time (s, fixed, any distance);
+## seconds between throws.
+@export var goo_attack_range: float = 6.5
+@export var goo_windup: float = 0.55
+@export var goo_flight_seconds: float = 1.0
+@export var goo_attack_cooldown: float = 3.6
+## Puddle left where the goo lands: radius (m) and life (s).
+@export var goo_puddle_radius: float = 1.25
+@export var goo_puddle_seconds: float = 3.4
+## Fraction taken off the heroine's speed while gooed (0.4 = -40%).
+@export var goo_slow: float = 0.38
+## Damage of one tick and seconds between ticks while gooed.
+@export var goo_tick_damage: float = 16.0
+@export var goo_tick_interval: float = 0.46
+## The goo keeps working this long (s) after she leaves the puddle.
+@export var goo_linger_seconds: float = 1.0
+@export_group("Stunner")
+## D-105: the Atordoador (KitingStunner): slow, well telegraphed projectile that stuns.
+@export var stun_attack_range: float = 7.0
+@export var stun_windup: float = 0.62
+@export var stun_projectile_speed: float = 9.8
+@export var stun_projectile_radius: float = 0.35
+@export var stun_attack_cooldown: float = 4.2
+@export var stun_seconds: float = 1.0
 @export_group("UI")
 ## D-011: attack range markers visible in low elos, hidden in high elos.
 @export var show_range_markers: bool = true

@@ -2,11 +2,12 @@ class_name HeroFx
 extends RefCounted
 ## Projectiles and ability effects of the heroine (D-031, D-013: discreet, readable,
 ## ally/water palette). Shared by every mode that uses the Player:
-##   <mode>/PlayerProjectiles: basic attack shots (homing, they never miss) and the
-##     E bolt (Tide Lance); damage/knockback happen on arrival (Player._shot_arrived).
+##   <mode>/PlayerProjectiles: basic attack shots (homing, they never miss); damage
+##     happens on arrival (Player._shot_arrived).
 ##   <mode>/Effects: RBuff (follows her while R is active), FlashFx* and HealFx* (short),
 ##     WCurrent + WWake* (D-069: water ring at her feet and a pooled wake of shrinking
-##     drops behind her while W is active).
+##     drops behind her while W is active), EShield (D-105: water bubble around her while the
+##     Kiting E shield is up) and StunFx (D-105: spinning sparks over her head while stunned).
 ## D-073: every shot carries a ProjectileVfx (water energy bolt: glowing core, ribbon
 ## trail, sparks) and every arrival shows a ProjectileImpact from a small pool in Effects.
 ## D-002: every node, mesh and material is created up front; idle pooled nodes are
@@ -15,7 +16,6 @@ extends RefCounted
 const PROJECTILES_NODE: String = "PlayerProjectiles"
 const EFFECTS_NODE: String = "Effects"
 const KIND_ATTACK: int = 0
-const KIND_E: int = 1
 ## Attack shots kept ready (more are added only if this many fly at once).
 const ATTACK_POOL: int = 3
 const FLIGHT_HEIGHT: float = 1.0
@@ -23,15 +23,33 @@ const FLIGHT_HEIGHT: float = 1.0
 const MUZZLE_OFFSET: float = 0.35
 ## Size of the shot visual (x the ProjectileVfx base size); impacts are a bit bigger.
 const SHOT_VFX_SIZE: float = 0.6
-const LANCE_VFX_SIZE: float = 0.75
 const IMPACT_SIZE_FACTOR: float = 0.9
 ## Q-empowered shot: scale of the whole shot (contract: > 1.2x the normal one).
 const EMPOWERED_SCALE: float = 1.8
 ## Hit flashes kept ready (the oldest is reused when all are busy).
 const IMPACT_POOL: int = 3
-const LANCE_RADIUS: float = 0.07
-const LANCE_LENGTH: float = 1.0
-const LANCE_HEAD_RADIUS: float = 0.14
+## D-105 E shield: a water bubble (water_bubble.gdshader: clear middle, bright fresnel edge,
+## ripple) with a ring at her feet;
+## it breathes slowly and the ring spins.
+const SHIELD_RADIUS: float = 1.05
+const SHIELD_HEIGHT: float = 0.95
+const SHIELD_FLAT: float = 0.92
+const SHIELD_ALPHA: float = 0.05
+const SHIELD_ENERGY: float = 1.4
+const BUBBLE_SHADER: Shader = preload("res://src/core/water_bubble.gdshader")
+const SHIELD_RING_RADIUS: float = 1.0
+const SHIELD_RING_WIDTH: float = 0.07
+const SHIELD_PULSE_HZ: float = 2.0
+const SHIELD_PULSE: float = 0.04
+const SHIELD_SPIN: float = 1.6
+## D-105 stun: sparks circling over her head plus a thin ring.
+const STUN_HEIGHT: float = 2.05
+const STUN_RING_RADIUS: float = 0.42
+const STUN_RING_WIDTH: float = 0.06
+const STUN_SPARKS: int = 3
+const STUN_SPARK_RADIUS: float = 0.12
+const STUN_SPIN: float = 7.0
+const STUN_ENERGY: float = 2.5
 const SEGMENTS: int = 12
 const RINGS: int = 6
 const RING_SEGMENTS: int = 32
@@ -171,9 +189,19 @@ var _hook_line: MeshInstance3D
 var _hook_line_mesh: CylinderMesh
 var _hook_line_mat: StandardMaterial3D
 
-var _lance_mesh: CylinderMesh
-var _lance_head_mesh: SphereMesh
-var _lance_mat: StandardMaterial3D
+var _shield_fx: Node3D
+var _shield_ring: MeshInstance3D
+var _shield_bubble: MeshInstance3D
+var _shield_on: bool = false
+var _shield_time: float = 0.0
+var _shield_mesh: SphereMesh
+var _shield_mat: ShaderMaterial
+var _shield_ring_mat: StandardMaterial3D
+var _stun_fx: Node3D
+var _stun_on: bool = false
+var _stun_mesh: SphereMesh
+var _stun_mat: StandardMaterial3D
+var _stun_ring_mat: StandardMaterial3D
 var _r_mat: StandardMaterial3D
 var _flash_mat: StandardMaterial3D
 var _heal_mat: StandardMaterial3D
@@ -182,8 +210,6 @@ var _heal_mat: StandardMaterial3D
 ## One flying projectile (pooled: the node stays in PlayerProjectiles, hidden when idle).
 class Shot extends RefCounted:
 	var node: Node3D
-	var core: MeshInstance3D
-	var lance: Node3D
 	var vfx: ProjectileVfx
 	var style: int = ProjectileVfx.STYLE_HERO
 	var kind: int = 0
@@ -201,7 +227,6 @@ func _init(player: Player) -> void:
 	effects_root = _root(EFFECTS_NODE)
 	for i: int in ATTACK_POOL:
 		_new_shot(KIND_ATTACK)
-	_new_shot(KIND_E)
 	_r_fx = _ring_fx("RBuff", R_RING_RADIUS, R_RING_WIDTH, _r_mat)
 	_flash_from = _ring_fx("FlashFxFrom", FLASH_RING_RADIUS, FLASH_RING_WIDTH, _flash_mat)
 	_flash_to = _ring_fx("FlashFxTo", FLASH_RING_RADIUS, FLASH_RING_WIDTH, _flash_mat)
@@ -221,6 +246,7 @@ func _init(player: Player) -> void:
 		_wakes.append(mi)
 	_build_dust_and_glow()
 	_build_dash_trail()
+	_build_shield_and_stun()
 	_build_hook_line()
 
 
@@ -250,11 +276,6 @@ func fire_attack(target: Unit, damage: float, proc: bool, empowered: bool, speed
 	Sfx.play("hero_shot", _player.global_position)  # D-058: one per launched basic-attack projectile
 
 
-func fire_e(target: Unit, speed: float) -> void:
-	var s: Shot = _idle_shot(KIND_E)
-	_launch(s, target, speed)
-
-
 ## Hides every projectile and effect (phase restart, D-037).
 func clear() -> void:
 	for s: Shot in _shots:
@@ -282,6 +303,8 @@ func clear() -> void:
 	for i: int in GLOW_POOL:
 		_glow_left[i] = 0.0
 		_glows[i].visible = false
+	show_shield(false)
+	show_stun(false)
 	hide_hook_line()
 
 
@@ -347,6 +370,30 @@ func is_w_shown() -> bool:
 	return _w_on
 
 
+## D-105: the water bubble of the Kiting E shield.
+func show_shield(on: bool) -> void:
+	_shield_on = on
+	_shield_time = 0.0
+	_shield_fx.visible = on
+	if on:
+		_follow(_shield_fx, 0.0)
+		_shield_fx.reset_physics_interpolation()
+
+
+## D-105: sparks over her head while stunned.
+func show_stun(on: bool) -> void:
+	_stun_on = on
+	_stun_fx.visible = on
+	if on:
+		_follow(_stun_fx, STUN_HEIGHT)
+		_stun_fx.reset_physics_interpolation()
+
+
+## Materials of the D-105 effects (mode prewarm lists).
+func shield_and_stun_materials() -> Array[Material]:
+	return [_shield_mat, _shield_ring_mat, _stun_mat, _stun_ring_mat]
+
+
 ## D-072: short emissive burst around her (GLOW_WATER for Q/W, GLOW_HEAL for Heal).
 func glow(kind: int) -> void:
 	var i: int = _glow_next
@@ -397,6 +444,7 @@ func tick(delta: float) -> void:
 		if _splash_left <= 0.0:
 			_splash_fx.visible = false
 	_tick_w(delta)
+	_tick_shield_and_stun(delta)
 	_tick_dash_trail(delta)
 	_tick_dust(delta)
 	_tick_glow(delta)
@@ -587,7 +635,8 @@ func build_prewarm() -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.name = "FxPrewarm"
 	var pairs: Array = [
-		[_lance_mesh, _lance_mat], [_lance_head_mesh, _lance_mat],
+		[_shield_mesh, _shield_mat], [_shield_ring.mesh, _shield_ring_mat],
+		[_stun_mesh, _stun_mat], [_ring_mesh_of(_stun_fx), _stun_ring_mat],
 		[_ring_mesh_of(_r_fx), _r_mat], [_ring_mesh_of(_flash_from), _flash_mat],
 		[_ring_mesh_of(_heal_fx), _heal_mat], [_ring_mesh_of(_w_ring), _w_mat],
 		[_wake_mesh, _wake_mat],
@@ -630,8 +679,6 @@ func _advance(s: Shot, delta: float) -> void:
 		_player._shot_arrived(s.kind, t, s.damage, s.proc)
 		return
 	s.node.position += to * (step / dist)
-	if s.kind == KIND_E:
-		_orient(s.node, to)
 
 
 func _launch(s: Shot, target: Unit, speed: float) -> void:
@@ -647,14 +694,8 @@ func _launch(s: Shot, target: Unit, speed: float) -> void:
 	s.active = true
 	s.node.visible = true
 	s.node.reset_physics_interpolation()
-	if s.kind == KIND_E:
-		_orient(s.node, dir)
-	var anchor: Node3D = s.core if s.kind == KIND_E else s.node
-	var start: Vector3 = s.node.position
-	if s.kind == KIND_E:
-		start += s.node.basis * s.core.position
 	if _player.can_process():
-		s.vfx.launch(anchor, s.style, _vfx_size(s), start)
+		s.vfx.launch(s.node, s.style, _vfx_size(s), s.node.position)
 
 
 func _finish(s: Shot) -> void:
@@ -665,8 +706,6 @@ func _finish(s: Shot) -> void:
 
 
 static func _vfx_size(s: Shot) -> float:
-	if s.kind == KIND_E:
-		return LANCE_VFX_SIZE
 	return SHOT_VFX_SIZE * (EMPOWERED_SCALE if s.style == ProjectileVfx.STYLE_HERO_STRONG else 1.0)
 
 
@@ -681,35 +720,14 @@ func _new_shot(kind: int) -> Shot:
 	var s: Shot = Shot.new()
 	s.kind = kind
 	s.node = Node3D.new()
-	s.node.name = ("Shot%d" if kind == KIND_ATTACK else "Lance%d") % _shots.size()
+	s.node.name = "Shot%d" % _shots.size()
 	s.node.visible = false
-	if kind == KIND_ATTACK:
-		s.style = ProjectileVfx.STYLE_HERO
-	else:
-		s.style = ProjectileVfx.STYLE_HERO_LANCE
-		s.lance = Node3D.new()
-		s.lance.name = "Lance"
-		var shaft: MeshInstance3D = _mesh(_lance_mesh, _lance_mat)
-		# Cylinder axis is Y; lay it along -Z (the node's forward).
-		shaft.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
-		s.lance.add_child(shaft)
-		var head: MeshInstance3D = _mesh(_lance_head_mesh, _lance_mat)
-		head.position = Vector3(0.0, 0.0, -LANCE_LENGTH * 0.5)
-		s.lance.add_child(head)
-		s.node.add_child(s.lance)
-		s.core = head
+	s.style = ProjectileVfx.STYLE_HERO
 	s.vfx = ProjectileVfx.new()
 	s.node.add_child(s.vfx)
 	projectiles_root.add_child(s.node)
 	_shots.append(s)
 	return s
-
-
-static func _orient(n: Node3D, dir: Vector3) -> void:
-	var flat: Vector3 = Vector3(dir.x, 0.0, dir.z)
-	if flat.length_squared() < 0.0001:
-		return
-	n.rotation = Vector3(0.0, atan2(-flat.x, -flat.z), 0.0)
 
 
 func _follow(n: Node3D, height: float) -> void:
@@ -754,14 +772,6 @@ static func _root(node_name: String) -> Node3D:
 
 
 func _build_resources() -> void:
-	_lance_head_mesh = _sphere(LANCE_HEAD_RADIUS)
-	_lance_mesh = CylinderMesh.new()
-	_lance_mesh.top_radius = LANCE_RADIUS * 0.4
-	_lance_mesh.bottom_radius = LANCE_RADIUS
-	_lance_mesh.height = LANCE_LENGTH
-	_lance_mesh.radial_segments = SEGMENTS
-	_lance_mesh.rings = 1
-	_lance_mat = Arena.material(Palette.AGUA_ACENTO, true)
 	_r_mat = _alpha_material(Palette.AGUA_BASE, R_ALPHA)
 	_flash_mat = _alpha_material(Palette.AGUA_ACENTO, FX_ALPHA)
 	_heal_mat = _alpha_material(Palette.VIDA, FX_ALPHA)
@@ -839,3 +849,62 @@ static func _alpha_material(color: Color, alpha: float) -> StandardMaterial3D:
 	var m: StandardMaterial3D = Arena.material(c, true)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return m
+
+
+## D-105: the shield bubble + ring and the stun sparks + ring, built once, hidden.
+func _build_shield_and_stun() -> void:
+	_shield_mesh = _sphere(SHIELD_RADIUS)
+	_shield_mesh.radial_segments = 24
+	_shield_mesh.rings = 12
+	_shield_mat = ShaderMaterial.new()
+	_shield_mat.shader = BUBBLE_SHADER
+	_shield_mat.set_shader_parameter(&"tint", Palette.AGUA_BASE)
+	_shield_mat.set_shader_parameter(&"edge", Palette.AGUA_ACENTO)
+	_shield_mat.set_shader_parameter(&"base_alpha", SHIELD_ALPHA)
+	_shield_mat.set_shader_parameter(&"energy", SHIELD_ENERGY)
+	_shield_ring_mat = _glow_material(Palette.AGUA_ACENTO)
+	_shield_ring_mat.albedo_color.a = 0.7
+	_shield_fx = Node3D.new()
+	_shield_fx.name = "EShield"
+	_shield_fx.visible = false
+	_shield_bubble = _mesh(_shield_mesh, _shield_mat)
+	_shield_bubble.name = "Bubble"
+	_shield_bubble.position = Vector3(0.0, SHIELD_HEIGHT, 0.0)
+	_shield_bubble.scale = Vector3(1.0, SHIELD_FLAT, 1.0)
+	_shield_fx.add_child(_shield_bubble)
+	var t: TorusMesh = TorusMesh.new()
+	t.inner_radius = SHIELD_RING_RADIUS - SHIELD_RING_WIDTH
+	t.outer_radius = SHIELD_RING_RADIUS
+	t.rings = RING_SEGMENTS
+	t.ring_segments = RING_SIDES
+	_shield_ring = _mesh(t, _shield_ring_mat)
+	_shield_ring.name = "Ring"
+	_shield_ring.position = Vector3(0.0, R_RING_HEIGHT, 0.0)
+	_shield_fx.add_child(_shield_ring)
+	effects_root.add_child(_shield_fx)
+	_stun_mesh = _sphere(STUN_SPARK_RADIUS)
+	_stun_mesh.radial_segments = 8
+	_stun_mesh.rings = 4
+	_stun_mat = _glow_material(Palette.VAZIO_ACENTO.lerp(Color.WHITE, 0.3))
+	_stun_mat.albedo_color.a = 0.95
+	_stun_mat.emission_energy_multiplier = STUN_ENERGY
+	_stun_ring_mat = _alpha_material(Palette.VAZIO_ACENTO, FX_ALPHA)
+	_stun_fx = _ring_fx("StunFx", STUN_RING_RADIUS, STUN_RING_WIDTH, _stun_ring_mat)
+	for i: int in STUN_SPARKS:
+		var spark: MeshInstance3D = _mesh(_stun_mesh, _stun_mat)
+		spark.name = "Spark%d" % i
+		var a: float = TAU * float(i) / float(STUN_SPARKS)
+		spark.position = Vector3(cos(a), 0.05, sin(a)) * STUN_RING_RADIUS
+		_stun_fx.add_child(spark)
+
+
+func _tick_shield_and_stun(delta: float) -> void:
+	if _shield_on:
+		_shield_time += delta
+		_follow(_shield_fx, 0.0)
+		var k: float = 1.0 + SHIELD_PULSE * sin(_shield_time * TAU * SHIELD_PULSE_HZ)
+		_shield_bubble.scale = Vector3(k, k * SHIELD_FLAT, k)
+		_shield_ring.rotation.y = wrapf(_shield_ring.rotation.y + SHIELD_SPIN * delta, 0.0, TAU)
+	if _stun_on:
+		_follow(_stun_fx, STUN_HEIGHT)
+		_stun_fx.rotation.y = wrapf(_stun_fx.rotation.y + STUN_SPIN * delta, 0.0, TAU)

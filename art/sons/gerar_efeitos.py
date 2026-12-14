@@ -157,6 +157,27 @@ SOUNDS = {
         L(UI, "pluck_002.ogg", 0, filt="highpass=f=200"),
         L(UI, "glass_003.ogg", -6, filt="highpass=f=1500"),
     ], eq="lowpass=f=10000"),
+    # D-105: the Kiting Gosmento (goo), Atordoador (stunning bolt) and the E shield.
+    "goo_throw.wav": dict(cat="jogo", desc="Kiting: Gosmento lanca a gosma", layers=[
+        L(UI, "drop_004.ogg", 0, pitch=0.8, filt="highpass=f=150"),
+        L(IMP, "impactSoft_medium_002.ogg", -8, dur=0.12, filt="highpass=f=200"),
+    ], eq="lowpass=f=9000,equalizer=f=400:t=q:w=1:g=1.5"),
+    "goo_splat.wav": dict(cat="jogo", desc="Kiting: a gosma cai e vira poca", layers=[
+        L(IMP, "impactSoft_medium_001.ogg", 0, dur=0.25, fade_out=0.1, filt="highpass=f=80"),
+        L(SCI, "slime_000.ogg", -6, dur=0.25, pitch=0.7, filt="highpass=f=150,lowpass=f=5000"),
+    ], eq="lowpass=f=8000,equalizer=f=250:t=q:w=1:g=1.5"),
+    "stun_shot.wav": dict(cat="jogo", desc="Kiting: Atordoador dispara o projetil atordoante", layers=[
+        L(SCI, "laserSmall_002.ogg", 0, dur=0.25, pitch=0.7, filt="highpass=f=300"),
+        L(SCI, "forceField_002.ogg", -7, dur=0.4, pitch=0.85, fade_in=0.02, filt="highpass=f=200,lowpass=f=7000"),
+    ], eq="lowpass=f=9000,equalizer=f=2500:t=q:w=1:g=-1.5"),
+    "player_stunned.wav": dict(cat="jogo", desc="Kiting: a heroina fica atordoada", layers=[
+        L(UI, "glitch_002.ogg", 0, filt="highpass=f=200"),
+        L(IMP, "impactBell_heavy_002.ogg", -10, dur=0.5, pitch=1.6, fade_out=0.2, filt="highpass=f=600"),
+    ], eq="lowpass=f=10000", comp=COMP_GRAINS),
+    "e_shield_block.wav": dict(cat="jogo", desc="Kiting: o escudo de agua bloqueia um projetil", layers=[
+        L(UI, "drop_003.ogg", 0, filt="highpass=f=150"),
+        L(IMP, "impactGlass_medium_001.ogg", -9, dur=0.25, filt="highpass=f=1200"),
+    ], eq="lowpass=f=10000"),
     # --- interface ----------------------------------------------------------------------
     "ui_click.wav": dict(cat="interface", desc="clique em botao de tela", layers=[
         L(UI, "click_001.ogg", 0, filt="highpass=f=300"),
