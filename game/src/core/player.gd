@@ -886,6 +886,9 @@ func cast_e_dash(point: Vector3) -> void:
 	_carry_setup()
 	# D-099: the dash cancels the current order; she ends still and ready to act.
 	stop()
+	# Bug "o E ainda volta": it ends a barrier stagger too (never resumed after the dash).
+	_stagger_left = 0.0
+	_stagger_vec = Vector3.ZERO
 	_model.play_dash(kit.e_dash_seconds)
 	_fx.dash_trail(true)
 	_fx.flash(from, to)
