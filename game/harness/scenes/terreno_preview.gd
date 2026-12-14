@@ -6,7 +6,8 @@ extends Node
 ## on the ramp). --auto plays the automatic road (D-088 patterns) of the desafiante instead
 ## (--elo=<id> picks another elo); --hazard adds an enemy circle warning around the heroine
 ## (--hazard_type=<type> another hazard: D-095 travellers come from the horizon gate down the
-## road to 10 m in front of her, the area ones fall from the sky).
+## road to 10 m in front of her, the area ones fall from the sky). D-106: --rings adds floating
+## rings over the road; --hook also throws the R hook at HOOK_DELAY s (she hangs ~1.5 s).
 
 const ARG_AUTO: String = "--auto"
 const ARG_HAZARD: String = "--hazard"
@@ -21,9 +22,15 @@ const ELEMENTS: Array = [
 	["molhado", -22.0, -4.0], ["rampa", -27.0, 4.0], ["barreira", -30.0, 1.0], ["buraco", -6.0, -5.0],
 ]
 const HAZARD_DELAY: float = 0.6
+const ARG_RINGS: String = "--rings"
+const ARG_HOOK: String = "--hook"
+const HOOK_DELAY: float = 0.4
+## [s, c, height] of the D-106 rings.
+const RINGS: Array = [[-3.5, 1.5, 3.1], [-11.0, -4.0, 3.0], [-19.0, 4.0, 3.3]]
 
 var _mode: Node
 var _left: float = HAZARD_DELAY
+var _hook_left: float = HOOK_DELAY
 
 
 func _ready() -> void:
@@ -38,6 +45,11 @@ func _ready() -> void:
 	})
 	_mode.set(&"auto_navigate", false)
 	add_child(_mode)
+	if OS.get_cmdline_user_args().has(ARG_RINGS) or OS.get_cmdline_user_args().has(ARG_HOOK):
+		var rd: Vector3 = _mode.call(&"get_road_direction") as Vector3
+		var rc: Vector3 = Vector3(-rd.z, 0.0, rd.x)
+		for r: Array in RINGS:
+			_mode.call(&"add_ring", rd * float(r[0]) + rc * float(r[1]) + Vector3.UP * float(r[2]))
 	if auto:
 		return
 	var d: Vector3 = _mode.call(&"get_road_direction") as Vector3
@@ -47,6 +59,10 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if OS.get_cmdline_user_args().has(ARG_HOOK) and _hook_left > 0.0:
+		_hook_left -= delta
+		if _hook_left <= 0.0:
+			(_mode.call(&"get_player") as Player).cast_r()
 	if not OS.get_cmdline_user_args().has(ARG_HAZARD) or _left <= 0.0:
 		return
 	_left -= delta
