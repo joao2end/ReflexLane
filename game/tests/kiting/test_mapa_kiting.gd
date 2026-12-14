@@ -9,6 +9,10 @@ extends "res://tests/_support/contract_test.gd"
 ## quadrado antigo de 30 x 30 m) continua plana e livre, para os testes e cenarios
 ## antigos do Kiting continuarem valendo. Nevoa de guerra (D-075) fica fora daqui.
 ## Contrato completo: tests/CONTRATO_mapa_kiting.md.
+## D-107 (tests/CONTRATO_mapa_semantico.md): o chao andavel passa a ser desenhado pelo Chao3D (um
+## material misturado por tipos de terreno), fora do Arena3D; as regras de piso, teto, bloqueio
+## visivel e visibilidade medem o terreno visivel = Arena3D + Chao3D. O Arena3D continua sendo
+## exatamente o layout (TerrainBuilder). As partidas fixam a semente do mapa ("map_seed").
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const MODE_SCRIPT: String = "res://src/modes/kiting/kiting_mode.gd"
@@ -18,6 +22,9 @@ const LAYOUT: String = "res://data/terreno/layouts/kiting_futurista.json"
 const LAYOUT_ID: String = "kiting_futurista"
 const LAYOUT_STYLE: String = "futurista"
 const ARENA_NODE: String = "Arena3D"
+## D-107: chao misturado (fora do Arena3D) e semente fixa das partidas do teste.
+const GROUND_NODE: String = "Chao3D"
+const MAP_SEED: int = 1001
 const TAG_RAMP: String = "rampa"
 const ROTATIONS: Array[int] = [0, 90, 180, 270]
 ## Camada de fisica das paredes que param o E (Player.WALL_LAYER, valor 2).
@@ -88,7 +95,8 @@ const POS_TOL: float = 0.05
 
 # === cache da geometria (um modo, extraido uma vez) ===========================================
 
-## {bounds: Rect2, pts: Array[Dictionary{p: Vector3, w: bool, h: float}], tris, bins, ok}
+## {bounds: Rect2, pts: Array[Dictionary{p: Vector3, w: bool, h: float}], tris (Arena3D + Chao3D),
+##  arena_tris (so Arena3D), bins, ok}
 static var _geo: Dictionary = {}
 
 
@@ -99,7 +107,7 @@ func before_each() -> void:
 
 func _mode(cfg: Dictionary) -> Node:
 	var full: Dictionary = {"elo": "bronze", "player_pos": [0, 0, 0], "enemies": [[-10, 0, -10]],
-		"enemies_passive": true}
+		"enemies_passive": true, "map_seed": MAP_SEED}
 	full.merge(cfg, true)
 	var m: Node = spawn_mode(SCENE, full)
 	if m == null:
@@ -164,9 +172,16 @@ func _ensure_geo() -> bool:
 			var w: bool = _walk(m, x, z)
 			var h: float = _h(m, x, z) if w else 0.0
 			pts.append({"p": Vector3(x, h, z), "w": w, "h": h})
-	var tris: Array[Dictionary] = _triangles(arena)
-	_geo = {"ok": true, "bounds": b, "pts": pts, "tris": tris, "bins": _bins(tris)}
+	var arena_tris: Array[Dictionary] = _triangles(arena)
+	var tris: Array[Dictionary] = arena_tris.duplicate()
+	tris.append_array(_triangles(_ground(m)))
+	_geo = {"ok": true, "bounds": b, "pts": pts, "tris": tris, "arena_tris": arena_tris, "bins": _bins(tris)}
 	return true
+
+
+## D-107: o chao misturado (Chao3D, fora do Arena3D), ou null se nao houver.
+func _ground(m: Node) -> Node3D:
+	return m.get_node_or_null(GROUND_NODE) as Node3D if m != null else null
 
 
 func _walkable_pts() -> Array[Dictionary]:
@@ -1061,6 +1076,30 @@ func test_chao_legivel_contra_unidades_e_avisos() -> void:
 			var pe: String = _contrast_problem(mat.emission, "neon do chao", true)
 			if pe != "":
 				problems.append(pe)
+	# D-107: o chao misturado (Chao3D) pinta os tipos de terreno com as cores de type_colors.
+	var m: Node = await _mode({})
+	var ground: Node3D = _ground(m)
+	if ground != null:
+		for n: Node in ground.find_children("*", "MeshInstance3D", true, false):
+			var mi: MeshInstance3D = n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for si: int in mi.mesh.get_surface_count():
+				var sm: ShaderMaterial = mi.get_active_material(si) as ShaderMaterial
+				if sm == null:
+					continue
+				var cols: Variant = sm.get_shader_parameter(&"type_colors")
+				if not (cols is Array or cols is PackedColorArray or cols is PackedVector3Array or cols is PackedVector4Array):
+					continue
+				for v: Variant in cols:
+					var c: Color = v if v is Color else (Color((v as Vector3).x, (v as Vector3).y, (v as Vector3).z) if v is Vector3 						else Color((v as Vector4).x, (v as Vector4).y, (v as Vector4).z))
+					var key: String = "tipo " + c.to_html(false)
+					if seen.has(key):
+						continue
+					seen[key] = true
+					var pt: String = _contrast_problem(c, "tipo de terreno do chao", false)
+					if pt != "":
+						problems.append(pt)
 	assert_gt(seen.size(), 0, "nenhum material de chao no mapa")
 	assert_eq(problems.size(), 0, "\n".join(problems))
 
@@ -1076,7 +1115,7 @@ func test_arena_vem_do_layout_pelo_terrain_builder() -> void:
 	var parent: Node3D = Node3D.new()
 	add_child_autofree(parent)
 	var ref: Array[Dictionary] = _triangles(b.call(&"build", parent, layout, lib) as Node3D)
-	var mine: Array[Dictionary] = _geo["tris"]
+	var mine: Array[Dictionary] = _geo["arena_tris"]
 	assert_eq(mine.size(), ref.size(), "Arena3D deveria ter exatamente a geometria do layout %s" % LAYOUT)
 	assert_almost_eq(_sum(mine).distance_to(_sum(ref)), 0.0, 1.0, "mesma geometria do layout (posicoes)")
 
@@ -1088,8 +1127,9 @@ func test_mapa_deterministico() -> void:
 	if m == null:
 		return
 	var tris: Array[Dictionary] = _triangles(_arena(m))
-	assert_eq(tris.size(), (_geo["tris"] as Array).size(), "mesma quantidade de triangulos em duas partidas")
-	assert_almost_eq(_sum(tris).distance_to(_sum(_geo["tris"])), 0.0, 1.0, "mesma geometria em duas partidas")
+	tris.append_array(_triangles(_ground(m)))
+	assert_eq(tris.size(), (_geo["tris"] as Array).size(), "mesma quantidade de triangulos em duas partidas (mesma semente)")
+	assert_almost_eq(_sum(tris).distance_to(_sum(_geo["tris"])), 0.0, 1.0, "mesma geometria em duas partidas (mesma semente)")
 	var diff: int = 0
 	for d: Dictionary in _geo["pts"]:
 		var p: Vector3 = d["p"]
