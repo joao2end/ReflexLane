@@ -145,6 +145,8 @@ func test_padroes_validos_com_saida_garantida() -> void:
 	if list.is_empty():
 		return
 	for p: Variant in list:
+		if str(pget(p, "needs", "")) != "":
+			continue  # D-109: trecho de habilidade pode fechar todas as faixas (saida propria, ver test_d109_levas)
 		var id: String = str(pget(p, "id", "?"))
 		var n: int = int(pget(p, "lane_count", -1))
 		assert_between(n, 3, 5, "%s: lane_count 3..5" % id)
@@ -232,6 +234,8 @@ func test_padroes_ver_chegar_e_trocar_de_faixa_cabem_na_reacao() -> void:
 		for p: Variant in pattern_list():
 			if not usable(p, elo):
 				continue
+			if str(pget(p, "needs", "")) != "":
+				continue  # D-109: trecho de habilidade tem saida propria (ver test_d109_levas)
 			var id: String = str(pget(p, "id", "?"))
 			var rows: Dictionary = rows_of(p)
 			var keys: Array = rows.keys()

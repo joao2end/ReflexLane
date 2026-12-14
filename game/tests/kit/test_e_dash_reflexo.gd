@@ -299,9 +299,9 @@ func test_tecla_e_no_reflexo_faz_o_dash_para_o_cursor() -> void:
 	var dir: Vector3 = at(m, -cos(deg_to_rad(30.0)), sin(deg_to_rad(30.0)))
 	await move_mouse_to(m, start + dir * 2.0)
 	await press(KEY_E)
-	await tick_frames(dash_frames() + 4)
+	await tick_frames(dash_frames() + carry_frames() + 4)
 	var end: Vector3 = p.global_position
-	assert_lt(ground_dist(end, start + dir * dash_dist()), POS_TOL,
+	assert_lt(ground_dist(end, start + dir * (dash_dist() + carry())), POS_TOL + carry_tol(),
 		"D-092: E no Reflexo = dash de e_dash_distance para o cursor (andou %s)" % [end - start])
 	assert_eq(dash_logs().size(), 1, "log combat/ability slot e, kind dash")
 
@@ -457,6 +457,7 @@ func test_recarga_bloqueia_novo_dash() -> void:
 		3.0 * dt(), "D-092: recarga do dash = e_dash_cooldown")
 	assert_almost_eq(float(p.call(&"cooldown_duration", "e")), kv("e_dash_cooldown"), 0.001,
 		"no Reflexo a recarga cheia do E e a do dash")
+	await tick_frames(carry_frames() + 2)  # D-109: espera o embalo acabar antes de medir
 	var here: Vector3 = p.global_position
 	## D-106: com a estrada o dash so vai para frente (-s); antes este teste mirava para tras (+s).
 	p.call(&"cast_e_dash", here + at(m, -5.0, 0.0))
@@ -465,8 +466,8 @@ func test_recarga_bloqueia_novo_dash() -> void:
 	assert_eq(dash_logs().size(), 1, "em recarga nao loga outro dash")
 	await wait_until(func() -> bool: return float(p.call(&"cooldown_remaining", "e")) <= 0.0, kv("e_dash_cooldown") + 1.0)
 	p.call(&"cast_e_dash", here + at(m, -5.0, 0.0))
-	await tick_frames(dash_frames() + 2)
-	assert_lt(ground_dist(p.global_position, here + at(m, -dash_dist(), 0.0)), POS_TOL, "recarga acabou: dash de novo")
+	await tick_frames(dash_frames() + carry_frames() + 2)
+	assert_lt(ground_dist(p.global_position, here + at(m, -dash_dist() - carry(), 0.0)), POS_TOL + carry_tol(), "recarga acabou: dash de novo (+ embalo, D-109)")
 
 
 func test_barra_mostra_a_recarga_do_dash_no_slot_e() -> void:
