@@ -2485,6 +2485,26 @@ var _row_wave: int = 0
 var _need_last_t: PackedFloat64Array = PackedFloat64Array()
 var _reaction: float = 0.3
 var _n_types: int = 1
+## D-110 hazards of the wave now (tests/CONTRATO_projeteis_d110.md): their own step H (-1 = no
+## hazards), the type debuting ("" = none), the types released (only the new one on a debut),
+## how many of them may share the wave, the cap in the air and the minimum launch interval (s).
+## _haz_start_level/_haz_start_debuted come from the scenario key hazard_start.
+var _haz_level: int = -1
+var _haz_new: String = ""
+var _haz_types: PackedStringArray = PackedStringArray()
+var _haz_mix: int = 0
+var _haz_in_air: int = 0
+var _haz_interval: float = 0.0
+var _haz_debuted: int = 0
+var _haz_start_level: int = 0
+var _haz_start_debuted: int = 0
+
+
+## D-110 (test key hazard_start): the first wave with hazards is on step `level` with the first
+## `debuted` types of hazard_order already debuted (call before enable_waves).
+func set_hazard_start(level: int, debuted: int) -> void:
+	_haz_start_level = maxi(level, 0)
+	_haz_start_debuted = maxi(debuted, 0)
 
 
 ## D-109: the "auto" road comes in waves, the first one numbered `start` (its step is start - 1).
@@ -2517,6 +2537,8 @@ func enable_waves(start: int) -> void:
 		if t != TYPE_RAMP:
 			_n_types += 1
 	_n_types = maxi(_n_types, 1)
+	_haz_level = -1
+	_haz_debuted = mini(_haz_start_debuted, _levas.hazard_order.size())
 	_wave_plan_begin(_wave_first)
 	_speed = _speed_at(0.0)
 	_ring_ok = false
@@ -2661,12 +2683,77 @@ func _begin_wave(n: int) -> void:
 		_levels[n + 1] = _levas.next_level(level, 0, _debuts[n + 1] != "")
 	_wave = n
 	_wave_level = level
+	_hazard_plan(n, hits_prev)
 	wave_changed.emit()
 	Log.event("reflexo", "wave", {
 		"wave": n, "level": level, "speed": _level_speed(level), "interval": _level_interval(level),
 		"max_blocked": _level_blocked(level), "mix": _level_mix(level), "skills": _level_skills(level),
 		"hazards": n >= _levas.hazard_first_wave, "new_type": debut, "hits_prev": hits_prev,
+		"hazard_level": _haz_level, "hazard_new": _haz_new, "hazard_types": Array(_haz_types),
+		"hazard_mix": _haz_mix, "max_in_air": _haz_in_air, "min_interval": _haz_interval,
 	})
+
+
+## D-110: hazard plan of wave `n` (once per wave). F = first wave with hazards of the match:
+## H(F) = hazard_start level (0); after it a hit drops H, a debut keeps it, else it climbs.
+## Wave F + j * hazard_debut_every debuts hazard_order[j] (counting from the types debuted by
+## hazard_start, whose next debut is one period after F); a debut wave has only the new type.
+func _hazard_plan(n: int, hits_prev: int) -> void:
+	var first: int = maxi(_levas.hazard_first_wave, _wave_first)
+	_haz_new = ""
+	_haz_types.clear()
+	if n < first:
+		_haz_level = -1
+		_haz_mix = 0
+		_haz_in_air = 0
+		_haz_interval = 0.0
+		return
+	var order: PackedStringArray = _levas.hazard_order
+	var every: int = maxi(_levas.hazard_debut_every, 1)
+	var j: int = n - first
+	var shift: int = 1 if _haz_start_debuted > 0 else 0
+	if j % every == 0 and j / every - shift >= 0 and _haz_debuted < order.size():
+		_haz_new = order[_haz_debuted]
+	if _haz_level < 0:
+		_haz_level = clampi(_haz_start_level, 0, _levas.hazard_last_level())
+	else:
+		_haz_level = _levas.next_hazard_level(_haz_level, hits_prev, _haz_new != "")
+	if _haz_new != "":
+		_haz_debuted += 1
+		_haz_types.append(_haz_new)
+		_haz_mix = 1
+	else:
+		for i: int in _haz_debuted:
+			_haz_types.append(order[i])
+		_haz_mix = mini(int(_levas.hazard_value(_haz_level, LevasReflexo.KEY_HAZARD_MIX)), _haz_debuted)
+	_haz_in_air = int(_levas.hazard_value(_haz_level, LevasReflexo.KEY_MAX_IN_AIR))
+	_haz_interval = _levas.hazard_value(_haz_level, LevasReflexo.KEY_MIN_INTERVAL)
+
+
+## D-110: hazard plan of the wave now (see _hazard_plan); level -1 = no hazards in it.
+func get_hazard_level() -> int:
+	return _haz_level if _levas != null and _wave > 0 else -1
+
+
+func get_hazard_new() -> String:
+	return _haz_new
+
+
+## Types released in the wave now (read only: the array is reused).
+func get_hazard_types() -> PackedStringArray:
+	return _haz_types
+
+
+func get_hazard_mix() -> int:
+	return _haz_mix
+
+
+func get_hazard_max_in_air() -> int:
+	return _haz_in_air
+
+
+func get_hazard_min_interval() -> float:
+	return _haz_interval
 
 
 ## A hit: the planned step of the next wave drops already (its rows still to come follow it).

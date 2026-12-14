@@ -9,3 +9,6 @@ breather_seconds = 2.5
 hazard_first_wave = 3
 banner_format = "Leva %d"
 steps = [{"speed": 0.0, "interval": 1.2, "max_blocked": 1, "mix": 1, "skills": 0}, {"speed": 0.15, "interval": 1.1, "max_blocked": 1, "mix": 2, "skills": 0}, {"speed": 0.3, "interval": 1.0, "max_blocked": 2, "mix": 2, "skills": 1}, {"speed": 0.45, "interval": 0.95, "max_blocked": 2, "mix": 3, "skills": 1}, {"speed": 0.6, "interval": 0.9, "max_blocked": 3, "mix": 3, "skills": 1}, {"speed": 0.8, "interval": 0.85, "max_blocked": 3, "mix": 4, "skills": 2}, {"speed": 1.0, "interval": 0.8, "max_blocked": 4, "mix": 4, "skills": 2}]
+hazard_order = PackedStringArray("skillshot", "circle", "dash", "orbe", "bolha", "leque", "anel", "cone", "bumerangue")
+hazard_debut_every = 2
+hazard_steps = [{"max_hazards_in_air": 1, "min_launch_interval": 1.2, "hazard_mix": 1}, {"max_hazards_in_air": 1, "min_launch_interval": 1.1, "hazard_mix": 1}, {"max_hazards_in_air": 2, "min_launch_interval": 1.0, "hazard_mix": 2}, {"max_hazards_in_air": 2, "min_launch_interval": 0.9, "hazard_mix": 2}, {"max_hazards_in_air": 2, "min_launch_interval": 0.8, "hazard_mix": 3}, {"max_hazards_in_air": 3, "min_launch_interval": 0.7, "hazard_mix": 3}, {"max_hazards_in_air": 3, "min_launch_interval": 0.6, "hazard_mix": 4}]

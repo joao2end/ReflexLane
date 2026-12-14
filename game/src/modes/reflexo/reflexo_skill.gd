@@ -466,6 +466,15 @@ func _part(part_name: String, mesh: Mesh, mat: Material, parent: Node = self) ->
 	return mi
 
 
+## D-110/D-002: runs every flight visual once in each style and stops it (a skill pooled at
+## setup, inside the tree), so its first flight in the match builds nothing.
+func warm_vfx() -> void:
+	for v: ProjectileVfx in _vfx:
+		for st: int in VFX_STYLES:
+			v.launch(null, st, 1.0, Vector3.ZERO)
+			v.stop()
+
+
 ## Sets up a skill (call before add_child). `skill_size`: width or radius. Leque:
 ## `fan_count` bolts spread over `fan_spread_deg` degrees (ignored by the other types).
 ## Anel: `skill_size` = final radius, `skill_speed` = front speed (m/s), `ring_band` = band width.
