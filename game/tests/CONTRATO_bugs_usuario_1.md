@@ -68,3 +68,7 @@ Todos os testes usam input real (tecla física, cliques convertidos pela câmera
 | `test_bug2_r_nao_muda_materiais_nem_transparencia_do_modelo` | verde (guarda) |
 | `test_bug2_invisibilidade_usa_materiais_preaquecidos_no_ready` | **vermelho**: falta `get_prewarmed_materials()` |
 | `test_bug3_*` (10 testes) | **vermelhos**: faltam `attack_projectile_speed`, `e_projectile_speed`, `PlayerProjectiles`, `Effects` |
+
+## D-105
+
+O E do Kiting virou escudo: `test_bug3_e_dispara_projetil_e_empurra_na_chegada` saiu (nao ha mais projetil nem empurrao da Lanca).

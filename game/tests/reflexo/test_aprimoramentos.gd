@@ -524,7 +524,8 @@ func test_aprimoramento_nao_altera_o_kit_compartilhado() -> void:
 	var kit_mem: Resource = load(KIT)
 	for s: String in KIT_STATS:
 		assert_almost_eq(num(kit_mem, s), _base(s, "ouro"), EPS, "kit_jogavel.tres em memoria intacto (%s)" % s)
-	for s: String in ["e_cooldown", "r_cooldown"]:
+	## D-105: a recarga do E do Kiting e a do escudo (os campos da Lanca podem sair).
+	for s: String in ["e_shield_cooldown", "r_cooldown"]:
 		var disk: Resource = ResourceLoader.load(KIT, "", ResourceLoader.CACHE_MODE_IGNORE)
 		assert_almost_eq(num(kit_mem, s), num(disk, s), EPS, "kit_jogavel.tres em memoria intacto (%s)" % s)
 	var m2: Node = await _mode({"elo": "ouro", "augments": "off"})

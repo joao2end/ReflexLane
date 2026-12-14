@@ -60,3 +60,7 @@ Regras iguais as do Misto (`CONTRATO_balanceamento.md`): bot tipico vence o prop
 ## Testes travados alterados
 
 Nenhum. A D-096 nao contradiz nenhum teste travado: o Misto e o Kiting de hoje (guardado aqui), os novos argumentos tem padrao, e a recusa de `{"mode": "kiting"}` sem `rating` continua valendo.
+
+## D-105
+
+Misto: fases 1-2 identicas; as fases 3-5 vem de `phase_types` (com Gosmento e Atordoador de uma fase alta em diante). Range: so inimigos de distancia (`ranged`, `goo`, `stunner`), fase 1 = um atirador. Melee igual. Survivor: `goo_share`/`stunner_share` na curva. Testes alterados e motivo em `CONTRATO_monstros_escudo.md`.

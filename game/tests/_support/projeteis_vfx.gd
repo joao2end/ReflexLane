@@ -27,16 +27,18 @@ const TEAMS: PackedStringArray = ["hero", "ally", "enemy"]
 ## Todos os tipos de projetil do D-073 (o dono entre parenteses):
 ##   hero_attack (hero)  ataque basico da heroina
 ##   hero_q      (hero)  ataque fortalecido pelo Q (Deslize)
-##   hero_e      (hero)  Lanca da Mare (E)
 ##   kiting_shot (enemy) tiro do atirador do Kiting
+##   kiting_stun (enemy) projetil do Atordoador do Kiting (D-105; fire_stun)
+##   kiting_goo  (enemy) gosma do Gosmento do Kiting, em arco (D-105; fire_goo)
+## D-105: o E do Kiting virou escudo; o tipo hero_e (Lanca da Mare) saiu.
 ##   reflexo_skillshot / reflexo_leque / reflexo_orbe / reflexo_bolha (enemy)
 ## D-077: os tiros das torres (tower_enemy / tower_ally) sairam com os modos Wave e Farm.
 const KINDS: PackedStringArray = [
-	"hero_attack", "hero_q", "hero_e", "kiting_shot",
+	"hero_attack", "hero_q", "kiting_shot", "kiting_stun", "kiting_goo",
 	"reflexo_skillshot", "reflexo_leque", "reflexo_orbe", "reflexo_bolha",
 ]
 const KIND_TEAM: Dictionary = {
-	"hero_attack": "hero", "hero_q": "hero", "hero_e": "hero", "kiting_shot": "enemy",
+	"hero_attack": "hero", "hero_q": "hero", "kiting_shot": "enemy", "kiting_stun": "enemy", "kiting_goo": "enemy",
 	"reflexo_skillshot": "enemy",
 	"reflexo_leque": "enemy", "reflexo_orbe": "enemy", "reflexo_bolha": "enemy",
 }
@@ -69,6 +71,8 @@ const REFLEXO_FROM: Vector3 = Vector3(8.0, 0.0, 0.0)
 const REFLEXO_FROM2: Vector3 = Vector3(0.0, 0.0, 8.0)
 const REFLEXO_TO: Vector3 = Vector3(-4.0, 0.0, 0.0)
 const LEQUE_FROM: Vector3 = Vector3(3.0, 0.0, 0.0)
+## D-105: de onde saem o atordoante e a gosma nos testes (longe dos inimigos passivos em +-4 x).
+const KITING_MONSTER_FROM: Vector3 = Vector3(0.0, 0.0, -6.0)
 const WAIT_FRAMES: int = 600
 
 
@@ -139,7 +143,7 @@ func enemy_at(m: Node, pos: Vector3) -> Node3D:
 func start_kind(kind: String, ctx: Dictionary) -> Node:
 	ctx["team"] = KIND_TEAM[kind]
 	match kind:
-		"hero_attack", "hero_q", "hero_e":
+		"hero_attack", "hero_q":
 			var m: Node = kiting_hero_mode()
 			if m == null:
 				return null
@@ -150,12 +154,24 @@ func start_kind(kind: String, ctx: Dictionary) -> Node:
 			ctx["from"] = p.global_position
 			if kind == "hero_attack":
 				p.call(&"command_attack", e)
-			elif kind == "hero_q":
+			else:
 				# Rola para o lado (longe o bastante para o tiro fortalecido voar alguns frames).
 				p.call(&"cast_q", Vector3(0.0, 0.0, 1.5))
 				p.call(&"command_attack", e)
-			else:
-				p.call(&"cast_e", e)
+			return m
+		"kiting_stun", "kiting_goo":
+			# D-105: disparo manual do modo (o mesmo caminho do Atordoador/Gosmento), na heroina.
+			var m: Node = kiting_hero_mode()
+			if m == null:
+				return null
+			var api: String = "fire_stun" if kind == "kiting_stun" else "fire_goo"
+			if not need_method(m, api):
+				return m
+			await wait_physics_frames(2)
+			var p: Node3D = player_of(m)
+			ctx["from"] = KITING_MONSTER_FROM
+			ctx["target"] = p
+			m.call(StringName(api), KITING_MONSTER_FROM, p.global_position)
 			return m
 		"kiting_shot":
 			var m: Node = kiting_shooter_mode()
@@ -359,11 +375,14 @@ func hook_hits(kind: String, m: Node, ctx: Dictionary) -> void:
 			p.connect(&"attack_landed", func(t: Node3D) -> void:
 				ctx["hits"] = int(ctx["hits"]) + 1
 				ctx["hit_at"] = t.global_position)
-		"hero_e":
-			p.connect(&"knockback_applied", func(t: Node3D, _wall: bool) -> void:
+		"kiting_stun":
+			# D-105: o atordoante nao e dano (sem hit_taken); o acerto e o sinal stunned.
+			if not p.has_signal(&"stunned"):
+				fail_test("contrato D-105: Player precisa do sinal stunned(seconds)")
+				return
+			p.connect(&"stunned", func(_s: float) -> void:
 				ctx["hits"] = int(ctx["hits"]) + 1
-				# O empurrao pode ja ter comecado: o ponto do acerto e onde o alvo estava.
-				ctx["hit_at"] = HERO_ENEMY_POS)
+				ctx["hit_at"] = p.global_position)
 		_:
 			p.connect(&"hit_taken", func(_amount: float, _kind: String) -> void:
 				ctx["hits"] = int(ctx["hits"]) + 1

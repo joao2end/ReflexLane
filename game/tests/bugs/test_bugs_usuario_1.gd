@@ -678,38 +678,8 @@ func test_bug3_ataque_fortalecido_pelo_q_tem_projetil_maior() -> void:
 	assert_gt(strong, normal * 1.2, "projetil do ataque fortalecido pelo Q e maior/distinto (%.2f vs %.2f)" % [strong, normal])
 
 
-func test_bug3_e_dispara_projetil_e_empurra_na_chegada() -> void:
-	var m: Node = _mode({"elo": "bronze", "player_pos": [0, 0, 0], "enemies": [[3, 0, 0]], "enemies_passive": true})
-	if m == null:
-		return
-	var p: Node3D = _player(m)
-	var e: Node3D = _first_enemy(m)
-	if not need_prop(p, "kit"):
-		return
-	var kit: Resource = p.get("kit") as Resource
-	if not need_prop(kit, E_SPEED_PROP):
-		return
-	var speed: float = float(kit.get(E_SPEED_PROP))
-	# Rapido o bastante para os testes travados do kit (empurrao em ~0.5 s a 2 m).
-	assert_gte(speed, 15.0, "kit_jogavel.tres: %s >= 15 m/s" % E_SPEED_PROP)
-	await wait_physics_frames(3)
-	var start: Vector3 = e.global_position
-	p.call(&"cast_e", e)
-	var ok: bool = await _wait_for(func() -> bool: return not _active_projectiles(m).is_empty(), 0.2)
-	assert_true(ok, "Bug 3: E dispara um projetil visivel (Lanca da Mare)")
-	if not ok:
-		return
-	var pr: Node3D = _active_projectiles(m)[0]
-	assert_lt(_ground_dist(pr.global_position, p.global_position), 1.5, "o projetil do E sai da heroina")
-	assert_almost_eq(e.global_position.distance_to(start), 0.0, 0.01, "o empurrao so acontece na chegada do projetil")
-	assert_false(bool(e.call(&"is_knocked_back")), "o empurrao so acontece na chegada do projetil")
-	var f0: int = Engine.get_physics_frames()
-	await _wait_for(func() -> bool: return bool(e.call(&"is_knocked_back")) or e.global_position.distance_to(start) > 0.05, 2.0)
-	var t: float = float(Engine.get_physics_frames() - f0) / TPS
-	var expected: float = _ground_dist(start, p.global_position) / speed
-	assert_between(t, expected * 0.5 - 0.05, expected * 1.5 + 0.1, "empurrao na chegada: ~distancia / %s (%.2f s esperado, %.2f s medido)" % [E_SPEED_PROP, expected, t])
-	await wait_seconds(0.6)
-	assert_almost_eq(e.global_position.distance_to(start), num(kit, "e_knockback_distance"), 0.3, "o empurrao continua com a distancia do kit")
+## D-105: o E do Kiting virou escudo (sem projetil nem empurrao); saiu
+## test_bug3_e_dispara_projetil_e_empurra_na_chegada. O escudo: tests/kit/test_escudo_e.gd.
 
 
 func test_bug3_r_mostra_efeito_na_heroina_enquanto_ativo() -> void:

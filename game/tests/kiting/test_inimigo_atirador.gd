@@ -223,7 +223,8 @@ func test_composicao_das_fases() -> void:
 		var types: Array = s.call(&"enemy_types_for_phase", phase) as Array
 		assert_eq(types.size(), int(s.call(&"enemies_for_phase", phase)), "D-024: fase %d tem %d inimigos" % [phase, phase])
 		for t: Variant in types:
-			assert_has([MELEE, RANGED], str(t), "fase %d: tipo desconhecido %s" % [phase, t])
+			## D-105: o Gosmento ("goo") e o Atordoador ("stunner") entram nas fases altas do Misto.
+			assert_has([MELEE, RANGED, "goo", "stunner"], str(t), "fase %d: tipo desconhecido %s" % [phase, t])
 		if phase <= 2:
 			assert_false(types.has(RANGED), "fase %d: so corpo a corpo" % phase)
 		else:

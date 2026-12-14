@@ -7,14 +7,14 @@ extends "res://tests/_support/progress_test.gd"
 const RUN: String = "res://src/modes/kiting/kiting_run.gd"
 const SUBMODES: Array = ["misto", "range", "melee", "survivor"]
 const SUBMODE_BUTTONS: Dictionary = {"misto": "Misto", "range": "Range", "melee": "Melee", "survivor": "Survivor"}
-## Kiting de hoje (D-024/D-030, RANGED_PER_PHASE = [0, 0, 1, 1, 2]): o Misto nao muda.
-const MISTO_TYPES: Array = [
+## Kiting de hoje nas fases 1 e 2 (D-024/D-030). D-105: as fases 3-5 do Misto ganham o Gosmento e o
+## Atordoador (composicao em dados, tests/submodos/test_composicao_d105.gd).
+const MISTO_TYPES_1_2: Array = [
 	["melee"],
 	["melee", "melee"],
-	["melee", "melee", "ranged"],
-	["melee", "melee", "melee", "ranged"],
-	["melee", "melee", "melee", "ranged", "ranged"],
 ]
+## D-105: tipos de distancia do Range (atirador, Gosmento, Atordoador).
+const RANGED_TYPES: Array = ["ranged", "goo", "stunner"]
 
 
 func _menu() -> Node:
@@ -291,16 +291,19 @@ func test_menu_start_reflexo_ignora_submodo() -> void:
 
 # --- KitingRun ----------------------------------------------------------------
 
-func test_misto_e_identico_ao_kiting_de_hoje() -> void:
+func test_misto_fases_1_e_2_identicas_e_padrao_e_misto() -> void:
 	var s: GDScript = need_script(RUN)
 	if s == null:
 		return
+	for p: int in range(1, 3):
+		assert_eq(Array(s.call(&"enemy_types_for_phase", p)), MISTO_TYPES_1_2[p - 1], "padrao, fase %d (guarda)" % p)
+		assert_eq(Array(s.call(&"enemy_types_for_phase", p, "misto")), MISTO_TYPES_1_2[p - 1], "misto, fase %d" % p)
 	for p: int in range(1, 6):
-		assert_eq(Array(s.call(&"enemy_types_for_phase", p)), MISTO_TYPES[p - 1], "padrao, fase %d (guarda)" % p)
-		assert_eq(Array(s.call(&"enemy_types_for_phase", p, "misto")), MISTO_TYPES[p - 1], "misto, fase %d" % p)
+		assert_eq(Array(s.call(&"enemy_types_for_phase", p)), Array(s.call(&"enemy_types_for_phase", p, "misto")),
+			"sem submodo = Misto, fase %d" % p)
 
 
-func test_range_so_atiradores_e_melee_so_corpo_a_corpo() -> void:
+func test_range_so_distancia_e_melee_so_corpo_a_corpo() -> void:
 	var s: GDScript = need_script(RUN)
 	if s == null:
 		return
@@ -310,7 +313,8 @@ func test_range_so_atiradores_e_melee_so_corpo_a_corpo() -> void:
 		assert_eq(r.size(), p, "Range fase %d: %d inimigos (D-024)" % [p, p])
 		assert_eq(me.size(), p, "Melee fase %d: %d inimigos (D-024)" % [p, p])
 		for t: Variant in r:
-			assert_eq(str(t), "ranged", "Range fase %d: so atiradores %s" % [p, r])
+			assert_has(RANGED_TYPES, str(t), "Range fase %d: so inimigos de distancia %s (D-105)" % [p, r])
+		assert_true(r.has("ranged"), "Range fase %d: pelo menos um atirador %s" % [p, r])
 		for t: Variant in me:
 			assert_eq(str(t), "melee", "Melee fase %d: so corpo a corpo %s" % [p, me])
 
@@ -335,7 +339,8 @@ func test_modo_sem_submodo_e_misto() -> void:
 		return
 	await wait_physics_frames(2)
 	assert_eq(str(m.call(&"get_submode")), "misto")
-	assert_eq(_enemy_types(m), _sorted(MISTO_TYPES[4]), "fase 5 do Misto: 3 corpo a corpo + 2 atiradores")
+	var s: GDScript = need_script(RUN)
+	assert_eq(_enemy_types(m), _sorted(Array(s.call(&"enemy_types_for_phase", 5, "misto"))), "fase 5 do Misto (D-105: dos dados)")
 
 
 func test_modo_submodo_invalido_vira_misto() -> void:
@@ -345,10 +350,11 @@ func test_modo_submodo_invalido_vira_misto() -> void:
 		return
 	await wait_physics_frames(2)
 	assert_eq(str(m.call(&"get_submode")), "misto")
-	assert_eq(_enemy_types(m), _sorted(MISTO_TYPES[3]))
+	var s: GDScript = need_script(RUN)
+	assert_eq(_enemy_types(m), _sorted(Array(s.call(&"enemy_types_for_phase", 4, "misto"))))
 
 
-func test_modo_range_so_atiradores_em_todas_as_fases() -> void:
+func test_modo_range_so_distancia_em_todas_as_fases() -> void:
 	use_tmp_default()
 	for p: int in [1, 3, 5]:
 		var m: Node = _kiting_mode_sub("prata", p, "range")
@@ -358,10 +364,13 @@ func test_modo_range_so_atiradores_em_todas_as_fases() -> void:
 		assert_eq(str(m.call(&"get_submode")), "range")
 		var types: Array = _enemy_types(m)
 		assert_eq(types.size(), p, "Range fase %d" % p)
+		var s: GDScript = need_script(RUN)
+		assert_eq(types, _sorted(Array(s.call(&"enemy_types_for_phase", p, "range"))), "Range fase %d: tipos dos dados" % p)
 		for t: Variant in types:
-			assert_eq(str(t), "ranged", "Range fase %d: %s" % [p, types])
+			assert_has(RANGED_TYPES, str(t), "Range fase %d: %s (D-105)" % [p, types])
 		for e: Variant in (m.call(&"get_enemies") as Array):
-			assert_true(e is KitingShooter, "Range: o inimigo e um atirador (KitingShooter)")
+			if str((e as Object).get("enemy_type")) == "ranged":
+				assert_true(e is KitingShooter, "Range: o atirador e um KitingShooter")
 
 
 func test_modo_melee_so_corpo_a_corpo_em_todas_as_fases() -> void:
@@ -390,7 +399,9 @@ func test_modo_range_reinicio_de_fase_mantem_os_atiradores() -> void:
 	run.call(&"on_player_hit", "projectile")
 	await wait_physics_frames(3)
 	assert_eq(int(run.get("phase_restarts")), 1, "Range continua reiniciando a fase (D-023)")
-	assert_eq(_enemy_types(m), ["ranged", "ranged", "ranged"], "reinicio volta com os mesmos atiradores")
+	var s: GDScript = need_script(RUN)
+	assert_eq(_enemy_types(m), _sorted(Array(s.call(&"enemy_types_for_phase", 3, "range"))),
+		"reinicio volta com os mesmos inimigos de distancia")
 
 
 func test_modo_melee_proxima_fase_continua_so_corpo_a_corpo() -> void:

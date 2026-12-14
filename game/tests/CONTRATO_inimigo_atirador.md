@@ -75,3 +75,7 @@ Regras entre os números:
 3. ~~Alcance do atirador em relação ao alcance de ataque do jogador~~: respondida pela D-082 (maior).
 4. Quantos atiradores por fase (3, 4, 5)? Os testes só exigem pelo menos um atirador e pelo menos um corpo a corpo.
 5. Modelo do atirador (D-040/D-042: inimigo = Imp; o atirador seria a variação de cor do Imp ou outro modelo?). Fora destes testes.
+
+## D-105
+
+As fases 3-5 do Misto podem ter tambem `"goo"` (Gosmento) e `"stunner"` (Atordoador); a composicao vem de `data/kiting_submodos.tres` (`phase_types`). Continua valendo: fases 1-2 so corpo a corpo; fases 3-5 com pelo menos um atirador e um corpo a corpo. Ver `CONTRATO_monstros_escudo.md`.
