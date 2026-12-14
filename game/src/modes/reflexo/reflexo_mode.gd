@@ -123,6 +123,14 @@ const ROUND_TOP: float = 52.0
 const ROUND_OUTLINE: int = 6
 ## Round ends compare the clock with this slack (float accumulation of the clock).
 const ROUND_EPSILON: float = 0.0001
+## D-109 "Leva N" banner: node name, font, outline, top offset (px) and fade at the wave start.
+const BANNER_NODE: String = "LevaBanner"
+const BANNER_FONT: int = 64
+const BANNER_OUTLINE: int = 10
+const BANNER_TOP: float = 150.0
+const BANNER_FADE_SECONDS: float = 0.4
+## D-109: an automatic hazard is launched only if it resolves before the wave ends (+ this slack).
+const HAZARD_WAVE_SLACK: float = 0.4
 
 var auto_navigate: bool = true
 
@@ -195,6 +203,11 @@ var _road_speed_override: float = -1.0
 var _aim: Vector3 = Vector3.INF
 ## D-095: horizon gate and carriers of the hazards (road on only; null with terrain "off").
 var _launchers: ReflexoLaunchers
+## D-109 waves (scenario keys) and the "Leva N" banner (text changes only with the wave).
+var _waves: bool = true
+var _wave_start: int = 1
+var _banner: Label
+var _banner_wave: int = -1
 
 @onready var _player: Player = $Player
 @onready var _skills_root: Node3D = $Skills
@@ -222,6 +235,10 @@ func scenario_setup(cfg: Dictionary) -> void:
 	_terrain_setting = str(cfg.get("terrain", ReflexoTerrain.SETTING_OFF))
 	if cfg.has("road_speed"):
 		_road_speed_override = maxf(float(cfg["road_speed"]), 0.0)
+	## D-109: the "auto" road comes in waves unless "waves": false (the continuous D-088 schedule,
+	## kept for its tests); "wave_start" (tests) starts on that wave.
+	_waves = bool(cfg.get("waves", true))
+	_wave_start = maxi(int(cfg.get("wave_start", 1)), 1)
 
 
 func _ready() -> void:
@@ -266,6 +283,7 @@ func _ready() -> void:
 	_setup_augments()
 	_terrain.set_rounds(_round_seconds, _rounds_total)
 	_build_round_label()
+	_build_banner()
 	_update_hud()
 
 
@@ -472,6 +490,9 @@ func _build_terrain() -> void:
 	add_child(_terrain)
 	_terrain.setup(_player, _terrain_setting, _elo, _augment_seed, _road_speed_override, _terrain_running,
 		_on_terrain_hit, _beat)
+	if _waves:
+		_terrain.enable_waves(_wave_start)
+		_terrain.wave_changed.connect(_update_banner)
 	## The road (with its own shoulders and rails) replaces the arena layout: its walls would
 	## cut the road and hide the elements coming from the horizon.
 	var arena: Node3D = get_node_or_null(NodePath(ARENA_NODE)) as Node3D
@@ -490,6 +511,9 @@ func _setup_road_kit() -> void:
 	_player.hook_ring_position = Callable(_terrain, &"ring_position")
 	_player.road_gravity = table.jump_gravity
 	_player.road_air_control = table.air_control
+	## D-109: momentum, lean and the physical reactions to the road elements.
+	_player.setup_road_motion(table)
+	_player.floor_probe = Callable(_terrain, &"sticky_near")
 	_ability_hud.get_slot("r").set_title(R_SLOT_TITLE)
 
 
@@ -561,6 +585,63 @@ func get_lane_width() -> float:
 
 func get_lane_center(i: int) -> float:
 	return _terrain.get_lane_center(i) if _terrain != null else 0.0
+
+
+## D-109 waves: wave now (the next one in a breather; 0 before the first or without waves),
+## breather, step of the curve.
+func get_wave() -> int:
+	return _terrain.get_wave() if _terrain != null else 0
+
+
+func is_breather() -> bool:
+	return _terrain != null and _terrain.is_breather()
+
+
+func get_wave_level() -> int:
+	return _terrain.get_wave_level() if _terrain != null else 0
+
+
+## D-109: big "Leva N" banner, shown in the breather before wave N (and before the first wave),
+## fading out in the first BANNER_FADE_SECONDS of the wave.
+func _build_banner() -> void:
+	_banner = Label.new()
+	_banner.name = BANNER_NODE
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_banner.add_theme_font_size_override(&"font_size", BANNER_FONT)
+	_banner.add_theme_color_override(&"font_color", Palette.AGUA_ACENTO)
+	_banner.add_theme_color_override(&"font_outline_color", Palette.NEUTRO_ESCURO)
+	_banner.add_theme_constant_override(&"outline_size", BANNER_OUTLINE)
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_banner.offset_top = BANNER_TOP
+	_banner.visible = false
+	_hud.get_parent().add_child(_banner)
+	_update_banner()
+
+
+func _update_banner() -> void:
+	if _banner == null or _terrain == null or not _terrain.has_waves():
+		return
+	var w: int = _terrain.get_wave()
+	var show_n: int = -1
+	var alpha: float = 1.0
+	if _state == STATE_RUNNING:
+		if w == 0:
+			show_n = _wave_start
+		elif _terrain.is_breather():
+			show_n = w
+		elif _terrain.wave_elapsed() < BANNER_FADE_SECONDS:
+			show_n = w
+			alpha = 1.0 - _terrain.wave_elapsed() / BANNER_FADE_SECONDS
+	_banner.visible = show_n > 0
+	if show_n <= 0:
+		return
+	if show_n != _banner_wave:
+		_banner_wave = show_n
+		_banner.text = _terrain.wave_banner(show_n)
+	_banner.modulate.a = alpha
 
 
 func get_terrain_setting() -> String:
@@ -816,6 +897,29 @@ func fire_skill(type: String, from: Vector3, to: Vector3) -> int:
 	return id
 
 
+## D-109: seconds from the launch of an automatic hazard of `type` to its hit/dodge (warning +
+## the whole path of a traveller, the boomerang both ways, the ring growing) + slack.
+func _hazard_seconds(type: String) -> float:
+	var travel: float = 0.0
+	var path: float = SPAWN_DISTANCE + LINE_OVERSHOOT
+	match type:
+		ReflexoSkill.TYPE_SKILLSHOT:
+			travel = path / maxf(_params.skillshot_speed, 0.1)
+		ReflexoSkill.TYPE_DASH:
+			travel = path / maxf(_params.dash_speed, 0.1)
+		ReflexoSkill.TYPE_BOLHA:
+			travel = path / maxf(_params.bolha_speed, 0.1)
+		ReflexoSkill.TYPE_LEQUE:
+			travel = path / maxf(_params.leque_speed, 0.1)
+		ReflexoSkill.TYPE_ORBE:
+			travel = path / maxf(_params.orbe_speed, 0.1)
+		ReflexoSkill.TYPE_BUMERANGUE:
+			travel = 2.0 * _params.bumerangue_range / maxf(_params.bumerangue_speed, 0.1)
+		ReflexoSkill.TYPE_ANEL:
+			travel = _params.anel_expand_seconds
+	return _warn_of(type) + _player.get_stat("warn_bonus_seconds") + travel + HAZARD_WAVE_SLACK
+
+
 func _warn_of(type: String) -> float:
 	match type:
 		ReflexoSkill.TYPE_SKILLSHOT:
@@ -860,6 +964,7 @@ func _physics_process(delta: float) -> void:
 	if _launchers != null:
 		_launchers.tick(delta)
 	_tick_cone_flashes(delta)
+	_update_banner()
 	if _state != STATE_RUNNING:
 		return
 	_clock.tick(delta)
@@ -897,6 +1002,9 @@ func _fire_auto() -> void:
 			_type_bag[i] = _type_bag[j]
 			_type_bag[j] = tmp
 	var type: String = _type_bag[_type_bag.size() - 1]
+	## D-109: with the waves, only inside a wave (from hazard_first_wave) and resolving in it.
+	if _terrain != null and not _terrain.hazards_open(_hazard_seconds(type)):
+		return
 	var me: Vector3 = Vector3(_player.global_position.x, 0.0, _player.global_position.z)
 	var road: bool = _terrain != null and _terrain.get_setting() != ReflexoTerrain.SETTING_OFF
 	if road:

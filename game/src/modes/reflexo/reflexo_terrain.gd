@@ -86,6 +86,8 @@ const PLAN_MAX_STEPS: int = 400
 const ROUND_EPS: float = 0.0001
 ## Respawn this much past the body radius (m).
 const RESPAWN_MARGIN: float = 0.03
+## D-109: the barrier stagger push is checked against holes/barriers/road edge every this many m.
+const STAGGER_PROBE: float = 0.02
 ## Pool: slots built up front in "auto" (rows alive at the slowest road x chunks + spare).
 const SLOT_SPARE: int = 2
 const MAX_SLOTS: int = 52
@@ -200,6 +202,8 @@ class Patch:
 	## Lanes it covers (bit i = lane i) and the music time its front crossed the heroine line.
 	var lanes: int = 0
 	var arrived_t: float = -INF
+	## D-109: pattern sequence it came from (-1 = added by hand).
+	var seq: int = -1
 	var node: MeshInstance3D
 
 
@@ -253,6 +257,11 @@ var _shadow_ring: StandardMaterial3D
 var _dust: MeshInstance3D
 var _dust_mat: StandardMaterial3D
 var _dust_left: float = 0.0
+## D-109: hole she is sinking into (-1 = none), its frames left and the frames of the whole fall.
+var _fall_id: int = -1
+var _fall_left: int = 0
+var _fall_frames: int = 1
+var _fall_from: Vector3 = Vector3.ZERO
 ## Heroine state: ramp under her (-1 = none) and whether she was in the air last frame.
 var _ramp_id: int = -1
 var _was_air: bool = false
@@ -487,6 +496,8 @@ func on_round(r: int) -> void:
 ## Any hit of the heroine (D-088): the road slows down for a while (not with a fixed speed).
 func on_hit() -> void:
 	_hit_pending = true
+	_wave_hits += 1
+	_wave_hit()
 
 
 ## Lanes (mask) of the obstacles (elements that are not ramps) arriving at the heroine line
@@ -552,6 +563,14 @@ func patches() -> Array:
 	for p: Patch in _live:
 		out.append({"id": p.id, "type": p.type, "rect": p.rect, "node": p.node})
 	return out
+
+
+## D-109: sticky floor within `pad` m of the point (she steps on it).
+func sticky_near(x: float, z: float, pad: float) -> bool:
+	for p: Patch in _live:
+		if p.type == TYPE_STICKY and _rect_dist(Vector2(x, z), p.rect) <= pad:
+			return true
+	return false
 
 
 func floor_type(x: float, z: float) -> String:
@@ -630,6 +649,8 @@ func _physics_process(delta: float) -> void:
 		_setup_frame = -1
 	else:
 		_rf += 1
+	if _levas != null:
+		_tick_waves()
 	_apply_hit()
 	_speed = _speed_at(float(_rf) * _dt)
 	var step: float = _speed * delta
@@ -685,7 +706,7 @@ func _advance_auto(step: float) -> void:
 			_spd[j % size] = _speed_at(float(j) * _dt)
 			_odo[j % size] = _odo[(j - 1) % size] + _spd[j % size] * _dt
 			_ring_end = j
-	if not _row_loaded and float(_rf) * _dt + ROUND_EPS >= _table.first_spawn_seconds:
+	if not _row_loaded and (_levas != null or float(_rf) * _dt + ROUND_EPS >= _table.first_spawn_seconds):
 		_row_loaded = _next_row()
 	if _row_loaded and not _row_planned:
 		_row_planned = _plan_row()
@@ -704,6 +725,9 @@ func _update_player() -> void:
 	_was_air = air
 	_shadow.visible = air
 	_player.road_run_speed = _speed
+	if _fall_id >= 0:
+		_fall_tick()
+		return
 	if air:
 		_ramp_id = -1
 		_player.floor_speed_factor = 1.0
@@ -723,8 +747,8 @@ func _update_player() -> void:
 		_road_push()
 	var pos: Vector3 = _player.global_position
 	if not dashing and floor_type(pos.x, pos.z) == TYPE_HOLE:
-		_fall(pos)
-		pos = _player.global_position
+		_start_fall(pos)
+		return
 	## D-100: on a ramp since last frame (still on it or leaving over its top now), her climb
 	## this frame is capped first.
 	if _ramp_id >= 0:
@@ -762,6 +786,8 @@ func _round_speed(r: int) -> float:
 func _speed_at(t: float) -> float:
 	if _fixed >= 0.0:
 		return _fixed
+	if _levas != null:
+		return _wave_speed_at(t)
 	return _turn_speed_at(t) * _hit_mult(t)
 
 
@@ -806,7 +832,9 @@ func _apply_hit() -> void:
 	if not _hit_pending:
 		return
 	_hit_pending = false
-	if _fixed >= 0.0:
+	## D-109: with the waves a hit drops one step of the next wave instead of slowing the road
+	## (the planned arrivals never slip into a breather).
+	if _fixed >= 0.0 or _levas != null:
 		return
 	var t: float = float(_rf) * _dt
 	_hit_from = _hit_mult(t)
@@ -884,7 +912,7 @@ func _clamp_dash(q: Vector2, body: float) -> Vector2:
 ## and the back of a ramp are solid too: walking onto a ramp she is not on yet only works where
 ## it is low (up the slope from its front edge), never by stepping up onto its high part.
 func _unblock_player() -> void:
-	if _player == null or _player.is_airborne() or _player.is_e_dashing():
+	if _player == null or _player.is_airborne() or _player.is_e_dashing() or _player.is_falling():
 		return
 	var body: float = Player.BODY_RADIUS
 	for p: Patch in _live:
@@ -899,6 +927,46 @@ func _unblock_player() -> void:
 			continue
 		var out: Vector2 = _push_out(p2, p.rect, body)
 		_player.global_position = Vector3(out.x, pos.y, out.y)
+		_stagger(p, out, out - p2)
+
+
+## D-109: she walked into barrier `p` (put back at `at`, pushed out along `normal`): a short
+## stagger away from it, shortened so the body never ends in a hole, another barrier or off the
+## road; the move order is cancelled. The dash carry just stops at the contact (no stagger).
+func _stagger(p: Patch, at: Vector2, normal: Vector2) -> void:
+	if _player.is_carrying():
+		_player.halt()
+		return
+	if _player.is_staggered() or normal.length_squared() < TOUCH_EPS * TOUCH_EPS:
+		return
+	var n: Vector2 = normal.normalized()
+	var reach: float = _stagger_room(p, at, n, _table.barrier_knockback)
+	var push: Vector2 = n * reach
+	_player.begin_stagger(Vector3(push.x, 0.0, push.y), _table.barrier_stagger_seconds)
+	Log.event("reflexo", "stagger", {"id": p.id, "push": [push.x, push.y]})
+
+
+## How far (<= `want` m) the body can be pushed from `at` along `n` staying on the road and clear
+## of holes and of the other barriers.
+func _stagger_room(hit: Patch, at: Vector2, n: Vector2, want: float) -> float:
+	var body: float = Player.BODY_RADIUS
+	var d: float = 0.0
+	while d < want:
+		var next: float = minf(d + STAGGER_PROBE, want)
+		var q: Vector2 = at + n * next
+		if absf(q.dot(_cross2)) > _half_road - body or absf(q.dot(_dir2)) > ARENA_HALF - body:
+			break
+		var clear: bool = true
+		for o: Patch in _live:
+			if o == hit or (o.type != TYPE_HOLE and o.type != TYPE_BARRIER):
+				continue
+			if _rect_dist(q, o.rect) < body + RESPAWN_MARGIN:
+				clear = false
+				break
+		if not clear:
+			break
+		d = next
+	return d
 
 
 ## D-091: her center walked onto ramp `p` (not the one she is on; she was off it last frame)
@@ -1010,6 +1078,11 @@ func _fall(pos: Vector3) -> void:
 			break
 	if hole == null:
 		return
+	_fall_out(hole, pos)
+
+
+## Back from hole `hole` for a fall at `pos` (see _fall).
+func _fall_out(hole: Patch, pos: Vector3) -> void:
 	var p2: Vector2 = Vector2(pos.x, pos.z)
 	var s: float = p2.dot(_dir2)
 	var c: float = p2.dot(_cross2)
@@ -1033,6 +1106,57 @@ func _fall(pos: Vector3) -> void:
 	if best == Vector2.INF:
 		best = _clamp_to_road(p2)
 	_put_back(hole, Vector3(best.x, 0.0, best.y))
+
+
+## D-109: she stepped into a hole: the fall starts (logged now); the hit and the way back of the
+## D-085 come hole_fall_seconds later (_fall_tick).
+func _start_fall(pos: Vector3) -> void:
+	for p: Patch in _live:
+		if p.type == TYPE_HOLE and _inside(p.rect, pos.x, pos.z):
+			_fall_id = p.id
+			_fall_from = pos
+			_fall_frames = maxi(_frames(_table.hole_fall_seconds), 1)
+			_fall_left = _fall_frames
+			_ramp_id = -1
+			_player.begin_fall()
+			_player.floor_speed_factor = 1.0
+			_player.floor_inertia = 0.0
+			Log.event("reflexo", "fall", {"id": p.id})
+			return
+
+
+## Sinking: she rides the road with the hole and goes down hole_fall_depth; at the end, the hit
+## and the way back (out of its path).
+func _fall_tick() -> void:
+	var hole: Patch = _find(_fall_id)
+	var pos: Vector3 = _player.global_position
+	if hole != null:
+		pos += ROAD_DIRECTION * _last_step
+	_fall_left -= 1
+	var u: float = 1.0 - float(_fall_left) / float(_fall_frames)
+	pos.y = -_table.hole_fall_depth * u * u
+	_player.global_position = pos
+	if _fall_left > 0 and hole != null:
+		return
+	_fall_id = -1
+	_player.end_fall()
+	_player.global_position.y = 0.0
+	if hole != null:
+		## The way back of the D-085 from where she stepped in (nearest walkable spot out of the
+		## hole's path), not from where the hole carried her while she sank.
+		_fall_out(hole, _fall_from)
+	else:
+		_put_back_lost(pos)
+
+
+## The hole ended under her during the fall (past the end of the road): back on the road, a hit.
+func _put_back_lost(pos: Vector3) -> void:
+	var q: Vector2 = _clamp_to_road(Vector2(pos.x, pos.z))
+	_player.halt()
+	_player.global_position = Vector3(q.x, 0.0, q.y)
+	_player.reset_physics_interpolation()
+	if _on_hit.is_valid():
+		_on_hit.call(-1, TYPE_HOLE, Rect2(), _player.global_position)
 
 
 func _put_back(p: Patch, spot: Vector3) -> void:
@@ -1177,7 +1301,15 @@ func _load_patterns() -> void:
 		var rows: Array[Dictionary] = []
 		for k: Variant in keys:
 			rows.append(by_row[k])
-		_patterns.append({"id": str(p.get("id", "")), "intro": str(p.get("intro", "")), "types": types, "rows": rows})
+		var blocked: int = 0
+		for row: Dictionary in rows:
+			var mask: int = 0
+			for k: int in (row["types"] as Array).size():
+				if str((row["types"] as Array)[k]) in [TYPE_HOLE, TYPE_BARRIER]:
+					mask |= (row["lanes"] as PackedInt32Array)[k]
+			blocked = maxi(blocked, _popcount(mask))
+		_patterns.append({"id": str(p.get("id", "")), "intro": str(p.get("intro", "")), "types": types, "rows": rows,
+			"need_index": NEEDS.find(str(p.get("needs", ""))), "blocked": blocked})
 
 
 ## Next pattern: the introduction of the next new type (D-088: one new type at a time, in the
@@ -1207,7 +1339,7 @@ func _pick_pattern() -> Dictionary:
 		intro = {}
 	var normals: Array[Dictionary] = []
 	for p: Dictionary in _patterns:
-		if str(p["intro"]) != "":
+		if str(p["intro"]) != "" or int(p["need_index"]) >= 0:
 			continue
 		if slowed and (p["types"] as PackedStringArray).has(TYPE_RAMP):
 			continue
@@ -1231,7 +1363,7 @@ func _pick_pattern() -> Dictionary:
 ## Loads the next row (of this pattern, or the first of the next pattern).
 func _next_row() -> bool:
 	if _pat.is_empty() or _pat_pos >= (_pat["rows"] as Array).size():
-		var p: Dictionary = _pick_pattern()
+		var p: Dictionary = _pick_pattern() if _levas == null else _pick_wave_pattern()
 		if p.is_empty():
 			return false
 		_pat = p
@@ -1248,6 +1380,8 @@ func _next_row() -> bool:
 	var types: Array = row["types"]
 	var lanes: PackedInt32Array = row["lanes"]
 	_row_n = mini(types.size(), MAX_ROW_CHUNKS)
+	_row_need = int(_pat.get("need_index", -1))
+	_row_wave = _plan_wave
 	for k: int in _row_n:
 		_row_type[k] = str(types[k])
 		_row_lanes[k] = lanes[k]
@@ -1277,7 +1411,9 @@ func _plan_row() -> bool:
 		return false
 	var t_min: float = float(jf + 1) * _dt
 	if _last_t > -INF:
-		t_min = maxf(t_min, _last_t + float(_row_gap) * _interval(_round) - ROUND_EPS)
+		t_min = maxf(t_min, _last_t + float(_row_gap) * _row_interval() - ROUND_EPS)
+	if _levas != null:
+		t_min = maxf(t_min, _need_ready_t())
 	## Rear of what is already on each lane, and of the blockers (wall spacing).
 	var blocker_rear: float = INF
 	for i: int in MAX_LANES:
@@ -1298,6 +1434,14 @@ func _plan_row() -> bool:
 		var j: int = roundi(t / _dt)
 		if j > _ring_end:
 			return false
+		## D-109: rows arrive inside a wave, never in a breather.
+		if _levas != null:
+			var fit: int = _wave_fit_frame(j)
+			if fit > j:
+				t = _beat.next_grid_time(float(fit) * _dt - ROUND_EPS)
+				while roundi(t / _dt) < fit:
+					t += _beat.grid_seconds()
+				continue
 		while sum_j < j:
 			sum_j += 1
 			dist += _spd[sum_j % size] * _dt
@@ -1316,6 +1460,8 @@ func _plan_row() -> bool:
 		if fits:
 			_row_t = t
 			_row_front = front
+			if _levas != null:
+				_row_wave = _wave_of_frame(j)
 			return true
 		t += _beat.grid_seconds()
 	return false
@@ -1350,6 +1496,10 @@ func _spawn_row() -> void:
 	_row_loaded = false
 	_row_planned = false
 	_last_t = _row_t
+	if _row_need >= 0:
+		_need_last_t[_row_need] = _row_t
+		if NEEDS[_row_need] == NEED_HOOK:
+			_spawn_need_ring()
 
 
 ## Ground rectangle chunk `k` of the loaded row covers when the row front is at `front`.
@@ -1457,6 +1607,7 @@ func _spawn_at(type: String, s: float, c_lo: float, c_hi: float, depth: float, l
 	p.depth = depth
 	p.lanes = lanes if lanes > 0 else _lanes_of(c_lo, c_hi)
 	p.arrived_t = -INF
+	p.seq = seq
 	var a: Vector2 = _dir2 * (s - depth * 0.5) + _cross2 * c_lo
 	var b: Vector2 = _dir2 * (s + depth * 0.5) + _cross2 * c_hi
 	p.rect = Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (a - b).abs())
@@ -1476,6 +1627,10 @@ func _spawn_at(type: String, s: float, c_lo: float, c_hi: float, depth: float, l
 		data["pattern_seq"] = seq
 		data["row"] = row
 		data["lanes"] = lanes
+	if _levas != null:
+		data["wave"] = _row_wave if pattern != "" else maxi(_wave, _wave_first)
+		if pattern != "" and _row_need >= 0:
+			data["needs"] = NEEDS[_row_need]
 	Log.event("reflexo", "terrain_spawn", data)
 	return p.id
 
@@ -2182,3 +2337,455 @@ static func _inside(r: Rect2, x: float, z: float) -> bool:
 
 static func _rect_arr(r: Rect2) -> Array:
 	return [r.position.x, r.position.y, r.size.x, r.size.y]
+
+
+# --- D-109 waves (tests/CONTRATO_levas_reflexo.md) --------------------------------------------
+# With the "auto" road the rows arrive in waves of wave_seconds separated by a breather (no
+# arrival). Every wave has a step of the curve (res://data/levas_reflexo.tres): road speed,
+# interval, lanes blocked at once, types mixed and stretches that need the jump, the hook or the
+# dash. A new type debuts alone (its introduction, then nothing new until it is gone) on a calmer
+# wave; a hit drops one step on the next wave. Frames count from the terrain's match frame.
+
+const NEED_JUMP: String = "pulo"
+const NEED_HOOK: String = "gancho"
+const NEED_DASH: String = "investida"
+const NEEDS: PackedStringArray = [NEED_JUMP, NEED_HOOK, NEED_DASH]
+## Waves kept in the per-wave tables (a 5 min match has ~20; wave_start is for tests).
+const MAX_WAVES: int = 96
+## The last arrival of a wave is at least this many frames before its breather.
+const WAVE_END_FRAMES: int = 1
+## Outside a debut wave, a skill stretch comes after this fraction of the wave.
+const NEEDS_AT: float = 0.4
+## The hook stretch brings a ring this far (m) past the far side of its wall.
+const NEED_RING_GAP: float = 2.0
+## Rows of the end of the wave reserved for a skill stretch still to come.
+const NEEDS_LATE_ROWS: int = 3
+## Reaction (s) for an elo missing from BalanceRunner.TYPICAL_REACTION_MS.
+const NEED_REACTION_FALLBACK: float = 0.45
+const LEVEL_UNKNOWN: int = 0
+const LEVEL_PLANNED: int = 1
+const LEVEL_ACTUAL: int = 2
+
+## A wave or a breather started (the mode updates the "Leva N" banner in the same frame).
+signal wave_changed
+
+var _levas: LevasReflexo = null
+var _wave_first: int = 1
+## Wave now (the next one in a breather; 0 before the first), breather, hits since the last wave
+## started (the breather counts) and the step of the wave now.
+var _wave: int = 0
+var _breather: bool = false
+var _wave_hits: int = 0
+var _wave_level: int = 0
+## Frames: start of the first wave, threats of one wave, wave + breather.
+var _wave_f1: int = 0
+var _wave_frames: int = 1
+var _cycle_frames: int = 1
+## Per wave: step (planned, then actual), debut type ("" = none) and whether it was planned.
+var _levels: PackedInt32Array = PackedInt32Array()
+var _level_set: PackedByteArray = PackedByteArray()
+var _debuts: PackedStringArray = PackedStringArray()
+var _planned: PackedByteArray = PackedByteArray()
+## The wave the rows are being chosen for, its types, skill stretches left/done, introduction to
+## place and the pattern sequence of the last introduction (nothing new while it is on the road).
+var _plan_wave: int = 1
+var _theme: Dictionary = {}
+var _needs_left: int = 0
+var _needs_done: int = 0
+var _intro_left: bool = false
+var _intro_seq: int = -1
+var _debut_next: int = 0
+## The loaded row: its skill (index in NEEDS, -1 = none) and its wave.
+var _row_need: int = -1
+var _row_wave: int = 0
+## Planned arrival of the last stretch of each skill, the elo's reaction and its obstacle types
+## without the ramp.
+var _need_last_t: PackedFloat64Array = PackedFloat64Array()
+var _reaction: float = 0.3
+var _n_types: int = 1
+
+
+## D-109: the "auto" road comes in waves, the first one numbered `start` (its step is start - 1).
+func enable_waves(start: int) -> void:
+	if _setting != SETTING_AUTO:
+		return
+	_levas = LevasReflexo.load_data()
+	if _levas == null or _levas.steps.is_empty():
+		_levas = null
+		return
+	_wave_first = clampi(start, 1, MAX_WAVES - 2)
+	_wave_f1 = maxi(roundi(_table.first_spawn_seconds / _dt), 0)
+	_wave_frames = maxi(roundi(_levas.wave_seconds / _dt), 1)
+	_cycle_frames = _wave_frames + maxi(roundi(_levas.breather_seconds / _dt), 1)
+	_levels.resize(MAX_WAVES)
+	_levels.fill(0)
+	_level_set.resize(MAX_WAVES)
+	_level_set.fill(LEVEL_UNKNOWN)
+	_debuts.resize(MAX_WAVES)
+	_debuts.fill("")
+	_planned.resize(MAX_WAVES)
+	_planned.fill(0)
+	_need_last_t.resize(NEEDS.size())
+	_need_last_t.fill(-INF)
+	_reaction = float(BalanceRunner.TYPICAL_REACTION_MS.get(_params.elo, 0.0)) / BalanceRunner.MS_PER_SECOND
+	if _reaction <= 0.0:
+		_reaction = NEED_REACTION_FALLBACK
+	_n_types = 0
+	for t: String in _params.types:
+		if t != TYPE_RAMP:
+			_n_types += 1
+	_n_types = maxi(_n_types, 1)
+	_wave_plan_begin(_wave_first)
+	_speed = _speed_at(0.0)
+	_ring_ok = false
+
+
+func get_wave() -> int:
+	return _wave
+
+
+func is_breather() -> bool:
+	return _breather
+
+
+func get_wave_level() -> int:
+	return _wave_level
+
+
+func has_waves() -> bool:
+	return _levas != null
+
+
+## Seconds since the wave now started (0 in a breather or before the first).
+func wave_elapsed() -> float:
+	if _levas == null or _wave == 0 or _breather:
+		return 0.0
+	return float(_rf - _wave_frame(_wave)) * _dt
+
+
+## Text of the banner before wave `n`.
+func wave_banner(n: int) -> String:
+	return _levas.banner_format % n if _levas != null else ""
+
+
+## D-109: an automatic hazard that takes `seconds` to resolve may be launched now: from wave
+## hazard_first_wave on, never in a breather, and only if it resolves before the wave ends.
+func hazards_open(seconds: float) -> bool:
+	if _levas == null:
+		return true
+	if _wave < _levas.hazard_first_wave or _breather:
+		return false
+	return float(_wave_frame(_wave) + _wave_frames - (_rf + 1)) * _dt >= seconds
+
+
+func _wave_frame(n: int) -> int:
+	return _wave_f1 + (n - _wave_first) * _cycle_frames
+
+
+## Wave whose window (wave + the breather after it) holds frame `j`; the first before it.
+func _wave_of_frame(j: int) -> int:
+	if j < _wave_f1:
+		return _wave_first
+	return mini(_wave_first + (j - _wave_f1) / _cycle_frames, MAX_WAVES - 1)
+
+
+## Frame `j` if a row may arrive then, else the first frame of the next wave.
+func _wave_fit_frame(j: int) -> int:
+	var k: int = _wave_of_frame(j)
+	var f0: int = _wave_frame(k)
+	if j < f0:
+		return f0
+	if j <= f0 + _wave_frames - 1 - WAVE_END_FRAMES:
+		return j
+	return _wave_frame(k + 1)
+
+
+## Step of wave `k` (actual or planned; the last known one before it otherwise).
+func _level_of(k: int) -> int:
+	var i: int = clampi(k, _wave_first, MAX_WAVES - 1)
+	while i > _wave_first and _level_set[i] == LEVEL_UNKNOWN:
+		i -= 1
+	if _level_set[i] == LEVEL_UNKNOWN:
+		return clampi(_wave_first - 1, 0, _levas.last_level())
+	return _levels[i]
+
+
+func _level_speed(level: int) -> float:
+	return _params.road_speed + _levas.step_value(level, LevasReflexo.KEY_SPEED) * (_params.road_speed_max - _params.road_speed)
+
+
+func _level_interval(level: int) -> float:
+	return maxf(_params.spawn_interval * _levas.step_value(level, LevasReflexo.KEY_INTERVAL), _table.min_spawn_interval)
+
+
+func _level_blocked(level: int) -> int:
+	return mini(int(_levas.step_value(level, LevasReflexo.KEY_MAX_BLOCKED)), _lanes - 1)
+
+
+func _level_mix(level: int) -> int:
+	return mini(int(_levas.step_value(level, LevasReflexo.KEY_MIX)), _n_types)
+
+
+func _level_skills(level: int) -> int:
+	return int(_levas.step_value(level, LevasReflexo.KEY_SKILLS))
+
+
+## Road speed at music time `t` with the waves: the step of the wave (a breather keeps the wave
+## before it), eased in over speed_ease_seconds from the start of each wave.
+func _wave_speed_at(t: float) -> float:
+	var j: int = roundi(t / _dt)
+	var k: int = _wave_of_frame(j)
+	var v: float = _level_speed(_level_of(k))
+	if k > _wave_first:
+		var tau: float = float(j - _wave_frame(k)) * _dt
+		var ease: float = _table.speed_ease_seconds
+		if tau >= 0.0 and tau < ease - ROUND_EPS:
+			v = lerpf(_level_speed(_level_of(k - 1)), v, clampf(tau / maxf(ease, 0.001), 0.0, 1.0))
+	return v
+
+
+## Wave and breather changes of this frame (logged).
+func _tick_waves() -> void:
+	var j: int = _rf
+	if _wave == 0:
+		if j >= _wave_frame(_wave_first):
+			_begin_wave(_wave_first)
+		return
+	if not _breather:
+		if j >= _wave_frame(_wave) + _wave_frames:
+			_breather = true
+			_wave += 1
+			Log.event("reflexo", "breather", {"next_wave": _wave})
+			wave_changed.emit()
+	elif j >= _wave_frame(_wave):
+		_breather = false
+		_begin_wave(_wave)
+
+
+func _begin_wave(n: int) -> void:
+	if _planned[n] == 0:
+		_wave_plan_begin(n)
+	var debut: String = _debuts[n]
+	var level: int = clampi(n - 1, 0, _levas.last_level())
+	if n != _wave_first:
+		level = _levas.next_level(_wave_level, _wave_hits, debut != "")
+	var hits_prev: int = _wave_hits
+	_wave_hits = 0
+	if _level_set[n] == LEVEL_UNKNOWN or _levels[n] != level:
+		_ring_ok = false
+	_levels[n] = level
+	_level_set[n] = LEVEL_ACTUAL
+	if n + 1 < MAX_WAVES and _level_set[n + 1] == LEVEL_PLANNED:
+		_levels[n + 1] = _levas.next_level(level, 0, _debuts[n + 1] != "")
+	_wave = n
+	_wave_level = level
+	wave_changed.emit()
+	Log.event("reflexo", "wave", {
+		"wave": n, "level": level, "speed": _level_speed(level), "interval": _level_interval(level),
+		"max_blocked": _level_blocked(level), "mix": _level_mix(level), "skills": _level_skills(level),
+		"hazards": n >= _levas.hazard_first_wave, "new_type": debut, "hits_prev": hits_prev,
+	})
+
+
+## A hit: the planned step of the next wave drops already (its rows still to come follow it).
+func _wave_hit() -> void:
+	if _levas == null or _plan_wave <= _wave or _wave == 0:
+		return
+	var k: int = _plan_wave
+	if _level_set[k] == LEVEL_PLANNED and k == _wave + 1:
+		var level: int = _levas.next_level(_wave_level, _wave_hits, _debuts[k] != "")
+		if level != _levels[k]:
+			_levels[k] = level
+			_ring_ok = false
+
+
+## The rows to come are now chosen for wave `k`: its debut (never two waves in a row), planned
+## step, types and skill stretches.
+func _wave_plan_begin(k: int) -> void:
+	_plan_wave = k
+	_planned[k] = 1
+	var debut: String = ""
+	if k == _wave_first or _debuts[k - 1] == "":
+		debut = _next_debut()
+	_debuts[k] = debut
+	if _level_set[k] != LEVEL_ACTUAL:
+		var level: int = clampi(k - 1, 0, _levas.last_level())
+		if k != _wave_first:
+			level = _levas.next_level(_level_of(k - 1), _wave_hits if k - 1 == _wave else 0, debut != "")
+		_levels[k] = level
+		_level_set[k] = LEVEL_PLANNED
+	var lvl: int = _levels[k]
+	_needs_left = _level_skills(lvl)
+	_needs_done = 0
+	_intro_left = debut != ""
+	_pick_theme(lvl, debut)
+	_ring_ok = false
+
+
+## Next type of the elo (in its order) with an introduction ready; "" when none is left.
+func _next_debut() -> String:
+	while _debut_next < _params.types.size():
+		var t: String = _params.types[_debut_next]
+		_debut_next += 1
+		if _seen.has(t):
+			continue
+		if not _intro_of(t).is_empty():
+			return t
+	return ""
+
+
+func _intro_of(t: String) -> Dictionary:
+	for p: Dictionary in _patterns:
+		if str(p["intro"]) != t:
+			continue
+		var ready: bool = true
+		for pt: String in p["types"] as PackedStringArray:
+			if pt != t and not _seen.has(pt):
+				ready = false
+		if ready:
+			return p
+	return {}
+
+
+## Types of the wave (the ramp does not count): the debut, the barrier of the skill stretches and
+## seen types drawn up to the mix of the step.
+func _pick_theme(level: int, debut: String) -> void:
+	_theme.clear()
+	if debut != "":
+		_theme[TYPE_BARRIER if debut == TYPE_RAMP else debut] = true
+	if _level_skills(level) > 0:
+		_theme[TYPE_BARRIER] = true
+	var mix: int = _level_mix(level)
+	var cands: Array[String] = []
+	for t: String in _params.types:
+		if t != TYPE_RAMP and _seen.has(t) and not _theme.has(t):
+			cands.append(t)
+	while _theme.size() < mix and not cands.is_empty():
+		var i: int = _rng.randi_range(0, cands.size() - 1)
+		_theme[cands[i]] = true
+		cands.remove_at(i)
+
+
+## Frame the next row could arrive at, at the soonest.
+func _est_next_frame() -> int:
+	var lvl: int = _levels[_plan_wave]
+	var travel: float = (_table.spawn_distance + _table.hero_line) / maxf(_level_speed(lvl), 0.1)
+	var e: float = float(_rf) * _dt + travel
+	if _last_t > -INF:
+		e = maxf(e, _last_t + _level_interval(lvl))
+	return maxi(roundi(e / _dt), _wave_frame(_plan_wave))
+
+
+func _seq_alive(seq: int) -> bool:
+	for p: Patch in _live:
+		if p.seq == seq:
+			return true
+	return false
+
+
+## Next pattern with the waves (see the section head).
+func _pick_wave_pattern() -> Dictionary:
+	if _intro_seq >= 0:
+		if _seq_alive(_intro_seq):
+			return {}
+		_intro_seq = -1
+	var est: int = _est_next_frame()
+	while est > _wave_frame(_plan_wave) + _wave_frames - 1 - WAVE_END_FRAMES and _plan_wave < MAX_WAVES - 2:
+		_wave_plan_begin(_plan_wave + 1)
+		est = _est_next_frame()
+	var lvl: int = _levels[_plan_wave]
+	if _intro_left:
+		## A debut wave brings its skill stretches first, then the introduction alone.
+		if _needs_left > 0:
+			var first: Dictionary = _pick_need_pattern(est)
+			if not first.is_empty():
+				return first
+		_intro_left = false
+		var intro: Dictionary = _intro_of(_debuts[_plan_wave])
+		if intro.is_empty():
+			_debuts[_plan_wave] = ""
+		else:
+			for pt: String in intro["types"] as PackedStringArray:
+				_seen[pt] = true
+			_intro_seq = _pat_seq + 1
+			return intro
+	var start: int = _wave_frame(_plan_wave)
+	var late: int = start + _wave_frames - roundi(float(NEEDS_LATE_ROWS) * _level_interval(lvl) / _dt)
+	if _needs_left > 0 and (est >= start + roundi(NEEDS_AT * float(_wave_frames)) or est >= late):
+		var np: Dictionary = _pick_need_pattern(est)
+		if not np.is_empty():
+			return np
+	var normals: Array[Dictionary] = []
+	var blocked: int = _level_blocked(lvl)
+	for p: Dictionary in _patterns:
+		if str(p["intro"]) != "" or int(p["need_index"]) >= 0 or int(p["blocked"]) > blocked:
+			continue
+		var ok: bool = true
+		for pt: String in p["types"] as PackedStringArray:
+			if not _seen.has(pt) or (pt != TYPE_RAMP and not _theme.has(pt)):
+				ok = false
+		if ok:
+			normals.append(p)
+	if normals.is_empty():
+		return {}
+	return normals[_rng.randi_range(0, normals.size() - 1)]
+
+
+## A skill stretch whose skill is ready again by `est` (recharge + reaction since the last one).
+func _pick_need_pattern(est: int) -> Dictionary:
+	var cands: Array[Dictionary] = []
+	for p: Dictionary in _patterns:
+		var i: int = int(p["need_index"])
+		if i < 0:
+			continue
+		if _need_last_t[i] > -INF and float(est) * _dt < _need_last_t[i] + _need_gap(i):
+			continue
+		cands.append(p)
+	if cands.is_empty():
+		return {}
+	_needs_left -= 1
+	_needs_done += 1
+	return cands[_rng.randi_range(0, cands.size() - 1)]
+
+
+## Recharge of the skill + the elo's reaction (two stretches of it never closer in time).
+func _need_gap(i: int) -> float:
+	var cd: float = 6.0
+	if _player != null and _player.kit != null:
+		match NEEDS[i]:
+			NEED_JUMP:
+				cd = _player.kit.space_jump_cooldown
+			NEED_HOOK:
+				cd = _player.kit.r_hook_cooldown
+			NEED_DASH:
+				cd = _player.kit.e_dash_cooldown
+	return cd + _reaction
+
+
+## Earliest arrival of the loaded row for its skill (-INF without one).
+func _need_ready_t() -> float:
+	if _row_need < 0 or _need_last_t[_row_need] == -INF:
+		return -INF
+	return _need_last_t[_row_need] + _need_gap(_row_need)
+
+
+func _row_interval() -> float:
+	if _levas == null:
+		return _interval(_round)
+	return _level_interval(_levels[clampi(_row_wave, 0, MAX_WAVES - 1)])
+
+
+## The hook stretch: a ring past the far side of its wall, over a lane, at ring height.
+func _spawn_need_ring() -> void:
+	var s: float = _row_front - _table.barrier_depth - NEED_RING_GAP
+	var lane: int = _ring_rng.randi_range(0, _lanes - 1)
+	_spawn_ring(s, get_lane_center(lane), _ring_rng.randf_range(_table.ring_height_min, _table.ring_height_max))
+
+
+static func _popcount(x: int) -> int:
+	var n: int = 0
+	var v: int = x
+	while v != 0:
+		n += v & 1
+		v >>= 1
+	return n
