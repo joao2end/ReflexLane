@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-109 ajustes",
-    "locked_at":  "2026-12-14T13:22:21",
+    "item":  "E nunca volta",
+    "locked_at":  "2026-12-14T14:01:43",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "1C0AA5A53717F3424A78CFC68BA80A634E8F705CC699291E63EF621B65925864",
                   "game/tests/_support/audio_wav.gd":  "4EE7DD10F252A7778801320DDAC30101FE12C73BDA55B0E85834CBC6821AFDAD",
@@ -39,7 +39,7 @@
                   "game/tests/CONTRATO_controles_remap.md":  "A9F2823AAFA412854598D6EC8CC72D123A916E61D325535E8406A83A1692F52E",
                   "game/tests/CONTRATO_d106_reflexo.md":  "C0C927B3F277AE5A6EB198AC29CAC97CE2E7D071834C364413F032377B0C5A1D",
                   "game/tests/CONTRATO_duracao_kiting.md":  "BA2953F038F1B3730B8BEB08529A5398017F4C0503C6B1DB2ECEC0EBC40A62E9",
-                  "game/tests/CONTRATO_e_dash_reflexo.md":  "E8571216B570B0EB6BF7C53A19C86107B72C541F422454543F5DC0AC3548F8E8",
+                  "game/tests/CONTRATO_e_dash_reflexo.md":  "DEEFC907B6F32D660661A1CBDDB30CD05697307559B1BF9A8B68F273A42E3809",
                   "game/tests/CONTRATO_estilo_b.md":  "2179C6AB4B02F86F01BF5907F52FA6B0C9434C6773698E6B93159710A2176BF8",
                   "game/tests/CONTRATO_iluminacao_cinematica.md":  "AF9557783643FB5DE61EE9BE75D33C77D6EB2D565EF2FCD0EA58E8B3547132C2",
                   "game/tests/CONTRATO_iluminacao_efeitos.md":  "8CCCE793BB735F54EC0FC09E098D6CB73436B3452DA54EB64676811DE36A8A5B",
@@ -91,6 +91,7 @@
                   "game/tests/kit/test_d106_espaco_pula.gd":  "5EC5894124D4F264E90BE2DDB4B7D648E90DC75DBBC119FAC6B6CFE16587E91F",
                   "game/tests/kit/test_d106_r_gancho.gd":  "9286B3FB4BB953A7C501AF6F1C3BEAE7ADB030AF0EBB8BD66AB4849D337BC83D",
                   "game/tests/kit/test_d109_habilidades.gd":  "1DB4C6DA86E0AE056B5B989D9E4E05B61E997F2CE5EFE2E840DB469F6573B59F",
+                  "game/tests/kit/test_e_dash_nunca_volta.gd":  "915881FE1FBCE2A1763C32E26DD02811DBBF3E8584EB6C2D78E7846DE371EDE7",
                   "game/tests/kit/test_e_dash_reflexo.gd":  "FBDAC9D40E2B56A1803C18A36F6D565C81F1D5FAB8D8D567033D81481B13A007",
                   "game/tests/kit/test_escudo_e.gd":  "B354F4B17AC596E1FFCCDAADACAA82A96B13CBFF4988D2445666094953D4E789",
                   "game/tests/kit/test_kit_jogavel.gd":  "6BEDD14C667DC01584CB8EA7658BD574F0F3146F75F50E3AD5F48633033C261B",
