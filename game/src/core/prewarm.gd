@@ -27,6 +27,7 @@ static func base_list() -> Array:
 static func add_unit(list: Array, scene: PackedScene, team: Color, ring_radius: float, bar: Color) -> void:
 	_add(list, scene)
 	_add(list, UnitModel.ring_material(team, ring_radius))
+	_add(list, UnitRim.overlay(team))
 	_add(list, HealthBar.fill_material(bar))
 	_add(list, HealthBar.back_material())
 	_add(list, Unit.stun_material())

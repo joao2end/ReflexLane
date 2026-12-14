@@ -189,7 +189,7 @@ func _build() -> void:
 			b.disabled = true
 			b.focus_mode = Control.FOCUS_NONE
 			b.tooltip_text = "O mouse não é remapeável"
-			b.add_theme_stylebox_override(&"disabled", UiStyle.box(Palette.ARENA_CHAO, Palette.ARENA_CHAO))
+			b.add_theme_stylebox_override(&"disabled", UiStyle.box(Palette.PEDRA_CHAO, Palette.PEDRA_CHAO))
 			b.add_theme_color_override(&"font_disabled_color",
 				UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA))
 		grid.add_child(b)
@@ -226,8 +226,8 @@ func _refresh() -> void:
 			continue
 		var waiting: bool = action == _waiting
 		b.add_theme_stylebox_override(&"normal", UiStyle.box(
-			Palette.ARENA_LINHA if waiting else Palette.ARENA_CHAO,
-			Palette.AGUA_ACENTO if waiting else Palette.ARENA_LINHA,
+			Palette.PEDRA_BLOCO if waiting else Palette.PEDRA_CHAO,
+			Palette.AGUA_ACENTO if waiting else Palette.PEDRA_BLOCO,
 			UiStyle.FOCUS_BORDER if waiting else UiStyle.BORDER))
 	if _hint != null:
 		_hint.text = HINT_WAITING % str(ACTION_NAMES.get(_waiting, _waiting)) if is_waiting() else HINT_IDLE

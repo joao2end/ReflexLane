@@ -33,8 +33,11 @@ for i in range(N0, N1 + 1):
             put(i, j, "piso_painel")
         else:
             # Smooth outer zones; a darker gutter along the border walls frames the map.
+            # D-104: the outer slabs mix two plate tones (deterministic hash), the subtle
+            # plates of the ancient stone floor.
             gutter = i in (N0, N1) or j in (N0, N1)
-            put(i, j, "piso_fundo" if gutter else "piso_liso")
+            light = ((i * 7 + j * 13) ^ (i * j)) % 5 == 0
+            put(i, j, "piso_fundo" if gutter else ("piso_painel" if light else "piso_liso"))
 
 # --- raised platforms (y = 1 m) with ramps -------------------------------------
 PLAT_Y = 1.0
@@ -43,7 +46,10 @@ def platform(i0, i1, j0, j1):
         for j in range(j0, j1 + 1):
             put(i, j, "plataforma_bloco", 0, PLAT_Y)
 
-OB = "obstaculo_baixo"
+# D-104: inner obstacles are low stone islands; the low near border walls are their own
+# module (stone wall with a rune), so the two roles never share a module id.
+OB = "ilha_pedra"
+LOW_WALL = "muro_pedra_baixo"
 # P1: x 18..26, z -26..-18; ramps from the west (high +X) and from the north (high -Z).
 platform(9, 12, -13, -10)
 put(8, -12, "rampa_neon", 0); put(8, -13, OB); put(8, -11, OB)
@@ -78,8 +84,8 @@ block(2, 2, 13, 14)        # pillar north
 for k in range(N0 - 1, N1 + 2):
     put(N0 - 1, k, "parede_bloco")   # far side (-X): tall
     put(k, N0 - 1, "parede_bloco")   # far side (-Z): tall
-    put(N1 + 1, k, OB)               # near side (+X): low, keeps units visible
-    put(k, N1 + 1, OB)               # near side (+Z)
+    put(N1 + 1, k, LOW_WALL)         # near side (+X): low, keeps units visible
+    put(k, N1 + 1, LOW_WALL)         # near side (+Z)
 
 # --- outer ground ring + decoration (all outside the playable rect) ------------------
 for i in range(N0 - 9, N1 + 10):

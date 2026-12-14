@@ -254,6 +254,7 @@ func _ready() -> void:
 	_wall_query = PhysicsRayQueryParameters3D.new()
 	_wall_query.collision_mask = WALL_LAYER
 	_model = UnitModel.attach(self, MODEL, Palette.TIME_ALIADO, BODY_RADIUS)
+	UnitRim.apply(_model.model, Palette.TIME_ALIADO)  # D-104: team-colored rim overlay
 	_model.face(_facing)
 	_ghost_materials = _model.build_ghost_materials(STEALTH_ALPHA)
 	_fx = HeroFx.new(self)

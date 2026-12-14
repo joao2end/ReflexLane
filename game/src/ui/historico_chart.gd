@@ -51,7 +51,7 @@ func _row_y(plot: Rect2, index: int) -> float:
 func _draw() -> void:
 	var plot: Rect2 = _plot_rect()
 	var font: Font = get_theme_default_font()
-	var grid: Color = UiStyle.with_alpha(Palette.ARENA_LINHA, GRID_ALPHA)
+	var grid: Color = UiStyle.with_alpha(Palette.PEDRA_BLOCO, GRID_ALPHA)
 	var muted: Color = UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)
 	var label_w: float = PAD_LEFT - LABEL_GAP
 	for i: int in Rules.ELOS.size():

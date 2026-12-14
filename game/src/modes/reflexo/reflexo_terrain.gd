@@ -47,10 +47,16 @@ const RAIL_NODE: String = "Guardas"
 const RAIL_OFFSET: float = 0.12
 const RAIL_WIDTH: float = 0.3
 const RAIL_HEIGHT: float = 0.45
-const RAIL_SHADE: Color = Palette.ARENA_CHAO
-const RAIL_GLOW_ENERGY: float = 0.7
-## Violet like the road edge lines (road.gdshader edge_color).
-const RAIL_GLOW: Color = Palette.CRISTAL_ACENTO
+## D-104 (estilo B): the rails are low ancient stone curbs (pedra_bloco) with a cyan rune
+## strip along their top (agua_base, like the road edge rune lines in road.gdshader).
+const RAIL_SHADE: Color = Palette.PEDRA_BLOCO
+const RAIL_SIDE_SHADE: float = 0.92
+const RAIL_ROUGHNESS: float = 0.88
+const RAIL_GLOW_ENERGY: float = 1.4
+const RAIL_GLOW: Color = Palette.AGUA_BASE
+## Rune strip: this fraction of the rail width, this tall on top of the rail.
+const RAIL_RUNE_WIDTH: float = 0.4
+const RAIL_RUNE_HEIGHT: float = 0.03
 ## Heights of the layers: road, flat elements, their details, their rims. All under the
 ## enemy hazard warnings (ReflexoSkill.AREA_HEIGHT = 0.02), which must stay visible on top.
 const ROAD_Y: float = 0.004
@@ -1413,8 +1419,8 @@ func _build_road() -> void:
 	_road.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_road)
 	get_tree().process_frame.connect(_on_drawn_frame)
-	## D-090 guard rails: dark low walls with a glowing top along both road edges, the whole
-	## road long (local x = -c: the rails are symmetric).
+	## D-090 guard rails: low stone curbs with a cyan rune strip on top (D-104) along both road
+	## edges, the whole road long (local x = -c: the rails are symmetric).
 	var rails: ArrayMesh = ArrayMesh.new()
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1424,14 +1430,16 @@ func _build_road() -> void:
 	for side: float in [-1.0, 1.0]:
 		var x0: float = side * (_half_road + RAIL_OFFSET)
 		var x1: float = side * (_half_road + RAIL_OFFSET + RAIL_WIDTH)
-		_box(st, Vector3(minf(x0, x1), 0.0, -hz), Vector3(maxf(x0, x1), RAIL_HEIGHT, hz), 1.0, 0.7)
-		_box(gst, Vector3(minf(x0, x1) - 0.02, RAIL_HEIGHT, -hz), Vector3(maxf(x0, x1) + 0.02, RAIL_HEIGHT + 0.06, hz), 1.0, 1.0)
+		_box(st, Vector3(minf(x0, x1), 0.0, -hz), Vector3(maxf(x0, x1), RAIL_HEIGHT, hz), 1.0, RAIL_SIDE_SHADE)
+		var mid: float = (x0 + x1) * 0.5
+		var half_rune: float = RAIL_WIDTH * RAIL_RUNE_WIDTH * 0.5
+		_box(gst, Vector3(mid - half_rune, RAIL_HEIGHT, -hz), Vector3(mid + half_rune, RAIL_HEIGHT + RAIL_RUNE_HEIGHT, hz), 1.0, 1.0)
 	st.commit(rails)
 	var rail_mat: StandardMaterial3D = StandardMaterial3D.new()
 	rail_mat.vertex_color_use_as_albedo = true
 	rail_mat.albedo_color = RAIL_SHADE
-	rail_mat.metallic = 0.6
-	rail_mat.roughness = 0.35
+	rail_mat.metallic = 0.0
+	rail_mat.roughness = RAIL_ROUGHNESS
 	rails.surface_set_material(0, rail_mat)
 	gst.commit(rails)
 	var rail_glow: StandardMaterial3D = _glow(RAIL_GLOW, RAIL_GLOW_ENERGY)

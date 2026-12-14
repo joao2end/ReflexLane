@@ -400,6 +400,7 @@ func _build_fog() -> void:
 	layout["id"] = "reflexo_fog_" + _arena_id + ("_road" if road else "")
 	var map: TerrainMap = TerrainMap.for_layout(layout, ReflexoArenas.library())
 	_fog = FogOfWar.attach(self, map, _elo_params.vision_radius, _player, [])
+	HeroLight.attach(_player, _fog.vision_radius)  # D-104: warm light following her
 	if road:
 		_fog.set_road_horizon(ReflexoTerrain.ROAD_DIRECTION, -spawn - FOG_CLEAR_PAST_SPAWN, FOG_HORIZON_RAMP,
 			_terrain.half_road(), FOG_SIDE_CLEAR, FOG_SIDE_RAMP)

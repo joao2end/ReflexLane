@@ -187,7 +187,7 @@ func _build() -> void:
 	add_child(center)
 	UiStyle.full_rect(center)
 	var panel: PanelContainer = PanelContainer.new()
-	var style: StyleBoxFlat = UiStyle.box(UiStyle.with_alpha(Palette.ARENA_CHAO, PANEL_ALPHA), Palette.AGUA_BASE)
+	var style: StyleBoxFlat = UiStyle.box(UiStyle.with_alpha(Palette.PEDRA_CHAO, PANEL_ALPHA), Palette.AGUA_BASE)
 	style.set_content_margin_all(UiStyle.PANEL_PAD)
 	panel.add_theme_stylebox_override(&"panel", style)
 	panel.custom_minimum_size = PANEL_SIZE

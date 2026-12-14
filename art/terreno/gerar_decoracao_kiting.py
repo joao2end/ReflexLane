@@ -25,7 +25,8 @@ HALF = 32.0               # playable rect [-32, 32]^2 (layout bounds)
 WALL = 34.3               # border walls fill [32, 34]: nothing low inside this square
 TALL_NEAR = 37.8          # near sides (+X, +Z): tall things start this far out
 OUTER = 49.0              # outer floor ring ends at 50 m
-OB_TOP = 1.6              # top of obstaculo_baixo (flower beds on the 2x2 blocks)
+OB_TOP = 0.7              # top of ilha_pedra (D-104: low stone islands with plants on top)
+ISLAND = "ilha_pedra"
 TALL_H = 1.5              # taller than this counts as tall (trees)
 TREE_TRIS_CAP = 46000     # trees in total (budget of the layer: 150k triangles, D-002)
 ## Futuristic props (library modules, no cyan neon near the map) and their ground radius.
@@ -150,11 +151,11 @@ def cluster(cx, cz, spread, n, theme, low_only=False):
 BAND = 0.3                # TerrainMap.MARGIN (0.4) minus a safety gap
 
 
-## The obstacle is an open frame (rim at OB_TOP, hollow inside): the plants grow from inside
-## it, sunk so only the crown shows above the rim (fraction SHOW of the height), the low trees
-## stand on the ground inside. Per kind: scale boost of the recipe and visible fraction.
+## D-104: the obstacle is a low stone island (top at OB_TOP): the plants grow on its top, sunk
+## a little into it (fraction SINK of the height), the low trees are rooted in the stone.
+## Per kind: scale boost of the recipe and sunk fraction.
 BOOST = {"arvore": 1.0, "arbusto": 1.35, "flor": 1.3, "grama": 1.35, "pedra": 1.1, "planta": 1.2}
-SHOW = {"arbusto": 0.7, "flor": 0.8, "grama": 0.8, "pedra": 0.6, "planta": 0.8}
+SINK = {"arbusto": 0.22, "flor": 0.08, "grama": 0.1, "pedra": 0.45, "planta": 0.12}
 TREE_Y = 0.15
 
 
@@ -176,7 +177,7 @@ def planter(x0, z0, x1, z1, face, recipe):
         if lo_x > hi_x or lo_z > hi_z:
             raise SystemExit("planter item %s (r %.2f) does not fit its block" % (m, r))
         x, z = min(max(x, lo_x), hi_x), min(max(z, lo_z), hi_z)
-        y = TREE_Y if kind == "arvore" else max(0.0, OB_TOP - SHOW[kind] * NAT[m]["height"] * s)
+        y = TREE_Y if kind == "arvore" else max(0.0, OB_TOP - SINK[kind] * NAT[m]["height"] * s)
         put(m, x, z, rng.uniform(0, 360), s, y)
 
 TREE_S = 0.62             # low trees on the planters ("arvores baixas", D-103)
@@ -224,7 +225,7 @@ layout = json.load(open(os.path.join(ROOT, "game", "data", "terreno", "layouts",
 CELL = 2.0
 FILL = ["Bush_2", "Bush_1"]
 for c in layout["cells"]:
-    if c["m"] != "obstaculo_baixo":
+    if c["m"] != ISLAND:
         continue
     cx, cz = (c["x"] + 0.5) * CELL, (c["z"] + 0.5) * CELL
     if abs(cx) > HALF or abs(cz) > HALF:

@@ -106,7 +106,7 @@ func _build() -> void:
 
 	col.add_child(UiStyle.label("Evolução da nota", UiStyle.SIZE_SMALL, muted))
 	var chart_panel: PanelContainer = PanelContainer.new()
-	chart_panel.add_theme_stylebox_override(&"panel", UiStyle.box(Palette.ARENA_CHAO, Palette.ARENA_LINHA))
+	chart_panel.add_theme_stylebox_override(&"panel", UiStyle.box(Palette.PEDRA_CHAO, Palette.PEDRA_BLOCO))
 	_chart = EvolutionChart.new()
 	_chart.custom_minimum_size = Vector2(0.0, CHART_HEIGHT)
 	chart_panel.add_child(_chart)
@@ -148,7 +148,7 @@ func _refresh() -> void:
 
 func _row(rec: Dictionary) -> Control:
 	var panel: PanelContainer = PanelContainer.new()
-	var style: StyleBoxFlat = UiStyle.box(Palette.ARENA_CHAO, Palette.ARENA_CHAO)
+	var style: StyleBoxFlat = UiStyle.box(Palette.PEDRA_CHAO, Palette.PEDRA_CHAO)
 	style.content_margin_top = ROW_PAD
 	style.content_margin_bottom = ROW_PAD
 	panel.add_theme_stylebox_override(&"panel", style)

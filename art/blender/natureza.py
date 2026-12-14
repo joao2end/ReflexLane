@@ -3,9 +3,12 @@
 Reads the chosen FBX from art/vendor/quaternius/nature/fbx, and for each model: joins the
 meshes, normalizes the scale (meters, base at y = 0), decimates when over the budget of its
 kind, retints the materials for the reading of the game (D-019: slightly desaturated, cool
-friendly, nothing near the enemy/damage red, no very light color) and exports
-game/assets/natureza/<name>.glb plus game/assets/natureza/manifest.json (source, kind,
-triangles, materials, height, budget). Edit the MODELS table here, never the .glb.
+friendly, nothing near the enemy/damage red, no very light color) and, D-104 (estilo B,
+ruinas bioluminescentes), recolors them to moonlight: foliage (green) x MOON_FOLIAGE_V of its
+value with the hue pulled toward petrol blue, the rest darker. Exports
+game/assets/natureza/<name>.glb plus game/assets/natureza/manifest.json (look, source, kind,
+triangles, materials, height, budget, and the color audit of every material: original FBX
+color and final .glb color, sRGB). Edit the MODELS table here, never the .glb.
 
 Run (headless, never a window):
     .\\scripts\\natureza.ps1
@@ -72,6 +75,17 @@ YELLOW_HUE = 0.14        # bright orange-yellows (petals, wheat) -> golden yello
 SAT_SCALE = 0.85         # slightly desaturated (calm background, D-019)
 GREEN_HUE_SHIFT = 0.025  # greens lean a little to teal (cool lighting friendly)
 MAX_LUMA = 0.62          # nothing near the light floor marks / effects
+## D-104 moonlight recolor (manifest "look": "luar"). Foliage = original hue in
+## [FOLIAGE_HUE_LO, FOLIAGE_HUE_HI] with saturation >= FOLIAGE_MIN_SAT.
+LOOK = "luar"
+FOLIAGE_HUE_LO = 0.17
+FOLIAGE_HUE_HI = 0.45
+FOLIAGE_MIN_SAT = 0.2
+MOON_FOLIAGE_V = 0.58    # foliage value x this (D-104: green x 0.45..0.7)
+MOON_TEAL_SHIFT = 0.1    # foliage hue pulled toward petrol blue...
+MOON_MAX_HUE = 0.55      # ...never past this hue
+MOON_V = 0.72            # everything else (bark, rocks, petals): darker under the moon
+MOON_SAT = 0.9           # and a bit less saturated
 
 
 def parse():
@@ -93,9 +107,17 @@ def luma(r, g, b):
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
+def hex_srgb(r, g, b):
+    return "#%02x%02x%02x" % tuple(int(round(max(0.0, min(1.0, c)) * 255.0)) for c in (r, g, b))
+
+
 def retint(rgb_linear):
+    """Linear FBX color -> (linear final color, original sRGB hex, final sRGB hex)."""
     r, g, b = (lin_to_srgb(max(0.0, min(1.0, c))) for c in rgb_linear)
+    original = hex_srgb(r, g, b)
     h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    oh, os_, ov = h, s, v
+    foliage = os_ >= FOLIAGE_MIN_SAT and FOLIAGE_HUE_LO <= oh <= FOLIAGE_HUE_HI
     red_gap = min(h, 1.0 - h)
     if s >= 0.15 and red_gap < RED_BAND:
         if v < 0.6:
@@ -106,13 +128,22 @@ def retint(rgb_linear):
             h = PETAL_HUE
     elif 0.18 <= h <= 0.42:
         h += GREEN_HUE_SHIFT
-    s *= SAT_SCALE
+    s *= SAT_SCALE * MOON_SAT
+    # D-104 moonlight: foliage darker and toward petrol blue, the rest just darker.
+    if foliage:
+        h = min(oh + MOON_TEAL_SHIFT, MOON_MAX_HUE)
+        v = ov * MOON_FOLIAGE_V
+    else:
+        v *= MOON_V
     r, g, b = colorsys.hsv_to_rgb(h, s, v)
     lum = luma(r, g, b)
     if lum > MAX_LUMA:
         k = MAX_LUMA / lum
         r, g, b = r * k, g * k, b * k
-    return [srgb_to_lin(r), srgb_to_lin(g), srgb_to_lin(b)]
+    # The final color is quantized to what the manifest records (sRGB 8 bits).
+    final = hex_srgb(r, g, b)
+    r, g, b = (int(final[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+    return [srgb_to_lin(r), srgb_to_lin(g), srgb_to_lin(b)], original, final
 
 
 def principled(mat):
@@ -165,6 +196,7 @@ def build_one(name, kind, scale):
         tris = tri_count(obj)
     # Materials: retint each one (one copy per model, named after it).
     used = []
+    colors = []
     for slot in obj.material_slots:
         m = slot.material
         if m is None:
@@ -174,8 +206,11 @@ def build_one(name, kind, scale):
         b = principled(m)
         if b is not None:
             col = b.inputs["Base Color"].default_value
-            col[0], col[1], col[2] = retint(col[:3])
+            lin, original, final = retint(col[:3])
+            col[0], col[1], col[2] = lin
             col[3] = 1.0
+            if m.name not in [c["material"] for c in colors]:
+                colors.append({"material": m.name, "original": original, "final": final})
             b.inputs["Roughness"].default_value = 0.85
             b.inputs["Metallic"].default_value = 0.0
             # The FBX comes with alpha 0 (exported as alpha blend): opaque, no sorting cost.
@@ -217,7 +252,7 @@ def build_one(name, kind, scale):
     entry = {
         "name": name, "file": f"{name}.glb", "kind": kind, "source": src_rel,
         "tris": tris, "materials": len(set(used)), "height": round(height, 3), "radius": round(radius, 3),
-        "scale": scale, "budget": {"tris": budget},
+        "scale": scale, "budget": {"tris": budget}, "colors": colors,
     }
     return entry, errors
 
@@ -241,6 +276,7 @@ def main():
         print("NATUREZA", json.dumps(entry))
     manifest = {
         "script": "art/blender/natureza.py",
+        "look": LOOK,
         "source_dir": SOURCE_DIR,
         "license": LICENSE,
         "blender": bpy.app.version_string,
