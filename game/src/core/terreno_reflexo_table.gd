@@ -75,6 +75,25 @@ const DATA_PATH: String = "res://data/terreno_reflexo.tres"
 @export var wet_inertia: float = 0.19
 ## Move speed multiplier on sticky floor.
 @export var sticky_factor: float = 0.6
+## D-109: stepping on sticky floor the speed drops to sticky_hold_factor at once and eases up to
+## sticky_factor over sticky_release_seconds; leaving it, it eases back to full over the same time.
+@export var sticky_hold_factor: float = 0.2
+@export var sticky_release_seconds: float = 0.6
+@export_group("Motion (D-109, road on)")
+## Seconds from standing to full speed and from full speed to standing (no input delay).
+@export var move_accel_seconds: float = 0.12
+@export var move_decel_seconds: float = 0.08
+## Most the body leans (degrees) in the direction it moves.
+@export var lean_max_deg: float = 8.0
+## Fraction of the ground acceleration left in the air (the ground speed carries on as momentum).
+@export var air_steer: float = 0.3
+@export_group("Obstacle reactions (D-109)")
+## Walking into a barrier: pushed back this far (m) over barrier_stagger_seconds, order cancelled.
+@export var barrier_knockback: float = 0.6
+@export var barrier_stagger_seconds: float = 0.25
+## Falling in a hole: she sinks hole_fall_depth (m) over hole_fall_seconds before the hit.
+@export var hole_fall_seconds: float = 0.4
+@export var hole_fall_depth: float = 1.2
 @export_group("Look")
 ## Period of the scrolling road pattern (m).
 @export var road_tile_length: float = 4.0

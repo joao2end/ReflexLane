@@ -42,6 +42,10 @@ extends Resource
 @export var e_dash_cooldown: float = 4.0
 @export var e_dash_graze_refund: float = 1.0
 @export var e_dash_graze_distance: float = 1.0
+## D-109 (road on): after the dash she keeps going forward e_dash_carry_distance (m) over
+## e_dash_carry_seconds, slowing to a stop (the dash itself keeps its distance and time).
+@export var e_dash_carry_distance: float = 0.35
+@export var e_dash_carry_seconds: float = 0.15
 @export_group("R - Flood Hour")
 @export var r_duration: float = 6.0
 @export var r_bonus_ad: float = 30.0
@@ -53,6 +57,10 @@ extends Resource
 @export var r_hook_pull_seconds: float = 0.25
 @export var r_hook_hang_seconds: float = 1.5
 @export var r_hook_cooldown: float = 6.0
+## D-109: hanging she swings like a pendulum under the ring: amplitude (degrees from the
+## vertical) and period (s); letting go she leaves with the swing's momentum.
+@export var r_hook_swing_deg: float = 25.0
+@export var r_hook_swing_period: float = 2.2
 @export_group("Space - Jump (Reflexo with the road, D-106)")
 ## Apex (m) of the jump in place (physics of D-097: fixed jump_gravity) and its cooldown.
 @export var space_jump_apex: float = 2.2
