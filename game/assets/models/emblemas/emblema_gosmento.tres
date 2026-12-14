@@ -1,0 +1,7 @@
+[gd_resource type="SphereMesh" format=3]
+
+[resource]
+radius = 0.15
+height = 0.24
+radial_segments = 12
+rings = 6

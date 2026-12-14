@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/core/stone_piece.gd" id="1"]
+
+[node name="muro_pedra_baixo" type="Node3D"]
+script = ExtResource("1")
+parts = [{"shape": "bloco", "role": "pedra", "size": Vector3(2, 1.1, 2), "pos": Vector3(0, 0, 0), "bevel": 0.25}, {"shape": "bloco", "role": "runa", "size": Vector3(0.55, 0.05, 0.55), "pos": Vector3(0, 1.1, 0), "bevel": 0.015}]

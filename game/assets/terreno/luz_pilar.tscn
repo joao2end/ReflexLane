@@ -1,18 +1,14 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://src/core/terrain_piece.gd" id="1"]
-[ext_resource type="PackedScene" path="res://assets/terreno/kenney/space-kit/supports_high.glb" id="2"]
+[ext_resource type="Script" path="res://src/core/stone_piece.gd" id="1"]
 
 [node name="luz_pilar" type="Node3D"]
 script = ExtResource("1")
-recolor = {"metal": &"estrutura", "metalDark": &"linha", "metalRed": &"neon_ciano", "dark": &"fundo", "_defaultMat": &"linha"}
-
-[node name="Modelo" parent="." instance=ExtResource("2")]
-transform = Transform3D(2, 0, 0, 0, 3, 0, 0, 0, 2, -4, 0, -3)
+parts = [{"shape": "bloco", "role": "pedra", "size": Vector3(0.8, 3.2, 0.8), "pos": Vector3(0, 0, 0), "bevel": 0.15}, {"shape": "bloco", "role": "runa", "size": Vector3(0.84, 0.12, 0.84), "pos": Vector3(0, 2.55, 0)}, {"shape": "bloco", "role": "runa", "size": Vector3(0.3, 0.05, 0.3), "pos": Vector3(0, 3.2, 0)}]
 
 [node name="Luz" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
-light_color = Color(0.498, 0.89, 1, 1)
-light_energy = 1.6
-omni_range = 8
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
+light_color = Color(0.1843, 0.8392, 0.7843, 1)
+light_energy = 1.2
+omni_range = 7
 shadow_enabled = false

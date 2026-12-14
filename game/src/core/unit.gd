@@ -183,6 +183,7 @@ func _build_visuals() -> void:
 ## Instances the animated model and the team ring (D-042).
 func _attach_model(scene: PackedScene, team: Color) -> void:
 	_model = UnitModel.attach(self, scene, team, body_radius())
+	UnitRim.apply(_model.model, team)  # D-104: team-colored rim overlay (shared per team)
 
 
 func _build_health_bar() -> void:

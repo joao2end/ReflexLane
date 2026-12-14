@@ -105,7 +105,7 @@ func _build() -> void:
 	_panel.hud = self
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box: StyleBoxFlat = UiStyle.box(UiStyle.with_alpha(Palette.NEUTRO_ESCURO, PANEL_ALPHA),
-		UiStyle.with_alpha(Palette.ARENA_LINHA, PANEL_ALPHA))
+		UiStyle.with_alpha(Palette.PEDRA_BLOCO, PANEL_ALPHA))
 	box.set_content_margin_all(PANEL_PAD)
 	_panel.add_theme_stylebox_override(&"panel", box)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)

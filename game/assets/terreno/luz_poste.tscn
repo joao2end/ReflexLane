@@ -1,11 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://src/core/terrain_piece.gd" id="1"]
-[ext_resource type="PackedScene" path="res://assets/terreno/kenney/space-kit/monorail_trackSupport.glb" id="2"]
+[ext_resource type="Script" path="res://src/core/stone_piece.gd" id="1"]
 
 [node name="luz_poste" type="Node3D"]
 script = ExtResource("1")
-recolor = {"metal": &"estrutura", "metalDark": &"linha", "dark": &"neon_violeta"}
-
-[node name="Modelo" parent="." instance=ExtResource("2")]
-transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, -6, 0, -4.5)
+parts = [{"shape": "coluna", "role": "pedra", "size": Vector3(0.12, 1.4, 0), "pos": Vector3(0, 0, 0), "sides": 6}, {"shape": "bloco", "role": "runa", "size": Vector3(0.26, 0.26, 0.26), "pos": Vector3(0, 1.4, 0)}, {"shape": "bloco", "role": "pedra", "size": Vector3(0.42, 0.12, 0.42), "pos": Vector3(0, 1.66, 0), "bevel": 0.1}]

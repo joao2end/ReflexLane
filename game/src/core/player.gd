@@ -252,6 +252,7 @@ func _ready() -> void:
 	_cooldowns.resize(SLOT_COUNT)
 	_cooldowns.fill(0.0)
 	_model = UnitModel.attach(self, MODEL, Palette.TIME_ALIADO, BODY_RADIUS)
+	UnitRim.apply(_model.model, Palette.TIME_ALIADO)  # D-104: team-colored rim overlay
 	_model.face(_facing)
 	_ghost_materials = _model.build_ghost_materials(STEALTH_ALPHA)
 	_fx = HeroFx.new(self)

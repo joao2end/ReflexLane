@@ -103,7 +103,7 @@ func _build() -> void:
 	add_child(center)
 	UiStyle.full_rect(center)
 	var panel: PanelContainer = PanelContainer.new()
-	var style: StyleBoxFlat = UiStyle.box(Palette.ARENA_CHAO, Palette.ARENA_LINHA)
+	var style: StyleBoxFlat = UiStyle.box(Palette.PEDRA_CHAO, Palette.PEDRA_BLOCO)
 	style.set_content_margin_all(UiStyle.PANEL_PAD)
 	panel.add_theme_stylebox_override(&"panel", style)
 	panel.custom_minimum_size = Vector2(PANEL_MIN_WIDTH, 0.0)
@@ -245,7 +245,7 @@ func _augment_chips(parent: Container, muted: Color) -> void:
 ## Value on top, caption below (reads "4 / Reinícios").
 func _tile(parent: Container, value: String, caption: String) -> void:
 	var tile: PanelContainer = PanelContainer.new()
-	tile.add_theme_stylebox_override(&"panel", UiStyle.box(Palette.NEUTRO_ESCURO, Palette.ARENA_LINHA))
+	tile.add_theme_stylebox_override(&"panel", UiStyle.box(Palette.NEUTRO_ESCURO, Palette.PEDRA_BLOCO))
 	tile.custom_minimum_size = Vector2(TILE_MIN_WIDTH, 0.0)
 	var v: VBoxContainer = VBoxContainer.new()
 	v.add_child(UiStyle.label(value, UiStyle.SIZE_BIG_VALUE))

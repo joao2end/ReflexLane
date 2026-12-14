@@ -368,10 +368,10 @@ func _show_cards() -> void:
 		var tint: Color = UiStyle.rarity_color(aug.rarity)
 		var cat_color: Color = AugmentIcons.color_of(aug.category)
 		card.visible = true
-		card.add_theme_stylebox_override(&"normal", UiStyle.box(Palette.ARENA_CHAO, tint, CARD_BORDER))
-		card.add_theme_stylebox_override(&"hover", UiStyle.box(Palette.ARENA_LINHA, Palette.AGUA_ACENTO, CARD_HOVER_BORDER))
-		card.add_theme_stylebox_override(&"pressed", UiStyle.box(Palette.ARENA_LINHA, tint, CARD_HOVER_BORDER))
-		card.add_theme_stylebox_override(&"hover_pressed", UiStyle.box(Palette.ARENA_LINHA, tint, CARD_HOVER_BORDER))
+		card.add_theme_stylebox_override(&"normal", UiStyle.box(Palette.PEDRA_CHAO, tint, CARD_BORDER))
+		card.add_theme_stylebox_override(&"hover", UiStyle.box(Palette.PEDRA_BLOCO, Palette.AGUA_ACENTO, CARD_HOVER_BORDER))
+		card.add_theme_stylebox_override(&"pressed", UiStyle.box(Palette.PEDRA_BLOCO, tint, CARD_HOVER_BORDER))
+		card.add_theme_stylebox_override(&"hover_pressed", UiStyle.box(Palette.PEDRA_BLOCO, tint, CARD_HOVER_BORDER))
 		var well: StyleBoxFlat = UiStyle.box(UiStyle.with_alpha(cat_color, ICON_WELL_ALPHA),
 			UiStyle.with_alpha(cat_color, ICON_RING_ALPHA), CARD_BORDER)
 		well.set_corner_radius_all(ICON_WELL_RADIUS)

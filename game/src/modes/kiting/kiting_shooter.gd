@@ -20,6 +20,14 @@ const TELEGRAPH_HEIGHT: float = 0.03
 const TELEGRAPH_ALPHA: float = 0.55
 const TINT_ALPHA: float = 0.35
 const TELEGRAPH_NODE: String = "Telegraph"
+## D-105: a small glowing emblem floating over the head tells the ranged types apart at the
+## Kiting camera distance (shooter: void diamond, Gosmento: goo drop, Atordoador: magenta ring).
+const EMBLEM_NODE: String = "Emblem"
+const EMBLEM_LIFT: float = 0.55
+const EMBLEM_ENERGY: float = 2.2
+const EMBLEM_SHOOTER: Mesh = preload("res://assets/models/emblemas/emblema_atirador.tres")
+const EMBLEM_GOO: Mesh = preload("res://assets/models/emblemas/emblema_gosmento.tres")
+const EMBLEM_STUNNER: Mesh = preload("res://assets/models/emblemas/emblema_atordoador.tres")
 
 ## enemy_type -> [tint material, telegraph line material, line mesh] (shared by every unit
 ## of that type; the mode prewarm lists them).
@@ -61,21 +69,21 @@ static func shared_materials() -> Array[Material]:
 	return materials_for(KitingRun.ENEMY_RANGED)
 
 
-## Shared tint and telegraph materials of `type` ("ranged", "goo" or "stunner").
+## Shared tint, telegraph and emblem materials of `type` ("ranged", "goo" or "stunner").
 static func materials_for(type: String) -> Array[Material]:
 	var look: Array = _look(type)
-	return [look[0] as Material, look[1] as Material]
+	return [look[0] as Material, look[1] as Material, look[3] as Material]
 
 
-## [tint color, tint alpha, telegraph color, telegraph width] of each type (D-105: the
-## Gosmento toxic green, the Atordoador electric magenta, both readable on the dark map).
+## [tint color, tint alpha, telegraph color, telegraph width, emblem mesh] of each type (D-105:
+## the Gosmento toxic green, the Atordoador electric magenta, both readable on the dark map).
 static func _look_spec(type: String) -> Array:
 	match type:
 		KitingRun.ENEMY_GOO:
-			return [Palette.PLANTA_BASE, 0.55, Palette.PLANTA_BASE, 0.16]
+			return [Palette.PLANTA_BASE, 0.55, Palette.PLANTA_BASE, 0.16, EMBLEM_GOO]
 		KitingRun.ENEMY_STUNNER:
-			return [Palette.VAZIO_ACENTO, 0.5, Palette.VAZIO_ACENTO, 0.24]
-	return [Palette.VAZIO_BASE, TINT_ALPHA, Palette.TIME_INIMIGO, TELEGRAPH_WIDTH]
+			return [Palette.VAZIO_ACENTO, 0.5, Palette.VAZIO_ACENTO, 0.24, EMBLEM_STUNNER]
+	return [Palette.VAZIO_BASE, TINT_ALPHA, Palette.TIME_INIMIGO, TELEGRAPH_WIDTH, EMBLEM_SHOOTER]
 
 
 static func _look(type: String) -> Array:
@@ -84,15 +92,20 @@ static func _look(type: String) -> Array:
 	var spec: Array = _look_spec(type)
 	var tint: Color = spec[0]
 	tint.a = spec[1]
-	var tint_mat: StandardMaterial3D = Arena.material(tint, true)
-	tint_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# D-104: the tint rides on the team rim overlay (one material_overlay slot).
+	var tint_mat: ShaderMaterial = UnitRim.overlay(Palette.TIME_INIMIGO, tint)
 	var line: Color = spec[2]
 	line.a = TELEGRAPH_ALPHA
 	var line_mat: StandardMaterial3D = Arena.material(line, true)
 	line_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var mesh: BoxMesh = BoxMesh.new()
 	mesh.size = Vector3(float(spec[3]), TELEGRAPH_HEIGHT, 1.0)
-	var look: Array = [tint_mat, line_mat, mesh]
+	var glow: Color = spec[0]
+	var emblem_mat: StandardMaterial3D = Arena.material(glow, true)
+	emblem_mat.emission_enabled = true
+	emblem_mat.emission = glow
+	emblem_mat.emission_energy_multiplier = EMBLEM_ENERGY
+	var look: Array = [tint_mat, line_mat, mesh, emblem_mat, spec[4]]
 	_looks[type] = look
 	return look
 
@@ -115,6 +128,13 @@ func _build_visuals() -> void:
 	_telegraph.add_child(mi)
 	_telegraph.visible = false
 	add_child(_telegraph)
+	var emblem: MeshInstance3D = MeshInstance3D.new()
+	emblem.name = EMBLEM_NODE
+	emblem.mesh = look[4] as Mesh
+	emblem.material_override = look[3] as Material
+	emblem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	emblem.position = Vector3(0.0, _body_height() + EMBLEM_LIFT, 0.0)
+	add_child(emblem)
 
 
 ## A dying shooter drops its telegraph (dead units skip _unit_physics).

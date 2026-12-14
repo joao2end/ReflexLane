@@ -18,7 +18,7 @@ static func build(parent: Node3D, center: Vector3, ground_size: Vector2, ortho_s
 	var plane: PlaneMesh = PlaneMesh.new()
 	plane.size = ground_size
 	ground.mesh = plane
-	ground.material_override = material(Palette.ARENA_CHAO)
+	ground.material_override = material(Palette.PEDRA_CHAO)
 	ground.position = Vector3(center.x, 0.0, center.z)
 	parent.add_child(ground)
 

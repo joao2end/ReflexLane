@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/core/stone_piece.gd" id="1"]
+
+[node name="ilha_pedra" type="Node3D"]
+script = ExtResource("1")
+parts = [{"shape": "bloco", "role": "pedra", "size": Vector3(2, 0.7, 2), "pos": Vector3(0, 0, 0), "bevel": 0.2}, {"shape": "espinho", "role": "cristal", "size": Vector3(0.17, 0.95, 0), "pos": Vector3(0.42, 0.65, -0.42), "rot": Vector3(8, 0, -10), "sides": 5}, {"shape": "espinho", "role": "cristal", "size": Vector3(0.11, 0.55, 0), "pos": Vector3(0.66, 0.65, -0.12), "rot": Vector3(-6, 0, 16), "sides": 5}, {"shape": "flor", "role": "runa", "size": Vector3(0.075, 0, 0), "pos": Vector3(-0.52, 0.79, 0.55)}, {"shape": "flor", "role": "runa", "size": Vector3(0.06, 0, 0), "pos": Vector3(-0.3, 0.77, 0.68)}, {"shape": "flor", "role": "runa", "size": Vector3(0.07, 0, 0), "pos": Vector3(0.55, 0.78, 0.5)}, {"shape": "flor", "role": "runa", "size": Vector3(0.065, 0, 0), "pos": Vector3(-0.64, 0.78, -0.48)}, {"shape": "flor", "role": "runa", "size": Vector3(0.055, 0, 0), "pos": Vector3(0.12, 0.76, 0.7)}]

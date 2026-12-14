@@ -12,8 +12,8 @@ const VAZIO_BASE: Color = Color("#7a4cf0")
 const VAZIO_ACENTO: Color = Color("#ef4fd0")
 const TIME_ALIADO: Color = Color("#4aa8ff")
 const TIME_INIMIGO: Color = Color("#ff5a4e")
-const ARENA_CHAO: Color = Color("#252c3e")
-const ARENA_LINHA: Color = Color("#3a4560")
+const PEDRA_CHAO: Color = Color("#1d2a33")
+const PEDRA_BLOCO: Color = Color("#3a4656")
 const NEUTRO_ESCURO: Color = Color("#11141c")
 const NEUTRO_CLARO: Color = Color("#c9d1e0")
 const ALCANCE: Color = Color("#7fe3ff")
@@ -32,8 +32,8 @@ const ALL: Dictionary = {
 	"vazio_acento": VAZIO_ACENTO,
 	"time_aliado": TIME_ALIADO,
 	"time_inimigo": TIME_INIMIGO,
-	"arena_chao": ARENA_CHAO,
-	"arena_linha": ARENA_LINHA,
+	"pedra_chao": PEDRA_CHAO,
+	"pedra_bloco": PEDRA_BLOCO,
 	"neutro_escuro": NEUTRO_ESCURO,
 	"neutro_claro": NEUTRO_CLARO,
 	"alcance": ALCANCE,

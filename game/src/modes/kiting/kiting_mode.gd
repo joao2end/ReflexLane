@@ -205,6 +205,7 @@ func _ready() -> void:
 	sep.set_bounds(Vector3.ZERO, ARENA_SIZE)
 	sep.terrain = _map
 	_fog = FogOfWar.attach(self, _map, _params.vision_radius, _player, [_enemies, _projectiles])
+	HeroLight.attach(_player, _fog.vision_radius)  # D-104: warm light following her
 	# D-093/D-096: the map collectibles exist in every submode, the Survivor included.
 	if _pickups_enabled:
 		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
@@ -264,6 +265,7 @@ func _build_map() -> void:
 	DecorationBuilder.build(self, DecorationBuilder.load_data(DECORATION_PATH), library).name = DECORATION_NODE
 	_map = TerrainMap.for_layout(layout, library)
 	_map.build_collision(self, Player.WALL_LAYER)
+	Vagalumes.attach(self, _map.bounds)  # D-104: fireflies off the walkable cells (pool)
 
 
 func _on_ground(p: Vector3) -> Vector3:
