@@ -89,3 +89,21 @@ No Kiting o E agora e o escudo (`CONTRATO_monstros_escudo.md`): `cooldown_durati
 ## D-106
 
 Com a estrada ligada o dash sempre vai para frente (cursor inclina ate 45 graus, nunca para tras) e o fim e resolvido contra as barreiras onde estarao no fim do dash. Contrato completo e testes novos: `CONTRATO_d106_reflexo.md` / `tests/kit/test_d106_e_para_frente.gd`. Alterados aqui: `test_tecla_e_no_reflexo_faz_o_dash_para_o_cursor` (cursor a 30 graus a frente, antes de lado), `test_recarga_bloqueia_novo_dash` (mira para frente, antes para tras), `test_dash_nao_sai_da_estrada` (sai a 45 graus: para no trilho com `s = -d cos 45`, antes `s` igual). Estrada desligada segue como acima.
+
+## Bug: o E ainda volta (relato depois da D-106/D-109)
+
+Relato: "o avanco do personagem no modo de reflexo ainda esta voltando para posicoes anteriores; deve avancar para frente, nao voltar no tempo". Reproduzido pelo caminho de entrada de verdade (tecla E com o mouse num ponto da tela, cliques direitos para andar), com a estrada andando em varios elos/levas e velocidades, quadro a quadro, fisica e modelo interpolado.
+
+**Invariante (estrada ligada):** depois de um E, o `s` dela ao longo da estrada (eixo do mundo, frente = `-s`) nunca termina atras de onde ela estava quando o E foi aceito (`ability_cast("e")`), e durante o dash, o embalo (D-109) e os 15 quadros seguintes ela nao recua mais que 1 mm por nenhum motivo que nao seja um comando novo do jogador. Vale para a posicao de fisica e para a posicao global interpolada do no do modelo (`UnitModel.model`).
+
+Causas medidas (todas reproduzidas pela tecla E):
+
+1. **Limite antigo da arena no fim do dash.** `ReflexoTerrain.dash_destination` prende o fim em `|x|, |z| <= 18 - corpo` (17,6 m). O embalo da D-109 (0,35 m, nao resolvido) e o andar pelo clique direito levam a heroina alem disso; o E seguinte com o cursor a frente e "preso" de volta e vai para TRAS (e o embalo continua para tras). Estrada 3 m/s, E seguidos para frente a partir de 0: o 4o termina em -17,95; o 5o volta para -17,53. Depois de andar ate -20,8: o E volta 3,57 m (fim em -17,25).
+2. **Tropeco da barreira retomado depois do dash.** Andando contra uma barreira ela tropeca (`begin_stagger`, 0,6 m em 0,25 s para tras). O E no meio do tropeco nao o cancela: ele fica congelado durante o dash e volta depois (em `_d109_motion` o tropeco vem antes do embalo): 0,45 m para tras em ~12 quadros, com a estrada parada ou andando.
+3. **Barreira que chega durante o embalo.** O fim do dash (D-106) e resolvido contra as barreiras onde estarao no fim do DASH, mas o embalo da D-109 nao e resolvido. Uma barreira livre no fim do dash a toca no meio do embalo: `_unblock_player` a joga para o lado da camera e `_road_push` a arrasta (estrada 4,5 m/s: volta 1,7 m; 7 m/s: 2,7 m). Regra (a mesma da D-106): o fim e resolvido contra os solidos onde estarao no fim do dash + embalo, do lado do horizonte.
+
+Descartadas (medido): ordem de mover antes do E nao e retomada (D-099 cancela); interpolacao de fisica do corpo e do modelo e monotona (60 e 144 fps desenhados); camera segue suave, sem voltar; piso molhado/pegajoso no fim nao faz voltar; atordoamento (D-105) nao guarda ordem. Buraco no fim do dash = acerto (D-092), fora do invariante.
+
+Testes: `tests/kit/test_e_dash_nunca_volta.gd` (vermelhos: `test_e_seguidos_para_frente_nunca_voltam`, `test_e_depois_de_andar_bem_para_frente_nao_volta`, `test_e_no_meio_do_tropeco_nao_retoma_o_tropeco`, `test_e_no_meio_do_tropeco_estrada_andando`, `test_barreira_que_chega_durante_o_embalo_nao_joga_para_tras`, `test_barreira_que_chega_durante_o_embalo_estrada_rapida`; guardas verdes: `test_ordem_de_andar_para_tras_antes_do_e_nao_e_retomada`, `test_piso_molhado_ou_pegajoso_no_fim_nao_faz_voltar`). No extremo da frente da estrada o E pode nao avancar (fica onde esta), mas nunca recua.
+
+Duvida para o gerente: um clique direito dado DURANTE o dash num ponto que, no fim do dash, ficou atras dela (cursor parado na tela) faz ela voltar andando. Hoje conta como "comando novo" (como no LoL) e nao e testado.
