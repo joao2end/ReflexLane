@@ -1036,7 +1036,7 @@ func _release_hook() -> void:
 	_hook_ring = -1
 	_fx.hide_hook_line()
 	Log.event("combat", "hook_release", {"ring": id})
-	jump(0.0, road_gravity, road_air_control, 0.0, global_position.y)
+	jump(0.0, maxf(kit.space_jump_gravity, 0.01), road_air_control, 0.0, global_position.y)
 
 
 ## Space on the road (D-106): a jump in place with the physics of the ramp jump (fixed gravity,
@@ -1047,7 +1047,7 @@ func cast_space_jump() -> void:
 	if is_airborne() or is_stunned() or _cooldowns[SLOT_JUMP] > 0.0:
 		return
 	_cooldowns[SLOT_JUMP] = _slot_cooldown(SLOT_JUMP)
-	var g: float = maxf(road_gravity, 0.01)
+	var g: float = maxf(kit.space_jump_gravity, 0.01)
 	jump(sqrt(2.0 * g * kit.space_jump_apex), g, road_air_control, 0.0, global_position.y)
 	Log.event("combat", "ability", {"slot": "jump", "apex": kit.space_jump_apex})
 	Sfx.play("space_jump", global_position)
