@@ -163,7 +163,13 @@ func eff_max_blocked(elo: String, level: int) -> int:
 	if st.is_empty():
 		return -1
 	var d: Dictionary = st[clampi(level, 0, st.size() - 1)]
-	return mini(int(d["max_blocked"]), int(e_num(elo, "lane_count")) - 1)
+	## D-112: com a estrada sempre de 5 faixas, o teto por elo vem do dado `max_blocked_lanes`
+	## (quando existe); sem ele, o teto antigo lane_count - 1.
+	var cap: int = int(e_num(elo, "lane_count")) - 1
+	var e: Resource = entry(elo)
+	if e != null and "max_blocked_lanes" in e:
+		cap = mini(cap, int(e.get("max_blocked_lanes")))
+	return mini(int(d["max_blocked"]), cap)
 
 
 func eff_mix(elo: String, level: int) -> int:
