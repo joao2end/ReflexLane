@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-110 projeteis",
-    "locked_at":  "2026-12-14T14:33:09",
+    "item":  "D-110 ajustes",
+    "locked_at":  "2026-12-14T15:17:33",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "1C0AA5A53717F3424A78CFC68BA80A634E8F705CC699291E63EF621B65925864",
                   "game/tests/_support/audio_wav.gd":  "4EE7DD10F252A7778801320DDAC30101FE12C73BDA55B0E85834CBC6821AFDAD",
@@ -14,7 +14,7 @@
                   "game/tests/_support/musica.gd":  "1A3C81CCD0095B27EE33D24D7D79274C600B96B74B25EA1523AD230BFAE9FC20",
                   "game/tests/_support/perigos_reflexo.gd":  "B86CA7B45BAC05214B3D9DD88FF07663E9649C890974ADDC6BB130276A9ADEB3",
                   "game/tests/_support/progress_test.gd":  "5A2E877F4BDFC0D4F6C836644FD8061F25AA42CB746F7FA4E23CB39FFE2D26C9",
-                  "game/tests/_support/projeteis_d110.gd":  "1F7B87557C57B27641DFA73342FDBEC5297E876CFEEB2920D1C50896F8582799",
+                  "game/tests/_support/projeteis_d110.gd":  "89C2357D42149D52F2D45BAFAAD7BB9E7BB73896452CB35BE675CE1587D29A3A",
                   "game/tests/_support/projeteis_vfx.gd":  "85C42BB5834C021189B7171F5212C1C3A35108A91FA313CE345D5FE2C2906139",
                   "game/tests/_support/rastro_jogador.gd":  "5281C4BD0604AF751B9BE9352AF0F3DC9818568632B586FA7ED06C97837F8A7A",
                   "game/tests/_support/terreno_reflexo.gd":  "74619DFC42DD9555D24413B6FD41007B00D53B2D0FE02F0B02AA5A6886D35F08",
@@ -143,7 +143,7 @@
                   "game/tests/reflexo/test_d109_levas.gd":  "CF6CDE05B2B442FB77F188C1FE53E46E1ACCBCD2A2EFC46AC1A88ED750A5CA35",
                   "game/tests/reflexo/test_d109_movimento.gd":  "03D1F530292D403C46CC415851CEAAB1A33543BD8D9AB30673B8CE568500AF2C",
                   "game/tests/reflexo/test_d109_obstaculos.gd":  "C5E35B769129DAA68693B67B2FA02B30E3FA40071D38EC21CE04C68ACA86FA15",
-                  "game/tests/reflexo/test_d110_projeteis.gd":  "8FADB31DDD53E62DA9662A7848A5871A303FA98F834B3DDF3AB86F75DFB0470D",
+                  "game/tests/reflexo/test_d110_projeteis.gd":  "040AAD378294BE4D1C6C1A4EDB3643ECA1B72743C49B919A14D5A9DAE195AFD3",
                   "game/tests/reflexo/test_estrada_sem_laterais.gd":  "0568988ABB26113B17E51DFD5F36F932D0750F1D3D1505D20BBA08D047E9605C",
                   "game/tests/reflexo/test_modo_reflexo.gd":  "0BF7A42FC64C2DF7AF945A6489BF353DBFB868151EAAF301EE54A9E8D083E945",
                   "game/tests/reflexo/test_modo_reflexo_score.gd":  "4E2D7C2E433D2D1F8A0B91A0B1CC5A298141CC7840464A2E05883D5EE9307042",
