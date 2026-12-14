@@ -57,3 +57,25 @@ O build de assets (`scripts/assets.ps1`) falha se um asset passar do orçamento 
 - Preferir `StandardMaterial3D` simples ou shaders próprios leves; sem transparência ordenada pesada.
 - Gosma: emissão + fresnel em shader leve, não refração real.
 - Sem sombras dinâmicas caras em efeitos.
+
+## Estilo B: Ruínas bioluminescentes (D-104)
+
+Referência: `docs/img/estilo/estilo_B_bioluminescente.png`. Ruínas antigas na floresta à noite; o "futurista" é tecnologia antiga embutida na pedra.
+
+| Papel | Cor |
+| --- | --- |
+| Chão (laje escura) | `pedra_chao` #1d2a33 |
+| Blocos de pedra | `pedra_bloco` #3a4656 |
+| Runas e flores emissivas | `agua_base` #2fd6c8 |
+| Cristais | `cristal_acento` #9b6cf2 |
+| Flores raras | `planta_acento` #f27eb8 |
+| Natureza (folhas) | verde original × 0,45–0,7, puxado para azul-petróleo |
+| Times / alcance / dano | sem mudança (#4aa8ff, #ff5a4e, #7fe3ff) |
+
+- Muros e obstáculos: blocos de pedra chanfrados com runa/cristal ciano no topo; mesma colisão.
+- Obstáculos internos: ilhas de pedra baixas com plantas, flores ciano e 1–2 cristais violeta.
+- Chão: laje com placas sutis; sem grade neon.
+- Luz: luar frio #a9c2ff fraco com sombras suaves; luz quente #ffd9a0 seguindo a heroína (raio da visão); glow leve; vaga-lumes fora da área de jogo.
+- Emissão só em runas, cristais, flores e marcadores.
+- Personagens: rim light leve na cor do time.
+- Reflexo: estrada como calçada de pedra antiga; trilhos viram faixas de runa ciano; perigos mantêm as cores.
