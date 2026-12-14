@@ -131,6 +131,11 @@ const BANNER_TOP: float = 150.0
 const BANNER_FADE_SECONDS: float = 0.4
 ## D-109: an automatic hazard is launched only if it resolves before the wave ends (+ this slack).
 const HAZARD_WAVE_SLACK: float = 0.4
+## Area hazards (aimed around the player, not down the road) and the two sides of a search
+## (constants: no array built per launch).
+const AREA_TYPES: Array[String] = [ReflexoSkill.TYPE_CIRCLE, ReflexoSkill.TYPE_ANEL, ReflexoSkill.TYPE_CONE]
+const SIDES: PackedInt32Array = [-1, 1]
+const SIGNS: PackedFloat32Array = [1.0, -1.0]
 
 var auto_navigate: bool = true
 
@@ -208,6 +213,14 @@ var _waves: bool = true
 var _wave_start: int = 1
 var _banner: Label
 var _banner_wave: int = -1
+## D-110 (waves on): scenario key hazard_start {level, debuted}; the wave whose hazard types were
+## picked, the picked types (at most hazard_mix of the released ones, in launch order), the next
+## one to launch and the music time of the last automatic launch.
+var _haz_start: Dictionary = {}
+var _haz_wave: int = -1
+var _haz_pick: PackedStringArray = PackedStringArray()
+var _haz_next: int = 0
+var _last_auto_t: float = -INF
 
 @onready var _player: Player = $Player
 @onready var _skills_root: Node3D = $Skills
@@ -239,6 +252,9 @@ func scenario_setup(cfg: Dictionary) -> void:
 	## kept for its tests); "wave_start" (tests) starts on that wave.
 	_waves = bool(cfg.get("waves", true))
 	_wave_start = maxi(int(cfg.get("wave_start", 1)), 1)
+	## D-110 (tests): "hazard_start": {"level": L, "debuted": D} for the first wave with hazards.
+	if cfg.get("hazard_start", null) is Dictionary:
+		_haz_start = cfg["hazard_start"] as Dictionary
 
 
 func _ready() -> void:
@@ -260,6 +276,17 @@ func _ready() -> void:
 	## D-083: no range/aim indicator of the heroine in the Reflexo.
 	_player.show_range_indicators = false
 	_build_terrain()
+	## D-110/D-002: with the waves at most max_hazards_in_air hazards fly at once: their nodes
+	## are pooled now, never built mid-match.
+	if _terrain.has_waves():
+		var levas: LevasReflexo = LevasReflexo.load_data()
+		var n_pool: int = levas.hazard_max_in_air() if levas != null else 0
+		for i: int in n_pool:
+			var s: ReflexoSkill = ReflexoSkill.new()
+			_skills_root.add_child(s)
+			s.warm_vfx()
+			_skills_root.remove_child(s)
+			_pool.append(s)
 	if _terrain.get_setting() != ReflexoTerrain.SETTING_OFF:
 		_frame_road(cam)
 		_build_launchers()
@@ -491,6 +518,7 @@ func _build_terrain() -> void:
 	_terrain.setup(_player, _terrain_setting, _elo, _augment_seed, _road_speed_override, _terrain_running,
 		_on_terrain_hit, _beat)
 	if _waves:
+		_terrain.set_hazard_start(int(_haz_start.get("level", 0)), int(_haz_start.get("debuted", 0)))
 		_terrain.enable_waves(_wave_start)
 		_terrain.wave_changed.connect(_update_banner)
 	## The road (with its own shoulders and rails) replaces the arena layout: its walls would
@@ -948,7 +976,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_time += delta
 	_launch_scheduled()
-	if _spawn_mode == SPAWN_AUTO:
+	if _spawn_mode == SPAWN_AUTO and _terrain != null and _terrain.has_waves():
+		_tick_wave_launch(delta)
+	elif _spawn_mode == SPAWN_AUTO:
 		_spawn_left -= delta
 		# D-080: the launch due waits for the next point of the beat grid.
 		if _spawn_left <= 0.0 and _beat.crossed_grid(_time, delta):
@@ -1001,22 +1031,78 @@ func _fire_auto() -> void:
 			var tmp: String = _type_bag[i]
 			_type_bag[i] = _type_bag[j]
 			_type_bag[j] = tmp
-	var type: String = _type_bag[_type_bag.size() - 1]
+	if _aim_auto(_type_bag[_type_bag.size() - 1]):
+		_type_bag.pop_back()
+
+
+## D-110 (waves on): one automatic launch at most per beat grid point, only inside a wave with
+## hazards, below its cap in the air and at least its minimum interval after the last launch
+## (any type), with the elo's spawn_interval as the slowest pace. A refused launch waits for the
+## next grid point without piling up (no burst when a wave opens).
+func _tick_wave_launch(delta: float) -> void:
+	_spawn_left = maxf(_spawn_left - delta, 0.0)
+	if _spawn_left > 0.0 or not _beat.crossed_grid(_time, delta):
+		return
+	if _terrain.get_hazard_level() < 0 or _terrain.is_breather():
+		return
+	if _active.size() >= _terrain.get_hazard_max_in_air():
+		return
+	var gap: float = _terrain.get_hazard_min_interval()
+	if _time - _last_auto_t < gap - ReflexoSkill.TIME_EPSILON:
+		return
+	if _haz_wave != _terrain.get_wave():
+		_plan_hazard_wave()
+	if _haz_pick.is_empty():
+		return
+	var fired: int = _fired
+	_aim_auto(_haz_pick[_haz_next % _haz_pick.size()])
+	if _fired == fired:
+		return
+	_haz_next += 1
+	_last_auto_t = _time
+	_spawn_left = maxf(_params.spawn_interval, gap)
+	var g: float = float(_beat.grid_index_at(_time)) * _beat.grid_seconds()
+	MusicDirector.enemy_hit(MusicDirector.enemy_voice(1), g)
+
+
+## D-110: the hazard types of the wave now: at most hazard_mix of the released ones (only the
+## new one on a debut), picked and ordered with the match seed. Once per wave.
+func _plan_hazard_wave() -> void:
+	_haz_wave = _terrain.get_wave()
+	_haz_next = 0
+	var pool: PackedStringArray = _terrain.get_hazard_types()
+	_haz_pick = pool.duplicate()
+	for i: int in range(_haz_pick.size() - 1, 0, -1):
+		var j: int = _rng.randi_range(0, i)
+		var tmp: String = _haz_pick[i]
+		_haz_pick[i] = _haz_pick[j]
+		_haz_pick[j] = tmp
+	_haz_pick.resize(mini(_haz_pick.size(), maxi(_terrain.get_hazard_mix(), 0)))
+
+
+## Aims and launches an automatic hazard of `type`. False when it waits for the next grid point
+## before its type is used (no wave room, no free lane); true once aimed (the launch itself may
+## still wait, D-106).
+func _aim_auto(type: String) -> bool:
 	## D-109: with the waves, only inside a wave (from hazard_first_wave) and resolving in it.
 	if _terrain != null and not _terrain.hazards_open(_hazard_seconds(type)):
-		return
+		return false
 	var me: Vector3 = Vector3(_player.global_position.x, 0.0, _player.global_position.z)
 	var road: bool = _terrain != null and _terrain.get_setting() != ReflexoTerrain.SETTING_OFF
 	if road:
 		var aim: Vector3 = _road_aim(type, me)
 		if not aim.is_finite():
-			return
+			return false
 		me = aim
 		_aim = aim
-	_type_bag.pop_back()
+	_launch_auto(type, me, road)
+	return true
+
+
+func _launch_auto(type: String, me: Vector3, road: bool) -> void:
 	var a: float = _rng.randf() * TAU
 	var dir: Vector3 = Vector3(cos(a), 0.0, sin(a))
-	if road and not (type in [ReflexoSkill.TYPE_CIRCLE, ReflexoSkill.TYPE_ANEL, ReflexoSkill.TYPE_CONE]):
+	if road and not (type in AREA_TYPES):
 		## D-095: from the horizon gate, down the road (the same draw turned into the spread).
 		var turn: float = (a / TAU * 2.0 - 1.0) * deg_to_rad(ROAD_TRAVEL_SPREAD_DEG)
 		dir = (-ReflexoTerrain.ROAD_DIRECTION).rotated(Vector3.UP, turn)
@@ -1078,7 +1164,7 @@ func _road_aim(type: String, me: Vector3) -> Vector3:
 		return me
 	var best: int = -1
 	for d: int in range(1, lanes):
-		for side: int in [-1, 1]:
+		for side: int in SIDES:
 			var i: int = mine + d * side
 			if best < 0 and i >= 0 and i < lanes and busy & (1 << i) == 0:
 				best = i
@@ -1107,7 +1193,7 @@ func _line_dir_in_road(type: String, dir: Vector3) -> Vector3:
 	var need: float = size + _player.get_stat("body_radius")
 	var p: Vector3 = _player.global_position
 	var side: Vector3 = Vector3(-dir.z, 0.0, dir.x)
-	for k: float in [1.0, -1.0]:
+	for k: float in SIGNS:
 		if _inside_road(p + side * k * need):
 			return dir
 	return -ReflexoTerrain.ROAD_DIRECTION
