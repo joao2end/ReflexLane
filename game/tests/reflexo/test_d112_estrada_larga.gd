@@ -280,7 +280,10 @@ func test_d112_heroina_anda_ate_o_trilho_dos_dois_lados() -> void:
 		for side: float in [-1.0, 1.0]:
 			var want: float = D112_HALF - body()
 			p.command_move(at(m, 0.0, side * (D112_HALF + 3.0)))
-			await wait_until(func() -> bool: return absf(cross_of(m, flat(p.global_position))) >= want - 0.05, 6.0)
+			# Lado com sinal: no segundo lado ela ja esta em |c| = 10,85 do trilho oposto.
+			await wait_until(func() -> bool:
+				var cc: float = cross_of(m, flat(p.global_position))
+				return signf(cc) == side and absf(cc) >= want - 0.05, 12.0)
 			await tick_frames(20)
 			var c: float = cross_of(m, flat(p.global_position))
 			assert_almost_eq(signf(c), side, EPS, "%s: andou para o lado %+.0f" % [elo, side])
