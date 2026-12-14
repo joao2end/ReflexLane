@@ -88,6 +88,8 @@ const ROUND_EPS: float = 0.0001
 const RESPAWN_MARGIN: float = 0.03
 ## D-109: the barrier stagger push is checked against holes/barriers/road edge every this many m.
 const STAGGER_PROBE: float = 0.02
+## Points along the D-109 dash carry checked against the barriers that keep coming.
+const CARRY_PROBES: int = 4
 ## Pool: slots built up front in "auto" (rows alive at the slowest road x chunks + spare).
 const SLOT_SPARE: int = 2
 const MAX_SLOTS: int = 52
@@ -852,41 +854,67 @@ func _guard_player() -> void:
 	var p2: Vector2 = Vector2(pos.x, pos.z)
 	var c: float = p2.dot(_cross2)
 	var lim: float = _half_road - Player.BODY_RADIUS
-	if absf(c) <= lim:
-		return
-	var to: Vector2 = p2 + _cross2 * (signf(c) * lim - c)
-	_player.global_position = Vector3(to.x, pos.y, to.y)
+	var to: Vector2 = p2
+	if absf(c) > lim:
+		to += _cross2 * (signf(c) * lim - c)
+	## Bug "o E ainda volta": one front limit for walking, the dash and its carry.
+	var s: float = to.dot(_dir2)
+	if s < -_front_limit():
+		to += _dir2 * (-_front_limit() - s)
+	if to != p2:
+		_player.global_position = Vector3(to.x, pos.y, to.y)
 
 
 ## D-092: where the E dash from `from` aimed at `to` ends: kept on the road and in the arena
 ## (her center, body clear of the edges); if it would end inside a barrier, just past it
 ## along the dash line. Holes are not checked here (only where she ends counts, afterwards).
+## Bug "o E ainda volta": with the road on, the end (and the D-109 carry after it) is never
+## behind the start along the road and never past the front limit (the same one walking has,
+## _front_limit); at the limit the dash goes nowhere instead of backward.
 func dash_destination(from: Vector3, to: Vector3) -> Vector3:
 	var body: float = Player.BODY_RADIUS
-	var q: Vector2 = _clamp_dash(Vector2(to.x, to.z), body)
+	var road: bool = _setting != SETTING_OFF
+	var f2: Vector2 = Vector2(from.x, from.z)
+	var s_from: float = f2.dot(_dir2)
 	var d: Vector2 = Vector2(to.x - from.x, to.z - from.z)
-	if d.length() > ARRIVE_EPS and _player != null and not _player.is_airborne():
+	var dir_ok: bool = d.length() > ARRIVE_EPS
+	if dir_ok:
 		d = d.normalized()
+	var carry: float = _dash_carry() if road and dir_ok else 0.0
+	var q: Vector2 = _clamp_dash_end(Vector2(to.x, to.z), body, d, carry, s_from)
+	if dir_ok and _player != null and not _player.is_airborne():
 		## D-106 (bug "o dash volta"): the barriers ride the road during the dash; the end is
 		## resolved against where they will be when it ends (past them on the horizon side).
-		var ahead: Vector2 = _dir2 * (_speed * _dash_frames_seconds())
-		for _i: int in 4:
+		## Bug "o E ainda volta": with the road moving, the same for the D-109 carry after it
+		## (she moves on along `d` while they keep coming): each point of the carry against
+		## where they are then. A carry stopped at a barrier would be dragged back by it; with
+		## the road stopped the carry just stops at the contact (D-109).
+		var t_dash: float = _dash_frames_seconds()
+		var t_carry: float = _carry_frames_seconds() if carry > 0.0 else 0.0
+		var probes: Array[Vector2] = [Vector2(0.0, t_dash)]
+		if carry > 0.0 and _speed > ARRIVE_EPS:
+			for k: int in range(1, CARRY_PROBES + 1):
+				var u: float = float(k) / float(CARRY_PROBES)
+				probes.append(Vector2(carry * (2.0 * u - u * u), t_dash + t_carry * u))
+		for _i: int in 6:
 			var moved: bool = false
 			for p: Patch in _live:
 				if p.type != TYPE_BARRIER:
 					continue
-				var rect: Rect2 = Rect2(p.rect.position + ahead, p.rect.size)
-				if _rect_dist(q, rect) >= body - TOUCH_EPS:
-					continue
-				var g: Rect2 = rect.grow(body)
-				var t: float = INF
-				if absf(d.x) > ARRIVE_EPS:
-					t = minf(t, ((g.end.x if d.x > 0.0 else g.position.x) - q.x) / d.x)
-				if absf(d.y) > ARRIVE_EPS:
-					t = minf(t, ((g.end.y if d.y > 0.0 else g.position.y) - q.y) / d.y)
-				if t < INF:
-					q = _clamp_dash(q + d * (maxf(t, 0.0) + RESPAWN_MARGIN * 0.2), body)
-					moved = true
+				for pr: Vector2 in probes:
+					var at: Vector2 = q + d * pr.x
+					var rect: Rect2 = Rect2(p.rect.position + _dir2 * (_speed * pr.y), p.rect.size)
+					if _rect_dist(at, rect) >= body - TOUCH_EPS:
+						continue
+					var g: Rect2 = rect.grow(body)
+					var t: float = INF
+					if absf(d.x) > ARRIVE_EPS:
+						t = minf(t, ((g.end.x if d.x > 0.0 else g.position.x) - at.x) / d.x)
+					if absf(d.y) > ARRIVE_EPS:
+						t = minf(t, ((g.end.y if d.y > 0.0 else g.position.y) - at.y) / d.y)
+					if t < INF:
+						q = _clamp_dash_end(q + d * (maxf(t, 0.0) + RESPAWN_MARGIN * 0.2), body, d, carry, s_from)
+						moved = true
 			if not moved:
 				break
 	return Vector3(q.x, to.y, q.y)
@@ -896,6 +924,47 @@ func dash_destination(from: Vector3, to: Vector3) -> Vector3:
 func _dash_frames_seconds() -> float:
 	var secs: float = _player.kit.e_dash_seconds if _player.kit != null else 0.0
 	return float(ceili(secs / _dt - ROUND_EPS)) * _dt
+
+
+## D-109: physics frames the dash carry lasts, in seconds.
+func _carry_frames_seconds() -> float:
+	var secs: float = _player.kit.e_dash_carry_seconds if _player != null and _player.kit != null else 0.0
+	return float(ceili(secs / _dt - ROUND_EPS)) * _dt
+
+
+## D-109: most the dash carry adds along the dash line (0 without it).
+func _dash_carry() -> float:
+	if _player == null or _player.kit == null or not _player.road_motion or _player.is_airborne():
+		return 0.0
+	if _player.kit.e_dash_carry_seconds <= 0.0:
+		return 0.0
+	return maxf(_player.kit.e_dash_carry_distance, 0.0)
+
+
+## Road on: how far ahead of the camera line (m, along -s) her center may go, walking, dashing
+## or carried: the horizon where the elements are born, body clear of it.
+func _front_limit() -> float:
+	return (_table.spawn_distance if _table != null else ARENA_HALF) - Player.BODY_RADIUS
+
+
+## End of a dash along `d` (unit) from s = `s_from`: road off, the arena square; road on, the
+## rails and the front limit for the end plus `carry` m more along `d`; never behind `s_from`
+## (toward the camera).
+func _clamp_dash_end(q: Vector2, body: float, d: Vector2, carry: float, s_from: float) -> Vector2:
+	if _setting == SETTING_OFF:
+		return _clamp_dash(q, body)
+	var c: float = q.dot(_cross2)
+	var rail: float = _half_road - body
+	q += _cross2 * (clampf(c, -rail, rail) - c)
+	var k: float = d.dot(_dir2)
+	var front: float = -_front_limit()
+	var s_far: float = q.dot(_dir2) + carry * k
+	if s_far < front and k < -ARRIVE_EPS:
+		q += d * ((front - s_far) / k)
+	var s: float = q.dot(_dir2)
+	if s > s_from:
+		q += _dir2 * (s_from - s)
+	return q
 
 
 func _clamp_dash(q: Vector2, body: float) -> Vector2:
@@ -926,6 +995,10 @@ func _unblock_player() -> void:
 		if _rect_dist(p2, p.rect) >= body - TOUCH_EPS or _above_barrier(pos):
 			continue
 		var out: Vector2 = _push_out(p2, p.rect, body)
+		if _player.is_carrying() and _speed > ARRIVE_EPS and (out - p2).dot(_dir2) > 0.0:
+			## Bug "o E ainda volta": like the dash, the carry on a moving road is never pushed
+			## toward the camera: out over the barrier's horizon side, and the carry stops there.
+			out = p2 + _dir2 * (_span_min(p.rect) - body - TOUCH_EPS - p2.dot(_dir2))
 		_player.global_position = Vector3(out.x, pos.y, out.y)
 		_stagger(p, out, out - p2)
 
@@ -954,7 +1027,8 @@ func _stagger_room(hit: Patch, at: Vector2, n: Vector2, want: float) -> float:
 	while d < want:
 		var next: float = minf(d + STAGGER_PROBE, want)
 		var q: Vector2 = at + n * next
-		if absf(q.dot(_cross2)) > _half_road - body or absf(q.dot(_dir2)) > ARENA_HALF - body:
+		var qs: float = q.dot(_dir2)
+		if absf(q.dot(_cross2)) > _half_road - body or qs > ARENA_HALF - body or qs < -_front_limit():
 			break
 		var clear: bool = true
 		for o: Patch in _live:
@@ -2323,6 +2397,14 @@ static func _push_out(p: Vector2, r: Rect2, body: float) -> Vector2:
 	if m == top:
 		return Vector2(p.x, r.position.y - body)
 	return Vector2(p.x, r.end.y + body)
+
+
+## Lowest s (along the road, the horizon side) of rect `r`.
+func _span_min(r: Rect2) -> float:
+	var lo: float = INF
+	for v: Vector2 in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
+		lo = minf(lo, v.dot(_dir2))
+	return lo
 
 
 static func _rect_dist(p: Vector2, r: Rect2) -> float:
