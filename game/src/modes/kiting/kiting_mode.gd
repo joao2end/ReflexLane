@@ -144,6 +144,8 @@ var _pickups: KitingPickups
 var _seed_override: int = -1
 var _map_seed: int = 0
 var _terrain_field: TerrainField
+## D-122: the staged world build (prepare_step / _build_map).
+var _prep: KitingWorldPrep
 ## D-105: goos in flight, puddles and the gooed state of the heroine.
 var _hazards: KitingHazards
 
@@ -301,23 +303,64 @@ func get_ground_height(x: float, z: float) -> float:
 
 ## D-115: the open world of this match (seed: scenario_setup, else the data, else new):
 ## walkable map, type field, blended ground and the chunked blockers/decoration; the
-## placeholder ground plane hides under it.
+## placeholder ground plane hides under it. D-122: reuses what prepare_step() already built
+## (loading screen); without it, builds everything now (one generation either way).
 func _build_map() -> void:
 	var ground: Node3D = get_node_or_null(^"Ground") as Node3D
 	if ground != null:
 		ground.visible = false
-	var library: TerrainLibrary = load(LIBRARY_PATH) as TerrainLibrary
-	var rules: SemanticMapRules = load(SEMANTIC_PATH) as SemanticMapRules
-	_map_seed = _seed_override
-	if _map_seed < 0:
-		_map_seed = rules.map_seed if rules.map_seed >= 0 else (randi() & SEED_MASK)
-	_world = SemanticMapGenerator.generate_world(rules, library, _map_seed)
-	_map = _world["map"] as TerrainMap
-	_terrain_field = _world["field"] as TerrainField
-	BlendedGround.build_world(self, _terrain_field, rules)
-	_chunks = WorldChunks.attach(self, _world, library, rules, Vector2(_player_start.x, _player_start.z))
-	Vagalumes.attach(self, _map.bounds)  # D-104: fireflies off the walkable cells (pool)
+	_ensure_prep().finish(self)
+	_take_prep()
 	_phase_rng.seed = hash([SPAWN_SEED, _map_seed])
+
+
+# --- D-122: world prepared before entering the tree (loading screen) -------------------
+
+## One bounded step of the world preparation (generator on a worker thread, scene parts
+## on the main thread); true while there is work left. Never regenerates once ready.
+func prepare_step() -> bool:
+	var prep: KitingWorldPrep = _ensure_prep()
+	var more: bool = prep.step(self)
+	_take_prep()
+	return more
+
+
+func get_prepare_progress() -> float:
+	return _prep.get_progress() if _prep != null else 0.0
+
+
+func is_prepared() -> bool:
+	return _prep != null and _prep.is_done()
+
+
+func get_prepare_stage_names() -> Array:
+	return Array(KitingWorldPrep.STAGE_NAMES)
+
+
+## Index in get_prepare_stage_names() of the stage running now (loading screen text).
+func get_prepare_stage() -> int:
+	return _prep.get_stage() if _prep != null else 0
+
+
+## How many times this mode generated its world (1 with or without a loading screen).
+func get_world_generation_count() -> int:
+	return _prep.generation_count if _prep != null else 0
+
+
+func _ensure_prep() -> KitingWorldPrep:
+	if _prep == null:
+		_prep = KitingWorldPrep.new(SEMANTIC_PATH, LIBRARY_PATH, _seed_override,
+				Vector2(_player_start.x, _player_start.z))
+	return _prep
+
+
+func _take_prep() -> void:
+	if _map == null and _prep.has_world():
+		_map_seed = _prep.map_seed
+		_world = _prep.world
+		_map = _world["map"] as TerrainMap
+		_terrain_field = _world["field"] as TerrainField
+	_chunks = _prep.chunks
 
 
 func _on_ground(p: Vector3) -> Vector3:
@@ -444,6 +487,8 @@ func get_puddles() -> Array[KitingPuddle]:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
+		if _prep != null:
+			_prep.cancel()  # D-122: never free under a running generator task
 		# Pooled projectiles are out of the tree: free them with the mode.
 		for pr: KitingProjectile in _projectile_pool:
 			pr.free()

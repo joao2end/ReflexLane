@@ -7,6 +7,8 @@ extends RefCounted
 const MENU_SCENE: String = "res://src/ui/menu.tscn"
 const RESULT_SCENE: String = "res://src/ui/resultado.tscn"
 const HISTORY_SCENE: String = "res://src/ui/historico.tscn"
+## D-122: loading screen shown before every match (menu, montagem, "Jogar de novo").
+const LOADING_SCENE: String = "res://src/ui/carregamento.tscn"
 ## Canvas layer of the result overlay (above the HUD).
 const RESULT_LAYER: int = 10
 const MODE_SCENES: Dictionary = {
@@ -27,6 +29,36 @@ const ELO_NAMES: Dictionary = {
 ## Result screen, loaded once and kept (modes list it in get_prewarm_list(), so the
 ## end of the match never loads a resource mid-play: tests/CONTRATO_preaquecimento.md).
 static var _result_packed: PackedScene
+
+## D-122: replaces get_tree().quit() in request_quit when valid (tests inject it).
+static var quit_hook: Callable = Callable()
+
+
+## D-122: closes the game (menu "Sair", pause "Sair do jogo"), or calls quit_hook instead.
+static func request_quit(from: Node) -> void:
+	if quit_hook.is_valid():
+		quit_hook.call()
+	elif from != null and from.is_inside_tree():
+		from.get_tree().quit()
+
+
+## D-122: a match mode not yet prepared (has prepare_step) goes through the loading screen.
+static func needs_loading(next: Node) -> bool:
+	if next == null or not next.has_method(&"prepare_step"):
+		return false
+	return not (next.has_method(&"is_prepared") and bool(next.call(&"is_prepared")))
+
+
+## D-122: `next` wrapped by the loading screen when it needs one, else `next` itself.
+static func wrap_for_loading(next: Node) -> Node:
+	if not needs_loading(next):
+		return next
+	var packed: PackedScene = load(LOADING_SCENE) as PackedScene
+	if packed == null:
+		return next
+	var screen: Node = packed.instantiate()
+	screen.call(&"setup", next)
+	return screen
 
 
 ## The resultado.tscn PackedScene (loaded on the first call, then cached).
@@ -91,9 +123,11 @@ static func mode_name(mode: String) -> String:
 
 ## Replaces the current scene with `next` (used when auto_navigate is true).
 ## Deferred, so it is safe from inside input, physics and signal callbacks.
+## D-122: a match not yet prepared enters through the loading screen (wrap_for_loading).
 static func go_to(from: Node, next: Node) -> void:
 	if next == null or from == null or not from.is_inside_tree():
 		return
+	next = wrap_for_loading(next)
 	var tree: SceneTree = from.get_tree()
 	var old: Node = tree.current_scene
 	if old == null:
