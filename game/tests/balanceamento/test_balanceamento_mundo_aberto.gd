@@ -44,7 +44,30 @@ func test_cada_partida_do_balanceamento_tem_a_semente_do_mapa() -> void:
 	var seen: Dictionary = {int(a["map_seed"]): true}
 	for s: int in [2, 3]:
 		seen[int(_run("misto", s).get("map_seed", -1))] = true
-	assert_gte(seen.size(), 2, "sementes 1, 2, 3 jogam em >= 2 mundos diferentes (veio %s)" % seen.keys())
+	assert_gte(seen.size(), 2, "sementes 1, 2, 3 jogam em >= 2 mundos diferentes (veio %s)" % str(seen.keys()))
+
+
+func test_balanceamento_joga_em_2_mapas_fixos() -> void:
+	var s: GDScript = need_script(RUNNER)
+	if s == null:
+		return
+	var r: Object = s.new()
+	var seeds: Variant = r.get(&"map_seeds")
+	assert_true(seeds is PackedInt32Array, "D-115: BalanceRunner.map_seeds (PackedInt32Array) fixa os mapas do balanceamento")
+	if not (seeds is PackedInt32Array):
+		return
+	var fixed: PackedInt32Array = seeds
+	assert_eq(fixed.size(), 2, "map_seeds tem exatamente 2 sementes de mapa")
+	var distinct: Dictionary = {}
+	for v: int in fixed:
+		distinct[v] = true
+	assert_eq(distinct.size(), 2, "as 2 sementes de mapa sao distintas")
+	var used: Dictionary = {}
+	for m: int in [1, 2, 3, 4]:
+		var ms: int = int(_run("misto", m).get("map_seed", -1))
+		used[ms] = true
+		assert_true(distinct.has(ms), "semente de partida %d joga num dos mapas fixos (veio %d)" % [m, ms])
+	assert_eq(used.size(), 2, "as sementes de partida 1..4 usam os 2 mapas")
 
 
 func test_bot_sem_arena_fixa_e_ciente_do_terreno() -> void:

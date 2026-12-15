@@ -421,8 +421,12 @@ func test_sem_custo_por_frame_nos_mesmos_blocos() -> void:
 			assert_false(n.is_processing() or n.is_physics_processing(), "%s processa por frame (cenario estatico)" % n.name)
 		assert_false(l.is_processing() or l.is_physics_processing(), "%s processa por frame" % l.name)
 		bufs.append(Deco.buffers(l))
+	## O primeiro await de uma corrotina cria 1 objeto do motor (medido: quadro 0 de um teste vazio,
+	## igual com o modo na arvore; nenhum depois). Base apos esse quadro, mesmo await no laco (D-110).
+	await get_tree().physics_frame
 	var before: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
-	await wait_physics_frames(STILL_FRAMES)
+	for i: int in STILL_FRAMES:
+		await get_tree().physics_frame
 	var after: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	assert_eq(after, before, "parada: %d objetos criados em %d frames" % [after - before, STILL_FRAMES])
 	var act0: Array[Vector2i] = _active(m)
