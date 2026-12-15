@@ -208,6 +208,7 @@ func _ready() -> void:
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
 	_world_params = KitingWorldParams.get_default()
 	_build_map()
+	_make_reach()  # D-123
 	_player.terrain = _map
 	_player.footstep_field = _terrain_field  # D-118: footsteps by ground type
 	_hud = Arena.build_hud(self)
@@ -630,6 +631,18 @@ func _ring_point_near(hero: Vector3, ideal: float, rng: RandomNumberGenerator, a
 	return null
 
 
+## D-123: walking reach around her for the spawn search (one field per heroine position).
+var _reach: SpawnReach
+
+
+## D-123: the reach field of this map (its node grid is made once, ~0.15 s on the 250 m world:
+## done while the match loads, not at the first spawn).
+func _make_reach() -> void:
+	var vision: float = _fog.vision_radius if _fog != null else _params.vision_radius
+	var far: float = vision + _world_params.spawn_ring.y
+	_reach = SpawnReach.new(_map, _world_params.spawn_path_factor * far + SPAWN_PATH_EXTRA - SPAWN_REACH_SLACK, far)
+
+
 ## `q` is walkable with room around it and its path to `hero` is short enough.
 func _good_spawn(q: Vector3, hero: Vector3) -> bool:
 	if not _map.is_walkable(q.x, q.z):
@@ -642,8 +655,15 @@ func _good_spawn(q: Vector3, hero: Vector3) -> bool:
 	return _path_length(q, hero) <= _world_params.spawn_path_factor * straight + SPAWN_PATH_EXTRA - SPAWN_REACH_SLACK
 
 
-## Length (m) of the TerrainMap path from `a` to `b` (INF when it does not get there).
+## Length (m) of the path from `a` to `b` (INF when it does not get there). D-123: an upper
+## bound from the reach field around `b` (built once per position of `b`, see SpawnReach); the
+## TerrainMap A* only when the field cannot bound it (`b` on blocked ground).
 func _path_length(a: Vector3, b: Vector3) -> float:
+	if _reach == null or _reach.get_map() != _map:
+		_make_reach()
+	var bound: float = _reach.path_length(a, b)
+	if bound >= 0.0:
+		return bound
 	var pts: PackedVector3Array = PackedVector3Array()
 	var goal: Vector3 = _map.find_path(a, b, pts)
 	if Vector2(goal.x - b.x, goal.z - b.z).length() > SPAWN_REACH_SLACK:
@@ -767,7 +787,21 @@ func _spawn_survivor_enemy(lv: Dictionary) -> bool:
 ## D-115: a point of the spawn ring around the heroine (outside her sight, reachable); null
 ## if none.
 func _survivor_spawn_point() -> Variant:
-	var hero: Vector3 = _player.global_position
+	return find_survivor_spawn(_player.global_position)
+
+
+## D-123 (tests/CONTRATO_travadas_d123.md): the `n` spawn points of a phase around `hero`, the
+## very search of a phase start (_ring_spawns with the phase RNG).
+func find_spawn_points(n: int, hero: Vector3) -> Array[Vector3]:
+	return _ring_spawns(n, hero, _phase_rng)
+
+
+## D-123: one Survivor spawn point around `hero` (Vector3) or null, the very search of each
+## Survivor spawn (its RNG; made here when the submode is not the Survivor).
+func find_survivor_spawn(hero: Vector3) -> Variant:
+	if _spawn_rng == null:
+		_spawn_rng = RandomNumberGenerator.new()
+		_spawn_rng.seed = SURVIVOR_SPAWN_SEED
 	return _ring_point_near(hero, _spawn_rng.randf() * TAU, _spawn_rng, SPAWN_ANY_TRIES)
 
 
