@@ -31,6 +31,7 @@ const VOLUME_NAMES: Dictionary = {
 	AudioSettings.SFX: "Volume dos efeitos",
 }
 const MUTE_TEXT: String = "Sem som (mudo)"
+const CREDITS_TEXT: String = "Créditos"
 const SLIDER_MAX: float = 100.0
 const SLIDER_SIZE: Vector2 = Vector2(480.0, 40.0)
 const HINT: String = "Mudanças valem na hora e ficam salvas   ·   Esc: voltar ao menu"
@@ -45,6 +46,9 @@ var _toggles: Dictionary = {}
 var _sliders: Dictionary = {}
 var _mute: Button
 var _back_button: Button
+var _credits_button: Button
+var _credits_panel: Control
+var _credits_text: String = ""
 
 
 func _ready() -> void:
@@ -147,6 +151,7 @@ func _build() -> void:
 	_back_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_back_button.pressed.connect(go_to_menu)
 	col.add_child(_back_button)
+	_build_credits()
 
 
 ## D-080: music/effects volume sliders and the mute toggle, starting at the saved values.
@@ -174,7 +179,54 @@ func _build_audio() -> VBoxContainer:
 	_mute.set_pressed_no_signal(a.is_muted())
 	_mute.toggled.connect(_on_mute_toggled)
 	box.add_child(_mute)
+	_credits_button = UiStyle.button(CREDITS_TEXT, UiStyle.SIZE_BODY, Palette.AGUA_BASE)
+	_credits_button.custom_minimum_size = TOGGLE_SIZE
+	_credits_button.pressed.connect(toggle_credits)
+	box.add_child(_credits_button)
 	return box
+
+
+## D-124: the music credits (CC-BY attribution), closed until the "Créditos" button.
+func _build_credits() -> void:
+	_credits_panel = CenterContainer.new()
+	_credits_panel.visible = false
+	add_child(_credits_panel)
+	UiStyle.full_rect(_credits_panel)
+	var panel: PanelContainer = PanelContainer.new()
+	panel.add_theme_stylebox_override(&"panel", UiStyle.box(Palette.NEUTRO_ESCURO, Palette.AGUA_BASE))
+	_credits_panel.add_child(panel)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.add_theme_constant_override(&"separation", ROW_GAP)
+	panel.add_child(col)
+	col.add_child(UiStyle.label("Créditos da música", UiStyle.SIZE_HEADING, Palette.AGUA_BASE))
+	var pl: Playlist = MusicDirector.get_playlist()
+	_credits_text = pl.credits_text() if pl != null else ""
+	var text: Label = UiStyle.label(_credits_text, UiStyle.SIZE_SMALL)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(text)
+	var close: Button = UiStyle.button("Fechar", UiStyle.SIZE_BODY, Palette.PLANTA_BASE)
+	close.custom_minimum_size = TOGGLE_SIZE
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close.pressed.connect(toggle_credits)
+	col.add_child(close)
+
+
+func toggle_credits() -> void:
+	_credits_panel.visible = not _credits_panel.visible
+	if not _credits_panel.visible:
+		_credits_button.grab_focus.call_deferred()
+
+
+func get_credits_button() -> BaseButton:
+	return _credits_button
+
+
+func get_credits_panel() -> Control:
+	return _credits_panel
+
+
+func get_credits_text() -> String:
+	return _credits_text
 
 
 ## A CheckButton in the UiStyle look (same boxes and colors as UiStyle.button).
