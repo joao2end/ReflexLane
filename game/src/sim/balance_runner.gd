@@ -5,11 +5,14 @@ extends RefCounted
 ## (tests/CONTRATO_balanceamento.md). Tool code: never runs in the normal game.
 ## The modes read their own numbers (Difficulty.params via scenario_setup "elo");
 ## this runner never touches game/data/elos.tres.
-## D-115: each match is played in the open world of map_seed = the match seed (the world of
-## a seed is generated once and cached by the generator, so the suite keeps its time); the
-## result carries "map_seed" and "kills" (the Survivor runs here too).
+## D-115: each match is played in the open world of map_seed = map_seeds[seed % size]: only 2
+## fixed worlds (less noise; the match seed still drives the bot). A world is
+## generated once and cached by the generator, so the suite keeps its time; the result carries
+## "map_seed" and "kills" (the Survivor runs here too).
 
 const KITING_SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
+## The terrain library the Kiting mode builds its world with (kiting_mode.gd LIBRARY_PATH).
+const KITING_LIBRARY_PATH: String = "res://data/terreno/modulos.tres"
 const MS_PER_SECOND: float = 1000.0
 ## Typical reaction (ms) of a player of each elo (D-055, CONTRATO_balanceamento.md),
 ## written in seconds.
@@ -31,6 +34,17 @@ const SIM_SAVE_PATH: String = "user://sim_balance_progresso.json"
 ## Extra steps allowed past the 5 minutes before the runner gives up (safety).
 const EXTRA_STEPS: int = 120
 
+## D-115: the 2 fixed worlds of the balance (typical worlds, picked by sweeping seeds).
+const MAP_SEED_A: int = 4
+const MAP_SEED_B: int = 6
+
+## D-115: map seeds the matches cycle through (match seed % size).
+var map_seeds: PackedInt32Array = PackedInt32Array([MAP_SEED_A, MAP_SEED_B])
+## D-115: the world rules and terrain library the mode loads, held for the whole run: the
+## generator caches a world per rules instance and seed, and without a holder the resources
+## are freed after each match (new instance, cache miss, ~1 s to build the world again).
+static var _world_rules: Resource
+static var _world_library: Resource
 ## Nodes whose _physics_process the runner calls each step (rebuilt when the tree changes).
 var _phys_nodes: Array[Node] = []
 var _dirty: bool = true
@@ -45,7 +59,7 @@ var _saved_path: String = ""
 ## never knows the elo nor the submode.
 func run_kiting(parent: Node, elo: String, reaction_ms: float, accuracy: float, seed: int,
 		submode: String = "misto") -> Dictionary:
-	var mode: Node = _start(KITING_SCENE, parent, elo, submode, seed)
+	var mode: Node = _start(KITING_SCENE, parent, elo, submode, map_seed_for(seed))
 	var bot: KitingBot = KitingBot.new(reaction_ms, accuracy, seed)
 	bot.attach(mode)
 	var run: KitingRun = mode.call(&"get_run") as KitingRun
@@ -69,6 +83,13 @@ func run_kiting(parent: Node, elo: String, reaction_ms: float, accuracy: float, 
 	}
 	_finish(mode, parent)
 	return out
+
+
+## D-115: world of the match `seed` (one of map_seeds).
+func map_seed_for(seed: int) -> int:
+	if map_seeds.is_empty():
+		return seed
+	return map_seeds[posmod(seed, map_seeds.size())]
 
 
 ## Win rate of the typical bot in its own elo and two above and of the perfect bot,
@@ -103,6 +124,7 @@ func _rate(parent: Node, elo: String, reaction_ms: float, accuracy: float, seeds
 # --- stepping ------------------------------------------------------------------
 
 func _start(scene_path: String, parent: Node, elo: String, submode: String = "misto", map_seed: int = 0) -> Node:
+	_hold_world_resources()
 	_saved_path = ProgressStore.get_default_path()
 	ProgressStore.set_default_path(SIM_SAVE_PATH)
 	var packed: PackedScene = load(scene_path) as PackedScene
@@ -118,6 +140,13 @@ func _start(scene_path: String, parent: Node, elo: String, submode: String = "mi
 	tree.node_removed.connect(_on_node_removed)
 	_dirty = true
 	return mode
+
+
+static func _hold_world_resources() -> void:
+	if _world_rules == null:
+		_world_rules = load(SemanticMapRules.KITING_PATH)
+	if _world_library == null:
+		_world_library = load(KITING_LIBRARY_PATH)
 
 
 func _finish(mode: Node, parent: Node) -> void:
