@@ -30,12 +30,24 @@ const HOOK_DELAY: float = 0.4
 ## [s, c, height] of the D-106 rings.
 const RINGS: Array = [[-3.5, 1.5, 3.1], [-11.0, -4.0, 3.0], [-19.0, 4.0, 3.3]]
 
+## D-113 --pista: where she starts in section 2 (fraction of it, across m) and her walk orders.
+const ARG_PISTA: String = "--pista"
+const PISTA_AT: float = 0.35
+const PISTA_C: float = 2.0
+const PISTA_STEP: float = 0.5
+const PISTA_WALK: float = 1.2
+
 var _mode: Node
+var _pista_s: float = 0.0
+var _pista_left: float = 0.0
 var _left: float = HAZARD_DELAY
 var _hook_left: float = HOOK_DELAY
 
 
 func _ready() -> void:
+	if OS.get_cmdline_user_args().has(ARG_PISTA):
+		_ready_pista()
+		return
 	var auto: bool = OS.get_cmdline_user_args().has(ARG_AUTO)
 	var elo: String = AUTO_ELO if auto else ELO
 	var hero_c: float = 0.0
@@ -65,7 +77,36 @@ func _ready() -> void:
 		_mode.call(&"add_terrain", str(e[0]), d * float(e[1]) + c * float(e[2]))
 
 
+## D-113 (--pista): the game of the menu (built track, tide, hazards by her position) with the
+## heroine put in the middle of section 2 and walking forward (--elo=<id>, default ouro).
+func _ready_pista() -> void:
+	var elo: String = ELO
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with(ARG_ELO):
+			elo = a.substr(ARG_ELO.length())
+	var cfg: Dictionary = Flow.play_extra("reflexo")
+	cfg.merge({"augments": "off", "seed": 3, "wave_start": 2, "max_hits": 1000}, true)
+	_mode = Flow.build_mode("reflexo", elo, cfg)
+	_mode.set(&"auto_navigate", false)
+	add_child(_mode)
+	var r: Vector2 = _mode.call(&"get_section_range", 2) as Vector2
+	var o: float = float(_mode.call(&"get_track_origin"))
+	var d: Vector3 = _mode.call(&"get_road_direction") as Vector3
+	var p: Player = _mode.call(&"get_player") as Player
+	_pista_s = o - (r.x + PISTA_AT * (r.y - r.x))
+	p.global_position = d * _pista_s + Vector3(-d.z, 0.0, d.x) * PISTA_C
+	p.reset_physics_interpolation()
+
+
 func _physics_process(delta: float) -> void:
+	if _mode != null and OS.get_cmdline_user_args().has(ARG_PISTA):
+		_pista_left -= delta
+		if _pista_left <= 0.0:
+			_pista_left = PISTA_STEP
+			var p: Player = _mode.call(&"get_player") as Player
+			var d: Vector3 = _mode.call(&"get_road_direction") as Vector3
+			p.command_move(p.global_position - d * PISTA_WALK)
+		return
 	if OS.get_cmdline_user_args().has(ARG_HOOK) and _hook_left > 0.0:
 		_hook_left -= delta
 		if _hook_left <= 0.0:
