@@ -173,9 +173,11 @@ func _camera(m: Node) -> Camera3D:
 	return cam
 
 
-func _focus(cam: Camera3D) -> Vector2:
+## Foco: raio central da camera no plano horizontal na altura `y` (D-117: a altura do chao da
+## heroina; antes o plano y = 0 do mundo plano).
+func _focus(cam: Camera3D, y: float = 0.0) -> Vector2:
 	var fwd: Vector3 = -cam.global_transform.basis.z
-	var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(cam.global_position, fwd)
+	var hit: Variant = Plane(Vector3.UP, y).intersects_ray(cam.global_position, fwd)
 	return Vector2((hit as Vector3).x, (hit as Vector3).z) if hit != null else Vector2(INF, INF)
 
 
@@ -326,7 +328,7 @@ func test_blocos_ativos_por_distancia_da_camera() -> void:
 	for stop: Vector3 in _stops(m):
 		_put(m, stop)
 		await wait_seconds(SETTLE_S)
-		var f: Vector2 = _focus(cam)
+		var f: Vector2 = _focus(cam, _player(m).global_position.y)
 		var act: Array[Vector2i] = _active(m)
 		var missing: Array = []
 		var extra: Array = []
@@ -675,7 +677,7 @@ func test_camera_segue_longe_da_origem_sem_caixa_de_arena() -> void:
 		n += 1
 		_put(m, qq)
 		await wait_seconds(SETTLE_S)
-		var f: Vector2 = _focus(cam)
+		var f: Vector2 = _focus(cam, _player(m).global_position.y)
 		assert_lt(f.distance_to(Vector2(qq.x, qq.z)), CAM_TOL, "D-115: camera segue a heroina em %s (foco %s), sem caixa de arena" % [qq, f])
 	assert_gt(n, 0, "achou pontos longe da origem")
 
@@ -703,7 +705,7 @@ func test_camera_presa_so_na_borda_do_mundo() -> void:
 			continue
 		_put(m, q)
 		await wait_seconds(SETTLE_S)
-		var f: Vector2 = _focus(cam)
+		var f: Vector2 = _focus(cam, _player(m).global_position.y)
 		assert_true(b.has_point(f), "heroina perto do canto %s (%s): foco %s dentro do mundo %s" % [corner, q, f, b])
 
 

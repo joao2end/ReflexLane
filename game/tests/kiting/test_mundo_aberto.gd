@@ -479,7 +479,7 @@ func test_bordas_naturais_sem_muro_quadrado() -> void:
 		assert_true(all_kinds.has(k), "nas %d sementes a borda usa %s" % [SEEDS.size(), k])
 
 
-func test_inicio_livre_e_mundo_plano() -> void:
+func test_inicio_livre_e_plano() -> void:
 	var r: Resource = _rules()
 	if r == null or not ("start_clear_radius" in r):
 		fail_test("contrato: start_clear_radius")
@@ -512,16 +512,8 @@ func test_inicio_livre_e_mundo_plano() -> void:
 				if p.length() < rad - 1.0 and str(it.get("t", "")) != "ponte":
 					fail_test("semente %d: %s '%s' dentro da clareira de inicio (%s)" % [seed, key, it.get("m"), p])
 					break
-		# Mundo plano: todo ponto andavel (2 m) tem chao 0.
-		var g: Dictionary = _grid(seed)
-		var bumps: int = 0
-		var walk: PackedByteArray = g["walk"]
-		for k: int in range(0, walk.size(), 2):
-			if walk[k] == 1:
-				var p2: Vector2 = Grid.pos(g, k)
-				if absf(float(map.call(&"get_ground_height", p2.x, p2.y))) > FLAT_TOL:
-					bumps += 1
-		assert_eq(bumps, 0, "semente %d: %d pontos andaveis fora do chao 0 (mundo plano)" % [seed, bumps])
+		# D-117: o resto do mundo deixa de ser plano (relevo em tests/kiting/test_relevo.gd); so a
+		# clareira de inicio continua plana em y = 0 (acima).
 
 
 func test_itens_e_bloqueios_no_formato_da_d107() -> void:

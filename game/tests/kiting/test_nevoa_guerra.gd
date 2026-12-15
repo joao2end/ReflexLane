@@ -171,8 +171,10 @@ func _walk(m: Node, x: float, z: float) -> bool:
 	return bool(m.call(&"is_walkable", x, z))
 
 
+## D-117: o chao tem relevo e colinas nao tapam a visao; H e P so precisam ser andaveis (antes:
+## andaveis e em y = 0, FLAT_EPS, que vinha das plataformas da D-074).
 func _flat(m: Node, x: float, z: float) -> bool:
-	return _walk(m, x, z) and absf(float(m.call(&"get_ground_height", x, z))) <= FLAT_EPS
+	return _walk(m, x, z)
 
 
 func _cell_size() -> float:
@@ -183,7 +185,7 @@ func _cell_size() -> float:
 
 
 ## Casos de linha de visao: [H (heroina), C (centro da celula bloqueada), P (alvo)], com H e P
-## andaveis e planos, C nao andavel, H-C-P na mesma reta, |HC| = |CP| = LOS_ARM.
+## andaveis (D-117: em qualquer altura), C nao andavel, H-C-P na mesma reta, |HC| = |CP| = LOS_ARM.
 ## D-115: C e uma celula do TerrainMap da partida que tapa a visao (is_cell_blocked); rio nao tapa.
 func _los_cases(m: Node) -> Array:
 	var b: Rect2 = m.call(&"get_map_bounds")

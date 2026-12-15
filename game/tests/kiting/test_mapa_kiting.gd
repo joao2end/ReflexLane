@@ -50,6 +50,8 @@ const OLD_HALF: float = 15.0
 ## Amostragem do mapa: um ponto por metro, no meio do metro (longe das emendas da grade).
 const GRID_STEP: float = 1.0
 const FLOOR_TOL: float = 0.1
+## D-117: pontas de uma travessia de obstaculo na mesma altura (m).
+const SAME_LEVEL_TOL: float = 0.5
 ## Nada acima disto (m) sobre o chao de um ponto andavel (sem teto, arco ou marquise).
 const OVERHEAD: float = 0.2
 ## Plataforma elevada: chao andavel com altura >= isto.
@@ -210,12 +212,13 @@ func _flat(d: Dictionary) -> bool:
 	return bool(d["w"]) and absf(float(d["h"])) <= FLOOR_TOL
 
 
-## Ponto andavel e plano (y = 0) mais perto de `q` (XZ), ou null.
+## Ponto andavel mais perto de `q` (XZ), ou null. D-117: o chao tem relevo; a exigencia de
+## "plano (y = 0)" vinha das plataformas da D-074 e saiu (a camera e medida na altura dela).
 func _nearest_flat(q: Vector3) -> Variant:
 	var best: Variant = null
 	var bd: float = INF
 	for d: Dictionary in _geo.get("pts", []):
-		if not _flat(d):
+		if not bool(d["w"]):
 			continue
 		var p: Vector3 = d["p"]
 		var dd: float = Vector2(p.x - q.x, p.z - q.z).length()
@@ -464,7 +467,7 @@ func _sum(tris: Array[Dictionary]) -> Vector3:
 
 # === helpers: travessias de obstaculo e plataforma ===============================================
 
-## Travessias retas A -> B (ambos andaveis em y = 0) passando por um obstaculo do mapa,
+## Travessias retas A -> B (ambos andaveis, na mesma altura, D-117) passando por um obstaculo do mapa,
 ## da mais bloqueada para a menos: [{a, b, dir, blocked, wall}] (wall = 1o ponto bloqueado).
 func _obstacle_crossings(m: Node) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -490,7 +493,9 @@ func _obstacle_crossings(m: Node) -> Array[Dictionary]:
 				var bb: Vector3 = Vector3(o.x, 0.0, o.z) + dir * dist
 				if not (_walk(m, a.x, a.z) and _walk(m, bb.x, bb.z)):
 					continue
-				if absf(_h(m, a.x, a.z)) > FLOOR_TOL or absf(_h(m, bb.x, bb.z)) > FLOOR_TOL:
+				# D-117: o chao tem relevo; antes A e B tinham de estar em y = 0. Agora so na mesma
+				# altura (+-0,5 m), para nao confundir obstaculo com penhasco entre dois niveis.
+				if absf(_h(m, a.x, a.z) - _h(m, bb.x, bb.z)) > SAME_LEVEL_TOL:
 					continue
 				var blocked: float = 0.0
 				var wall: Variant = null
