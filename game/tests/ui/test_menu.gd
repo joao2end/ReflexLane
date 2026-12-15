@@ -41,6 +41,8 @@ func after_each() -> void:
 const MENU: String = "res://src/ui/menu.tscn"
 const FLOW: String = "res://src/ui/flow.gd"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
+## D-116: tela de montagem entre o Jogar e a partida (tests/CONTRATO_arsenal_d116.md).
+const LOADOUT: String = "res://src/ui/montagem.tscn"
 const ELO_NAMES: Dictionary = {
 	"ferro": "Ferro", "bronze": "Bronze", "prata": "Prata", "ouro": "Ouro",
 	"platina": "Platina", "esmeralda": "Esmeralda", "diamante": "Diamante",
@@ -264,6 +266,21 @@ func test_botao_jogar_carrega_kiting_com_o_elo() -> void:
 	if not _press(m, "Jogar"):
 		return
 	assert_eq(got.size(), 1, "Jogar emite scene_requested uma vez")
+	if got.size() != 1:
+		_adopt(got)
+		return
+	# D-116: Jogar abre antes a tela de montagem (armadura + armas); "Começar" abre o Kiting.
+	var loadout: Node = got[0]
+	assert_eq(loadout.scene_file_path, LOADOUT, "D-116: Jogar abre a montagem")
+	_adopt(got, true)
+	if not loadout.has_signal(&"scene_requested"):
+		fail_test("contrato D-116: a montagem tem o sinal scene_requested")
+		return
+	loadout.set("auto_navigate", false)
+	got = _capture(loadout)
+	if not _press(loadout, "Começar"):
+		return
+	assert_eq(got.size(), 1, "Começar emite scene_requested uma vez")
 	if got.size() != 1:
 		_adopt(got)
 		return

@@ -64,3 +64,7 @@ Menu, raízes dos modos e tela de resultado **navegam do mesmo jeito**:
 
 ## Fora do contrato (decidir com o usuário)
 Ver "Dúvidas" no relatório do testador: modo padrão, texto do botão iniciar, se o menu lembra a última escolha, Esc na tela de resultado.
+
+## D-116 (tela de montagem)
+
+O botao "Jogar" do menu passa a abrir a tela de montagem (`res://src/ui/montagem.tscn`, `open_loadout()`); o botao "Comecar" dela abre o Kiting. `start()` continua abrindo o Kiting direto, com a montagem salva. Contrato: `tests/CONTRATO_arsenal_d116.md`.

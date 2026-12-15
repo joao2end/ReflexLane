@@ -128,3 +128,7 @@ Comportamento real (medido em frames de fisica): ataca de `get_attack_range()` s
 ## D-115 (mundo aberto)
 
 O Kiting virou um mundo aberto gerado por semente e montado por blocos ativos. O que mudou neste contrato e nos testes dele esta em `tests/CONTRATO_mundo_aberto.md` (secao "Testes travados ajustados").
+
+## D-116 (armadura + armas por missoes)
+
+As armas deixam de ser coletaveis: o mapa so tem os 3 aprimoramentos, as armas (mesmos numeros da D-093) vivem em `res://data/arsenal.tres` e entram pela montagem; a arma padrao e o Jato d'Agua (`"jato_agua"`) e o reinicio de fase mantem a arma na mao. O que mudou nos testes deste contrato esta em `tests/CONTRATO_arsenal_d116.md` (secao "Testes travados alterados").

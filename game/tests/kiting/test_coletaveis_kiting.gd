@@ -9,6 +9,10 @@ extends "res://tests/_support/contract_test.gd"
 ## D-115 (tests/CONTRATO_mundo_aberto.md): sem pontos fixos; os itens ficam espalhados perto da heroina
 ## no mundo aberto (regras em test_mundo_aberto_jogo). Saiu test_pontos_fixos_andaveis_fora_da_clareira_e_espalhados;
 ## as partidas fixam map_seed.
+## D-116 (tests/CONTRATO_arsenal_d116.md): as armas deixam de ser coletaveis; o mapa so tem os 3
+## aprimoramentos. As armas (e seus numeros da D-093) vivem em res://data/arsenal.tres e entram pela
+## montagem; a arma padrao e o Jato d'Agua ("jato_agua"); o reinicio de fase mantem a arma na mao.
+## Testes de arma deste arquivo passam a pegar a arma do arsenal (equip_weapon) em vez do mapa.
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const DATA: String = "res://data/coletaveis_kiting.tres"
@@ -19,9 +23,11 @@ const BALANCE_RUNNER: String = "res://src/sim/balance_runner.gd"
 const KITING_BOT: String = "res://src/sim/kiting_bot.gd"
 const AUGMENTS: String = "res://data/aprimoramentos.tres"
 const SOUNDS: String = "res://data/sons.tres"
+## D-116: as armas vivem no arsenal.
+const ARSENAL: String = "res://data/arsenal.tres"
 const PICKUPS_NODE: String = "Pickups"
 const ARENA_NODE: String = "Arena3D"
-const DEFAULT_WEAPON: String = "padrao"
+const DEFAULT_WEAPON: String = "jato_agua"  # D-116 (era "padrao")
 const LOG_CAT: String = "pickup"
 
 const KIND_WEAPON: String = "arma"
@@ -130,8 +136,7 @@ func _data() -> Resource:
 	if d == null:
 		fail_test("contrato D-093: %s nao carregou" % DATA)
 		return null
-	for prop: String in ["items", "spawns", "respawn_seconds", "pickup_radius", "buff_seconds",
-			"default_weapon_name"]:
+	for prop: String in ["items", "spawns", "respawn_seconds", "pickup_radius", "buff_seconds"]:
 		if not need_prop(d, prop):
 			return null
 	return d
@@ -146,6 +151,8 @@ func _spawns(d: Resource) -> Array:
 
 
 func _item(d: Resource, id: String) -> Resource:
+	if WEAPON_IDS.has(id) or id == DEFAULT_WEAPON:
+		return _weapon(id)
 	if d == null:
 		return null
 	for v: Variant in _items(d):
@@ -154,6 +161,21 @@ func _item(d: Resource, id: String) -> Resource:
 			return it
 	fail_test("contrato D-093: %s nao tem o item '%s'" % [DATA, id])
 	return null
+
+
+## D-116: arma do arsenal (res://data/arsenal.tres).
+func _weapon(id: String) -> Resource:
+	if not ResourceLoader.exists(ARSENAL):
+		fail_test("contrato D-116: falta o recurso %s" % ARSENAL)
+		return null
+	var a: Resource = load(ARSENAL)
+	if a == null or not a.has_method("get_weapon"):
+		fail_test("contrato D-116: %s sem get_weapon(id)" % ARSENAL)
+		return null
+	var w: Resource = a.call(&"get_weapon", id) as Resource
+	if w == null:
+		fail_test("contrato D-116: %s nao tem a arma '%s'" % [ARSENAL, id])
+	return w
 
 
 func _mode(cfg: Dictionary = {}) -> Node:
@@ -392,15 +414,14 @@ func test_dados_existem_com_raio_respawn_e_duracao() -> void:
 	assert_between(respawn, RESPAWN_MIN, RESPAWN_MAX, "respawn_seconds (s) em [%s, %s]" % [RESPAWN_MIN, RESPAWN_MAX])
 	assert_between(radius, RADIUS_MIN, RADIUS_MAX, "pickup_radius (m) em [%s, %s]" % [RADIUS_MIN, RADIUS_MAX])
 	assert_almost_eq(float(d.get("buff_seconds")), BUFF_SECONDS, EPS, "D-093: aprimoramentos duram 20 s")
-	assert_ne(str(d.get("default_weapon_name")).strip_edges(), "", "a arma padrao tem nome (HUD)")
 	assert_true(d.has_method("get_item"), "PickupSet.get_item(id)")
 	var ids: PackedStringArray = PackedStringArray()
 	for v: Variant in _items(d):
 		ids.append(str((v as Resource).get("id")))
 	ids.sort()
-	var want: PackedStringArray = PackedStringArray(WEAPON_IDS + BUFF_IDS)
+	var want: PackedStringArray = PackedStringArray(BUFF_IDS)
 	want.sort()
-	assert_eq(ids, want, "D-093: exatamente as 3 armas e os 3 aprimoramentos")
+	assert_eq(ids, want, "D-116: no mapa so os 3 aprimoramentos (as armas sairam)")
 
 
 func test_dados_armas_da_d093() -> void:
@@ -411,12 +432,11 @@ func test_dados_armas_da_d093() -> void:
 		var it: Resource = _item(d, id)
 		if it == null:
 			continue
-		for prop: String in ["kind", "range_mult", "attack_speed_mult", "damage_mult",
+		for prop: String in ["range_mult", "attack_speed_mult", "damage_mult",
 				"projectile_speed_mult", "aoe_radius"]:
 			if not need_prop(it, prop):
 				return
 		var nums: Array = WEAPON_NUMBERS[id]
-		assert_eq(str(it.get("kind")), KIND_WEAPON, "%s e arma" % id)
 		assert_almost_eq(float(it.get("range_mult")), float(nums[0]), EPS, "%s: alcance" % id)
 		assert_almost_eq(float(it.get("attack_speed_mult")), float(nums[1]), EPS, "%s: velocidade de ataque" % id)
 		assert_almost_eq(float(it.get("damage_mult")), float(nums[2]), EPS, "%s: dano" % id)
@@ -473,8 +493,6 @@ func test_cada_item_tem_nome_icone_cor_e_som() -> void:
 			weapon_sounds[snd] = true
 		else:
 			buff_sounds[snd] = true
-	assert_ne(str(d.get("default_weapon_name")).strip_edges(), "", "nome da arma padrao")
-	assert_false(names.has(str(d.get("default_weapon_name")).strip_edges()), "arma padrao com nome proprio")
 	for snd: String in weapon_sounds:
 		assert_false(buff_sounds.has(snd), "armas e aprimoramentos soam diferente ('%s' nos dois)" % snd)
 
@@ -604,20 +622,15 @@ func test_respawn_padrao_usa_os_dados() -> void:
 			"sem override o reaparecimento vem de respawn_seconds")
 
 
-func test_arma_troca_ao_pegar_outra_e_loga() -> void:
-	var d: Resource = _data()
+## D-116: as armas nao estao mais no mapa; trocar de arma e equip_weapon (montagem / teclas 1 e 2).
+func test_arma_troca_com_equip_weapon_e_loga() -> void:
 	var m: Node = await _mode()
-	var pk: Node = _pickups(m)
 	var p: Node3D = _player(m)
-	if pk == null or p == null or d == null:
+	if p == null:
 		return
-	var a: int = _index_of(pk, ARCO)
-	var b: int = _index_of(pk, BESTA)
-	if a < 0 or b < 0:
-		return
-	assert_true(await _collect(m, pk, p, a), "coletou o arco")
+	p.call(&"equip_weapon", _weapon(ARCO))
 	assert_eq(str(p.call(&"get_weapon_id")), ARCO, "equipou o Arco Longo")
-	assert_true(await _collect(m, pk, p, b), "coletou a besta")
+	p.call(&"equip_weapon", _weapon(BESTA))
 	assert_eq(str(p.call(&"get_weapon_id")), BESTA, "uma arma por vez: a besta substitui o arco")
 	var base_range: float = num(p, "attack_range")
 	assert_almost_eq(float(p.call(&"get_attack_range")), base_range, EPS, "o bonus do arco saiu com a troca")
@@ -628,30 +641,21 @@ func test_arma_troca_ao_pegar_outra_e_loga() -> void:
 		assert_eq(str((ev[0]["data"] as Dictionary).get("to", "")), ARCO, "1a troca: to")
 		assert_eq(str((ev[1]["data"] as Dictionary).get("from", "")), ARCO, "2a troca: from")
 		assert_eq(str((ev[1]["data"] as Dictionary).get("to", "")), BESTA, "2a troca: to")
-	var col: Array[Dictionary] = Log.find(LOG_CAT, "collected")
-	assert_eq(col.size(), 2, "log pickup/collected por coleta")
-	if col.size() >= 1:
-		var c0: Dictionary = col[0]["data"] as Dictionary
-		assert_eq(str(c0.get("id", "")), ARCO, "collected.id")
-		assert_eq(str(c0.get("kind", "")), KIND_WEAPON, "collected.kind")
-		assert_eq(int(c0.get("index", -1)), a, "collected.index")
+	assert_eq(Log.find(LOG_CAT, "collected").size(), 0, "D-116: nenhuma arma coletada no mapa")
 	# Pegar a arma que ja esta na mao nao e troca.
-	p.call(&"equip_weapon", _item(d, BESTA))
+	p.call(&"equip_weapon", _weapon(BESTA))
 	await _step(1)
 	assert_eq(Log.find(LOG_CAT, "weapon_change").size(), 2, "mesma arma de novo nao loga troca")
 
 
-func test_reinicio_de_fase_volta_a_arma_padrao_e_encerra_aprimoramentos() -> void:
+## D-116: a arma vem da montagem; o reinicio de fase mantem a arma na mao (antes, D-093: voltava a
+## padrao) e os aprimoramentos acabam (D-037).
+func test_reinicio_de_fase_mantem_a_arma_e_encerra_aprimoramentos() -> void:
 	var d: Resource = _data()
-	var m: Node = await _mode()
-	var pk: Node = _pickups(m)
+	var m: Node = await _mode({"weapons": [CANHAO]})
 	var p: Node3D = _player(m)
-	if pk == null or p == null or d == null:
+	if p == null or d == null:
 		return
-	var a: int = _index_of(pk, CANHAO)
-	if a < 0:
-		return
-	assert_true(await _collect(m, pk, p, a), "coletou o canhao")
 	p.call(&"start_buff", _item(d, VELOCIDADE), BUFF_SECONDS)
 	p.call(&"start_buff", _item(d, ATAQUE), BUFF_SECONDS)
 	await _step(1)
@@ -660,11 +664,13 @@ func test_reinicio_de_fase_volta_a_arma_padrao_e_encerra_aprimoramentos() -> voi
 	await _step(2)
 	var run: Object = m.call(&"get_run") as Object
 	assert_gte(int(run.get("phase_restarts")), 1, "o acerto reiniciou a fase (D-023)")
-	assert_eq(str(p.call(&"get_weapon_id")), DEFAULT_WEAPON, "D-093: a arma padrao volta ao reiniciar a fase")
+	assert_eq(str(p.call(&"get_weapon_id")), CANHAO, "D-116: a arma da montagem continua no reinicio")
 	assert_almost_eq(float(p.call(&"get_buff_time_left", VELOCIDADE)), 0.0, EPS, "D-037: aprimoramento acaba no reinicio")
 	assert_almost_eq(float(p.call(&"get_buff_time_left", ATAQUE)), 0.0, EPS, "D-037: aprimoramento acaba no reinicio")
-	assert_almost_eq(float(p.call(&"attack_damage")), num(p, "base_attack_damage"), EPS, "dano base de novo")
-	assert_almost_eq(float(p.call(&"get_attack_interval")), num(p, "attack_cooldown"), EPS, "intervalo base de novo")
+	var nums: Array = WEAPON_NUMBERS[CANHAO]
+	assert_almost_eq(float(p.call(&"attack_damage")), num(p, "base_attack_damage") * float(nums[2]), EPS, "dano do canhao, sem R")
+	assert_almost_eq(float(p.call(&"get_attack_interval")), num(p, "attack_cooldown") / float(nums[1]), EPS,
+			"intervalo do canhao, sem o aprimoramento de ataque")
 	assert_almost_eq(float(p.call(&"current_move_speed")), num(p, "move_speed"), EPS, "velocidade base de novo")
 
 
@@ -722,7 +728,7 @@ func test_coleta_toca_o_som_do_item() -> void:
 	var p: Node3D = _player(m)
 	if pk == null or p == null or d == null:
 		return
-	for id: String in [BESTA, RECARGA]:
+	for id: String in [VELOCIDADE, RECARGA]:  # D-116: so aprimoramentos no mapa
 		var i: int = _index_of(pk, id)
 		if i < 0:
 			continue
@@ -1033,7 +1039,7 @@ func test_itens_na_nevoa_so_aparecem_dentro_da_visao() -> void:
 			hidden += 1
 			assert_false(vis.is_visible_in_tree(), "item %d fora da visao nao e desenhado" % i)
 	assert_gt(hidden, 0, "algum item comeca fora da visao")
-	var i0: int = _index_of(pk, BESTA)
+	var i0: int = _index_of(pk, RECARGA)  # D-116: so aprimoramentos no mapa
 	if i0 < 0:
 		return
 	var q0: Vector3 = _point(pk, i0)
@@ -1057,7 +1063,7 @@ func test_cada_item_tem_visual_emissivo_distinto_e_animado() -> void:
 		return
 	var fog: Node = m.call(&"get_fog") as Node
 	var sigs: Dictionary = {}
-	for id: String in WEAPON_IDS + BUFF_IDS:
+	for id: String in BUFF_IDS:  # D-116: as armas sairam do mapa
 		var i: int = _index_of(pk, id)
 		if i < 0:
 			continue
@@ -1113,7 +1119,10 @@ func test_hud_mostra_arma_e_tempo_dos_aprimoramentos() -> void:
 		return
 	assert_true(_visible_in_tree(label), "nome da arma visivel")
 	assert_true(_visible_in_tree(icon), "icone da arma visivel")
-	assert_true(label.text.contains(str(d.get("default_weapon_name"))), "mostra a arma padrao")
+	var jato: Resource = _weapon(DEFAULT_WEAPON)
+	if jato == null:
+		return
+	assert_true(label.text.contains(str(jato.get("name"))), "mostra a arma padrao (Jato d'Agua, D-116)")
 	var icons: Array = [_icon_content(icon)]
 	assert_not_null(icons[0], "icone com textura ou texto")
 	for id: String in WEAPON_IDS:
