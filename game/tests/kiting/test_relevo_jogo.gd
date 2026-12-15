@@ -18,6 +18,9 @@ const LIBRARY: String = "res://data/terreno/modulos.tres"
 const GENERATOR: String = "res://src/core/semantic_map_generator.gd"
 const DIFFICULTY: String = "res://src/core/difficulty.gd"
 const MAP_SEED: int = 1001
+## Busca robusta de geometria (D-117): se a semente da vez nao tiver o caso (encosta, ponto alto,
+## crista...), tenta as seguintes; o teste nao depende da sorte de uma semente so.
+const SEARCH_SEEDS: Array[int] = [1001, 1002, 1003, 1004, 1005]
 const ELO: String = "bronze"
 const RANGED: String = "ranged"
 const MODE_API: PackedStringArray = ["get_map_bounds", "is_walkable", "get_ground_height", "get_player",
@@ -66,10 +69,44 @@ const DECO_Y_SINK: float = 0.3
 const DECO_Y_FLOAT: float = 0.05
 
 
+## Semente de mapa da partida da vez (_mode usa; _mode_finding troca).
+var _seed: int = MAP_SEED
+
+
+func before_each() -> void:
+	super.before_each()
+	_seed = MAP_SEED
+
+
+## Tira um modo da arvore (so um modo e uma camera por vez).
+func _drop(m: Node) -> void:
+	if m != null and is_instance_valid(m):
+		m.queue_free()
+		await wait_physics_frames(1)
+
+
+## Cria o modo em cada semente de SEARCH_SEEDS ate `find.call(m)` devolver algo nao vazio.
+## [modo, achado] (achado vazio se nenhuma semente tiver o caso). _seed fica na semente achada.
+func _mode_finding(find: Callable, cfg: Dictionary = {}) -> Array:
+	var m: Node = null
+	var got: Variant = null
+	for sd: int in SEARCH_SEEDS:
+		if m != null:
+			await _drop(m)
+		_seed = sd
+		m = await _mode(cfg)
+		if m == null:
+			return [null, null]
+		got = find.call(m)
+		if (got is Array and not (got as Array).is_empty()) or (got is Dictionary and not (got as Dictionary).is_empty()):
+			return [m, got]
+	return [m, got]
+
+
 # === helpers =====================================================================================
 
 func _mode(cfg: Dictionary = {}) -> Node:
-	var full: Dictionary = {"elo": ELO, "player_pos": [0, 0, 0], "enemies_passive": true, "map_seed": MAP_SEED, "enemies": []}
+	var full: Dictionary = {"elo": ELO, "player_pos": [0, 0, 0], "enemies_passive": true, "map_seed": _seed, "enemies": []}
 	full.merge(cfg, true)
 	var m: Node = spawn_mode(SCENE, full)
 	if m == null:
@@ -256,7 +293,7 @@ func test_chao_segue_o_relevo_e_leva_mascaras() -> void:
 	var gen: GDScript = need_script(GENERATOR)
 	if gen == null:
 		return
-	var w: Dictionary = gen.call(&"generate_world", load(RULES_DATA), load(LIBRARY), MAP_SEED)
+	var w: Dictionary = gen.call(&"generate_world", load(RULES_DATA), load(LIBRARY), _seed)
 	if not w.has("relief"):
 		fail_test("contrato D-117: generate_world sem 'relief'")
 		return
@@ -336,10 +373,13 @@ func test_decoracao_assentada_no_chao_do_relevo() -> void:
 # === unidades e coletaveis no chao ===============================================================
 
 func test_heroina_fica_no_chao_em_qualquer_altura() -> void:
-	var m: Node = await _mode()
+	var found: Array = await _mode_finding(func(mm: Node) -> Variant: return _high_spots(mm, HIGH_SPOT, 2))
+	var m: Node = found[0]
 	if m == null:
 		return
-	var spots: Array[Vector3] = _high_spots(m, HIGH_SPOT, 2)
+	var spots: Array[Vector3] = []
+	if found[1] is Array:
+		spots.assign(found[1])
 	assert_gte(spots.size(), 1, "D-117: ha chao andavel a >= %.1f m de altura (relevo)" % HIGH_SPOT)
 	var p: Node3D = _player(m)
 	p.call(&"grant_invulnerability", 999.0)
@@ -350,6 +390,7 @@ func test_heroina_fica_no_chao_em_qualquer_altura() -> void:
 	# Comecando num ponto alto pelo cenario (player_pos com y = 0).
 	if spots.is_empty():
 		return
+	await _drop(m)
 	var m2: Node = await _mode({"player_pos": [spots[0].x, 0.0, spots[0].z]})
 	if m2 == null:
 		return
@@ -357,12 +398,13 @@ func test_heroina_fica_no_chao_em_qualquer_altura() -> void:
 
 
 func test_heroina_sobe_e_desce_encosta_andando() -> void:
-	var m: Node = await _mode()
+	var found: Array = await _mode_finding(func(mm: Node) -> Variant: return _slope_segment(mm))
+	var m: Node = found[0]
 	if m == null:
 		return
-	var seg: Dictionary = _slope_segment(m)
+	var seg: Dictionary = found[1] if found[1] is Dictionary else {}
 	if seg.is_empty():
-		fail_test("D-117: nenhuma encosta andavel reta de %.0f m subindo >= %.1f m perto do inicio" % [SLOPE_LEN, SLOPE_MIN_DH])
+		fail_test("D-117: nenhuma encosta andavel reta de %.0f m subindo >= %.1f m em %s (mundo plano)" % [SLOPE_LEN, SLOPE_MIN_DH, SEARCH_SEEDS])
 		return
 	var a: Vector3 = seg["a"]
 	var b: Vector3 = seg["b"]
@@ -380,15 +422,20 @@ func test_heroina_sobe_e_desce_encosta_andando() -> void:
 
 
 func test_inimigos_ficam_no_chao_do_relevo() -> void:
-	var probe: Node = await _mode()
-	if probe == null:
+	var found: Array = await _mode_finding(func(mm: Node) -> Variant:
+		var sp: Array[Vector3] = _high_spots(mm, CAMERA_SPOT, 2)
+		return sp if sp.size() >= 2 else [])
+	if found[0] == null:
 		return
-	var spots: Array[Vector3] = _high_spots(probe, CAMERA_SPOT, 2)
+	var spots: Array[Vector3] = []
+	if found[1] is Array:
+		spots.assign(found[1])
 	if spots.size() < 2:
 		fail_test("D-117: poucos pontos andaveis a >= %.0f m de altura" % CAMERA_SPOT)
 		return
 	var hero: Vector3 = spots[0]
 	var e_pos: Vector3 = spots[1]
+	await _drop(found[0])
 	# Inimigo do cenario num ponto alto (y = 0 no cenario) e fases surgindo em volta dela.
 	var m: Node = await _mode({"player_pos": [hero.x, 0.0, hero.z], "phase": 3, "enemies_passive": false,
 		"enemies": [[e_pos.x, 0.0, e_pos.z]]})
@@ -417,13 +464,16 @@ func test_inimigos_ficam_no_chao_do_relevo() -> void:
 
 
 func test_coletaveis_ficam_no_chao_longe_da_origem() -> void:
-	var probe: Node = await _mode()
-	if probe == null:
+	var found: Array = await _mode_finding(func(mm: Node) -> Variant: return _high_spots(mm, CAMERA_SPOT, 1))
+	if found[0] == null:
 		return
-	var spots: Array[Vector3] = _high_spots(probe, CAMERA_SPOT, 1)
+	var spots: Array[Vector3] = []
+	if found[1] is Array:
+		spots.assign(found[1])
 	if spots.is_empty():
 		fail_test("D-117: sem ponto andavel a >= %.0f m de altura" % CAMERA_SPOT)
 		return
+	await _drop(found[0])
 	var m: Node = await _mode({"player_pos": [spots[0].x, 0.0, spots[0].z]})
 	if m == null:
 		return
@@ -449,32 +499,37 @@ func test_coletaveis_ficam_no_chao_longe_da_origem() -> void:
 
 # === projeteis ===================================================================================
 
+## Heroina e atirador a `reach` m, desnivel >= PROJ_MIN_DH, reta livre: [heroi, atirador] ou [].
+func _shooter_pair(m: Node, reach: float) -> Array:
+	for hero: Vector3 in _high_spots(m, 0.5, 60):
+		for k: int in 16:
+			var a: float = TAU * float(k) / 16.0
+			var s: Vector3 = hero + Vector3(cos(a), 0.0, sin(a)) * reach
+			if not _roomy(m, s.x, s.z):
+				continue
+			s.y = _h(m, s.x, s.z)
+			if absf(s.y - hero.y) >= PROJ_MIN_DH and bool(_map(m).call(&"is_clear", hero, s)):
+				return [hero, s]
+	return []
+
+
 func test_projetil_segue_o_chao_entre_alturas_diferentes() -> void:
 	var diff: GDScript = need_script(DIFFICULTY)
-	var probe: Node = await _mode()
-	if diff == null or probe == null:
+	if diff == null:
 		return
 	var params: Object = diff.call(&"params", ELO) as Object
 	var reach: float = float(params.get("ranged_attack_range")) * PROJ_RANGE_FRAC
 	# Heroina e atirador em alturas diferentes (>= PROJ_MIN_DH), com a reta livre.
-	var pair: Array = []
-	for hero: Vector3 in _high_spots(probe, 0.5, 30):
-		for k: int in 16:
-			var a: float = TAU * float(k) / 16.0
-			var s: Vector3 = hero + Vector3(cos(a), 0.0, sin(a)) * reach
-			if not _roomy(probe, s.x, s.z):
-				continue
-			s.y = _h(probe, s.x, s.z)
-			if absf(s.y - hero.y) >= PROJ_MIN_DH and bool(_map(probe).call(&"is_clear", hero, s)):
-				pair = [hero, s]
-				break
-		if not pair.is_empty():
-			break
+	var found: Array = await _mode_finding(func(mm: Node) -> Variant: return _shooter_pair(mm, reach))
+	if found[0] == null:
+		return
+	var pair: Array = found[1] if found[1] is Array else []
 	if pair.is_empty():
-		fail_test("D-117: sem par heroina/atirador a %.1f m com desnivel >= %.1f m" % [reach, PROJ_MIN_DH])
+		fail_test("D-117: sem par heroina/atirador a %.1f m com desnivel >= %.1f m em %s (mundo plano)" % [reach, PROJ_MIN_DH, SEARCH_SEEDS])
 		return
 	var h: Vector3 = pair[0]
 	var s2: Vector3 = pair[1]
+	await _drop(found[0])
 	var m: Node = await _mode({"player_pos": [h.x, 0.0, h.z], "enemies_passive": false,
 		"enemies": [{"pos": [s2.x, 0.0, s2.z], "type": RANGED}]})
 	if m == null:
@@ -507,7 +562,8 @@ func test_projetil_segue_o_chao_entre_alturas_diferentes() -> void:
 # === camera ======================================================================================
 
 func test_camera_acompanha_a_altura() -> void:
-	var m: Node = await _mode()
+	var found: Array = await _mode_finding(func(mm: Node) -> Variant: return _high_spots(mm, CAMERA_SPOT, 1))
+	var m: Node = found[0]
 	if m == null:
 		return
 	var cam: Camera3D = _camera(m)
@@ -517,9 +573,11 @@ func test_camera_acompanha_a_altura() -> void:
 	p.call(&"grant_invulnerability", 999.0)
 	await wait_seconds(SETTLE_S)
 	var off0: float = cam.global_position.y - p.global_position.y
-	var spots: Array[Vector3] = _high_spots(m, CAMERA_SPOT, 1)
+	var spots: Array[Vector3] = []
+	if found[1] is Array:
+		spots.assign(found[1])
 	if spots.is_empty():
-		fail_test("D-117: sem ponto andavel a >= %.0f m de altura" % CAMERA_SPOT)
+		fail_test("D-117: sem ponto andavel a >= %.0f m da altura do inicio em %s (mundo plano)" % [CAMERA_SPOT, SEARCH_SEEDS])
 		return
 	var s: Vector3 = spots[0]
 	p.call(&"reset_to", Vector3(s.x, 0.0, s.z))
@@ -619,33 +677,36 @@ func _check_sight(m: Node, cases: Array, visible: bool) -> String:
 
 
 func test_crista_mais_alta_que_a_linha_de_visao_esconde_o_que_esta_atras() -> void:
-	var m: Node = await _mode()
+	var found: Array = await _mode_finding(func(mm: Node) -> Variant: return _sight_cases(mm, "crest"))
+	var m: Node = found[0]
 	if m == null:
 		return
 	_player(m).call(&"grant_invulnerability", 999.0)
-	var cases: Array = _sight_cases(m, "crest")
+	var cases: Array = found[1] if found[1] is Array else []
 	assert_gt(cases.size(), 0, "D-117: achou topo/crista/penhasco acima da linha de visao dentro do raio")
 	var bad: String = await _check_sight(m, cases, false)
 	assert_eq(bad, "", "D-117: o relevo acima da linha de visao esconde o ponto (nevoa): %s" % bad)
 
 
 func test_ponto_em_encosta_aberta_continua_visivel() -> void:
-	var m: Node = await _mode()
+	var found: Array = await _mode_finding(func(mm: Node) -> Variant: return _sight_cases(mm, "open"))
+	var m: Node = found[0]
 	if m == null:
 		return
 	_player(m).call(&"grant_invulnerability", 999.0)
-	var cases: Array = _sight_cases(m, "open")
+	var cases: Array = found[1] if found[1] is Array else []
 	assert_gt(cases.size(), 0, "achou linha de visao livre sobre o relevo")
 	var bad: String = await _check_sight(m, cases, true)
 	assert_eq(bad, "", "D-117: com a linha de visao livre o ponto e visivel: %s" % bad)
 
 
 func test_vale_visto_de_cima_continua_visivel() -> void:
-	var m: Node = await _mode()
+	var found: Array = await _mode_finding(func(mm: Node) -> Variant: return _sight_cases(mm, "valley"))
+	var m: Node = found[0]
 	if m == null:
 		return
 	_player(m).call(&"grant_invulnerability", 999.0)
-	var cases: Array = _sight_cases(m, "valley")
+	var cases: Array = found[1] if found[1] is Array else []
 	assert_gt(cases.size(), 0, "D-117: achou ponto >= %.0f m abaixo da heroina com a linha de visao livre" % VALLEY_DROP)
 	var bad: String = await _check_sight(m, cases, true)
 	assert_eq(bad, "", "D-117: o vale visto de cima continua visivel: %s" % bad)

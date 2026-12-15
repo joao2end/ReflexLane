@@ -95,7 +95,9 @@ Amostras de 1 m no mundo. Declive medido = diferencas centrais de 0,25 m; "decli
 - **Cor do chao** (`ground_color`, semente 7001, amostras andaveis de 2 m): luma <= maior luma dos tipos andaveis + 0,08 (legibilidade D-107); perto da agua (<= 3 m) mais escuro (luma >= 0,01 abaixo) e mais verde (g/(r+g+b) >= 0,005 acima) que longe (>= 15 m); encosta (>= 18 graus) mais perto da cor `rocha` que o plano (<= 4 graus) por >= 0,01; penhasco a <= 0,08 da cor `rocha`; chao plano e seco: 20 % mais alto e 20 % mais baixo com cor media diferente (>= 0,015); grama plana e seca com desvio de luma >= 0,005 (ruido).
 - **Determinismo**: mesma semente, mesmas alturas (400 pontos) e mesmos `rivers`; sementes diferentes mudam a altura (> 0,1 m) em >= 50 % dos pontos.
 
-## 4. Jogo (`test_relevo_jogo.gd`, `map_seed` 1001)
+## 4. Jogo (`test_relevo_jogo.gd`, `map_seed` 1001 e seguintes)
+
+Busca robusta (rodada 3): os testes que precisam de geometria (encosta, ponto alto, par heroina/atirador, crista, encosta aberta, vale) procuram ate 110 m da origem e, se a semente da vez nao tiver o caso, tentam as sementes 1001..1005 (`SEARCH_SEEDS`), um modo por vez na arvore. Num mundo plano falham com "nenhum caso ... (mundo plano)".
 
 - **`Chao3D`**: os vertices na janela de 60 m em ponto andavel tem `y` = chao (+-0,12); os vertices vao de min a max com >= 80 % de `relief_range.x`; `ARRAY_COLOR` por vertice com as mascaras **R = (h - relief.x) / (relief.y - relief.x)** (+-0,05), **G = clamp(declive / 45, 0, 1)** (+-0,12), **B = clamp(1 - distancia da agua / `wet_distance`, 0, 1)** (+-0,1); o shader do chao le `COLOR`. Orcamento da D-115 (<= 2 draws, <= 60.000 triangulos) continua.
 - **`Decoracao3D`**: cada instancia com origem em [chao - 0,3; chao + 0,05]; alguma em chao com |altura| >= 1 m.
