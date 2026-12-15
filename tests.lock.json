@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-115 ajustes e mapas fixos no balanceamento",
-    "locked_at":  "2026-12-15T12:43:26",
+    "item":  "D-121 icones",
+    "locked_at":  "2026-12-15T13:26:18",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "F33A77DD897B03C338ADE4C487CC81CFE647654E01A120DF05A4B4418B6C3F7E",
                   "game/tests/_support/arsenal.gd":  "0E77DE7C76D2C39D582F7B7390FC198534F66473FC33E0DA465A4D20DE646EA2",
@@ -50,6 +50,7 @@
                   "game/tests/CONTRATO_controles_remap.md":  "A9F2823AAFA412854598D6EC8CC72D123A916E61D325535E8406A83A1692F52E",
                   "game/tests/CONTRATO_duracao_kiting.md":  "C1CCBF0534B8C0C9741FA35B26549811AFDA1B5E44B22EE868F250B44F72E8F7",
                   "game/tests/CONTRATO_estilo_b.md":  "0433447AF7A895829341C3AC21F80DCEDFA564E4F9D2D4991600E7078E0C7FA1",
+                  "game/tests/CONTRATO_icones_habilidades.md":  "151A73B2DEB2EF5219F2819E97D6E3A270CE3B8FFE3A9DCC498835F879980220",
                   "game/tests/CONTRATO_iluminacao_cinematica.md":  "1D26F32969B65EECC468445F9E8ADDE52179D225FB57786D0B7F6D7DE770EF60",
                   "game/tests/CONTRATO_iluminacao_efeitos.md":  "CF147B462ABF6BC6979E53B78FCB888C0DC293DD0B6533BFB548B64A43A41C88",
                   "game/tests/CONTRATO_inimigo_atirador.md":  "E5811CA9B536D7820DB2EFC725D6450290086C7833762329EAEFE0273178FB93",
@@ -89,6 +90,8 @@
                   "game/tests/guardrails/test_remocao_d077.gd":  "6BEF3F4EE159D9B378C9E3A0E2035625EF052EB514D61702966E0C49584E3883",
                   "game/tests/hud/test_barras_de_vida.gd":  "59AA7E680E244BDF1946530F9BF9D555A5C96F190F9C2CF9778E4F18AB5D50F6",
                   "game/tests/hud/test_hud_habilidades.gd":  "878C442E44B78C37910A790FA1453192A1BBDCCB803CA370852C73F9F9822949",
+                  "game/tests/hud/test_icones_barra.gd":  "A2A2BA50790F430087C5F4126F309CA6050F231219C2F72DEF052177499B83AE",
+                  "game/tests/hud/test_icones_dados.gd":  "4EEEA20BA36782C283E56BFBDAD3424BB91ED736FC9D443D8195993242C1D8E0",
                   "game/tests/hud/test_indicador_attack_move.gd":  "31F5D0B8DD45A5AE8D0D9E2AF6B8B0650F2F9444EC7E5028F8EFB383A4E6A758",
                   "game/tests/kit/test_escudo_e.gd":  "B805946F1D338352D915D1F48F0E8150C66DB2727C70B174A7F17FE52D8C6CA0",
                   "game/tests/kit/test_kit_jogavel.gd":  "6BEDD14C667DC01584CB8EA7658BD574F0F3146F75F50E3AD5F48633033C261B",
