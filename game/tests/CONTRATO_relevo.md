@@ -140,3 +140,39 @@ Busca robusta (rodada 3): os testes que precisam de geometria (encosta, ponto al
 2. Os numeros propostos (desnivel 7-13 m, declive 25-30 graus, 3 % do chao em encosta >= 10 graus, 0,1 % de penhasco, 4 colinas e 3 vales, rampa a <= `max_cliff_detour`) sao proposta do testador sobre a proposta do gerente na D-117.
 3. Chao como malha com vertices na altura e mascaras em `COLOR` (CPU) em vez de deslocamento no shader: confirma? A outra opcao nao e testavel na CPU sem uma API de leitura.
 4. (Respondida: o relevo tapa.) Alturas propostas: olho em [1,2; 2,0] m, alvo em [0,2; 1,0] m acima do chao.
+
+## Rodada 4: bordas sem degraus, relevo legivel, marcador de alcance (D-117, D-123)
+
+### Dados novos em `kiting.tres` (`SemanticMapRules`)
+
+| Propriedade | Tipo | Regra |
+| --- | --- | --- |
+| `edge_sharpness` | `float` | [1; 2]: expoente da afiacao dos pesos dos tipos no shader do chao (uniform `edge_sharpness`; era `pow(..., 4)` fixo) |
+| `edge_min_width` | `float` | [0,5; 3] m: largura minima da transicao entre tipos (fracao de 0,8 a 0,2) |
+| `relief_shade_dir` | `Vector3` | normalizada, `y` em [0,3; 0,9]: direcao do chao para a luz do sombreado embutido no chao |
+| `relief_shade_contrast` | `float` | [1,25; 2]: luma media das encostas (>= 12 graus) de frente para `relief_shade_dir` / de costas |
+| `relief_height_contrast` | `float` | [1,08; 1,5]: luma media dos 15 % mais altos / 15 % mais baixos (chao plano <= 8 graus e seco, >= `wet_distance` da agua) |
+| `min_ground_luma` | `float` | [0,04; 0,1]: >= 99 % do chao andavel com luma de `ground_color` acima disto |
+
+### API nova
+
+- `SemanticMapGenerator.blend_weights(world: Dictionary, x: float, z: float) -> Dictionary` (`{id do tipo: peso}`, soma 1): os pesos de mistura que o shader do chao usa em (x, z), ja com a afiacao (`edge_sharpness`). Sugestao para tirar o degrau: mascaras com pesos reais do campo (ou desfoque de 2-3 texels antes da GPU) e afiacao fraca.
+- Shader do chao: uniform `edge_sharpness` = dados; nenhum `pow(..., N)` com N fixo >= 3.
+- `ground_color` (contrato de antes) passa a trazer o sombreado do relevo (por `relief_shade_dir` e altura). Assim a leitura do relevo nao depende da luz da cena nem da hora do ciclo dia/noite.
+- `Player/RangeMarker` continua `MeshInstance3D` (mudanca minima em `player.gd`/`player.tscn`, liberada pela gerencia). Basta uma das duas: (a) cada vertice do anel no mundo fica em [chao - 0,02; chao + 0,3]; (b) o material do anel desenha sem teste de profundidade (`no_depth_test` / `depth_test_disabled`).
+
+### Testes novos
+
+- `test_relevo.gd::test_dados_das_bordas_e_da_leitura_do_relevo`: faixas acima.
+- `test_relevo.gd::test_bordas_entre_tipos_de_chao_sem_degraus`: semente 7001, ate 40 bordas entre agua/trilha/rocha/grama (a >= 8 m uma da outra, >= 10 medidas). 24 linhas paralelas a cada 0,25 m; em cada uma, o ponto onde o peso de A passa o de B (busca de 0,05 m em +-3 m). A borda passa se a segunda diferenca desses pontos e <= 0,2 m e a transicao e >= `edge_min_width`. Pelo menos 90 % das bordas passam (folga para juncao de 3 tipos).
+- `test_relevo.gd::test_relevo_legivel_pelo_sombreado_do_chao`: contrastes e luma minima acima, com `ground_color` (independe da luz da cena).
+- `test_relevo_jogo.gd::test_shader_do_chao_sem_afiacao_forte_das_mascaras`: uniform `edge_sharpness` = dados; sem `pow` fixo >= 3 no codigo do shader do `Chao3D`.
+- `test_relevo_jogo.gd::test_marcador_de_alcance_nao_fica_enterrado_no_relevo`: heroina num ponto onde o chao no raio de alcance varia >= 0,8 m (busca em `SEARCH_SEEDS`); vale a regra do `RangeMarker` acima.
+
+### Ajuste de teste
+
+- `test_monstros_d105.gd::test_projetil_atordoante_parado_atordoa_1s_e_nao_conta_acerto`: o disparo sai do chao no ponto. A posicao esperada usa a direcao no plano XZ (antes a direcao 3D vinha de um ponto em y = 0).
+
+### Decisao registrada pela gerencia
+
+- Canteiros com menos plantas e arvores, por custo (commit `3a1e565`): 70 -> 48 e 12 -> 8. Aceito; os orcamentos da D-115 e da D-107 nao mudam.

@@ -135,6 +135,30 @@ const COLOR_ROCK_CLIFF: float = 0.08
 const COLOR_NOISE_STD: float = 0.005
 const COLOR_LUMA_SLACK: float = 0.08
 const DET_POINTS: int = 400
+## Bordas sem degraus (D-117/D-123): tipos cujas bordas sao medidas, linhas de varredura paralelas
+## (0,25 m), janela de +-3 m, passo de busca 0,05 m, segunda diferenca maxima do ponto de troca.
+const EDGE_TYPES: PackedStringArray = ["agua", "trilha", "rocha", "grama"]
+const EDGE_ROWS: int = 24
+const EDGE_ROW_STEP: float = 0.25
+const EDGE_HALF: float = 3.0
+const EDGE_SCAN: float = 0.05
+const EDGE_MAX_D2: float = 0.2
+const EDGE_MIN_BORDERS: int = 10
+const EDGE_MAX_BORDERS: int = 40
+const EDGE_SPREAD: float = 8.0
+const EDGE_PASS_SHARE: float = 0.9
+const EDGE_SHARP: Vector2 = Vector2(1.0, 2.0)
+const EDGE_WIDTH: Vector2 = Vector2(0.5, 3.0)
+## Relevo legivel no proprio chao (albedo de ground_color), em qualquer hora do ciclo dia/noite.
+const SHADE_CONTRAST: Vector2 = Vector2(1.25, 2.0)
+const HEIGHT_CONTRAST: Vector2 = Vector2(1.08, 1.5)
+const MIN_LUMA: Vector2 = Vector2(0.04, 0.1)
+const SHADE_DIR_Y: Vector2 = Vector2(0.3, 0.9)
+const SHADE_MIN_SLOPE: float = 12.0
+const SHADE_ASPECT: float = 0.7
+const SHADE_FLAT: float = 8.0
+const SHADE_TAIL: float = 0.15
+const MIN_LUMA_SHARE: float = 0.99
 const DET_DIFF_SHARE: float = 0.5
 const QUERY_CALLS: int = 4000
 const CLEAR_SEG: float = 6.0
@@ -1482,3 +1506,194 @@ func test_cenarios_do_kiting_nao_assumem_chao_em_y_zero() -> void:
 			if str(e.get("op", "")) == "approx" and v is Array and (v as Array).size() == 3:
 				bad.append("%s: approx em posicao 3D (use approx_xz)" % f)
 	assert_eq(bad.size(), 0, "D-117: cenarios do Kiting com chao em y = 0:\n%s" % "\n".join(bad))
+
+
+
+# === bordas sem degraus (D-117 / D-123) ==========================================================
+
+func test_dados_das_bordas_e_da_leitura_do_relevo() -> void:
+	assert_between(_num("edge_sharpness", 0.0), EDGE_SHARP.x, EDGE_SHARP.y, "edge_sharpness: expoente da afiacao das mascaras no shader (era 4 fixo)")
+	assert_between(_num("edge_min_width", 0.0), EDGE_WIDTH.x, EDGE_WIDTH.y, "edge_min_width (m): transicao minima entre tipos de chao")
+	assert_between(_num("relief_shade_contrast", 0.0), SHADE_CONTRAST.x, SHADE_CONTRAST.y, "relief_shade_contrast: encosta de frente / de costas para a luz do sombreado")
+	assert_between(_num("relief_height_contrast", 0.0), HEIGHT_CONTRAST.x, HEIGHT_CONTRAST.y, "relief_height_contrast: topos / vales")
+	assert_between(_num("min_ground_luma", 0.0), MIN_LUMA.x, MIN_LUMA.y, "min_ground_luma: chao andavel nunca mais escuro que isto")
+	var r: Resource = _rules()
+	if r == null or not ("relief_shade_dir" in r) or not (r.get("relief_shade_dir") is Vector3):
+		fail_test("contrato D-117: %s sem relief_shade_dir (Vector3)" % RULES_DATA)
+		return
+	var d: Vector3 = r.get("relief_shade_dir")
+	assert_almost_eq(d.length(), 1.0, 0.01, "relief_shade_dir normalizada")
+	assert_between(d.y, SHADE_DIR_Y.x, SHADE_DIR_Y.y, "relief_shade_dir: luz de cima e de lado")
+
+
+## Ponto (no eixo `axis`, 0 = x, 1 = z) onde o peso de `a` passa o de `b` perto de `c`, ou NAN.
+func _edge_cross(gen: GDScript, w: Dictionary, a: String, b: String, c: Vector2, axis: int) -> float:
+	var best: float = NAN
+	var prev: float = NAN
+	var t: float = -EDGE_HALF
+	while t <= EDGE_HALF:
+		var q: Vector2 = c + (Vector2(t, 0.0) if axis == 0 else Vector2(0.0, t))
+		var ws: Dictionary = gen.call(&"blend_weights", w, q.x, q.y)
+		var f: float = float(ws.get(a, 0.0)) - float(ws.get(b, 0.0))
+		if not is_nan(prev) and signf(f) != signf(prev) and f != prev:
+			var at: float = t - EDGE_SCAN * f / (f - prev)
+			if is_nan(best) or absf(at) < absf(best):
+				best = at
+		prev = f
+		t += EDGE_SCAN
+	return best
+
+
+## Largura (m) em que a fracao de `a` vai de 0,8 a 0,2 na linha por `c` (eixo `axis`).
+func _edge_width(gen: GDScript, w: Dictionary, a: String, b: String, c: Vector2, axis: int) -> float:
+	var hi: float = NAN
+	var lo: float = NAN
+	var t: float = -EDGE_HALF
+	var side: float = 0.0
+	var ws0: Dictionary = gen.call(&"blend_weights", w, c.x - (EDGE_HALF if axis == 0 else 0.0), c.y - (0.0 if axis == 0 else EDGE_HALF))
+	var start_a: bool = float(ws0.get(a, 0.0)) >= float(ws0.get(b, 0.0))
+	while t <= EDGE_HALF:
+		var q: Vector2 = c + (Vector2(t, 0.0) if axis == 0 else Vector2(0.0, t))
+		var ws: Dictionary = gen.call(&"blend_weights", w, q.x, q.y)
+		var wa: float = float(ws.get(a, 0.0))
+		var sum: float = wa + float(ws.get(b, 0.0))
+		side = wa / sum if sum > 0.0001 else side
+		var frac: float = side if start_a else 1.0 - side
+		if is_nan(hi) and frac <= 0.8:
+			hi = t
+		if is_nan(lo) and frac <= 0.2:
+			lo = t
+		t += EDGE_SCAN
+	return lo - hi if not is_nan(hi) and not is_nan(lo) else NAN
+
+
+func test_bordas_entre_tipos_de_chao_sem_degraus() -> void:
+	# D-123: a borda (rio/trilha/rocha/grama) segue uma curva suave, sem escada de 1 m das mascaras
+	# de 1 amostra/m, e a transicao tem largura minima (nada de afiar com pow 4).
+	var gen: GDScript = need_script(GENERATOR)
+	var w: Dictionary = _world(SEEDS[0])
+	var g: Dictionary = _sample(SEEDS[0])
+	if gen == null or w.is_empty() or g.is_empty() or not need_method(gen, "blend_weights"):
+		return
+	var min_w: float = _num("edge_min_width", 1.0)
+	var nx: int = g["nx"]
+	var nz: int = g["nz"]
+	var t: PackedStringArray = g["t"]
+	var done: Array[Vector2] = []
+	var tested: int = 0
+	var passed: int = 0
+	var bad: PackedStringArray = []
+	for k: int in t.size():
+		if done.size() >= EDGE_MAX_BORDERS:
+			break
+		var i: int = k % nx
+		var j: int = k / nx
+		if i < 4 or j < 4 or i >= nx - 4 or j >= nz - 4 or not EDGE_TYPES.has(t[k]):
+			continue
+		for axis: int in 2:
+			var k2: int = k + (1 if axis == 0 else nx)
+			if not EDGE_TYPES.has(t[k2]) or t[k2] == t[k]:
+				continue
+			var p: Vector2 = (Grid.pos(g, k) + Grid.pos(g, k2)) * 0.5
+			if not _far_from(done, p) or done.size() >= EDGE_MAX_BORDERS:
+				continue
+			# Linhas de varredura ao longo de `axis`, uma a cada 0,25 m no outro eixo.
+			var cross: PackedFloat32Array = PackedFloat32Array()
+			var ok: bool = true
+			for r: int in EDGE_ROWS:
+				var off: float = (float(r) - float(EDGE_ROWS) * 0.5) * EDGE_ROW_STEP
+				var c: Vector2 = p + (Vector2(0.0, off) if axis == 0 else Vector2(off, 0.0))
+				var x: float = _edge_cross(gen, w, t[k], t[k2], c, axis)
+				if is_nan(x):
+					ok = false
+					break
+				cross.append(x)
+			if not ok:
+				continue
+			done.append(p)
+			tested += 1
+			var worst: float = 0.0
+			for r: int in range(1, cross.size() - 1):
+				worst = maxf(worst, absf(cross[r + 1] - 2.0 * cross[r] + cross[r - 1]))
+			var width: float = _edge_width(gen, w, t[k], t[k2], p, axis)
+			if worst <= EDGE_MAX_D2 and not is_nan(width) and width >= min_w - 0.05:
+				passed += 1
+			elif bad.size() < 6:
+				bad.append("%s|%s em %s: degrau %.2f m, transicao %.2f m" % [t[k], t[k2], p, worst, width])
+	assert_gte(tested, EDGE_MIN_BORDERS, "bordas medidas entre %s (%d)" % [EDGE_TYPES, tested])
+	assert_gte(float(passed) / float(maxi(tested, 1)), EDGE_PASS_SHARE,
+		"D-123: bordas suaves (segunda diferenca do ponto de troca <= %.2f m a cada %.2f m; transicao >= %.1f m): %d de %d; ex.:\n%s"
+		% [EDGE_MAX_D2, EDGE_ROW_STEP, min_w, passed, tested, "\n".join(bad)])
+
+
+# === relevo legivel no proprio chao (D-117) =======================================================
+
+func test_relevo_legivel_pelo_sombreado_do_chao() -> void:
+	# O sombreado do relevo vai no proprio chao (ground_color), nao depende da luz da cena: vale em
+	# qualquer hora do ciclo dia/noite. Encosta de frente para relief_shade_dir mais clara que a de
+	# costas; topos mais claros que vales; nada andavel abaixo de min_ground_luma.
+	var gen: GDScript = need_script(GENERATOR)
+	var w: Dictionary = _world(SEEDS[0])
+	var g: Dictionary = _sample(SEEDS[0])
+	var r: Resource = _rules()
+	if gen == null or w.is_empty() or g.is_empty() or r == null or not need_method(gen, "ground_color"):
+		return
+	if not ("relief_shade_dir" in r) or not (r.get("relief_shade_dir") is Vector3):
+		fail_test("contrato D-117: %s sem relief_shade_dir" % RULES_DATA)
+		return
+	var sd: Vector3 = r.get("relief_shade_dir")
+	var sun2: Vector2 = Vector2(sd.x, sd.z).normalized()
+	var contrast: float = _num("relief_shade_contrast", 1.25)
+	var hcontrast: float = _num("relief_height_contrast", 1.08)
+	var min_l: float = _num("min_ground_luma", 0.04)
+	var wet_d: float = _num("wet_distance", 6.0)
+	var map: Object = w["map"]
+	var walk: PackedByteArray = g["walk"]
+	var s: PackedFloat32Array = g["s"]
+	var h: PackedFloat32Array = g["h"]
+	var wd: PackedFloat32Array = g["water_dist"]
+	var facing: Array[float] = []
+	var away: Array[float] = []
+	var dry_flat: Array = []
+	var n: int = 0
+	var dark: int = 0
+	var ex: String = ""
+	for k: int in range(0, walk.size(), 2):
+		if walk[k] == 0:
+			continue
+		var p: Vector2 = Grid.pos(g, k)
+		var l: float = _luma(gen.call(&"ground_color", w, p.x, p.y))
+		n += 1
+		if l < min_l:
+			dark += 1
+			if ex == "":
+				ex = "%s luma %.3f" % [p, l]
+		if s[k] >= SHADE_MIN_SLOPE:
+			var gx: float = (_h(map, p.x + FD, p.y) - _h(map, p.x - FD, p.y)) / (2.0 * FD)
+			var gz: float = (_h(map, p.x, p.y + FD) - _h(map, p.x, p.y - FD)) / (2.0 * FD)
+			var down: Vector2 = Vector2(-gx, -gz).normalized()  # para onde a encosta olha
+			var a: float = down.dot(sun2)
+			if a >= SHADE_ASPECT:
+				facing.append(l)
+			elif a <= -SHADE_ASPECT:
+				away.append(l)
+		elif s[k] <= SHADE_FLAT and wd[k] >= wet_d:
+			dry_flat.append([h[k], l])
+	assert_lte(float(dark) / float(maxi(n, 1)), 1.0 - MIN_LUMA_SHARE, "D-117/D-104: chao andavel com luma >= %.3f (ex.: %s)" % [min_l, ex])
+	assert_gt(facing.size(), 20, "D-117: encostas de frente para a luz do sombreado")
+	assert_gt(away.size(), 20, "D-117: encostas de costas para a luz do sombreado")
+	if facing.size() > 0 and away.size() > 0:
+		var ratio: float = _mean(facing) / maxf(_mean(away), 0.0001)
+		assert_gte(ratio, contrast, "D-117: relevo legivel: encosta de frente %.3f / de costas %.3f = %.2f (>= %.2f)" % [_mean(facing), _mean(away), ratio, contrast])
+	if dry_flat.size() < 20:
+		fail_test("D-117: poucos pontos planos e secos (%d)" % dry_flat.size())
+		return
+	dry_flat.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var tail: int = maxi(int(float(dry_flat.size()) * SHADE_TAIL), 1)
+	var lo_l: Array[float] = []
+	var hi_l: Array[float] = []
+	for i: int in tail:
+		lo_l.append(float(dry_flat[i][1]))
+		hi_l.append(float(dry_flat[dry_flat.size() - 1 - i][1]))
+	var hr: float = _mean(hi_l) / maxf(_mean(lo_l), 0.0001)
+	assert_gte(hr, hcontrast, "D-117: topos mais claros que vales (planos e secos): %.3f / %.3f = %.2f (>= %.2f)" % [_mean(hi_l), _mean(lo_l), hr, hcontrast])

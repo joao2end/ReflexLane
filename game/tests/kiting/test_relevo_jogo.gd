@@ -67,6 +67,10 @@ const MASK_SLOPE_FULL: float = 45.0
 const MIN_RELIEF_SHARE: float = 0.8
 const DECO_Y_SINK: float = 0.3
 const DECO_Y_FLOAT: float = 0.05
+## Marcador de alcance: desnivel minimo do chao no anel para o teste valer; folgas do anel no chao.
+const MARKER_MIN_DH: float = 0.8
+const MARKER_SINK: float = 0.02
+const MARKER_MAX_ABOVE: float = 0.3
 
 
 ## Semente de mapa da partida da vez (_mode usa; _mode_finding troca).
@@ -710,3 +714,111 @@ func test_vale_visto_de_cima_continua_visivel() -> void:
 	assert_gt(cases.size(), 0, "D-117: achou ponto >= %.0f m abaixo da heroina com a linha de visao livre" % VALLEY_DROP)
 	var bad: String = await _check_sight(m, cases, true)
 	assert_eq(bad, "", "D-117: o vale visto de cima continua visivel: %s" % bad)
+
+
+# === bordas: material do chao (D-123) =============================================================
+
+func test_shader_do_chao_sem_afiacao_forte_das_mascaras() -> void:
+	# D-123: as bordas em degrau vinham de mascaras one-hot ampliadas e afiadas com pow 4 no shader.
+	# A afiacao passa a ser o uniform edge_sharpness (dados, <= 2); nenhum pow com expoente fixo >= 3.
+	var m: Node = await _mode()
+	if m == null:
+		return
+	var ground: Node3D = m.get_node_or_null("Chao3D") as Node3D
+	if ground == null:
+		fail_test("contrato: o modo tem o filho Chao3D")
+		return
+	var want: float = _num("edge_sharpness", 1.0)
+	var found: int = 0
+	for mi: MeshInstance3D in ground.find_children("*", "MeshInstance3D", true, false):
+		var mat: ShaderMaterial = mi.material_override as ShaderMaterial
+		if mat == null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			mat = mi.mesh.surface_get_material(0) as ShaderMaterial
+		if mat == null or mat.shader == null:
+			continue
+		found += 1
+		var v: Variant = mat.get_shader_parameter(&"edge_sharpness")
+		assert_true(v != null, "D-123: o shader do chao tem o uniform edge_sharpness")
+		if v != null:
+			assert_almost_eq(float(v), want, 0.001, "D-123: edge_sharpness do material = dados")
+		var hard: RegEx = RegEx.create_from_string("pow\\s*\\([^;]*,\\s*[3-9](\\.0*)?\\s*\\)")
+		var hit: RegExMatch = hard.search(mat.shader.code)
+		assert_null(hit, "D-123: shader do chao sem afiacao fixa forte (%s)" % (hit.get_string() if hit != null else ""))
+	assert_gt(found, 0, "o chao tem ShaderMaterial")
+
+
+# === marcador de alcance sobre o relevo ===========================================================
+
+## Ponto andavel onde o chao num circulo de raio `r` em volta varia >= MARKER_MIN_DH: [ponto] ou [].
+func _marker_spot(m: Node, r: float) -> Array:
+	var cands: Array[Vector3] = _spread_spots(m, 80)
+	cands.append_array(_high_spots(m, 2.0, 40))
+	for s: Vector3 in cands:
+		var lo: float = INF
+		var hi: float = -INF
+		for k: int in 24:
+			var a: float = TAU * float(k) / 24.0
+			var hh: float = _h(m, s.x + cos(a) * r, s.z + sin(a) * r)
+			lo = minf(lo, hh)
+			hi = maxf(hi, hh)
+		if hi - lo >= MARKER_MIN_DH and absf(hi - s.y) >= MARKER_MIN_DH * 0.5:
+			return [s]
+	return []
+
+
+static func _no_depth(mat: Material) -> bool:
+	if mat is BaseMaterial3D:
+		return (mat as BaseMaterial3D).no_depth_test
+	if mat is ShaderMaterial and (mat as ShaderMaterial).shader != null:
+		return (mat as ShaderMaterial).shader.code.contains("depth_test_disabled")
+	return false
+
+
+func test_marcador_de_alcance_nao_fica_enterrado_no_relevo() -> void:
+	# O anel de alcance (Player/RangeMarker) aparece inteiro com o chao em volta mais alto ou mais
+	# baixo: ou cada ponto do anel fica no chao (entre o chao e chao + MARKER_MAX_ABOVE), ou o
+	# material desenha por cima de tudo (sem teste de profundidade). Mudanca minima em player.gd/tscn.
+	var probe: Node = await _mode()
+	if probe == null:
+		return
+	var r: float = float(_player(probe).call(&"get_attack_range"))
+	await _drop(probe)
+	var found: Array = await _mode_finding(func(mm: Node) -> Variant: return _marker_spot(mm, r))
+	if found[0] == null:
+		return
+	var spot: Array = found[1] if found[1] is Array else []
+	if spot.is_empty():
+		fail_test("D-117: sem ponto com o chao variando >= %.1f m no raio de alcance em %s (mundo plano)" % [MARKER_MIN_DH, SEARCH_SEEDS])
+		return
+	var s: Vector3 = spot[0]
+	await _drop(found[0])
+	var m: Node = await _mode({"player_pos": [s.x, 0.0, s.z]})
+	if m == null:
+		return
+	await wait_physics_frames(3)
+	var mk: MeshInstance3D = _player(m).get_node_or_null("RangeMarker") as MeshInstance3D
+	if mk == null or mk.mesh == null:
+		fail_test("contrato: Player/RangeMarker (MeshInstance3D com malha)")
+		return
+	assert_true(mk.is_visible_in_tree(), "marcador visivel em bronze")
+	var on_top: bool = _no_depth(mk.material_override) or _no_depth(mk.get_active_material(0))
+	var below: int = 0
+	var above: int = 0
+	var n: int = 0
+	var ex: String = ""
+	for si: int in mk.mesh.get_surface_count():
+		var verts: PackedVector3Array = mk.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+		for v0: Vector3 in verts:
+			var v: Vector3 = mk.global_transform * v0
+			var gh: float = _h(m, v.x, v.z)
+			n += 1
+			if v.y < gh - MARKER_SINK:
+				below += 1
+				if ex == "":
+					ex = "%s abaixo do chao %.2f" % [v, gh]
+			elif v.y > gh + MARKER_MAX_ABOVE:
+				above += 1
+	assert_gt(n, 0, "o anel tem vertices")
+	var conforms: bool = below == 0 and above == 0
+	assert_true(conforms or on_top,
+		"D-117: anel de alcance em %s enterrado/solto no relevo: %d de %d pontos abaixo do chao (ex.: %s), %d acima de chao + %.2f m, e o material tem teste de profundidade" % [s, below, n, ex, above, MARKER_MAX_ABOVE])
