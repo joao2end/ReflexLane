@@ -144,7 +144,7 @@ func test_overlay_some_quando_a_habilidade_fica_pronta() -> void:
 	if ov == null:
 		fail_test("falta o ColorRect 'Recarga' (overlay de recarga) no slot")
 		return
-	p.call(&"cast_q")
+	p.call(&"cast_q", p.global_position + Vector3(2, 0, 0))
 	await wait_physics_frames(3)
 	assert_gt(ov.anchor_bottom, 0.0, "Q em recarga escurece")
 	await wait_seconds(float(p.call(&"cooldown_duration", "q")) + 0.5)
