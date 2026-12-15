@@ -32,6 +32,13 @@ const TUNED_PITCH_JITTER: float = 0.006
 const STEADY_PITCH_EVENTS: PackedStringArray = ["enemy_shot"]
 ## Godot's default distance low-pass of AudioStreamPlayer3D (restored for non-hero events).
 const DEFAULT_FILTER_DB: float = -24.0
+## D-118/D-002: short walking-time cues (footsteps, item pickups) play on dedicated voices that
+## play a generator stream forever and get the sample frames pushed, so they create and free
+## no AudioStreamPlayback per play (an Object each, collected late by the audio thread).
+## One reserved positional voice (the last ones of the pool) per prefix.
+const GEN_PREFIXES: PackedStringArray = ["step_", "pickup_"]
+const GEN_MIX_RATE: float = 44100.0
+const GEN_BUFFER_S: float = 1.0
 
 var _streams: Dictionary[String, AudioStream] = {}
 var _db: Dictionary[String, float] = {}  ## effective dB per event (volume_db + optional offset)
@@ -39,6 +46,10 @@ var _flat: Array[AudioStreamPlayer] = []
 var _spatial: Array[AudioStreamPlayer3D] = []
 var _next_flat: int = 0
 var _next_spatial: int = 0
+var _gen_voices: Array[AudioStreamPlayer3D] = []  ## per GEN_PREFIXES
+var _gen_playbacks: Array[AudioStreamGeneratorPlayback] = []
+var _gen_frames: Dictionary[String, PackedVector2Array] = {}  ## event -> samples
+var _gen_index: Dictionary[String, int] = {}  ## event -> index in GEN_PREFIXES
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -67,6 +78,22 @@ func _ready() -> void:
 		p3.bus = BUS
 		add_child(p3)
 		_spatial.append(p3)
+	for k: int in GEN_PREFIXES.size():
+		var v: AudioStreamPlayer3D = _spatial[_spatial.size() - 1 - k]
+		var gen: AudioStreamGenerator = AudioStreamGenerator.new()
+		gen.mix_rate = GEN_MIX_RATE
+		gen.buffer_length = GEN_BUFFER_S
+		v.stream = gen
+		v.play()
+		_gen_voices.append(v)
+		_gen_playbacks.append(v.get_stream_playback() as AudioStreamGeneratorPlayback)
+	for ev: String in _streams:
+		for k: int in GEN_PREFIXES.size():
+			if ev.begins_with(GEN_PREFIXES[k]) and _gen_playbacks[k] != null:
+				var fr: PackedVector2Array = _wav_frames(_streams[ev])
+				if not fr.is_empty():
+					_gen_frames[ev] = fr
+					_gen_index[ev] = k
 
 
 ## Plays `event`; with a `position` (global) it uses a positional voice there.
@@ -88,11 +115,20 @@ func play(event: String, position: Vector3 = Vector3.INF) -> void:
 		p.pitch_scale = pitch
 		p.play()
 	else:
-		var p3: AudioStreamPlayer3D = _spatial[_next_spatial]
-		_next_spatial = (_next_spatial + 1) % _spatial.size()
-		p3.stream = s
-		p3.volume_db = vol
-		p3.pitch_scale = pitch
+		var p3: AudioStreamPlayer3D
+		if _gen_frames.has(event):
+			var gi: int = _gen_index[event]
+			p3 = _gen_voices[gi]
+			p3.volume_db = vol
+			p3.pitch_scale = pitch
+			p3.global_position = position
+			_gen_playbacks[gi].push_buffer(_gen_frames[event])
+		else:
+			p3 = _spatial[_next_spatial]
+			_next_spatial = (_next_spatial + 1) % (_spatial.size() - GEN_PREFIXES.size())
+			p3.stream = s
+			p3.volume_db = vol
+			p3.pitch_scale = pitch
 		if BANK.tunings.has(event):
 			p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 			p3.attenuation_filter_db = 0.0
@@ -100,12 +136,29 @@ func play(event: String, position: Vector3 = Vector3.INF) -> void:
 			p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 			p3.attenuation_filter_db = DEFAULT_FILTER_DB
 		p3.global_position = position
-		p3.play()
+		if not _gen_frames.has(event):
+			p3.play()
 	var data: Dictionary = {"positional": position != Vector3.INF, "pitch_scale": pitch,
 		"pitch_jitter": pitch_jitter, "volume_db": vol, "volume_jitter_db": vol_jitter}
 	if BANK.tunings.has(event):
 		data["semitones"] = semi
 	Log.event("sfx", event, data)
+
+
+## 16-bit PCM WAV at GEN_MIX_RATE as stereo frames (empty for any other format).
+static func _wav_frames(st: AudioStream) -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	var w: AudioStreamWAV = st as AudioStreamWAV
+	if w == null or w.format != AudioStreamWAV.FORMAT_16_BITS or int(w.mix_rate) != int(GEN_MIX_RATE):
+		return out
+	var ch: int = 2 if w.stereo else 1
+	var n: int = w.data.size() / (2 * ch)
+	out.resize(n)
+	for i: int in n:
+		var l: float = float(w.data.decode_s16(i * 2 * ch)) / 32768.0
+		var r: float = float(w.data.decode_s16(i * 2 * ch + 2 * (ch - 1))) / 32768.0
+		out[i] = Vector2(l, r)
+	return out
 
 
 ## D-087: seeds the per-play variation (same seed, same sequence; the global RNG is not used).
