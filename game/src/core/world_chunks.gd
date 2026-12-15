@@ -157,6 +157,9 @@ func _layer(root: Node3D, bufs: Dictionary, library: TerrainLibrary, shadow: Cal
 		var opts: Dictionary = {DecorationBuilder.OPT_SHADOWS: bool(shadow.call(str(id)))}
 		var mmi: MultiMeshInstance3D = DecorationBuilder.place(root, str(id), [], library, opts)
 		if mmi != null:
+			# D-123: still models; with interpolation on, reordering the buffer when the active
+			# chunks change drew each instance between another one's old place and its new one.
+			mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			out[str(id)] = mmi.multimesh
 	return out
 
