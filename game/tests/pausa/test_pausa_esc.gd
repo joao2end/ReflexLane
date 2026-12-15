@@ -139,9 +139,13 @@ func _button_texts(root: Node) -> Array[String]:
 	return out
 
 
+## D-124: a musica da partida e a playlist (o sintetizador so e reserva), entao o nivel que
+## a pausa abaixa e o da musica audivel: MusicDirector.get_music_db() (faixa + abaixamento).
 func _music_db() -> float:
-	var p: AudioStreamPlayer = MusicDirector.get_player()
-	return p.volume_db if p != null else NAN
+	if not MusicDirector.has_method(&"get_music_db"):
+		fail_test("contrato D-124: MusicDirector.get_music_db()")
+		return NAN
+	return float(MusicDirector.call(&"get_music_db"))
 
 
 func _history_size() -> int:

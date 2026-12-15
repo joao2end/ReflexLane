@@ -1,4 +1,4 @@
-extends "res://tests/_support/musica.gd"
+extends "res://tests/_support/playlist.gd"
 ## D-080: os disparos inimigos ficam no tempo da batida. Kiting: o inicio do ataque do corpo a
 ## corpo e do atirador cai na grade (60 / bpm / attack_subdivision, contada do tempo 0 da partida),
 ## com tolerancia de 1 frame de fisica; cada disparo do atirador vira um elemento ritmico da
@@ -11,6 +11,13 @@ const MELEE_SECONDS: float = 4.0
 const SHOOTER_SECONDS: float = 6.0
 const RATE_SLACK: float = 1.5
 const INTENSITY_FRAMES: int = 10
+## D-124: a grade e a da faixa tocando. O teste fixa a faixa e injeta o relogio de audio como
+## "tempo da partida + PIN_SHIFT"; _shift = PIN_SHIFT - deslocamento da 1a batida da faixa.
+const PIN_TRACK: String = "subspace"
+const PIN_SHIFT: float = 0.37
+
+var _shift: float = 0.0
+
 
 
 func after_each() -> void:
@@ -45,7 +52,23 @@ func _kiting(enemies: Array, passive: bool = false) -> Node:
 	for meth: String in ["get_enemies", "get_run", "get_projectiles"]:
 		if not need_method(m, meth):
 			return null
+	if not _pin(m):
+		return null
 	return m
+
+
+## D-124: fixa a faixa e o relogio de audio (tempo da partida + PIN_SHIFT) antes do primeiro ataque.
+func _pin(m: Node) -> bool:
+	var d: Node = dj()
+	if d == null:
+		return false
+	var t: Object = track_of(PIN_TRACK)
+	if t == null:
+		return false
+	d.call(&"play_track", PIN_TRACK)
+	_shift = PIN_SHIFT - float(t.get("first_beat_offset"))
+	d.call(&"set_track_time_provider", func() -> float: return (_kiting_time(m) + PIN_SHIFT) if is_instance_valid(m) else 0.0)
+	return true
 
 
 func _kiting_time(m: Node) -> float:
@@ -87,8 +110,8 @@ func _watch_attack_starts(m: Node, seconds: float) -> PackedFloat32Array:
 func _assert_on_grid(times: PackedFloat32Array, grid: float, what: String) -> void:
 	var tol: float = frame_s() + 1e-4
 	for t: float in times:
-		assert_lte(grid_distance(t, grid), tol,
-			"%s em t=%.4f s fora da grade de %.4f s (distancia %.4f > 1 frame)" % [what, t, grid, grid_distance(t, grid)])
+		assert_lte(grid_distance(t + _shift, grid), tol,
+			"%s em t=%.4f s fora da grade de %.4f s (distancia %.4f > 1 frame)" % [what, t, grid, grid_distance(t + _shift, grid)])
 
 
 func _logged_times(cat: String, ev: String, field: String = "t") -> PackedFloat32Array:
@@ -181,7 +204,7 @@ func test_cada_disparo_do_atirador_e_um_elemento_ritmico() -> void:
 		var g: float = float(data.get("grid_t", NAN))
 		var t: float = float(data.get("t", NAN))
 		assert_has(voices, str(data.get("voice", "")), "voz do disparo e uma das enemy_voices")
-		assert_lte(grid_distance(g, grid), 1e-4, "grid_t=%.4f e ponto da grade" % g)
+		assert_lte(grid_distance(g + _shift, grid), 1e-4, "grid_t=%.4f e ponto da grade da faixa" % g)
 		assert_between(g, t - windup - 2.0 * frame_s() - 1e-4, t + grid + frame_s() + 1e-4,
 			"a batida do disparo (grid_t) fica junto do disparo (t=%.4f)" % t)
 

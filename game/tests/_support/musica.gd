@@ -149,6 +149,8 @@ func spawn_music_mode(path: String, cfg: Dictionary) -> Node:
 
 
 ## Le o tempo do grid do relogio do modo e confere com os dados.
+## D-124: com a playlist tocando, o relogio do modo e o da faixa atual (bpm da faixa,
+## subdivisao de musica.tres); sem playlist (sintetizador de reserva), o de musica.tres.
 func mode_grid(m: Node) -> float:
 	var bc: Object = m.call(&"get_beat_clock") as Object
 	if bc == null or not need_method(bc, "grid_seconds"):
@@ -156,5 +158,25 @@ func mode_grid(m: Node) -> float:
 		return NAN
 	var g: float = float(bc.call(&"grid_seconds"))
 	var expect: float = grid_from_data()
-	assert_almost_eq(g, expect, 1e-6, "o BeatClock do modo usa bpm e attack_subdivision de musica.tres")
+	var d: Node = director()
+	if d != null and d.has_method(&"is_playlist_active") and bool(d.call(&"is_playlist_active")):
+		var cur: Object = d.call(&"get_current_track") as Object
+		var p: Resource = music_params()
+		if cur != null and p != null:
+			expect = 60.0 / float(cur.get("bpm")) / float(p.get("attack_subdivision"))
+	assert_almost_eq(g, expect, 1e-6, "o BeatClock do modo usa o bpm da faixa tocando (ou o de musica.tres sem playlist) e a attack_subdivision de musica.tres")
 	return g
+
+
+## D-124: devolve o MusicDirector global ao estado neutro (sem relogio injetado, sem playlist
+## tocando, sem abaixar). Chamado pelos after_each dos testes que mexem na musica.
+func reset_music_state() -> void:
+	var d: Node = get_tree().root.get_node_or_null(^"MusicDirector")
+	if d == null:
+		return
+	if d.has_method(&"set_track_time_provider"):
+		d.call(&"set_track_time_provider", Callable())
+	if d.has_method(&"stop_playlist"):
+		d.call(&"stop_playlist")
+	if d.has_method(&"set_duck_db"):
+		d.call(&"set_duck_db", 0.0)

@@ -23,7 +23,7 @@ Hoje (antes da D-102): ESC (ação `menu_back`, tecla fixa `KEY_ESCAPE`) em Kiti
 
 ## Música
 
-Com o modo pausado, `MusicDirector.get_player().volume_db` fica pelo menos 3 dB abaixo do valor de antes; ao continuar ou sair da partida volta ao valor anterior (±0,5 dB). (Se o jogador não existir, o teste vira `pending`.)
+D-124: o nivel lido e `MusicDirector.get_music_db()` (musica audivel: playlist, ou o sintetizador de reserva); o abaixamento e `MusicDirector.set_duck_db`. Antes: `MusicDirector.get_player().volume_db`. Com o modo pausado, o nivel fica pelo menos 3 dB abaixo do valor de antes; ao continuar ou sair da partida volta ao valor anterior (±0,5 dB). (Se o jogador não existir, o teste vira `pending`.)
 
 ## Guardas (não podem quebrar)
 
