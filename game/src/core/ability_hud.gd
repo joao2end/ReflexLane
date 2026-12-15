@@ -9,14 +9,14 @@ const BOTTOM_MARGIN: float = 16.0
 const HINT_GAP: float = 8.0
 const HINT_FONT_SIZE: int = 20
 const BAR_HEIGHT: float = AbilitySlot.SIZE.y
-## Slot id -> [Input Map action, ability name shown under the key].
+## Slot id -> [Input Map action, ability name shown under the key, ability id (icon, D-121)].
 const SLOTS: Array[Array] = [
-	["q", &"ability_q", "Deslize"],
-	["w", &"ability_w", "Correnteza"],
-	["e", &"ability_e", "Escudo da Maré"],
-	["r", &"ability_r", "Hora da Cheia"],
-	["d", &"spell_d", "Flash"],
-	["f", &"spell_f", "Curar"],
+	["q", &"ability_q", "Deslize", "deslize"],
+	["w", &"ability_w", "Correnteza", "correnteza"],
+	["e", &"ability_e", "Escudo da Maré", "escudo_mare"],
+	["r", &"ability_r", "Hora da Cheia", "hora_cheia"],
+	["d", &"spell_d", "Flash", "flash"],
+	["f", &"spell_f", "Curar", "curar"],
 ]
 const CONTROLS_HINT: String = "Clique direito: mover/atacar   |   A + clique: attack-move   |   S: parar   |   Espaço (segurar): centralizar câmera"
 ## D-086: extra hint of the Kiting camera (Y locks/frees it).
@@ -50,7 +50,7 @@ static func build(parent: Node, player: Player, extra_hint: String = "") -> Abil
 	root.add_child(bar)
 	for entry: Array in SLOTS:
 		var id: String = entry[0]
-		var s: AbilitySlot = AbilitySlot.create(player, id, entry[1], entry[2])
+		var s: AbilitySlot = AbilitySlot.create(player, id, entry[1], entry[2], entry[3])
 		bar.add_child(s)
 		hud._slots[id] = s
 	hud._hint = Label.new()
