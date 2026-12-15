@@ -20,7 +20,7 @@ Headless: so objetos (luzes, Environment, materiais), nunca pixels. Os testes us
 - `Environment.volumetric_fog_albedo` / `volumetric_fog_density` (a "nevoa" da D-125 e a nevoa volumetrica do D-076; a nevoa de guerra da D-078 nao entra no ciclo).
 - `light_energy` da `OmniLight3D` **`LuzHeroina`** (acende no entardecer, fica acesa a noite, apaga no amanhecer). Cor, alcance (= raio de visao) e sem sombra: iguais sempre.
 
-**Nao muda com o horario** (teste `test_so_a_iluminacao_muda_com_o_horario`): nenhum material (instancia, albedo, emissao, energia, shading, parametros de shader que nao sejam textura) de nenhuma `GeometryInstance3D` do modo fora da nevoa de guerra; visibilidade das geometrias; vaga-lumes (`Vagalumes`: visivel, `emitting`, `amount`, materiais); parametros globais de shader (`RenderingServer.global_shader_parameter_*`); glow (`glow_enabled/intensity/bloom/hdr_threshold`) e correcao de cor (`adjustment_saturation/contrast`). Nada de recolorir natureza, runas/flores acendendo ou vaga-lumes surgindo de noite. `tonemap_exposure` fica livre (ver Duvidas).
+**Nao muda com o horario** (teste `test_so_a_iluminacao_muda_com_o_horario`): nenhum material (instancia, albedo, emissao, energia, shading, parametros de shader que nao sejam textura) de nenhuma `GeometryInstance3D` do modo fora da nevoa de guerra; visibilidade das geometrias; vaga-lumes (`Vagalumes`: visivel, `emitting`, `amount`, materiais); parametros globais de shader (`RenderingServer.global_shader_parameter_*`); glow (`glow_enabled/intensity/bloom/hdr_threshold`) e correcao de cor (`adjustment_saturation/contrast`). Nada de recolorir natureza, runas/flores acendendo ou vaga-lumes surgindo de noite. `tonemap_exposure` fica livre (o gerente permitiu subir a noite).
 
 ## Dados: `res://data/dia_noite.tres` (`DayNightParams`, `res://src/core/day_night_params.gd`)
 
@@ -74,11 +74,14 @@ No do modo: filho direto do Kiting chamado **`DiaNoite`**, devolvido por **`Kiti
 ```
 Sugestao: o ceu e `PROCESS_MODE_QUALITY` (radiancia so muda quando o ceu muda); mudar as cores do ceu todo quadro pode recalcular a radiancia todo quadro. Atualizar o ceu em degraus (ex.: a cada 0,25 s ou quando a variacao passar de um limiar) ou usar `PROCESS_MODE_INCREMENTAL` e medir. Sombras: as mesmas do D-076 (mesmo atlas e splits); nitidez de dia so por `shadow_blur` se precisar, sem novo split. `shot.ps1` de manha, entardecer e noite (com `day_night_start`).
 
-## Testes travados existentes
-- **Nao alterados** (instrucao do gerente): os testes do estilo B (`test_estilo_b_kiting.gd`, `test_estilo_b_obstaculos.gd`, `test_palette.gd` etc.) ficam como estao e serao substituidos pela tarefa do estilo A. Atencao: `test_estilo_b_kiting.gd::test_luar_e_luz_quente_seguindo_a_heroina_no_kiting` exige o Sol com cor de luar e a luz quente acesa no inicio da partida; com o ciclo comecando de manha ele vai falhar quando a D-125 for implementada. O gerente decide a ordem (trocar esse teste pelo do estilo A antes de juntar a D-125). Contornar o teste (ex.: aplicar a luz da manha so depois de alguns quadros) nao vale.
-
-## Duvidas para o usuario/gerente
-- Limiares de leitura (indice de luz a noite >= 0,15 e >= 15 % do dia; dia <= 2,0) sao proposta do testador.
-- `tonemap_exposure` pode subir a noite (truque comum de "olho adaptado")? Hoje fica livre; se nao puder, entra na lista do que nao muda.
-- Elevacao do sol: inicio no "sol baixo" do D-076 [15, 35] e meio-dia em [35, 75] graus; o D-076 pedia sol sempre baixo. Confirmar.
+## Testes travados ajustados (D-125)
+- `tests/visual/test_estilo_b_kiting.gd::test_luar_e_luz_quente_seguindo_a_heroina_no_kiting`: exigia o Sol com cor de luar e a luz quente acesa no inicio da partida, mas pela D-125 a partida comeca de manha. Agora o teste abre o Kiting com a chave de cenario `day_night_start` no meio da noite (`mid_of(params, &"noite")` dos dados; sem os dados, 180 s = 120 de dia + 30 de entardecer + 30 de noite) e so entao confere luar #a9c2ff, luz quente, alcance = raio de visao, seguir a heroina, glow e orcamento de luzes. Nenhuma regra foi afrouxada: so o horario em que ela vale. Hoje a chave e ignorada pelo modo (o teste continua passando como antes).
+- Revisados e **sem mudanca** (nao assumem noite na cena no inicio): `test_dados_da_luz_noturna` (le o `graficos.tres`, nao a cena; os valores noturnos do estilo B podem continuar la como base ate a tarefa do estilo A), `test_vagalumes_fora_da_area_andavel` (vaga-lumes nao mudam com o horario), os demais do estilo B (materiais, iguais a qualquer hora), `test_iluminacao_cinematica.gd` e `test_iluminacao_efeitos.gd` (ver abaixo), `test_nevoa_guerra.gd`.
 - `test_iluminacao_cinematica.gd` continua valendo sem mudanca: na hora de inicio o sol fica no "sol baixo" [15, 35] graus e a densidade da nevoa volumetrica do inicio deve ser a do `graficos.tres` (o teste compara com `volumetric_fog_density` de la). A densidade da manha nos dados do ciclo precisa bater com esse valor.
+- Contornar testes (ex.: aplicar a luz da manha so depois de alguns quadros) nao vale.
+
+## Respostas do gerente (fechadas)
+- Limiares de leitura (indice de luz a noite >= 0,15 e >= 15 % do dia; dia <= 2,0): aceitos.
+- `tonemap_exposure` pode subir a noite: permitido (fica fora da lista do que nao muda).
+- Elevacao do sol: inicio em [15, 35] e meio-dia em [35, 75] graus, confirmados; a D-125 substitui o "sol sempre baixo" do D-076 neste ponto.
+- "Nevoa" = so a nevoa volumetrica do ambiente; a tinta da nevoa de guerra fica fora do ciclo.

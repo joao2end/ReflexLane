@@ -81,3 +81,7 @@ Mais `shot.ps1` antes/depois (D-104 pede capturas de antes e depois).
 ## D-115 (mundo aberto)
 
 O Kiting virou um mundo aberto gerado por semente e montado por blocos ativos. O que mudou neste contrato e nos testes dele esta em `tests/CONTRATO_mundo_aberto.md` (secao "Testes travados ajustados").
+
+## D-125 (ciclo de dia e noite)
+
+A partida comeca de manha. `test_luar_e_luz_quente_seguindo_a_heroina_no_kiting` agora forca o meio da noite pela chave de cenario `day_night_start`; detalhes em `tests/CONTRATO_dia_noite.md` (secao "Testes travados ajustados").

@@ -576,8 +576,22 @@ func test_dados_da_luz_noturna() -> void:
 	assert_eq(problems.size(), 0, "\n".join(problems))
 
 
+## D-125: a partida comeca de manha; o luar e a luz quente so valem a noite. Forca o meio da
+## noite pela chave de cenario "day_night_start" (meio da noite dos dados; sem os dados, o ritmo
+## da D-125: 120 s de dia + 30 s de entardecer + metade de 60 s de noite = 180 s).
+const NIGHT_START_FALLBACK: float = 180.0
+
+
+func _midnight() -> float:
+	var DN: GDScript = load("res://tests/_support/dia_noite.gd")
+	var p: Resource = DN.call(&"params") as Resource
+	if p == null:
+		return NIGHT_START_FALLBACK
+	return float(DN.call(&"mid_of", p, &"noite"))
+
+
 func test_luar_e_luz_quente_seguindo_a_heroina_no_kiting() -> void:
-	var m: Node = await _mode()
+	var m: Node = await _mode({"day_night_start": _midnight()})
 	if m == null:
 		return
 	var problems: PackedStringArray = Estilo.moon_problems("kiting", m)
