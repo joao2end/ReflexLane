@@ -118,6 +118,12 @@ static func generate(layout: Dictionary, library: TerrainLibrary, rules: Semanti
 	return {"seed": seed, "field": field, "items": items, "shadows": shadows}
 
 
+## D-115: the open world of a seed (WorldGenerator): {seed, start, map: TerrainMap, field:
+## TerrainField, items, blockers, obstacles, crossings, shadows}. Cached per rules and seed.
+static func generate_world(rules: SemanticMapRules, library: TerrainLibrary, seed: int) -> Dictionary:
+	return WorldGenerator.generate(rules, library, seed)
+
+
 # === layout analysis (cached) ===================================================================
 
 ## Seed-independent data of a layout: cell classes, island tops, islands, field samples.

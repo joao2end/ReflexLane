@@ -18,7 +18,10 @@ const SKIRT_DEPTH: float = 0.25
 const NOISE_SIZE: int = 128
 const NOISE_FREQUENCY: float = 0.06
 const NOISE_SEED: int = 107
-const MAX_TYPES: int = 6
+const MAX_TYPES: int = 8
+## D-115: the world plane (quads per side) and the meta caching the world material.
+const WORLD_SUBDIVIDE: int = 7
+const META_MATERIAL: StringName = &"ground_material"
 const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 static var _noise_tex: Texture2D
@@ -39,11 +42,65 @@ static func build(parent: Node3D, layout: Dictionary, library: TerrainLibrary, f
 	return root
 
 
+## D-115: Chao3D of the open world: one flat plane over the whole world (y = 0) with the
+## blended material of the world field (built once per world, shared by its matches).
+static func build_world(parent: Node3D, field: TerrainField, rules: SemanticMapRules) -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.name = NODE_NAME
+	parent.add_child(root)
+	var r: Rect2 = field.get_rect()
+	var plane: PlaneMesh = PlaneMesh.new()
+	plane.size = r.size
+	plane.subdivide_width = WORLD_SUBDIVIDE
+	plane.subdivide_depth = WORLD_SUBDIVIDE
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = MESH_NAME
+	mi.mesh = plane
+	mi.position = Vector3(r.get_center().x, 0.0, r.get_center().y)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not field.has_meta(META_MATERIAL):
+		field.set_meta(META_MATERIAL, _world_material(field, rules))
+	mi.material_override = field.get_meta(META_MATERIAL) as ShaderMaterial
+	root.add_child(mi)
+	return root
+
+
+## Material of a one-hot world field: the masks come straight from the dominant type of each
+## sample (no per-weight loop), then are upscaled bilinearly (the soft edges).
+static func _world_material(field: TerrainField, rules: SemanticMapRules) -> ShaderMaterial:
+	var nt: int = field.ids.size()
+	var masks: int = ceili(float(mini(nt, MAX_TYPES)) / float(TerrainField.TYPES_PER_MASK))
+	# Two local buffers (types 0..3 and 4..7): writing through an Array of packed arrays would
+	# copy the buffer on every write.
+	var d0: PackedByteArray = PackedByteArray()
+	d0.resize(field.nx * field.nz * 4)
+	d0.fill(0)
+	var d1: PackedByteArray = d0.duplicate()
+	var best: PackedByteArray = field.best
+	for k: int in best.size():
+		var t: int = best[k]
+		if t < TerrainField.TYPES_PER_MASK:
+			d0[k * 4 + t] = 255
+		elif t < 2 * TerrainField.TYPES_PER_MASK:
+			d1[k * 4 + t - TerrainField.TYPES_PER_MASK] = 255
+	var data: Array[PackedByteArray] = [d0, d1]
+	var up: int = maxi(1, ceili(TerrainField.MASK_TEXELS_PER_M * field.step))
+	var images: Array[Image] = []
+	for m: int in masks:
+		var img: Image = Image.create_from_data(field.nx, field.nz, false, Image.FORMAT_RGBA8, data[m])
+		img.resize(field.nx * up, field.nz * up, Image.INTERPOLATE_BILINEAR)
+		images.append(img)
+	return _material_from(images, field, rules)
+
+
 ## The blended material of `field` (one instance for the whole ground).
 static func material(field: TerrainField, rules: SemanticMapRules) -> ShaderMaterial:
+	return _material_from(field.mask_images(), field, rules)
+
+
+static func _material_from(masks: Array[Image], field: TerrainField, rules: SemanticMapRules) -> ShaderMaterial:
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = SHADER
-	var masks: Array[Image] = field.mask_images()
 	mat.set_shader_parameter(&"type_mask", ImageTexture.create_from_image(masks[0]))
 	if masks.size() > 1:
 		mat.set_shader_parameter(&"type_mask_b", ImageTexture.create_from_image(masks[1]))

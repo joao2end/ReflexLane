@@ -1,7 +1,11 @@
 class_name KitingPickups
 extends Node3D
-## D-093: collectible weapons and buffs lying on fixed points of the Kiting map
-## (res://data/coletaveis_kiting.tres, outside the central clearing). Walking over one
+## D-093: collectible weapons and buffs lying on the Kiting map
+## (res://data/coletaveis_kiting.tres). D-115 (open world): no fixed points; each item lies
+## scattered around the heroine (PickupSet.scatter_distance from her, scatter_spacing apart,
+## on walkable ground with room, around her), comes back around where she is when it
+## respawns, and an item lying farther than recall_distance is laid down near her again.
+## Same map seed and same actions, same places (seeded RNG). Walking over one
 ## (ground distance <= pickup_radius) applies it to the heroine (weapon: one at a time;
 ## buff: buff_seconds, renewed when picked again), hides it and starts its respawn timer;
 ## it comes back after respawn_seconds. Each item is a glowing piece (shape and colour per
@@ -32,6 +36,14 @@ const HALO_ALPHA: float = 0.3
 const HALO_ENERGY: float = 1.5
 ## A respawn timer at or under this is done (float steps of 1/60 s never land on 0 exactly).
 const RESPAWN_EPS: float = 0.0001
+## D-115: scatter RNG seed (mixed with the map seed), tries per item, room (m) kept from the
+## non-walkable ground (8 directions), the inset (m) inside the scatter band and how often (s)
+## the far items are recalled.
+const SCATTER_SEED: int = 93
+const SCATTER_TRIES: int = 48
+const SCATTER_CLEARANCE: float = 0.6
+const SCATTER_INSET: float = 0.3
+const RECALL_PERIOD: float = 0.25
 ## HUD.
 const HUD_MARGIN: float = 16.0
 const HUD_FONT_SIZE: int = 22
@@ -56,6 +68,9 @@ var _fog: FogOfWar
 var _run: KitingRun
 var _respawn_seconds: float = 30.0
 var _radius: float = 1.2
+var _map: TerrainMap
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _recall_left: float = 0.0
 var _items: Array[PickupItem] = []
 var _points: PackedVector3Array = PackedVector3Array()
 var _available: PackedByteArray = PackedByteArray()
@@ -77,16 +92,19 @@ var _buff_shown: PackedInt32Array = PackedInt32Array()
 ## Builds the items of `set` under `mode` (node "Pickups", direct child). `respawn_override`
 ## > 0 replaces respawn_seconds (tests only). `map` gives the floor height of each point.
 static func attach(mode: Node, set: PickupSet, player: Player, fog: FogOfWar, run: KitingRun,
-		map: TerrainMap, respawn_override: float = -1.0) -> KitingPickups:
+		map: TerrainMap, respawn_override: float = -1.0, map_seed: int = 0) -> KitingPickups:
 	var pk: KitingPickups = KitingPickups.new()
 	pk.name = NODE_NAME
 	pk._set = set
 	pk._player = player
 	pk._fog = fog
 	pk._run = run
+	pk._map = map
+	pk._rng.seed = hash([SCATTER_SEED, map_seed])
 	pk._respawn_seconds = respawn_override if respawn_override > 0.0 else set.respawn_seconds
 	pk._radius = set.pickup_radius
 	pk._build(map)
+	pk._scatter_all()
 	pk._build_hud()
 	mode.add_child(pk)
 	return pk
@@ -137,6 +155,10 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	var can_collect: bool = _player != null and not _player.is_frozen() and (_run == null or _run.is_running())
 	var hero: Vector3 = _player.global_position if _player != null else Vector3.INF
+	_recall_left -= delta
+	if _recall_left <= 0.0 and _player != null:
+		_recall_left = RECALL_PERIOD
+		_recall(hero)
 	for i: int in _items.size():
 		if _available[i] == 0:
 			_respawn_left[i] -= delta
@@ -200,10 +222,104 @@ func _collect(i: int) -> void:
 	Sfx.play(it.sound, q)
 
 
+## D-115: back where it was while she is still around it (scatter band), else around her.
 func _respawn(i: int) -> void:
+	if _player != null:
+		var hero: Vector3 = _player.global_position
+		var q: Vector3 = _points[i]
+		if Vector2(q.x - hero.x, q.z - hero.z).length() > _set.scatter_distance.y:
+			_place(i, hero)
 	_available[i] = 1
 	_respawn_left[i] = 0.0
 	Log.event(LOG_CAT, "respawned", {"id": _items[i].id, "index": i})
+
+
+# --- D-115: scatter around the heroine -----------------------------------------------
+
+## Lays every item around where she starts.
+func _scatter_all() -> void:
+	var hero: Vector3 = _player.position if _player != null else Vector3.ZERO
+	for i: int in _items.size():
+		_available[i] = 0
+	for i: int in _items.size():
+		_place(i, hero)
+		_available[i] = 1
+
+
+## Items lying farther than recall_distance from her are laid down near her again.
+func _recall(hero: Vector3) -> void:
+	var far2: float = _set.recall_distance * _set.recall_distance
+	for i: int in _items.size():
+		if _available[i] == 0:
+			continue
+		var q: Vector3 = _points[i]
+		if Vector2(q.x - hero.x, q.z - hero.z).length_squared() > far2:
+			_available[i] = 0
+			_place(i, hero)
+			_available[i] = 1
+			Log.event(LOG_CAT, "recalled", {"id": _items[i].id, "index": i})
+
+
+## Moves item `i` to a free spot around `hero` (the item must not count as available).
+func _place(i: int, hero: Vector3) -> void:
+	var q: Vector3 = _find_spot(hero, i)
+	_points[i] = q
+	var v: Node3D = _visuals[i]
+	v.position = q
+	v.reset_physics_interpolation()
+
+
+## A walkable spot with room, scatter_distance from `hero`, scatter_spacing from the items
+## lying on the map; the item's own sector around her first (spread around her).
+func _find_spot(hero: Vector3, i: int) -> Vector3:
+	var sd: Vector2 = _set.scatter_distance
+	var n: int = maxi(_items.size(), 1)
+	var sector: float = TAU / float(n)
+	var best: Vector3 = Vector3(hero.x, 0.0, hero.z)
+	var best_gap: float = -INF
+	for t: int in SCATTER_TRIES:
+		var wide: bool = t >= SCATTER_TRIES / 3
+		var a: float = (sector * (float(i) + _rng.randf()) if not wide else _rng.randf() * TAU)
+		var d: float = _rng.randf_range(sd.x + SCATTER_INSET, sd.y - SCATTER_INSET)
+		var x: float = hero.x + cos(a) * d
+		var z: float = hero.z + sin(a) * d
+		if not _roomy(x, z):
+			continue
+		var gap: float = _gap(x, z)
+		if gap >= _set.scatter_spacing:
+			return Vector3(x, _ground(x, z), z)
+		if gap > best_gap:
+			best_gap = gap
+			best = Vector3(x, _ground(x, z), z)
+	return best
+
+
+## Walkable at (x, z) and SCATTER_CLEARANCE around it.
+func _roomy(x: float, z: float) -> bool:
+	if _map == null:
+		return true
+	if not _map.is_walkable(x, z):
+		return false
+	for k: int in 8:
+		var a: float = TAU * float(k) / 8.0
+		if not _map.is_walkable(x + cos(a) * SCATTER_CLEARANCE, z + sin(a) * SCATTER_CLEARANCE):
+			return false
+	return true
+
+
+## Ground distance from (x, z) to the nearest item lying on the map (INF when none).
+func _gap(x: float, z: float) -> float:
+	var best: float = INF
+	for j: int in _items.size():
+		if _available[j] == 0:
+			continue
+		var q: Vector3 = _points[j]
+		best = minf(best, Vector2(q.x - x, q.z - z).length())
+	return best
+
+
+func _ground(x: float, z: float) -> float:
+	return _map.get_ground_height(x, z) if _map != null else 0.0
 
 
 # --- build (once) ------------------------------------------------------------------
@@ -215,8 +331,8 @@ func _build(map: TerrainMap) -> void:
 		if it == null:
 			push_warning("pickups: unknown item '%s'" % s.get("item", ""))
 			continue
-		var x: float = float(s.get("x", 0.0))
-		var z: float = float(s.get("z", 0.0))
+		var x: float = 0.0
+		var z: float = 0.0
 		var y: float = map.get_ground_height(x, z) if map != null else 0.0
 		var i: int = _items.size()
 		_items.append(it)

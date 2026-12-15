@@ -15,6 +15,9 @@ extends Node3D
 ## UPDATE_HZ times a second, in place (Image, texture and buffers built once). Per update:
 ## RAYS rays over the cell grid give, per direction, how far the sight goes; only the
 ## texels inside the radius are computed, the rest stay dark.
+## D-115: on a map larger than the texture (the open world) the texture covers a window
+## (get_fog_window, MAX_TEXTURE texels of TEXEL_M) that follows the heroine: it moves (snapped
+## to the texels) when her sight would leave it; outside the window everything is penumbra.
 
 ## Fog updates per second (texture and unit visibility).
 const UPDATE_HZ: float = 15.0
@@ -35,6 +38,9 @@ const PLANE_HEIGHT: float = 8.0
 const PLANE_PAD: float = 16.0
 ## The texture is not recomputed while the heroine moved less than this (m).
 const MOVE_EPS: float = 0.02
+## D-115: the window moves when her sight comes this close (m) to its edge.
+const WINDOW_MARGIN: float = 6.0
+const META_BLOCKED: StringName = &"fog_blocked"
 const SHADER: Shader = preload("res://src/core/fog_of_war.gdshader")
 
 ## Sight radius (m), EloParams.vision_radius of the match.
@@ -63,6 +69,9 @@ var _ray_dir: PackedVector2Array = PackedVector2Array()
 var _tw: int = 64
 var _th: int = 64
 var _texel: Vector2 = Vector2.ONE
+## D-115: world rect (x, z) covered by the texture.
+var _window: Rect2 = Rect2()
+var _mat: ShaderMaterial
 var _buffer: PackedByteArray = PackedByteArray()
 var _image: Image
 var _texture: ImageTexture
@@ -91,6 +100,11 @@ func get_fog_texture() -> Texture2D:
 	return _texture
 
 
+## D-115: world rect (x, z) covered by the fog texture (the whole map when it fits).
+func get_fog_window() -> Rect2:
+	return _window
+
+
 ## Logical sight: (x, z) within the radius and not behind a blocked cell.
 func is_point_visible(x: float, z: float) -> bool:
 	var dx: float = x - _hero.x
@@ -105,8 +119,13 @@ func is_point_visible(x: float, z: float) -> bool:
 
 ## Fog density at (x, z), read from the image sent to the texture (0 clear, 1 dark).
 func get_density(x: float, z: float) -> float:
-	var i: int = clampi(floori((x - _bounds.position.x) / _texel.x), 0, _tw - 1)
-	var j: int = clampi(floori((z - _bounds.position.y) / _texel.y), 0, _th - 1)
+	var i: int = floori((x - _window.position.x) / _texel.x)
+	var j: int = floori((z - _window.position.y) / _texel.y)
+	if i < 0 or j < 0 or i >= _tw or j >= _th:
+		if _bounds.size.x > _window.size.x + 0.001 or _bounds.size.y > _window.size.y + 0.001:
+			return 1.0
+		i = clampi(i, 0, _tw - 1)
+		j = clampi(j, 0, _th - 1)
 	return _image.get_pixel(i, j).r
 
 
@@ -115,6 +134,7 @@ func refresh() -> void:
 	if _player != null:
 		var p: Vector3 = _player.global_position
 		_hero = Vector2(p.x, p.z)
+	_follow_window()
 	_cast_rays()
 	_fill_density()
 	_image.set_data(_tw, _th, false, Image.FORMAT_L8, _buffer)
@@ -156,10 +176,15 @@ func _build(map: TerrainMap) -> void:
 	_cj0 = floori(_bounds.position.y / _cs) - 1
 	_nci = ceili(_bounds.end.x / _cs) + 1 - _ci0
 	_ncj = ceili(_bounds.end.y / _cs) + 1 - _cj0
-	_blocked.resize(_nci * _ncj)
-	for gi: int in _nci:
-		for gj: int in _ncj:
-			_blocked[gi * _ncj + gj] = 1 if map.is_cell_blocked(gi + _ci0, gj + _cj0) else 0
+	if map.has_meta(META_BLOCKED):
+		# The same map in another match: the grid copied once (D-002).
+		_blocked = map.get_meta(META_BLOCKED)
+	else:
+		_blocked.resize(_nci * _ncj)
+		for gi: int in _nci:
+			for gj: int in _ncj:
+				_blocked[gi * _ncj + gj] = 1 if map.is_cell_blocked(gi + _ci0, gj + _cj0) else 0
+		map.set_meta(META_BLOCKED, _blocked)
 	_rays.resize(RAYS)
 	_ray_dir.resize(RAYS)
 	for k: int in RAYS:
@@ -167,7 +192,14 @@ func _build(map: TerrainMap) -> void:
 		_ray_dir[k] = Vector2(cos(a), sin(a))
 	_tw = clampi(ceili(_bounds.size.x / TEXEL_M), 1, MAX_TEXTURE)
 	_th = clampi(ceili(_bounds.size.y / TEXEL_M), 1, MAX_TEXTURE)
-	_texel = Vector2(_bounds.size.x / float(_tw), _bounds.size.y / float(_th))
+	if _bounds.size.x <= float(MAX_TEXTURE) * TEXEL_M and _bounds.size.y <= float(MAX_TEXTURE) * TEXEL_M:
+		_texel = Vector2(_bounds.size.x / float(_tw), _bounds.size.y / float(_th))
+		_window = _bounds
+	else:
+		# D-115: a window of MAX_TEXTURE texels of TEXEL_M following the heroine.
+		_texel = Vector2(TEXEL_M, TEXEL_M)
+		_window = Rect2(Vector2.ZERO, Vector2(float(_tw), float(_th)) * TEXEL_M)
+		_place_window(_bounds.get_center())
 	_buffer.resize(_tw * _th)
 	_buffer.fill(255)
 	_image = Image.create_from_data(_tw, _th, false, Image.FORMAT_L8, _buffer)
@@ -181,7 +213,8 @@ func _build_mesh() -> void:
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = SHADER
 	mat.set_shader_parameter(&"fog_tex", _texture)
-	mat.set_shader_parameter(&"fog_rect", Vector4(_bounds.position.x, _bounds.position.y, _bounds.size.x, _bounds.size.y))
+	mat.set_shader_parameter(&"fog_rect", Vector4(_window.position.x, _window.position.y, _window.size.x, _window.size.y))
+	_mat = mat
 	mat.set_shader_parameter(&"max_alpha", _look.max_opacity)
 	mat.set_shader_parameter(&"blur_texels", _look.blur_texels)
 	mat.set_shader_parameter(&"desaturation", _look.desaturation)
@@ -200,6 +233,24 @@ func _build_mesh() -> void:
 
 # --- per update (no allocation) ------------------------------------------------------
 
+## D-115: moves the window (snapped to the texels) when the heroine's sight would leave it.
+func _follow_window() -> void:
+	if _window == _bounds:
+		return
+	var reach: float = vision_radius + _edge + WINDOW_MARGIN
+	var need: Rect2 = Rect2(_hero - Vector2(reach, reach), Vector2(reach, reach) * 2.0)
+	if _window.encloses(need):
+		return
+	_place_window(_hero)
+	if _mat != null:
+		_mat.set_shader_parameter(&"fog_rect", Vector4(_window.position.x, _window.position.y, _window.size.x, _window.size.y))
+
+
+func _place_window(center: Vector2) -> void:
+	var p: Vector2 = center - _window.size * 0.5
+	_window.position = Vector2(snappedf(p.x, _texel.x), snappedf(p.y, _texel.y))
+
+
 ## Sight distance along every ray (capped just past the soft edge).
 func _cast_rays() -> void:
 	var reach: float = vision_radius + _edge
@@ -215,8 +266,8 @@ func _fill_density() -> void:
 	var reach: float = vision_radius + _edge
 	var reach2: float = reach * reach
 	var inner: float = vision_radius - _edge
-	var ox: float = _bounds.position.x
-	var oz: float = _bounds.position.y
+	var ox: float = _window.position.x
+	var oz: float = _window.position.y
 	var i0: int = maxi(floori((_hero.x - reach - ox) / _texel.x), 0)
 	var i1: int = mini(floori((_hero.x + reach - ox) / _texel.x), _tw - 1)
 	var j0: int = maxi(floori((_hero.y - reach - oz) / _texel.y), 0)

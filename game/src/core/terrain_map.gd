@@ -13,6 +13,9 @@ extends RefCounted
 ## A unit center keeps MARGIN away from blocked cells and from every height break
 ## (cliff edges between cells whose shared edge heights differ), so a walkable point
 ## is always on continuous ground: climbing is only possible over a ramp.
+## D-115: a map can also come from a cell grid (for_grid, the open world of
+## SemanticMapGenerator.generate_world): flat ground (y = 0), free or blocked cells, and a
+## separate sight grid (water stops a unit, not the sight).
 
 const LAYOUT_BOUNDS: String = "bounds"
 const TAG_RAMP: String = "rampa"
@@ -55,6 +58,12 @@ var _bucket: Array[PackedInt32Array] = []
 var _top: float = 0.0
 var _astar: AStarGrid2D
 var _nodes: Vector2i = Vector2i.ZERO
+## Pathfinding grid step (m): NODE_STEP for layouts, the cell size for grid maps.
+var _node_step: float = NODE_STEP
+## D-115 grid maps: per cell, 1 = blocks the sight (empty: every blocked cell blocks it).
+var _sight: PackedByteArray = PackedByteArray()
+## Every floor cell is flat at y = 0 (no cliff edges to look for).
+var _flat: bool = false
 ## Wall collision boxes [center, size] (layer 2), merged per row run.
 var _boxes: Array[AABB] = []
 
@@ -68,6 +77,15 @@ static func for_layout(layout: Dictionary, library: TerrainLibrary) -> TerrainMa
 	m._build(layout, library)
 	if key != "":
 		_cache[key] = m
+	return m
+
+
+## D-115: map of a cell grid over `rect` (cells of `cell` m, row-major k = j * nx + i, rect
+## aligned to the cell size): `free` 1 = flat walkable floor at y = 0, `sight` 1 = the cell
+## blocks the sight (blocked cells only). Not cached (the generator caches its worlds).
+static func for_grid(rect: Rect2, cell: float, free: PackedByteArray, sight: PackedByteArray) -> TerrainMap:
+	var m: TerrainMap = TerrainMap.new()
+	m._build_grid(rect, cell, free, sight)
 	return m
 
 
@@ -96,7 +114,11 @@ func get_cell_size() -> float:
 ## the sight (D-075): a wall or obstacle, no floor, or off the grid. No MARGIN.
 func is_cell_blocked(i: int, j: int) -> bool:
 	var k: int = _index(i, j)
-	return k < 0 or _kind[k] == KIND_BLOCKED
+	if k < 0:
+		return true
+	if _sight.is_empty():
+		return _kind[k] == KIND_BLOCKED
+	return _sight[k] == 1
 
 
 ## Top of the walkable ground at (x, z) (0 off the grid or on a blocked cell).
@@ -120,7 +142,7 @@ func find_path(from: Vector3, to: Vector3, out: PackedVector3Array) -> Vector3:
 	var goal: Vector2 = Vector2(to.x, to.z)
 	if not is_walkable(goal.x, goal.y):
 		# Off the map: aim at its edge, then at the nearest walkable point there.
-		var inner: Rect2 = bounds.grow(-MARGIN - NODE_STEP)
+		var inner: Rect2 = bounds.grow(-MARGIN - _node_step)
 		goal = Vector2(clampf(goal.x, inner.position.x, inner.end.x), clampf(goal.y, inner.position.y, inner.end.y))
 	if not is_walkable(goal.x, goal.y):
 		var g: Vector2i = _nearest_open_node(goal, Vector2.INF)
@@ -287,6 +309,45 @@ func _add_cell(c: Dictionary, library: TerrainLibrary, has_floor: PackedByteArra
 				wall_top[k] = maxf(wall_top[k], y + maxf(h, MIN_WALL_HEIGHT))
 
 
+## D-115: map of a cell grid (see for_grid).
+func _build_grid(rect: Rect2, cell: float, free: PackedByteArray, sight: PackedByteArray) -> void:
+	_cs = cell
+	bounds = rect
+	_flat = true
+	_node_step = cell
+	_i0 = floori(bounds.position.x / _cs) - 1
+	_j0 = floori(bounds.position.y / _cs) - 1
+	_ni = ceili(bounds.end.x / _cs) + 1 - _i0
+	_nj = ceili(bounds.end.y / _cs) + 1 - _j0
+	var n: int = _ni * _nj
+	_kind.resize(n)
+	_kind.fill(KIND_BLOCKED)
+	_y.resize(n)
+	_y.fill(0.0)
+	_rise.resize(n)
+	_rise.fill(0.0)
+	_dir.resize(n)
+	_dir.fill(Vector2.RIGHT)
+	_sight.resize(n)
+	_sight.fill(1)
+	var nx: int = roundi(rect.size.x / cell)
+	var nz: int = roundi(rect.size.y / cell)
+	var oi: int = roundi(rect.position.x / cell) - _i0
+	var oj: int = roundi(rect.position.y / cell) - _j0
+	for j: int in nz:
+		var row: int = j * nx
+		for i: int in nx:
+			var k: int = (i + oi) * _nj + j + oj
+			if free[row + i] == 1:
+				_kind[k] = KIND_FLAT
+				_sight[k] = 0
+			else:
+				_sight[k] = sight[row + i]
+	_build_blockers()
+	_build_bucket()
+	_build_astar()
+
+
 func _build_blockers() -> void:
 	_rects.clear()
 	for gi: int in _ni:
@@ -294,7 +355,11 @@ func _build_blockers() -> void:
 			var k: int = gi * _nj + gj
 			var r: Rect2 = Rect2(float(gi + _i0) * _cs, float(gj + _j0) * _cs, _cs, _cs)
 			if _kind[k] == KIND_BLOCKED:
-				_rects.append(r.grow(MARGIN))
+				# Only a blocked cell next to a floor cell can reach a point on the floor.
+				if _touches_floor(gi, gj):
+					_rects.append(r.grow(MARGIN))
+				continue
+			if _flat:
 				continue
 			# Cliff edges toward +X and +Z neighbors (each shared edge checked once).
 			if gi + 1 < _ni and _kind[k + _nj] != KIND_BLOCKED:
@@ -307,6 +372,8 @@ func _build_blockers() -> void:
 				var f1: Vector2 = r.end
 				if not _joins(k, k + 1, f0, f1):
 					_rects.append(Rect2(f0, Vector2(_cs, 0.0)).grow(MARGIN))
+	if _flat:
+		return
 	# Corners where walkable cells meet at different heights (diagonal cliffs).
 	for gi: int in range(1, _ni):
 		for gj: int in range(1, _nj):
@@ -321,6 +388,15 @@ func _build_blockers() -> void:
 				hi = maxf(hi, h)
 			if hi - lo > HEIGHT_EPS:
 				_rects.append(Rect2(corner, Vector2.ZERO).grow(MARGIN))
+
+
+## Grid cell (gi, gj) has a floor cell among its 8 neighbors.
+func _touches_floor(gi: int, gj: int) -> bool:
+	for a: int in range(maxi(gi - 1, 0), mini(gi + 1, _ni - 1) + 1):
+		for b: int in range(maxi(gj - 1, 0), mini(gj + 1, _nj - 1) + 1):
+			if _kind[a * _nj + b] != KIND_BLOCKED:
+				return true
+	return false
 
 
 ## Cells `a` and `b` meet at the same height at both ends of their shared edge.
@@ -344,11 +420,11 @@ func _build_bucket() -> void:
 
 
 func _build_astar() -> void:
-	_nodes = Vector2i(ceili(bounds.size.x / NODE_STEP), ceili(bounds.size.y / NODE_STEP))
+	_nodes = Vector2i(ceili(bounds.size.x / _node_step), ceili(bounds.size.y / _node_step))
 	_astar = AStarGrid2D.new()
 	_astar.region = Rect2i(Vector2i.ZERO, _nodes)
-	_astar.cell_size = Vector2(NODE_STEP, NODE_STEP)
-	_astar.offset = bounds.position + Vector2(NODE_STEP, NODE_STEP) * 0.5
+	_astar.cell_size = Vector2(_node_step, _node_step)
+	_astar.offset = bounds.position + Vector2(_node_step, _node_step) * 0.5
 	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
@@ -419,12 +495,12 @@ func _cell_height(k: int, x: float, z: float) -> float:
 
 
 func _node_pos(n: Vector2i) -> Vector2:
-	return bounds.position + (Vector2(n) + Vector2(0.5, 0.5)) * NODE_STEP
+	return bounds.position + (Vector2(n) + Vector2(0.5, 0.5)) * _node_step
 
 
 ## Open path node nearest to `p` (with a clear segment from `sight` unless it is INF), or (-1, -1).
 func _nearest_open_node(p: Vector2, sight: Vector2) -> Vector2i:
-	var c: Vector2i = Vector2i(floori((p.x - bounds.position.x) / NODE_STEP), floori((p.y - bounds.position.y) / NODE_STEP))
+	var c: Vector2i = Vector2i(floori((p.x - bounds.position.x) / _node_step), floori((p.y - bounds.position.y) / _node_step))
 	var best: Vector2i = Vector2i(-1, -1)
 	var best_d: float = INF
 	for r: int in GOAL_SEARCH + 1:
