@@ -1980,7 +1980,7 @@ func _crossing_items(map: TerrainMap) -> Array[Dictionary]:
 					var along: float = (float(i) + 0.5) * length / float(rows)
 					var across: float = (float(j) - float(cols - 1) * 0.5) * DECK_TILE
 					var p: Vector2 = a + dir * along + side * across
-					out.append({"m": _rules.bridge_model, "x": _snap(p.x), "z": _snap(p.y), "y": DECK_Y,
+					out.append({"m": _rules.bridge_model, "x": _snap(p.x), "z": _snap(p.y), "y": _snap(map.get_ground_height(p.x, p.y) + DECK_Y),
 						"rot": rot, "scale": 1.0, "t": TAG_BRIDGE, "rule": CROSS_BRIDGE, "tilt": 0.0})
 		elif _rules.ford_model != "":
 			var steps: int = maxi(floori(length / FORD_STEP), 1)
