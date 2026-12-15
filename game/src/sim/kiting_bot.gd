@@ -50,6 +50,10 @@ const LONG_WEIGHT: float = 0.7
 ## the run it would lose against a wall costs WALL_WEIGHT per meter.
 const MARCH_STEPS: int = 3
 const WALL_WEIGHT: float = 2.0
+## The bot fights where the fight starts: it keeps within FIGHT_RADIUS (m) of where it stood
+## when it first saw the enemies of a phase (circling, not running off across the world);
+## leaving that circle costs WALL_WEIGHT per meter like a wall.
+const FIGHT_RADIUS: float = 12.0
 ## Projectile avoidance: own body radius, extra margin, look-ahead (s), penalty.
 const BODY_RADIUS: float = 0.4
 const DODGE_MARGIN: float = 0.3
@@ -118,6 +122,9 @@ var _last_fire: float = -INF
 var _last_attack_cmd: float = -INF
 var _next_move: float = 0.0
 var _dir: Vector3 = Vector3.ZERO
+## Where the current fight started (set when enemies show up, cleared when none are seen).
+var _anchor: Vector2 = Vector2.ZERO
+var _anchored: bool = false
 var _restarts: int = 0
 var _last_threats: int = 0
 # Scratch (reused, no allocation per step).
@@ -392,7 +399,11 @@ func _target_in_range(vs: int, pos: Vector3) -> Object:
 func _decide_move(vs: int, pos: Vector3, ready: bool) -> void:
 	var n: int = _e_count[vs]
 	if n == 0:
+		_anchored = false
 		return
+	if not _anchored:
+		_anchored = true
+		_anchor = Vector2(pos.x, pos.z)
 	_prepare(vs, pos)
 	# Attack ready: walk toward the nearest enemy while that looks safe right now.
 	if ready:
@@ -477,6 +488,11 @@ func _short(d: Vector2, shooters: bool) -> float:
 	var want: Vector2 = d * (_c_speed_me * HORIZON)
 	var q: Vector2 = _march(_c_me, want)
 	var out: float = want.length() - q.distance_to(_c_me)
+	var rel: Vector2 = q - _anchor
+	var over: float = rel.length() - FIGHT_RADIUS
+	if over > 0.0:
+		q -= rel.normalized() * over
+		out += over
 	var clearance: float = CLEARANCE_CAP
 	for i: int in _c_n:
 		var ranged: bool = _c_ranged[i] != 0
@@ -500,6 +516,9 @@ func _escape(d: Vector2) -> float:
 	var total: float = 0.0
 	for s: int in LONG_STEPS:
 		p = _march(p, step)
+		var rel: Vector2 = p - _anchor
+		if rel.length() > FIGHT_RADIUS:
+			p = _anchor + rel * (FIGHT_RADIUS / rel.length())
 		var worst: float = LONG_CAP
 		for i: int in _c_n:
 			var to: Vector2 = p - _sim_e[i]

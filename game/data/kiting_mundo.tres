@@ -4,9 +4,10 @@
 
 [resource]
 script = ExtResource("1_params")
-spawn_ring = Vector2(2.5, 9)
+spawn_ring = Vector2(1, 4)
 spawn_path_factor = 1.8
 spawn_min_spread_deg = 100.0
+spawn_arc_deg = 360.0
 spawn_angle_tries = 9
-spawn_angle_step_deg = 9.0
+spawn_angle_step_deg = 6.0
 spawn_ring_tries = 4

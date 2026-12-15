@@ -39,6 +39,8 @@ const SPAWN_PATH_EXTRA: float = 2.0
 const SPAWN_CLEARANCE: float = 0.6
 ## Angles tried around her (any direction) when the ideal one has no good point.
 const SPAWN_ANY_TRIES: int = 40
+## Directions tried for the spawn arc of a phase.
+const SPAWN_ARC_ATTEMPTS: int = 6
 ## Pause between clearing a phase and spawning the next one.
 const PHASE_BREAK_SECONDS: float = 1.0
 ## Grace after a phase restart so the player is not hit again instantly.
@@ -496,10 +498,28 @@ func _spawn_phase() -> void:
 	_update_hud()
 
 
-## D-115: `n` spawn points around `hero`, evenly around her (random turn of the ring), each
-## in the ring past her sight (KitingWorldParams), walkable with room and reachable by a short
-## path; an angle that fails tries its neighbors, then any direction.
+## D-115: `n` spawn points around `hero` in the ring past her sight (KitingWorldParams), each
+## walkable with room and reachable by a short path. They come from one side of her: evenly
+## over an arc of spawn_arc_deg (random direction), never closer together than
+## spawn_min_spread_deg; an angle that fails tries its neighbors. When no arc works, evenly
+## around her, then any direction.
 func _ring_spawns(n: int, hero: Vector3, rng: RandomNumberGenerator) -> Array[Vector3]:
+	var wp: KitingWorldParams = _world_params
+	var arc: float = deg_to_rad(wp.spawn_arc_deg)
+	var spread: float = deg_to_rad(wp.spawn_min_spread_deg)
+	for attempt: int in SPAWN_ARC_ATTEMPTS:
+		var base: float = rng.randf() * TAU
+		var out: Array[Vector3] = []
+		for i: int in n:
+			var ideal: float = base + arc * float(i) / float(n)
+			if arc < TAU - 0.001 and n >= 2:
+				ideal = base + arc * (float(i) / float(n - 1) - 0.5)
+			var p: Variant = _ring_point_near(hero, ideal, rng)
+			if p == null:
+				break
+			out.append(p)
+		if out.size() == n and (n < 2 or _min_arc(hero, out) >= spread):
+			return out
 	var out: Array[Vector3] = []
 	var base: float = rng.randf() * TAU
 	for i: int in n:
@@ -509,6 +529,19 @@ func _ring_spawns(n: int, hero: Vector3, rng: RandomNumberGenerator) -> Array[Ve
 			p = _ring_point_near(hero, rng.randf() * TAU, rng, SPAWN_ANY_TRIES)
 		out.append(p if p != null else _fallback_spawn(hero))
 	return out
+
+
+## Smallest arc (rad) holding the directions of `pts` seen from `c`.
+static func _min_arc(c: Vector3, pts: Array[Vector3]) -> float:
+	var angs: Array[float] = []
+	for p: Vector3 in pts:
+		angs.append(fposmod(atan2(p.z - c.z, p.x - c.x), TAU))
+	angs.sort()
+	var gap: float = 0.0
+	for i: int in angs.size():
+		var nxt: float = angs[(i + 1) % angs.size()] + (TAU if i == angs.size() - 1 else 0.0)
+		gap = maxf(gap, nxt - angs[i])
+	return TAU - gap
 
 
 ## A spawn point of the ring around `hero` near angle `ideal`, or null.
