@@ -834,7 +834,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário ("Preciso que o mapa seja de mundo aberto no modo kiting"). Tamanho, bordas e surgimento dos inimigos são proposta do gerente.
 
 ### D-116 · Kit do Kiting = armadura + armas liberadas por missões
-- Status: Proposta (aguarda aprovação do usuário)
+- Status: Aceita (aprovada pelo usuário em 2026-12-15)
 - Data: 2026-12-15
 - Área: kit
 - Decisão: O kit da heroína passa a ser 1 armadura + até 2 armas liberadas, escolhidas numa tela de montagem antes da partida (troca de arma com 1 e 2). Armas e armaduras são conquistadas por missões salvas entre partidas (referência de mecânica: Megabonk e Mega Man; nomes, arte e efeitos originais). Plano com a lista de armas, armaduras (o que cada uma muda em Q, W, E, R e passiva) e missões no documento "Plano do Kiting: missões, armas e armaduras". Toda armadura mantém pelo menos duas ferramentas de desvio. As armas deixam de ser coletáveis no mapa; os aprimoramentos temporários continuam. Implementação depois do mundo aberto (D-115) e da aprovação.
