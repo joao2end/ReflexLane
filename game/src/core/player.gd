@@ -164,6 +164,9 @@ var _frozen: bool = false
 var terrain: TerrainMap = null
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_i: int = 0
+## D-118: terrain of the Kiting (set by the mode); with it the walk plays footsteps by ground.
+var footstep_field: TerrainField = null
+var _footsteps: Footsteps
 ## D-083: the mode decides whether the heroine's range/aim indicators (RangeMarker,
 ## AttackMoveIndicator) may show; applied live and kept across configure().
 var show_range_indicators: bool = true:
@@ -210,6 +213,7 @@ func _ready() -> void:
 	_model.face(_facing)
 	_ghost_materials = _model.build_ghost_materials(STEALTH_ALPHA)
 	_fx = HeroFx.new(self)
+	_footsteps = Footsteps.new(load(FootstepParams.PATH) as FootstepParams)
 	_attach_fx_fallback.call_deferred()
 	_build_prewarm()
 	_marker.material_override = Arena.material(Palette.ALCANCE, true)
@@ -1122,7 +1126,17 @@ func _step_towards(point: Vector3, delta: float) -> bool:
 		global_position += to
 		return true
 	global_position += to * (step / dist)
+	_play_footstep(delta)
 	return false
+
+
+## D-118: one footstep sound per stride walked (only walking: not Flash, Q, stun or pause).
+func _play_footstep(delta: float) -> void:
+	if footstep_field == null:
+		return
+	var ev: String = _footsteps.tick(delta, current_move_speed(), footstep_field.type_at(global_position.x, global_position.z))
+	if ev != "":
+		Sfx.play(ev, global_position)
 
 
 ## One basic attack = one homing shot (HeroFx); on arrival one take_damage call with

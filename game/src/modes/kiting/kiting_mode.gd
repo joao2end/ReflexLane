@@ -200,6 +200,7 @@ func _ready() -> void:
 	_world_params = KitingWorldParams.get_default()
 	_build_map()
 	_player.terrain = _map
+	_player.footstep_field = _terrain_field  # D-118: footsteps by ground type
 	_hud = Arena.build_hud(self)
 	_ability_hud = AbilityHud.build(self, _player, AbilityHud.CAMERA_LOCK_HINT)
 	_dying_root = Node3D.new()
