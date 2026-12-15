@@ -134,6 +134,8 @@ var effects_root: Node3D
 
 var _player: Player
 var _shots: Array[Shot] = []
+## Ticks completed (advances at the end of tick()); see Shot.launch_tick.
+var _tick_count: int = 0
 ## D-126: the equipped weapon's projectile style, sound event and muzzle ("Boca" node).
 var _weapon_style: int = ProjectileVfx.STYLE_W_JATO
 var _shot_event: String = SHOT_EVENT_PREFIX + DEFAULT_WEAPON
@@ -208,8 +210,12 @@ class Shot extends RefCounted:
 	var damage: float = 0.0
 	var proc: bool = false
 	var empowered: bool = false
-	## Physics frame of the launch: in that frame the shot stays on the muzzle (D-126).
+	## Physics frame of the launch: the skeleton pose of that frame re-snaps it (D-126).
 	var launched_at: int = -1
+	## HeroFx.tick count at the launch: during that tick the shot stays on the muzzle (D-126).
+	## Counted by HeroFx itself, not by Engine frames, so a hand-stepped simulation
+	## (BalanceRunner: many steps in one engine frame) still lets the shot fly.
+	var launch_tick: int = -1
 	var active: bool = false
 
 
@@ -455,6 +461,7 @@ func tick(delta: float) -> void:
 	for s: Shot in _shots:
 		if s.active:
 			_advance(s, delta)
+	_tick_count += 1
 	# A hand-stepped simulation (BalanceRunner: can_process() false) only needs the shots.
 	if not _player.can_process():
 		return
@@ -603,7 +610,7 @@ func build_prewarm() -> Node3D:
 
 func _advance(s: Shot, delta: float) -> void:
 	# D-126: the launch frame shows the shot at the tip of the weapon; it flies from the next.
-	if s.launched_at == Engine.get_physics_frames():
+	if s.launch_tick == _tick_count:
 		return
 	var t: Unit = s.target
 	if not is_instance_valid(t) or t.is_dead() or not t.is_inside_tree():
@@ -627,6 +634,9 @@ func _advance(s: Shot, delta: float) -> void:
 func _launch(s: Shot, target: Unit, speed: float) -> void:
 	s.node.position = _muzzle_point(target)
 	s.launched_at = Engine.get_physics_frames()
+	# A hand-stepped simulation (BalanceRunner: can_process() false) has no pose to show the
+	# shot on, so it flies from the launch tick, as before D-126.
+	s.launch_tick = _tick_count if _player.can_process() else -1
 	s.target = target
 	s.speed = maxf(speed, 0.1)
 	s.active = true
@@ -638,9 +648,10 @@ func _launch(s: Shot, target: Unit, speed: float) -> void:
 
 
 ## D-126: where the basic attack leaves: the tip of the weapon in her hand ("Boca"); without
-## one (no skeleton, test doubles) a point in front of her body.
+## one (no skeleton, test doubles) or with no posed model (hand-stepped simulation:
+## BalanceRunner, can_process() false, the skeleton never updates) a point in front of her body.
 func _muzzle_point(target: Unit) -> Vector3:
-	if _muzzle != null and _muzzle.is_inside_tree():
+	if _muzzle != null and _muzzle.is_inside_tree() and _player.can_process():
 		return _muzzle_now()
 	var from: Vector3 = _player.global_position
 	var dir: Vector3 = target.global_position - from
@@ -654,6 +665,7 @@ func _muzzle_point(target: Unit) -> Vector3:
 func _finish(s: Shot) -> void:
 	s.active = false
 	s.launched_at = -1
+	s.launch_tick = -1
 	s.target = null
 	s.node.visible = false
 	s.vfx.stop()

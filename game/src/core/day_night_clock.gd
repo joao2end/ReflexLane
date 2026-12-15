@@ -50,6 +50,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_time += delta
 	_sky_wait -= delta
+	# A hand-stepped simulation (BalanceRunner: mode disabled, can_process() false) only keeps
+	# the clock: the lighting is purely visual.
+	if not can_process():
+		return
 	_apply(false)
 
 
