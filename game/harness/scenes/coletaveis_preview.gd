@@ -10,6 +10,7 @@ extends Node
 
 const PROGRESS_FILE: String = "user://preview_progresso.json"
 const HERO: Vector3 = Vector3(-21.0, 0.0, -7.0)
+const CLOSE_UP_SIZE: float = 9.0
 
 var _case: String = "mapa"
 var _mode: Node
@@ -35,3 +36,19 @@ func _ready() -> void:
 	elif _case == "arma":
 		var p2: Player = _mode.call(&"get_player") as Player
 		p2.equip_weapon(PickupSet.get_default().get_item("arco_longo"))
+		_close_up.call_deferred(p2)
+
+
+## D-120 close-up: the heroine 2.2 m from the velocidade potion, camera zoomed in.
+func _close_up(p: Player) -> void:
+	for i: int in 3:
+		await get_tree().physics_frame
+	var pk: KitingPickups = _mode.call(&"get_pickups") as KitingPickups
+	for i: int in pk.get_count():
+		if pk.get_item_id(i) == "velocidade":
+			var q: Vector3 = pk.get_point(i)
+			p.global_position = q + Vector3(2.2, 0.0, 0.6)
+			p.reset_physics_interpolation()
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam != null and cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		cam.size = CLOSE_UP_SIZE
