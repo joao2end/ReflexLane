@@ -855,7 +855,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário (comentário na captura do mundo aberto: "isso aqui não está conversando com os assets do jogo que foram baixados").
 
 ### D-120 · Heroína segura a arma equipada e itens com modelos que representam o que são
-- Status: Aceita (download dos pacotes aguardando ok do usuário)
+- Status: Aceita (download dos dois pacotes aprovado pelo usuário em 2026-12-15)
 - Data: 2026-12-15
 - Área: arte
 - Decisão: A heroína segura na mão o modelo 3D da arma equipada (troca junto com a arma, inclusive pelas teclas 1 e 2 da D-116), e a tela de montagem mostra o mesmo modelo de cada arma. As melhorias temporárias no mapa deixam de ser losangos brilhantes e viram objetos que representam o efeito (velocidade, recarga, fúria), mantendo o brilho e o anel para serem vistas. Modelos CC0: Quaternius "Medieval Weapons" e "Fantasy Props MegaKit" (Standard, gratuito), mais os modelos do Kenney já baixados. Proposta de mapeamento: Jato d'Água = cajado, Arco Longo = arco, Besta Rápida = arco curto, Canhão da Maré = canhão pequeno (Kenney), Disco Bumerangue = escudo redondo, Orbe Ricochete = esfera/gema, Lança de Geada = lança; velocidade = poção azul, recarga = ampulheta ou pergaminho, fúria = poção vermelha. Sem custo de performance perceptível (um modelo por arma, reaproveitado).
