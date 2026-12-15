@@ -909,3 +909,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: kiting
 - Decisão: Refina a D-093/D-116/D-120. (1) Menos itens: no mapa ficam no máximo metade dos itens de antes ao mesmo tempo, e o reaparecimento passa de 30 s para 60 s (valores em dados). (2) A arma no chão usa exatamente o mesmo modelo 3D que a heroína segura na mão (D-120), em vez de uma forma genérica, para ela reconhecer o que vai pegar. (3) Leitura do gerente que concilia com a D-116: as armas continuam podendo cair no mapa, mas só as já liberadas pelas missões; a tela de montagem escolhe as 2 armas iniciais e pegar uma arma no mapa troca a arma da mão. Corrigível pelo usuário.
 - Porquê: pedido do usuário ("diminua a frequência dos drops de armas e melhorias. O asset utilizado como arma deve ser a arma que o personagem usa").
+
+### D-128 · Teste visual no jogo ao fim de cada funcionalidade
+- Status: Aceita
+- Data: 2026-12-15
+- Área: processo
+- Decisão: Além dos testes automáticos, toda funcionalidade só é dada como pronta depois de abrir o jogo e testá-la visualmente, jogando de verdade (no desktop oculto, com capturas de tela): conferir artefatos, legibilidade, posição de itens e armas, iluminação e o comportamento pedido. As capturas acompanham o aviso de entrega.
+- Porquê: pedido do usuário ("depois de finalizar cada funcionalidade, abra o jogo e teste visualmente").
