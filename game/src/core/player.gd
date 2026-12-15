@@ -143,6 +143,8 @@ var _e_shield_left: float = 0.0
 var _stun_left: float = 0.0
 var _goo_factor: float = 1.0
 var _model: UnitModel
+## D-120: the equipped weapon's model in her right hand (pool).
+var _held: HeldWeapon
 var _bar: HealthBar
 var _attack_move_ring: MeshInstance3D
 ## Projectiles and ability effects (PlayerProjectiles/Effects under the mode).
@@ -209,6 +211,9 @@ func _ready() -> void:
 	_cooldowns.resize(SLOT_COUNT)
 	_cooldowns.fill(0.0)
 	_model = UnitModel.attach(self, MODEL, Palette.TIME_ALIADO, BODY_RADIUS)
+	_held = HeldWeapon.attach(_model.model, get_weapon_id())
+	if _held != null:
+		_model.add_meshes(_held.slot)
 	UnitRim.apply(_model.model, Palette.TIME_ALIADO)  # D-104: team-colored rim overlay
 	_model.face(_facing)
 	_ghost_materials = _model.build_ghost_materials(STEALTH_ALPHA)
@@ -401,6 +406,8 @@ func equip_weapon(item: Resource) -> void:
 		return
 	var from: String = get_weapon_id()
 	_weapon = w
+	if _held != null:
+		_held.show_weapon(get_weapon_id())
 	_weapon_range_mult = w.range_mult if w != null else 1.0
 	_weapon_speed_mult = maxf(w.attack_speed_mult, 0.01) if w != null else 1.0
 	_weapon_damage_mult = w.damage_mult if w != null else 1.0

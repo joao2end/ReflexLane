@@ -1,0 +1,71 @@
+class_name HeldWeapon
+extends RefCounted
+## D-120: the heroine holds the 3D model of the equipped weapon. A BoneAttachment3D on the
+## hand bone (ItemModels.hand_bone, "hand_r") of her Skeleton3D carries the node "ArmaNaMao"
+## (meta "arma" = equipped weapon id) with one child per weapon model of the mapping
+## (res://data/modelos_itens.tres), instanced once here (pool, D-002). show_weapon() only
+## toggles visibility and the meta: no node is created, freed or moved when swapping.
+## Contract: tests/CONTRATO_modelos_d120.md.
+
+const SLOT_NODE: String = "ArmaNaMao"
+const ATTACH_NODE: String = "MaoDireita"
+const META_WEAPON: StringName = &"arma"
+
+var slot: Node3D
+## Weapon id -> pooled model (ids sharing a scene share the model).
+var _by_id: Dictionary = {}
+var _shown: Node3D = null
+
+
+## Builds the pool under the Skeleton3D found in `model` (null when there is no skeleton or
+## bone, e.g. a test double). `initial_id` starts visible.
+static func attach(model: Node3D, initial_id: String) -> HeldWeapon:
+	var data: ItemModels = ItemModels.load_default()
+	if model == null or data == null:
+		return null
+	var skel: Skeleton3D = model.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skel == null:
+		var found: Array[Node] = model.find_children("*", "Skeleton3D", true, false)
+		skel = found[0] as Skeleton3D if not found.is_empty() else null
+	if skel == null or skel.find_bone(data.hand_bone) < 0:
+		return null
+	var hw: HeldWeapon = HeldWeapon.new()
+	var att: BoneAttachment3D = BoneAttachment3D.new()
+	att.name = ATTACH_NODE
+	att.bone_name = data.hand_bone
+	skel.add_child(att)
+	hw.slot = Node3D.new()
+	hw.slot.name = SLOT_NODE
+	att.add_child(hw.slot)
+	var by_scene: Dictionary = {}
+	for id: Variant in data.weapons:
+		var entry: Dictionary = data.get_weapon(str(id))
+		var key: String = str(entry.get(ItemModels.KEY_SCENE, ""))
+		var n: Node3D = by_scene.get(key, null) as Node3D
+		if n == null:
+			n = ItemModels.instance(entry)
+			if n == null:
+				continue
+			n.name = str(id)
+			n.set_meta(META_WEAPON, str(id))
+			n.visible = false
+			for g: Node in n.find_children("*", "GeometryInstance3D", true, false):
+				(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			hw.slot.add_child(n)
+			by_scene[key] = n
+		hw._by_id[str(id)] = n
+	hw.show_weapon(initial_id)
+	return hw
+
+
+## Shows the model of weapon `id` (hides the others) and sets the slot meta.
+func show_weapon(id: String) -> void:
+	slot.set_meta(META_WEAPON, id)
+	var n: Node3D = _by_id.get(id, null) as Node3D
+	if _shown != null and _shown != n:
+		_shown.visible = false
+	if n != null:
+		# Shared model (padrao = jato_agua): its meta follows the id shown.
+		n.set_meta(META_WEAPON, id)
+		n.visible = true
+	_shown = n
