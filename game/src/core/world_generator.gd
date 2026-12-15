@@ -159,6 +159,7 @@ const CLIFF_TRIES: int = 800
 ## smoothing (axis points each way) and the least drop per m along the course.
 const LIP: float = 0.3
 const BED_DEPTH: float = 0.6
+const BED_GRADE: float = 0.6
 ## Banks within BANK_NEAR m of the water stay above every axis point that near (LEVEL_SCAN
 ## points each way along the course).
 const BANK_NEAR: float = 8.0
@@ -1102,6 +1103,8 @@ func _corner_info() -> void:
 				_c_dry[c] = _dry_steps(cls, i, j, seen)
 			elif seen & (1 << CC_RIVER) != 0:
 				kind = CK_LIP if seen & (1 << CC_DRY) != 0 else CK_BED
+				if kind == CK_BED:
+					_c_dry[c] = _dry_steps(cls, i, j, seen)
 			elif seen & (1 << CC_BORDER) != 0:
 				kind = CK_BORDER
 			_c_kind[c] = kind
@@ -1268,7 +1271,8 @@ func _shape(span: float) -> void:
 			CK_FORD:
 				_hc[c] = maxf(w - FORD_DEPTH, w + LIP - FORD_GRADE * _c_dry[c])
 			CK_BED:
-				_hc[c] = w - BED_DEPTH
+				# The bed slopes down from the lip (no 1 m cliff under the water edge).
+				_hc[c] = maxf(w - BED_DEPTH, w + LIP - BED_GRADE * _c_dry[c])
 			CK_LIP:
 				_hc[c] = _level_near(c, lab) + LIP
 			CK_BORDER:

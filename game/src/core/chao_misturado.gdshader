@@ -46,6 +46,8 @@ uniform vec3 shade_dir = vec3(-0.45, 0.6, -0.66);
 uniform float shade_strength = 1.3;
 uniform vec2 shade_range = vec2(0.55, 1.3);
 uniform vec2 cliff_calm = vec2(30.0, 40.0);
+uniform float relief_min_roughness = 0.85;
+uniform float relief_specular = 0.2;
 uniform float luma_floor = 0.05;
 uniform float luma_cap = 1.0;
 
@@ -120,7 +122,9 @@ void fragment() {
 			c *= clamp(l, luma_floor, luma_cap) / l;
 		}
 		ALBEDO = to_linear(c);
-		ROUGHNESS = rr / max(rsum, 0.0001);
+		// The relief ground is matte (the river bed under the banks must not flash the sun).
+		ROUGHNESS = max(rr / max(rsum, 0.0001), relief_min_roughness);
+		SPECULAR = relief_specular;
 		METALLIC = 0.0;
 	} else {
 		vec3 col = vec3(0.0);
