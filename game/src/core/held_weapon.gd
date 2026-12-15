@@ -10,6 +10,8 @@ extends RefCounted
 const SLOT_NODE: String = "ArmaNaMao"
 const ATTACH_NODE: String = "MaoDireita"
 const META_WEAPON: StringName = &"arma"
+## D-126: child of every pooled model at its entry's "muzzle" (tests/CONTRATO_projetil_arma_d126.md).
+const MUZZLE_NODE: String = "Boca"
 
 var slot: Node3D
 ## Weapon id -> pooled model (ids sharing a scene share the model).
@@ -51,11 +53,22 @@ static func attach(model: Node3D, initial_id: String) -> HeldWeapon:
 			n.visible = false
 			for g: Node in n.find_children("*", "GeometryInstance3D", true, false):
 				(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# D-126: the tip the basic attack leaves from (follows the hand bone and the clip).
+			var boca: Node3D = Node3D.new()
+			boca.name = MUZZLE_NODE
+			boca.position = entry.get(ItemModels.KEY_MUZZLE, Vector3.ZERO) as Vector3
+			n.add_child(boca)
 			hw.slot.add_child(n)
 			by_scene[key] = n
 		hw._by_id[str(id)] = n
 	hw.show_weapon(initial_id)
 	return hw
+
+
+## D-126: the "Boca" node of weapon `id`'s model (null when the weapon has no model).
+func muzzle_of(id: String) -> Node3D:
+	var n: Node3D = _by_id.get(id, null) as Node3D
+	return n.get_node_or_null(MUZZLE_NODE) as Node3D if n != null else null
 
 
 ## Shows the model of weapon `id` (hides the others) and sets the slot meta.

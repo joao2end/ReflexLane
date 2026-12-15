@@ -22,8 +22,49 @@ const STYLE_POKE: int = 7
 ## D-105: the Atordoador's stunning bolt (electric violet) and the Gosmento's goo (toxic green).
 const STYLE_STUN: int = 8
 const STYLE_GOO: int = 9
-const STYLE_COUNT: int = 10
-const HERO_STYLES: PackedInt32Array = [STYLE_HERO, STYLE_HERO_STRONG]
+## D-126: one style per weapon of the heroine (ids in modelos_itens.tres "projectile").
+const STYLE_W_JATO: int = 10
+const STYLE_W_FLECHA: int = 11
+const STYLE_W_VIROTE: int = 12
+const STYLE_W_BOLA: int = 13
+const STYLE_W_DISCO: int = 14
+const STYLE_W_ORBE: int = 15
+const STYLE_W_GELO: int = 16
+const STYLE_COUNT: int = 17
+const WEAPON_STYLES: PackedInt32Array = [STYLE_W_JATO, STYLE_W_FLECHA, STYLE_W_VIROTE, STYLE_W_BOLA,
+	STYLE_W_DISCO, STYLE_W_ORBE, STYLE_W_GELO]
+const HERO_STYLES: PackedInt32Array = [STYLE_HERO, STYLE_HERO_STRONG, STYLE_W_JATO, STYLE_W_FLECHA,
+	STYLE_W_VIROTE, STYLE_W_BOLA, STYLE_W_DISCO, STYLE_W_ORBE, STYLE_W_GELO]
+## D-126 descriptors of the weapon styles, indexed by (style - STYLE_W_JATO): style id (data),
+## core shape, trail kind and impact kind (tests/CONTRATO_projetil_arma_d126.md).
+const W_STYLE_IDS: PackedStringArray = ["jato", "flecha", "virote", "bola", "disco", "orbe", "gelo"]
+const W_SHAPE_IDS: PackedStringArray = ["gota", "flecha", "virote", "bola", "disco", "esfera", "lasca"]
+const W_TRAIL_IDS: PackedStringArray = ["agua", "fino", "curto", "pesado", "giro", "violeta", "frio"]
+const W_IMPACT_IDS: PackedStringArray = ["respingo", "cravada", "faisca", "area", "corte", "salto", "estilhaco"]
+## Core: hue (deg, water family: 165..196 keeps >= 60 deg from every enemy hue), saturation,
+## value and emission energy. The violet/cold of the Orbe/Lanca live in the accent only.
+const W_HUE: PackedFloat32Array = [175.0, 183.0, 168.0, 188.0, 179.0, 191.0, 186.0]
+const W_SAT: PackedFloat32Array = [0.78, 0.62, 0.8, 0.86, 0.6, 0.72, 0.42]
+const W_VAL: PackedFloat32Array = [0.84, 0.95, 0.9, 0.72, 0.92, 0.86, 1.0]
+const W_ENERGY: PackedFloat32Array = [3.2, 3.6, 4.0, 2.8, 3.4, 3.0, 3.8]
+const W_CORE_WHITE: PackedFloat32Array = [0.7, 0.85, 0.9, 0.45, 0.6, 0.55, 0.8]
+## Core quad (m at size 1): length along the flight x width.
+const W_CORE_SIZE: PackedVector2Array = [Vector2(1.6, 1.0), Vector2(2.1, 0.6), Vector2(1.25, 0.6),
+	Vector2(1.7, 1.7), Vector2(1.5, 1.5), Vector2(1.5, 1.5), Vector2(1.9, 0.75)]
+## Whole shot size (x the HeroFx shot size).
+const W_SIZE: PackedFloat32Array = [1.0, 0.95, 0.85, 1.35, 1.0, 1.05, 1.0]
+## In-plane spin of the core (rad/s): the Disco turns in flight.
+const W_SPIN: PackedFloat32Array = [0.0, 0.0, 0.0, 0.0, 16.0, 0.0, 0.0]
+const W_ACCENT_MIX: PackedFloat32Array = [0.15, 0.35, 0.2, 0.25, 0.3, 0.55, 0.45]
+## Trail length and width (x the base), how much of the tail turns to the accent, flicker
+## (water ripple) and dashes (the Disco's spinning streaks).
+const W_TRAIL_LEN: PackedFloat32Array = [1.0, 1.35, 0.55, 0.8, 0.9, 1.0, 1.2]
+const W_TRAIL_WIDTH: PackedFloat32Array = [1.0, 0.32, 0.6, 1.5, 0.8, 1.0, 0.7]
+const W_TRAIL_TAIL: PackedFloat32Array = [0.25, 0.0, 0.1, 0.3, 0.35, 0.8, 0.65]
+const W_TRAIL_FLICKER: PackedFloat32Array = [0.4, 0.0, 0.0, 0.2, 0.0, 0.15, 0.0]
+const W_TRAIL_DASHES: PackedFloat32Array = [0.0, 0.0, 3.0, 0.0, 7.0, 0.0, 0.0]
+## Impact size (x the shot's impact size).
+const W_IMPACT_SIZE: PackedFloat32Array = [1.0, 0.7, 0.8, 1.5, 1.0, 1.15, 1.1]
 const TEAM_HERO: String = "hero"
 const TEAM_ALLY: String = "ally"
 const TEAM_ENEMY: String = "enemy"
@@ -48,10 +89,14 @@ const SPARK_QUAD: float = 0.42
 const SPARK_BOX: float = 1.6
 const GLOW_SHADER: Shader = preload("res://src/core/vfx_glow.gdshader")
 const TRAIL_SHADER: Shader = preload("res://src/core/vfx_trail.gdshader")
+## D-126: weapon cores (drop, arrow, bolt, ball, disc, orb, shard) drawn along the flight.
+const BOLT_SHADER: Shader = preload("res://src/core/vfx_bolt.gdshader")
 
 static var _built: bool = false
 static var _core_quad: QuadMesh
+static var _core_meshes: Array[QuadMesh] = []
 static var _core_mats: Array[ShaderMaterial] = []
+static var _impact_mats: Array[ShaderMaterial] = []
 static var _trail_mats: Array[ShaderMaterial] = []
 static var _spark_quads: Array[QuadMesh] = []
 static var _spark_process: Array[ParticleProcessMaterial] = []
@@ -117,6 +162,37 @@ func get_core() -> GeometryInstance3D:
 
 func get_trail() -> GeometryInstance3D:
 	return _trail
+
+
+## D-126 descriptors ("" / 0 / the owner color for the non-weapon styles).
+func get_style_id() -> String:
+	return style_id_of(_style)
+
+
+func get_shape_id() -> String:
+	var k: int = _w(_style)
+	return W_SHAPE_IDS[k] if k >= 0 else ""
+
+
+func get_trail_id() -> String:
+	var k: int = _w(_style)
+	return W_TRAIL_IDS[k] if k >= 0 else ""
+
+
+func get_spin_rate() -> float:
+	var k: int = _w(_style)
+	return W_SPIN[k] if k >= 0 else 0.0
+
+
+func get_accent_color() -> Color:
+	return accent_of(_style)
+
+
+## Points the core along the flight (the weapon cores are drawn along their local -Z).
+func aim(dir: Vector3) -> void:
+	var len_sq: float = dir.length_squared()
+	if len_sq > 0.000001 and dir.y * dir.y < len_sq * 0.998:
+		_core.basis = Basis.looking_at(dir)
 
 
 ## World points of the trail, oldest first; the newest is the core.
@@ -188,7 +264,9 @@ func is_flying() -> bool:
 func _physics_process(_delta: float) -> void:
 	if _anchor == null or not is_instance_valid(_anchor) or not _anchor.is_inside_tree():
 		return
-	position = _anchor.global_position
+	var to: Vector3 = _anchor.global_position
+	aim(to - position)
+	position = to
 	_advance_trail()
 
 
@@ -207,7 +285,8 @@ func _update_ribbon() -> void:
 	if _count < 2:
 		return
 	var max_len: float = _max_length()
-	var half: float = TRAIL_WIDTH * 0.5 * _size
+	var k: int = _w(_style)
+	var half: float = TRAIL_WIDTH * 0.5 * _size * (W_TRAIL_WIDTH[k] if k >= 0 else 1.0)
 	var eye: Vector3 = position + Vector3.UP * 10.0
 	var vp: Viewport = get_viewport()
 	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
@@ -247,19 +326,72 @@ func _update_ribbon() -> void:
 # --- styles ---------------------------------------------------------------------------
 
 func _max_length() -> float:
-	return minf(TRAIL_LENGTH * _size, TRAIL_MAX_LENGTH)
+	var k: int = _w(_style)
+	return minf(TRAIL_LENGTH * _size * (W_TRAIL_LEN[k] if k >= 0 else 1.0), TRAIL_MAX_LENGTH)
 
 
 func _apply_style(style: int) -> void:
 	_style = style
+	_core.mesh = _core_meshes[style]
+	_core.basis = Basis.IDENTITY
 	_core.material_override = _core_mats[style]
 	_trail.material_override = _trail_mats[style]
 	_sparks.process_material = _spark_process[style]
 	_sparks.draw_pass_1 = _spark_quads[style]
 
 
+## Index of a weapon style in the W_* tables (-1 for the other styles).
+static func _w(style: int) -> int:
+	return style - STYLE_W_JATO if style >= STYLE_W_JATO and style <= STYLE_W_GELO else -1
+
+
+## D-126: weapon style of a style id from the data ("jato", ...); unknown ids use the jet.
+static func style_from_id(id: String) -> int:
+	var k: int = W_STYLE_IDS.find(id)
+	return STYLE_W_JATO + k if k >= 0 else STYLE_W_JATO
+
+
+static func style_id_of(style: int) -> String:
+	var k: int = _w(style)
+	return W_STYLE_IDS[k] if k >= 0 else ""
+
+
+static func impact_id_of(style: int) -> String:
+	var k: int = _w(style)
+	return W_IMPACT_IDS[k] if k >= 0 else ""
+
+
+static func size_of(style: int) -> float:
+	var k: int = _w(style)
+	return W_SIZE[k] if k >= 0 else 1.0
+
+
+static func impact_size_of(style: int) -> float:
+	var k: int = _w(style)
+	return W_IMPACT_SIZE[k] if k >= 0 else 1.0
+
+
+## Second color of a weapon style (fletching, rim, trail tail, sparks): the Orbe's violet and
+## the Lanca's frost live here, never in the core.
+static func accent_of(style: int) -> Color:
+	match style:
+		STYLE_W_FLECHA:
+			return Palette.TIME_ALIADO.lerp(Color.WHITE, 0.25)
+		STYLE_W_VIROTE:
+			return Color.from_hsv(0.47, 0.3, 1.0)
+		STYLE_W_BOLA:
+			return Color.from_hsv(0.56, 0.85, 0.8)
+		STYLE_W_DISCO:
+			return Color(0.86, 0.95, 1.0)
+		STYLE_W_ORBE:
+			return Color.from_hsv(280.0 / 360.0, 0.62, 1.0)
+		STYLE_W_GELO:
+			return Color.from_hsv(200.0 / 360.0, 0.32, 1.0)
+	return Palette.AGUA_ACENTO
+
+
 static func team_of(style: int) -> String:
-	if style == STYLE_HERO or style == STYLE_HERO_STRONG or style == STYLE_HERO_LANCE:
+	if style == STYLE_HERO or style == STYLE_HERO_STRONG or style == STYLE_HERO_LANCE or _w(style) >= 0:
 		return TEAM_HERO
 	if style == STYLE_ALLY:
 		return TEAM_ALLY
@@ -270,6 +402,9 @@ static func team_of(style: int) -> String:
 ## crystal amber) for enemies, team blue for allied towers, void for the orb/poke, electric
 ## violet for the stunning bolt and toxic green for the goo (D-105).
 static func color_of(style: int) -> Color:
+	var k: int = _w(style)
+	if k >= 0:
+		return Color.from_hsv(W_HUE[k] / 360.0, W_SAT[k], W_VAL[k])
 	match style:
 		STYLE_STUN:
 			return Palette.VAZIO_ACENTO.lerp(Palette.CRISTAL_ACENTO, 0.4)
@@ -287,6 +422,9 @@ static func color_of(style: int) -> Color:
 
 
 static func _energy_of(style: int) -> float:
+	var k: int = _w(style)
+	if k >= 0:
+		return W_ENERGY[k]
 	match style:
 		STYLE_HERO_STRONG:
 			return 5.0
@@ -305,6 +443,11 @@ static func _ramp_of(style: int) -> PackedColorArray:
 	var mid: Color = Palette.AGUA_ACENTO
 	var body: Color = Palette.AGUA_BASE
 	var end: Color = Palette.TIME_ALIADO
+	if _w(style) >= 0:
+		# D-126: white-hot -> accent -> core color -> dark water.
+		mid = accent_of(style).lerp(Color.WHITE, 0.3)
+		body = color_of(style)
+		end = color_of(style).lerp(accent_of(style), 0.5).darkened(0.45)
 	match style:
 		STYLE_FLAME:
 			hot = Palette.CRISTAL_BASE.lerp(Color.WHITE, 0.6)
@@ -349,19 +492,47 @@ static func ensure_shared() -> void:
 	for style: int in STYLE_COUNT:
 		var col: Color = color_of(style)
 		var flame: bool = style == STYLE_FLAME
+		var k: int = _w(style)
 		var core: ShaderMaterial = ShaderMaterial.new()
-		core.shader = GLOW_SHADER
-		core.set_shader_parameter(&"emission_color", col)
-		core.set_shader_parameter(&"emission_energy", _energy_of(style))
-		core.set_shader_parameter(&"core_white", 0.75)
-		core.set_shader_parameter(&"flicker", 1.0 if flame else 0.25)
+		var impact: ShaderMaterial = core
+		if k >= 0:
+			# D-126: the weapon's own core (shape drawn by vfx_bolt) and impact flash.
+			core.shader = BOLT_SHADER
+			core.set_shader_parameter(&"emission_color", col)
+			core.set_shader_parameter(&"emission_energy", W_ENERGY[k])
+			core.set_shader_parameter(&"core_white", W_CORE_WHITE[k])
+			core.set_shader_parameter(&"accent_color", accent_of(style))
+			core.set_shader_parameter(&"accent_mix", W_ACCENT_MIX[k])
+			core.set_shader_parameter(&"shape", k)
+			core.set_shader_parameter(&"spin", W_SPIN[k])
+			var quad: QuadMesh = QuadMesh.new()
+			quad.size = W_CORE_SIZE[k]
+			_core_meshes.append(quad)
+			impact = ShaderMaterial.new()
+			impact.shader = GLOW_SHADER
+			impact.set_shader_parameter(&"emission_color", col.lerp(accent_of(style), W_ACCENT_MIX[k]))
+			impact.set_shader_parameter(&"emission_energy", W_ENERGY[k] * 1.1)
+			impact.set_shader_parameter(&"core_white", 0.5 + 0.4 * W_CORE_WHITE[k])
+			impact.set_shader_parameter(&"flicker", 0.6 if W_IMPACT_IDS[k] == "estilhaco" or W_IMPACT_IDS[k] == "faisca" else 0.1)
+		else:
+			core.shader = GLOW_SHADER
+			core.set_shader_parameter(&"emission_color", col)
+			core.set_shader_parameter(&"emission_energy", _energy_of(style))
+			core.set_shader_parameter(&"core_white", 0.75)
+			core.set_shader_parameter(&"flicker", 1.0 if flame else 0.25)
+			_core_meshes.append(_core_quad)
 		_core_mats.append(core)
+		_impact_mats.append(impact)
 		var trail: ShaderMaterial = ShaderMaterial.new()
 		trail.shader = TRAIL_SHADER
 		trail.set_shader_parameter(&"emission_color", col)
 		trail.set_shader_parameter(&"emission_energy", _energy_of(style) * 0.9)
 		trail.set_shader_parameter(&"core_white", 0.55)
-		trail.set_shader_parameter(&"flicker", 1.0 if flame else 0.0)
+		trail.set_shader_parameter(&"flicker", 1.0 if flame else (W_TRAIL_FLICKER[k] if k >= 0 else 0.0))
+		if k >= 0:
+			trail.set_shader_parameter(&"tail_color", accent_of(style))
+			trail.set_shader_parameter(&"tail_mix", W_TRAIL_TAIL[k])
+			trail.set_shader_parameter(&"dashes", W_TRAIL_DASHES[k])
 		_trail_mats.append(trail)
 		var spark: ShaderMaterial = ShaderMaterial.new()
 		spark.shader = GLOW_SHADER
@@ -407,13 +578,81 @@ static func ensure_shared() -> void:
 		burst.scale_max = 1.4
 		burst.scale_curve = shrink_tex
 		burst.color_ramp = ramp_tex
+		if k >= 0:
+			_tune_weapon_particles(k, pm, burst)
 		_burst_process.append(burst)
+
+
+## D-126: sparks of the flight (`pm`) and of the impact (`burst`) of weapon style index `k`.
+static func _tune_weapon_particles(k: int, pm: ParticleProcessMaterial, burst: ParticleProcessMaterial) -> void:
+	match W_STYLE_IDS[k]:
+		"jato":  # drops falling off the jet; splash
+			pm.gravity = Vector3.DOWN * 3.5
+			burst.gravity = Vector3.DOWN * 7.0
+		"flecha":  # a thin line of motes; few sparks where it sticks
+			pm.initial_velocity_max = 0.3
+			pm.scale_min = 0.35
+			pm.scale_max = 0.6
+			burst.initial_velocity_min = 1.0
+			burst.initial_velocity_max = 2.5
+			burst.spread = 35.0
+			burst.scale_max = 0.8
+		"virote":  # short and fast: quick sparks
+			pm.initial_velocity_max = 1.6
+			pm.scale_min = 0.3
+			pm.scale_max = 0.7
+			burst.initial_velocity_min = 5.0
+			burst.initial_velocity_max = 9.0
+			burst.scale_min = 0.3
+			burst.scale_max = 0.7
+			burst.damping_min = 4.0
+		"bola":  # heavy drips; wide splash
+			pm.gravity = Vector3.DOWN * 6.0
+			pm.scale_min = 0.9
+			pm.scale_max = 1.6
+			burst.initial_velocity_min = 3.0
+			burst.initial_velocity_max = 6.5
+			burst.gravity = Vector3.DOWN * 9.0
+			burst.scale_min = 1.0
+			burst.scale_max = 1.8
+		"disco":  # spinning ring of motes; a flat slicing fan
+			pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+			pm.emission_ring_axis = Vector3.UP
+			pm.emission_ring_radius = 0.35
+			pm.emission_ring_inner_radius = 0.25
+			pm.emission_ring_height = 0.02
+			burst.direction = Vector3.RIGHT
+			burst.spread = 180.0
+			burst.flatness = 0.9
+			burst.gravity = Vector3.ZERO
+		"orbe":  # slow orbiting glow; the hop rises
+			pm.initial_velocity_max = 0.4
+			pm.gravity = Vector3.UP * 0.8
+			burst.initial_velocity_min = 1.5
+			burst.initial_velocity_max = 3.0
+			burst.gravity = Vector3.UP * 2.0
+		"gelo":  # frost dust; shards falling
+			pm.initial_velocity_max = 0.5
+			pm.gravity = Vector3.DOWN * 0.6
+			pm.scale_min = 0.3
+			pm.scale_max = 0.8
+			burst.initial_velocity_min = 3.0
+			burst.initial_velocity_max = 6.0
+			burst.gravity = Vector3.DOWN * 6.0
+			burst.scale_min = 0.4
+			burst.scale_max = 1.0
 
 
 ## Shared look of the impact of `style`: [flash material, burst process, burst quad].
 static func core_material(style: int) -> ShaderMaterial:
 	ensure_shared()
 	return _core_mats[style]
+
+
+## Flash of the impact of `style` (the weapon styles have their own; others reuse the core).
+static func impact_material(style: int) -> ShaderMaterial:
+	ensure_shared()
+	return _impact_mats[style]
 
 
 static func trail_material(style: int) -> ShaderMaterial:
@@ -442,7 +681,7 @@ static func core_quad() -> QuadMesh:
 static func add_prewarm(list: Array, styles: PackedInt32Array) -> void:
 	ensure_shared()
 	for s: int in styles:
-		for item: Material in [_core_mats[s], _trail_mats[s], _spark_quads[s].material]:
+		for item: Material in [_core_mats[s], _trail_mats[s], _spark_quads[s].material, _impact_mats[s]]:
 			if not list.has(item):
 				list.append(item)
 
@@ -453,10 +692,16 @@ static func add_prewarm_copies(parent: Node3D, styles: PackedInt32Array) -> void
 	ensure_shared()
 	for s: int in styles:
 		var core: MeshInstance3D = MeshInstance3D.new()
-		core.mesh = _core_quad
+		core.mesh = _core_meshes[s]
 		core.material_override = _core_mats[s]
 		core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(core)
+		if _impact_mats[s] != _core_mats[s]:
+			var flash: MeshInstance3D = MeshInstance3D.new()
+			flash.mesh = _core_quad
+			flash.material_override = _impact_mats[s]
+			flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(flash)
 		var strip: ImmediateMesh = ImmediateMesh.new()
 		strip.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		for k: int in 4:

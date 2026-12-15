@@ -108,6 +108,11 @@ func play(event: String, position: Vector3 = Vector3.INF) -> void:
 	Log.event("sfx", event, data)
 
 
+## True when `event` is mapped to a loaded sound (D-126: weapons fall back to hero_shot).
+func has_event(event: String) -> bool:
+	return _streams.has(event)
+
+
 ## D-087: seeds the per-play variation (same seed, same sequence; the global RNG is not used).
 func seed_variation(value: int) -> void:
 	_rng.seed = value

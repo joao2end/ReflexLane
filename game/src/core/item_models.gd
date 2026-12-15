@@ -6,12 +6,17 @@ extends Resource
 ## Contract: tests/CONTRATO_modelos_d120.md.
 ## Entry: {"scene": String (res:// .glb), "scale": float (0, 3], "offset": Vector3,
 ## "rotation_deg": Vector3} - offset/rotation adjust the grip in the hand bone's space.
+## D-126 (weapons): "muzzle": Vector3, the tip the basic attack leaves from (in the model's own
+## .glb space, before scale/offset/rotation; HeldWeapon puts a "Boca" node there), and
+## "projectile": String, the projectile style id (ProjectileVfx.W_STYLE_IDS).
 
 const PATH: String = "res://data/modelos_itens.tres"
 const KEY_SCENE: String = "scene"
 const KEY_SCALE: String = "scale"
 const KEY_OFFSET: String = "offset"
 const KEY_ROTATION: String = "rotation_deg"
+const KEY_MUZZLE: String = "muzzle"
+const KEY_PROJECTILE: String = "projectile"
 
 ## Bone of the heroine's skeleton that holds the weapon.
 @export var hand_bone: String = "hand_r"
