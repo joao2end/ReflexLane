@@ -382,7 +382,7 @@ static func accent_of(style: int) -> Color:
 		STYLE_W_BOLA:
 			return Color.from_hsv(0.56, 0.85, 0.8)
 		STYLE_W_DISCO:
-			return Color(0.86, 0.95, 1.0)
+			return Palette.AGUA_ACENTO.lerp(Palette.TIME_ALIADO, 0.15)
 		STYLE_W_ORBE:
 			return Color.from_hsv(280.0 / 360.0, 0.62, 1.0)
 		STYLE_W_GELO:
