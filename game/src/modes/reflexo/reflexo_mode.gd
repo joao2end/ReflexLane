@@ -135,6 +135,14 @@ const HAZARD_WAVE_SLACK: float = 0.4
 ## (constants: no array built per launch).
 const AREA_TYPES: Array[String] = [ReflexoSkill.TYPE_CIRCLE, ReflexoSkill.TYPE_ANEL, ReflexoSkill.TYPE_CONE]
 const SIDES: PackedInt32Array = [-1, 1]
+## D-113: an automatic hazard aims at least this far (m, past her body radius) from every hole and
+## barrier of the built track.
+const TRACK_AIM_CLEAR: float = 0.45
+## D-113: on the built track the cone vertex sits up the track from her, turned at most this much.
+const TRACK_CONE_SPREAD_DEG: float = 50.0
+## D-113: on the built track the time pacing of the automatic hazards is this many times the
+## elo's (the launches due by her position come on top of it).
+const TRACK_TIME_PACE: float = 1.5
 const SIGNS: PackedFloat32Array = [1.0, -1.0]
 
 var auto_navigate: bool = true
@@ -221,6 +229,10 @@ var _haz_wave: int = -1
 var _haz_pick: PackedStringArray = PackedStringArray()
 var _haz_next: int = 0
 var _last_auto_t: float = -INF
+## D-113: the built track is on (the road stands still and she walks it); her starting `s` (the fog
+## and the launcher gate follow her from there).
+var _track_on: bool = false
+var _follow_s0: float = 0.0
 
 @onready var _player: Player = $Player
 @onready var _skills_root: Node3D = $Skills
@@ -521,6 +533,9 @@ func _build_terrain() -> void:
 		_terrain.set_hazard_start(int(_haz_start.get("level", 0)), int(_haz_start.get("debuted", 0)))
 		_terrain.enable_waves(_wave_start)
 		_terrain.wave_changed.connect(_update_banner)
+		## D-113: with the "auto" road the whole track is built now and she walks it.
+		_track_on = _terrain.build_track(_clock.duration)
+		_follow_s0 = _terrain.along(_player.global_position)
 	## The road (with its own shoulders and rails) replaces the arena layout: its walls would
 	## cut the road and hide the elements coming from the horizon.
 	var arena: Node3D = get_node_or_null(NodePath(ARENA_NODE)) as Node3D
@@ -627,6 +642,42 @@ func is_breather() -> bool:
 
 func get_wave_level() -> int:
 	return _terrain.get_wave_level() if _terrain != null else 0
+
+
+## D-113 built track (tests/CONTRATO_pista_d113.md): every element of it ({id, type, rect, section,
+## needs, pattern_seq}), its rings, length, sections, the progress of the sections, the `s` of
+## progress 0, her progress and the tide's. Empty / 0 without the track ("off", "manual",
+## "waves": false).
+func get_track() -> Array:
+	return _terrain.get_track() if _terrain != null else []
+
+
+func get_track_rings() -> Array:
+	return _terrain.get_track_rings() if _terrain != null else []
+
+
+func get_track_length() -> float:
+	return _terrain.get_track_length() if _terrain != null else 0.0
+
+
+func get_section_count() -> int:
+	return _terrain.get_section_count() if _terrain != null else 0
+
+
+func get_section_range(n: int) -> Vector2:
+	return _terrain.get_section_range(n) if _terrain != null else Vector2.ZERO
+
+
+func get_track_origin() -> float:
+	return _terrain.get_track_origin() if _terrain != null else 0.0
+
+
+func get_progress() -> float:
+	return _terrain.get_progress() if _terrain != null else 0.0
+
+
+func get_tide_progress() -> float:
+	return _terrain.get_tide_progress() if _terrain != null else 0.0
 
 
 ## D-109: big "Leva N" banner, shown in the breather before wave N (and before the first wave),
@@ -991,6 +1042,12 @@ func _physics_process(delta: float) -> void:
 				var g: float = float(_beat.grid_index_at(_time)) * _beat.grid_seconds()
 				MusicDirector.enemy_hit(MusicDirector.enemy_voice(1), g)
 	_tick_skills(delta)
+	if _track_on:
+		## D-113: the road fog and the launcher gate stay ahead of her as she walks the track.
+		var ds: float = _terrain.along(_player.global_position) - _follow_s0
+		_fog.set_road_shift(ds)
+		if _launchers != null:
+			_launchers.set_follow(ds)
 	if _launchers != null:
 		_launchers.tick(delta)
 	_tick_cone_flashes(delta)
@@ -1041,7 +1098,10 @@ func _fire_auto() -> void:
 ## next grid point without piling up (no burst when a wave opens).
 func _tick_wave_launch(delta: float) -> void:
 	_spawn_left = maxf(_spawn_left - delta, 0.0)
-	if _spawn_left > 0.0 or not _beat.crossed_grid(_time, delta):
+	## D-113: on the built track a launch is also due when she reaches the next mark of the
+	## section (by her position), before the time pacing.
+	var due: bool = _track_on and _terrain.hazard_due()
+	if (_spawn_left > 0.0 and not due) or not _beat.crossed_grid(_time, delta):
 		return
 	if _terrain.get_hazard_level() < 0 or _terrain.is_breather():
 		return
@@ -1061,6 +1121,11 @@ func _tick_wave_launch(delta: float) -> void:
 	_haz_next += 1
 	_last_auto_t = _time
 	_spawn_left = maxf(_params.spawn_interval, gap)
+	if _track_on:
+		## D-113: the hazards are drawn as she walks (the marks of the section); standing still they
+		## keep coming by time, at a slower pace.
+		_spawn_left *= TRACK_TIME_PACE
+		_terrain.hazard_launched()
 	var g: float = float(_beat.grid_index_at(_time)) * _beat.grid_seconds()
 	MusicDirector.enemy_hit(MusicDirector.enemy_voice(1), g)
 
@@ -1090,7 +1155,10 @@ func _aim_auto(type: String) -> bool:
 	var me: Vector3 = Vector3(_player.global_position.x, 0.0, _player.global_position.z)
 	var road: bool = _terrain != null and _terrain.get_setting() != ReflexoTerrain.SETTING_OFF
 	if road:
-		var aim: Vector3 = _road_aim(type, me)
+		## D-113: on the built track the obstacles stand still: the aim keeps clear of them (never
+		## the same place and moment as an obstacle).
+		var aim: Vector3 = _terrain.free_aim(me, _player.get_stat("body_radius") + TRACK_AIM_CLEAR) if _track_on \
+			else _road_aim(type, me)
 		if not aim.is_finite():
 			return false
 		me = aim
@@ -1119,6 +1187,11 @@ func _launch_auto(type: String, me: Vector3, road: bool) -> void:
 		_fire_auto_clear(type, from, me + Vector3(cos(c), 0.0, sin(c)) * ring_off, road)
 		return
 	if type == ReflexoSkill.TYPE_CONE:
+		if _track_on:
+			## D-113: she walks the track forward: the vertex is up the track from her (the wedge
+			## opens back over her), so walking on past the vertex is a way out as well as sideways.
+			var tilt: float = (a / TAU * 2.0 - 1.0) * deg_to_rad(TRACK_CONE_SPREAD_DEG)
+			dir = (-ReflexoTerrain.ROAD_DIRECTION).rotated(Vector3.UP, tilt)
 		## Vertex CONE_ORIGIN_DISTANCE away, axis toward the player turned a bit (still inside).
 		var apex: Vector3 = me + dir * CONE_ORIGIN_DISTANCE
 		var turn: float = _rng.randf_range(-1.0, 1.0) * deg_to_rad(_params.cone_angle_deg) * 0.5 * CONE_AIM_FRACTION
@@ -1201,6 +1274,8 @@ func _line_dir_in_road(type: String, dir: Vector3) -> Vector3:
 
 func _inside_road(p: Vector3) -> bool:
 	var body: float = _player.get_stat("body_radius")
+	if _track_on:
+		return absf(_terrain.across(p)) <= _terrain.half_road() - body
 	return absf(_terrain.across(p)) <= _terrain.half_road() - body 		and absf(_terrain.along(p)) <= ReflexoTerrain.ARENA_HALF - body
 
 
@@ -1355,8 +1430,14 @@ func _knock_back_player(dir: Vector3, distance: float) -> void:
 	var half_z: float = ARENA_SIZE.y * 0.5 - body
 	var start: Vector3 = _player.global_position
 	var dest: Vector3 = start + Vector3(dir.x, 0.0, dir.z) * distance
-	dest.x = clampf(dest.x, -half_x, half_x)
-	dest.z = clampf(dest.z, -half_z, half_z)
+	if _track_on:
+		## D-113: on the built track only the rails hold her (the terrain keeps her on the road).
+		var c: float = _terrain.across(dest)
+		var lim: float = _terrain.half_road() - body
+		dest = _terrain.road_point(_terrain.along(dest), clampf(c, -lim, lim))
+	else:
+		dest.x = clampf(dest.x, -half_x, half_x)
+		dest.z = clampf(dest.z, -half_z, half_z)
 	var offset: Vector3 = Vector3(dest.x - start.x, 0.0, dest.z - start.z)
 	if offset.dot(dir) <= 0.0:
 		return

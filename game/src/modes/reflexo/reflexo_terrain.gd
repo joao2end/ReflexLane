@@ -206,6 +206,8 @@ class Patch:
 	var arrived_t: float = -INF
 	## D-109: pattern sequence it came from (-1 = added by hand).
 	var seq: int = -1
+	## D-113: index in the built track (-1 = not a track element).
+	var tidx: int = -1
 	var node: MeshInstance3D
 
 
@@ -219,6 +221,8 @@ class Ring:
 	var y: float = 0.0
 	## Index of its mark in the marks MultiMesh.
 	var slot: int = 0
+	## D-113: index in the built track's rings (-1 = not a track ring).
+	var tidx: int = -1
 	var node: MeshInstance3D
 
 
@@ -349,6 +353,7 @@ func setup(player: Player, setting: String, elo: String, seed_value: int, speed_
 	_params = TerrenoReflexoTable.params_in(_table, elo)
 	if _table == null or _params == null:
 		_setting = SETTING_OFF
+	_seed_value = seed_value
 	if seed_value >= 0:
 		_rng.seed = seed_value
 		_ring_rng.seed = seed_value + 1
@@ -604,6 +609,12 @@ func ground_height(x: float, z: float) -> float:
 ## Inside the play area, on the road (D-090: guard rails at the edges) and not on a hole or
 ## a barrier.
 func is_walkable(x: float, z: float) -> bool:
+	if _track != null:
+		## D-113: the whole built track (not only the active elements), no play-area square.
+		var q: Vector2 = Vector2(x, z)
+		if absf(q.dot(_cross2)) >= _half_road:
+			return false
+		return not _track.blocked_at(_origin - q.dot(_dir2), q.dot(_cross2), 0.0) and not _blocked_at(x, z, 0.0)
 	if absf(x) >= ARENA_HALF or absf(z) >= ARENA_HALF:
 		return false
 	if _setting != SETTING_OFF and absf(Vector2(x, z).dot(_cross2)) >= _half_road:
@@ -624,7 +635,7 @@ func _on_drawn_frame() -> void:
 	var lag: float = 0.0
 	if get_tree().physics_interpolation:
 		lag = _last_step * (1.0 - Engine.get_physics_interpolation_fraction())
-	_road.position = ROAD_DIRECTION * -lag + Vector3(0.0, ROAD_Y, 0.0)
+	_road.position = _road_base + ROAD_DIRECTION * -lag + Vector3(0.0, ROAD_Y, 0.0)
 	## D-097: the jump shadow is put under the heroine as she is drawn (not interpolated on its
 	## own: no slide from an old spot, never a step behind her).
 	## D-106: the ground marks under the drawn rings.
@@ -651,6 +662,9 @@ func _physics_process(delta: float) -> void:
 		_setup_frame = -1
 	else:
 		_rf += 1
+	if _track != null:
+		_track_frame(delta)
+		return
 	if _levas != null:
 		_tick_waves()
 	_apply_hit()
@@ -745,7 +759,7 @@ func _update_player() -> void:
 		_shadow_ring.albedo_color.a = fade
 		return
 	var dashing: bool = _player.is_e_dashing()
-	if not dashing:
+	if not dashing and _track == null:
 		_road_push()
 	var pos: Vector3 = _player.global_position
 	if not dashing and floor_type(pos.x, pos.z) == TYPE_HOLE:
@@ -944,6 +958,9 @@ func _dash_carry() -> float:
 ## Road on: how far ahead of the camera line (m, along -s) her center may go, walking, dashing
 ## or carried: the horizon where the elements are born, body clear of it.
 func _front_limit() -> float:
+	if _track != null:
+		## D-113: the end of the track (and its last breather).
+		return _track.length + _track.breather_len - _origin - Player.BODY_RADIUS
 	return (_table.spawn_distance if _table != null else ARENA_HALF) - Player.BODY_RADIUS
 
 
@@ -1028,7 +1045,9 @@ func _stagger_room(hit: Patch, at: Vector2, n: Vector2, want: float) -> float:
 		var next: float = minf(d + STAGGER_PROBE, want)
 		var q: Vector2 = at + n * next
 		var qs: float = q.dot(_dir2)
-		if absf(q.dot(_cross2)) > _half_road - body or qs > ARENA_HALF - body or qs < -_front_limit():
+		if absf(q.dot(_cross2)) > _half_road - body or qs < -_front_limit():
+			break
+		if _track == null and qs > ARENA_HALF - body:
 			break
 		var clear: bool = true
 		for o: Patch in _live:
@@ -1249,14 +1268,19 @@ func _put_back(p: Patch, spot: Vector3) -> void:
 ## blocker.
 func _respawn_ok(q: Vector2) -> bool:
 	var body: float = Player.BODY_RADIUS
-	if absf(q.dot(_cross2)) > _half_road - body or absf(q.dot(_dir2)) > ARENA_HALF - body:
+	if absf(q.dot(_cross2)) > _half_road - body:
+		return false
+	## D-113: the built track has no play-area square (the road goes on as she walks it).
+	if _track == null and absf(q.dot(_dir2)) > ARENA_HALF - body:
 		return false
 	return not _blocked_at(q.x, q.y, body)
 
 
 func _clamp_to_road(p2: Vector2) -> Vector2:
 	var off: float = Player.BODY_RADIUS + RESPAWN_MARGIN
-	var s: float = clampf(p2.dot(_dir2), -ARENA_HALF + off, ARENA_HALF - off)
+	var s: float = p2.dot(_dir2)
+	if _track == null:
+		s = clampf(s, -ARENA_HALF + off, ARENA_HALF - off)
 	var c: float = clampf(p2.dot(_cross2), -_half_road + off, _half_road - off)
 	return _dir2 * s + _cross2 * c
 
@@ -1727,6 +1751,9 @@ func _end(index: int) -> void:
 	Log.event("reflexo", "terrain_end", {"id": p.id, "type": p.type})
 	if p.id == _ramp_id:
 		_ramp_id = -1
+	if p.tidx >= 0:
+		_track_patch[p.tidx] = null
+		p.tidx = -1
 	_live.remove_at(index)
 	p.node.visible = false
 	_free.append(p)
@@ -1792,6 +1819,9 @@ func _spawn_ring(s: float, c: float, y: float) -> int:
 func _end_ring(index: int) -> void:
 	var r: Ring = _ring_live[index]
 	Log.event("reflexo", "ring_end", {"id": r.id})
+	if r.tidx >= 0:
+		_track_ring[r.tidx] = null
+		r.tidx = -1
 	_ring_live.remove_at(index)
 	r.node.visible = false
 	_ring_marks.set_instance_transform(r.slot, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
@@ -1983,6 +2013,7 @@ func _build_road() -> void:
 	rail_mi.mesh = rails
 	rail_mi.transform = Transform3D(_basis, Vector3.ZERO)
 	add_child(rail_mi)
+	_rails = rail_mi
 	_extra_mats.append(rail_mat)
 	_extra_mats.append(rail_glow)
 
@@ -2548,14 +2579,20 @@ func enable_waves(start: int) -> void:
 
 
 func get_wave() -> int:
+	if _track != null:
+		return _wave_here().x if _ticked else 0
 	return _wave
 
 
 func is_breather() -> bool:
+	if _track != null:
+		return _ticked and _wave_here().y == 1
 	return _breather
 
 
 func get_wave_level() -> int:
+	if _track != null:
+		return clampi(get_wave() - 1, 0, _levas.last_level()) if _ticked else 0
 	return _wave_level
 
 
@@ -2565,6 +2602,11 @@ func has_waves() -> bool:
 
 ## Seconds since the wave now started (0 in a breather or before the first).
 func wave_elapsed() -> float:
+	if _track != null:
+		var here: Vector2i = _wave_here()
+		if _wave == 0 or here.y == 1 or here.x != _wave:
+			return 0.0
+		return float(_rf - _wave_rf) * _dt
 	if _levas == null or _wave == 0 or _breather:
 		return 0.0
 	return float(_rf - _wave_frame(_wave)) * _dt
@@ -2580,6 +2622,8 @@ func wave_banner(n: int) -> String:
 func hazards_open(seconds: float) -> bool:
 	if _levas == null:
 		return true
+	if _track != null:
+		return _track_hazards_open()
 	if _wave < _levas.hazard_first_wave or _breather:
 		return false
 	return float(_wave_frame(_wave) + _wave_frames - (_rf + 1)) * _dt >= seconds
@@ -2763,7 +2807,7 @@ func get_hazard_min_interval() -> float:
 
 ## A hit: the planned step of the next wave drops already (its rows still to come follow it).
 func _wave_hit() -> void:
-	if _levas == null or _plan_wave <= _wave or _wave == 0:
+	if _levas == null or _track != null or _plan_wave <= _wave or _wave == 0:
 		return
 	var k: int = _plan_wave
 	if _level_set[k] == LEVEL_PLANNED and k == _wave + 1:
@@ -2963,3 +3007,482 @@ static func _popcount(x: int) -> int:
 		n += v & 1
 		v >>= 1
 	return n
+
+
+# --- D-113 the built track (tests/CONTRATO_pista_d113.md) --------------------------------------
+# With the "auto" road and the waves on (the game of the menu) the whole track is built at the start
+# (ReflexoTrack, res://data/pista_reflexo.tres): the road stops (speed 0, offset fixed), the
+# elements and rings stay put in the world and only the ones near her are live (pooled slots,
+# D-002); she walks the track and the camera follows her. The waves are the sections of the track,
+# by her position: the "wave" log when she enters a section, "breather" when she leaves it. A tide
+# comes from behind at tide_speed of the section: reaching her is one hit and a push forward to the
+# nearest free spot ahead of it.
+
+const TYPE_TIDE: String = "mare"
+## The road shader's play-area dimming is off on the built track (the mesh follows her).
+const TRACK_ARENA_HALF: float = 100000.0
+## No hazard is launched in the last metres of a section (she would leave it before the hit).
+const HAZARD_END_MARGIN: float = 1.0
+## No hazard is launched with a skill wall less than this far (m) ahead of her or behind her.
+const WALL_QUIET_AHEAD: float = 4.0
+const WALL_QUIET_BEHIND: float = 3.0
+## Free spot search for the tide push and the hazard aim (m).
+const TIDE_SEARCH_STEP: float = 0.5
+const TIDE_SEARCH_AHEAD: float = 8.0
+const AIM_ALONG: PackedFloat32Array = [0.0, 1.0, 2.0, -1.0, 3.0, -1.8, 4.0, 5.0]
+const AIM_STEP: float = 0.75
+const TRACK_SIGNS: PackedFloat32Array = [1.0, -1.0]
+## Tide look: a glowing front line across the road and a fading wash behind it (m, alpha).
+const TIDE_NODE: String = "Mare"
+const TIDE_WASH_DEPTH: float = 12.0
+const TIDE_WASH_ALPHA: float = 0.5
+const TIDE_LINE_DEPTH: float = 0.3
+const TIDE_LINE_HEIGHT: float = 0.12
+const TIDE_LINE_ENERGY: float = 2.2
+const TIDE_Y: float = 0.02
+
+var _track: ReflexoTrack = null
+var _pista: PistaReflexo
+var _seed_value: int = -1
+## Along coordinate (s) of progress 0 (progress = _origin - s).
+var _origin: float = 0.0
+## Live slot of each track element / ring (null = not live).
+var _track_patch: Array[Patch] = []
+var _track_ring: Array[Ring] = []
+var _ticked: bool = false
+## Frame the wave now began and the last wave whose breather was logged.
+var _wave_rf: int = 0
+var _breather_logged: int = 0
+## Hazard launch marks passed in the wave now (min_hazards per section, by her position).
+var _haz_mark: int = 0
+## Tide front (progress) and seconds left before it may hit again.
+var _tide: float = 0.0
+var _tide_left: float = 0.0
+var _tide_root: Node3D
+## Where the road mesh and the rails are (snapped to the road tile: the pattern stays put).
+var _road_base: Vector3 = Vector3.ZERO
+var _rails: MeshInstance3D
+
+
+## D-113: builds the whole track for a match of `duration` s (the mode calls it after
+## enable_waves). False when this road is not "auto" with the waves (nothing changes then).
+func build_track(duration: float) -> bool:
+	if _setting != SETTING_AUTO or _levas == null or _player == null:
+		return false
+	_pista = PistaReflexo.load_data()
+	if _pista == null:
+		return false
+	_track = ReflexoTrack.new()
+	_track.build(_pista, _levas, _params, _table, _patterns, _dims, _lanes, _lane_w, duration, _seed_value,
+		_player.kit)
+	var start: float = 0.0
+	if _wave_first > 1:
+		start = _track.section_range(_wave_first).x - _track.breather_len
+	_origin = along(_player.global_position) + start
+	_tide = start - _pista.tide_start_gap
+	_track_patch.resize(_track.size())
+	_track_ring.resize(_track.r_p.size())
+	_next_id = _track.size()
+	_next_ring_id = _track.r_p.size()
+	while _slots < MAX_SLOTS:
+		_free.append(_new_slot())
+	_speed = 0.0
+	_road_mat.set_shader_parameter(&"arena_half", TRACK_ARENA_HALF)
+	_build_tide()
+	_place_tide()
+	_follow_road()
+	_cull_track()
+	Log.event("reflexo", "track", {"seed": _seed_value, "length": _track.length, "sections": _track.count,
+		"elements": _track.size(), "rings": _track.r_p.size()})
+	return true
+
+
+func has_track() -> bool:
+	return _track != null
+
+
+## Every element of the track (live or not): {id, type, rect (world), section, needs, pattern_seq}.
+func get_track() -> Array:
+	var out: Array = []
+	if _track == null:
+		return out
+	for k: int in _track.size():
+		out.append({"id": k, "type": _track.e_type[k], "rect": _track_rect(k), "section": _track.e_section[k],
+			"needs": _track.e_needs[k], "pattern_seq": _track.e_seq[k]})
+	return out
+
+
+## The rings of the track: {id, position (center, world)}.
+func get_track_rings() -> Array:
+	var out: Array = []
+	if _track == null:
+		return out
+	for q: int in _track.r_p.size():
+		out.append({"id": q, "position": road_point(_origin - _track.r_p[q], _track.r_c[q]) + Vector3.UP * _track.r_y[q]})
+	return out
+
+
+func get_track_length() -> float:
+	return _track.length if _track != null else 0.0
+
+
+func get_section_count() -> int:
+	return _track.count if _track != null else 0
+
+
+func get_section_range(n: int) -> Vector2:
+	return _track.section_range(n) if _track != null else Vector2.ZERO
+
+
+func get_track_origin() -> float:
+	return _origin
+
+
+func get_progress() -> float:
+	return _progress() if _track != null else 0.0
+
+
+func get_tide_progress() -> float:
+	return _tide
+
+
+## Her progress along the track (m).
+func _progress() -> float:
+	if _player == null:
+		return 0.0
+	var p: Vector3 = _player.global_position
+	return _origin - Vector2(p.x, p.z).dot(_dir2)
+
+
+## Wave (x) and breather (y = 1) where she is now.
+func _wave_here() -> Vector2i:
+	return _track.wave_at(_progress())
+
+
+## World rectangle of track element `k`.
+func _track_rect(k: int) -> Rect2:
+	var a: Vector2 = _dir2 * (_origin - _track.e_p1[k]) + _cross2 * _track.e_c0[k]
+	var b: Vector2 = _dir2 * (_origin - _track.e_p0[k]) + _cross2 * _track.e_c1[k]
+	return Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (a - b).abs())
+
+
+## One physics frame on the built track (the road does not move).
+func _track_frame(delta: float) -> void:
+	_last_step = 0.0
+	_speed = 0.0
+	_ticked = true
+	_ripple_mat.albedo_color.a = RIPPLE_ALPHA * (0.75 + 0.25 * sin(_time * TAU * RIPPLE_PULSE_HZ))
+	var pulse: float = 1.0 + GLOW_PULSE * sin(_time * TAU * GLOW_PULSE_HZ)
+	_barrier_glow.emission_energy_multiplier = BARRIER_GLOW_ENERGY * pulse
+	_ramp_glow.emission_energy_multiplier = RAMP_GLOW_ENERGY * pulse
+	_cull_track()
+	_guard_player()
+	_unblock_player()
+	_sway_rings()
+	_track_sections()
+	_move_tide(delta)
+	if _player != null:
+		_player.sync_hook()
+	_update_player()
+	if _player != null:
+		_prev_p2 = Vector2(_player.global_position.x, _player.global_position.z)
+	_follow_road()
+
+
+## Live elements and rings = the ones in [her - active_behind, her + active_ahead] (the hole she
+## sinks into, the ramp she is on and the ring she hangs from stay).
+func _cull_track() -> void:
+	if _player == null:
+		return
+	var me: float = _progress()
+	var w0: float = me - _pista.active_behind
+	var w1: float = me + _pista.active_ahead
+	var i: int = _live.size() - 1
+	while i >= 0:
+		var p: Patch = _live[i]
+		if p.tidx >= 0 and p.id != _fall_id and p.id != _ramp_id \
+				and (_track.e_p1[p.tidx] < w0 or _track.e_p0[p.tidx] > w1):
+			_end(i)
+		i -= 1
+	var n: int = _track.size()
+	var k: int = _track.lower(w0 - _track.max_depth)
+	while k < n and _track.e_p0[k] <= w1:
+		if _track_patch[k] == null and _track.e_p1[k] >= w0:
+			_activate(k)
+		k += 1
+	var hooked: int = _player.get_hook_ring()
+	var j: int = _ring_live.size() - 1
+	while j >= 0:
+		var r: Ring = _ring_live[j]
+		if r.tidx >= 0 and r.id != hooked and (_track.r_p[r.tidx] < w0 or _track.r_p[r.tidx] > w1):
+			_end_ring(j)
+		j -= 1
+	var nr: int = _track.r_p.size()
+	var q: int = _track.ring_lower(w0)
+	while q < nr and _track.r_p[q] <= w1:
+		if _track_ring[q] == null:
+			_activate_ring(q)
+		q += 1
+
+
+## Track element `k` goes live in a pooled slot (none free: it waits, the pool is MAX_SLOTS).
+func _activate(k: int) -> void:
+	if _free.is_empty():
+		return
+	var p: Patch = _free.pop_back()
+	var p0: float = _track.e_p0[k]
+	var p1: float = _track.e_p1[k]
+	p.id = k
+	p.tidx = k
+	p.type = _track.e_type[k]
+	p.s = _origin - (p0 + p1) * 0.5
+	p.c = (_track.e_c0[k] + _track.e_c1[k]) * 0.5
+	p.width = _track.e_c1[k] - _track.e_c0[k]
+	p.depth = p1 - p0
+	p.lanes = _track.e_lanes[k]
+	p.arrived_t = -INF
+	p.seq = _track.e_seq[k]
+	p.rect = _track_rect(k)
+	var dims: Vector2 = _dims[p.type]
+	var center: Vector2 = p.rect.get_center()
+	p.node.mesh = _meshes[p.type]
+	p.node.transform = Transform3D(_basis.scaled_local(Vector3(p.width / dims.x, 1.0, p.depth / dims.y)),
+		Vector3(center.x, 0.0, center.y))
+	p.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if p.type == TYPE_BARRIER or p.type == TYPE_RAMP \
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.node.visible = true
+	p.node.reset_physics_interpolation()
+	_live.append(p)
+	_track_patch[k] = p
+	var data: Dictionary = {"id": k, "type": p.type, "rect": _rect_arr(p.rect), "round": _round,
+		"pattern": _track.e_pattern[k], "pattern_seq": p.seq, "row": _track.e_row[k], "lanes": p.lanes,
+		"wave": _track.e_section[k]}
+	if _track.e_needs[k] != "":
+		data["needs"] = _track.e_needs[k]
+	Log.event("reflexo", "terrain_spawn", data)
+
+
+func _activate_ring(q: int) -> void:
+	if _rings_free.is_empty():
+		return
+	var r: Ring = _rings_free.pop_back()
+	r.id = q
+	r.tidx = q
+	r.s = _origin - _track.r_p[q]
+	r.c = _track.r_c[q]
+	r.y = _track.r_y[q]
+	r.node.position = _ring_center(r)
+	r.node.visible = true
+	r.node.reset_physics_interpolation()
+	_ring_live.append(r)
+	_track_ring[q] = r
+	var at: Vector3 = r.node.position
+	Log.event("reflexo", "ring_spawn", {"id": r.id, "pos": [at.x, at.y, at.z]})
+
+
+## The rings stay put and only sway a little.
+func _sway_rings() -> void:
+	for r: Ring in _ring_live:
+		var ph: float = _time + float(r.id) * 0.7
+		r.node.rotation = Vector3(PI * 0.5, RING_SWAY * sin(ph * TAU * RING_SWAY_HZ), 0.0)
+		r.node.position.y = r.y + RING_BOB * sin(ph * TAU * RING_BOB_HZ)
+
+
+## Waves by her position: "breather" when she passes the end of the wave under way, "wave" when she
+## enters a later section.
+func _track_sections() -> void:
+	if _player == null:
+		return
+	var p: float = _progress()
+	if _wave > 0 and _breather_logged < _wave and p >= _track.section_range(_wave).y:
+		_breather_logged = _wave
+		Log.event("reflexo", "breather", {"next_wave": _wave + 1})
+		wave_changed.emit()
+	var here: Vector2i = _track.wave_at(p)
+	if here.y == 0 and here.x > _wave and here.x >= _wave_first:
+		_begin_track_wave(here.x)
+
+
+func _begin_track_wave(n: int) -> void:
+	var level: int = clampi(n - 1, 0, _levas.last_level())
+	var hits_prev: int = _wave_hits
+	_wave_hits = 0
+	_wave = n
+	_wave_level = level
+	_wave_rf = _rf
+	_breather = false
+	_haz_mark = 0
+	_hazard_plan(n, hits_prev)
+	wave_changed.emit()
+	var debut: String = _track.debuts[n] if n < _track.debuts.size() else ""
+	Log.event("reflexo", "wave", {
+		"wave": n, "level": level, "speed": 0.0, "interval": _level_interval(level),
+		"max_blocked": _level_blocked(level), "mix": _level_mix(level), "skills": _level_skills(level),
+		"hazards": n >= _levas.hazard_first_wave, "new_type": debut, "hits_prev": hits_prev,
+		"hazard_level": _haz_level, "hazard_new": _haz_new, "hazard_types": Array(_haz_types),
+		"hazard_mix": _haz_mix, "max_in_air": _haz_in_air, "min_interval": _haz_interval,
+	})
+
+
+## Hazards may be launched now: she is inside the wave under way (not in a breather, not about to
+## leave it) and it has hazards.
+func _track_hazards_open() -> bool:
+	if _haz_level < 0 or _wave == 0:
+		return false
+	var p: float = _progress()
+	var here: Vector2i = _track.wave_at(p)
+	if here.y == 1 or here.x != _wave:
+		return false
+	## Never the same place and moment as a skill wall (she is busy with the skill there).
+	if _track.near_wall(p, WALL_QUIET_AHEAD, WALL_QUIET_BEHIND):
+		return false
+	return p <= _track.section_range(_wave).y - HAZARD_END_MARGIN
+
+
+## D-113 "by her position": the section has min_hazards launch marks spread over it; one is due when
+## she reached it (the mode launches then even before the time pacing).
+func hazard_due() -> bool:
+	if _track == null or _wave == 0 or _haz_level < 0:
+		return false
+	var m: int = PistaReflexo.at_i(_pista.min_hazards, _wave)
+	if m <= 0 or _haz_mark >= m:
+		return false
+	var r: Vector2 = _track.section_range(_wave)
+	return _progress() >= r.x + float(_haz_mark) * (r.y - r.x) / float(m)
+
+
+## An automatic hazard was launched: the due mark (if any) is spent.
+func hazard_launched() -> void:
+	if hazard_due():
+		_haz_mark += 1
+
+
+## The tide advances (tide_speed of her section); reaching her (on the ground) is one hit and a push
+## forward to the nearest free spot ahead of it, at most once per tide_hit_cooldown.
+func _move_tide(delta: float) -> void:
+	if _player == null:
+		return
+	var here: Vector2i = _wave_here()
+	_tide += PistaReflexo.at_f(_pista.tide_speed, maxi(here.x, 1)) * delta
+	_tide_left = maxf(_tide_left - delta, 0.0)
+	_place_tide()
+	if _player.is_airborne() or _player.is_falling() or _player.is_e_dashing() or _fall_id >= 0:
+		return
+	var p: float = _progress()
+	if p - Player.BODY_RADIUS > _tide or _tide_left > 0.0:
+		return
+	_tide_left = _pista.tide_hit_cooldown
+	var spot: Vector3 = _tide_spot(maxf(p, _tide) + _pista.tide_push, across(_player.global_position))
+	_player.halt()
+	_player.global_position = spot
+	_player.reset_physics_interpolation()
+	_ramp_id = -1
+	if _on_hit.is_valid():
+		_on_hit.call(-1, TYPE_TIDE, Rect2(), spot)
+
+
+## Nearest free ground at or ahead of progress `p` (from across `c`): not on a hole, a barrier or a
+## ramp, body clear of them and of the rails.
+func _tide_spot(p: float, c: float) -> Vector3:
+	var pad: float = Player.BODY_RADIUS + RESPAWN_MARGIN
+	var lim: float = _half_road - pad
+	var c0: float = clampf(c, -lim, lim)
+	var dp: float = 0.0
+	while dp <= TIDE_SEARCH_AHEAD + ROUND_EPS:
+		var dc: float = 0.0
+		while dc <= 2.0 * lim + ROUND_EPS:
+			for sg: float in TRACK_SIGNS:
+				var cc: float = c0 + dc * sg
+				if absf(cc) <= lim and _spot_clear(p + dp, cc, pad):
+					return road_point(_origin - p - dp, cc)
+				if dc == 0.0:
+					break
+			dc += TIDE_SEARCH_STEP
+		dp += TIDE_SEARCH_STEP
+	return road_point(_origin - p, c0)
+
+
+func _spot_clear(p: float, c: float, pad: float) -> bool:
+	if _track.blocked_at(p, c, pad, true):
+		return false
+	var w: Vector3 = road_point(_origin - p, c)
+	return not _blocked_at(w.x, w.z, pad)
+
+
+## D-113 hazard aim: her spot, or the nearest point around her (at most a little behind) at least
+## `clear` m from every hole and barrier of the track. INF = none.
+func free_aim(me: Vector3, clear: float) -> Vector3:
+	if _track == null:
+		return me
+	var p0: float = _origin - along(me)
+	var lim: float = _half_road - Player.BODY_RADIUS
+	var c0: float = clampf(across(me), -lim, lim)
+	for dp: float in AIM_ALONG:
+		var dc: float = 0.0
+		while dc <= 2.0 * lim + ROUND_EPS:
+			for sg: float in TRACK_SIGNS:
+				var c: float = c0 + dc * sg
+				if absf(c) <= lim and _spot_clear(p0 + dp, c, clear):
+					return road_point(_origin - p0 - dp, c)
+				if dc == 0.0:
+					break
+			dc += AIM_STEP
+	return Vector3.INF
+
+
+## The road mesh and the rails follow her in whole road tiles (the drawn pattern stays put).
+func _follow_road() -> void:
+	if _player == null:
+		return
+	var tile: float = maxf(_table.road_tile_length, 0.01)
+	var s: float = along(_player.global_position)
+	_road_base = ROAD_DIRECTION * (roundf(s / tile) * tile)
+	_rails.position = _road_base
+	_road.position = _road_base + Vector3(0.0, ROAD_Y, 0.0)
+
+
+func _place_tide() -> void:
+	if _tide_root != null:
+		_tide_root.position = road_point(_origin - _tide, 0.0)
+
+
+## The tide: a glowing line across the road (rails included) and a wash fading behind it.
+func _build_tide() -> void:
+	_tide_root = Node3D.new()
+	_tide_root.name = TIDE_NODE
+	_tide_root.transform = Transform3D(_basis, Vector3.ZERO)
+	add_child(_tide_root)
+	var half: float = _half_road + RAIL_OFFSET + RAIL_WIDTH
+	var front: Color = Palette.AGUA_BASE
+	front.a = TIDE_WASH_ALPHA
+	var back: Color = Palette.AGUA_BASE
+	back.a = 0.0
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_tri_c(st, Vector3(-half, TIDE_Y, 0.0), front, Vector3(half, TIDE_Y, 0.0), front,
+		Vector3(half, TIDE_Y, TIDE_WASH_DEPTH), back, Vector3.UP)
+	_tri_c(st, Vector3(-half, TIDE_Y, 0.0), front, Vector3(half, TIDE_Y, TIDE_WASH_DEPTH), back,
+		Vector3(-half, TIDE_Y, TIDE_WASH_DEPTH), back, Vector3.UP)
+	var wash_mat: StandardMaterial3D = StandardMaterial3D.new()
+	wash_mat.vertex_color_use_as_albedo = true
+	wash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var wash: MeshInstance3D = MeshInstance3D.new()
+	wash.name = "Onda"
+	wash.mesh = st.commit()
+	wash.material_override = wash_mat
+	wash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_tide_root.add_child(wash)
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(2.0 * half, TIDE_LINE_HEIGHT, TIDE_LINE_DEPTH)
+	var line_mat: StandardMaterial3D = _glow(Palette.AGUA_ACENTO, TIDE_LINE_ENERGY)
+	var line: MeshInstance3D = MeshInstance3D.new()
+	line.name = "Frente"
+	line.mesh = box
+	line.material_override = line_mat
+	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	line.position = Vector3(0.0, TIDE_LINE_HEIGHT * 0.5, TIDE_LINE_DEPTH * 0.5)
+	_tide_root.add_child(line)
+	_extra_mats.append(wash_mat)
+	_extra_mats.append(line_mat)

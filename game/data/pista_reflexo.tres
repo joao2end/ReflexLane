@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PistaReflexo" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/pista_reflexo.gd" id="1_pista"]
+
+[resource]
+script = ExtResource("1_pista")
+pace = 3.2
+lead_in = 8.0
+tide_speed = PackedFloat32Array(1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6)
+tide_start_gap = 10.0
+tide_push = 3.0
+tide_hit_cooldown = 1.0
+min_barriers = PackedInt32Array(3, 4, 4, 5, 5, 6)
+min_holes = PackedInt32Array(1, 2, 2, 3, 3, 3)
+min_hazards = PackedInt32Array(0, 2, 3, 3, 4, 5)
+active_ahead = 34.0
+active_behind = 8.0
+min_free_lanes = 2
+row_gap = PackedFloat32Array(5.0, 4.6, 4.4, 4.2, 4.0, 3.8)

@@ -13,7 +13,7 @@ road_speed_max = 3.6
 lane_count = 5
 max_blocked_lanes = 2
 spawn_interval = 3.2
-types = PackedStringArray("molhado", "barreira", "rampa")
+types = PackedStringArray("molhado", "barreira", "rampa", "buraco")
 
 [sub_resource type="Resource" id="Terreno_bronze"]
 script = ExtResource("2_params")
@@ -24,7 +24,7 @@ road_speed_max = 3.8
 lane_count = 5
 max_blocked_lanes = 2
 spawn_interval = 3.0
-types = PackedStringArray("molhado", "barreira", "rampa")
+types = PackedStringArray("molhado", "barreira", "rampa", "buraco")
 
 [sub_resource type="Resource" id="Terreno_prata"]
 script = ExtResource("2_params")
@@ -35,7 +35,7 @@ road_speed_max = 4.1
 lane_count = 5
 max_blocked_lanes = 2
 spawn_interval = 2.8
-types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso")
+types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
 [sub_resource type="Resource" id="Terreno_ouro"]
 script = ExtResource("2_params")
@@ -46,7 +46,7 @@ road_speed_max = 4.4
 lane_count = 5
 max_blocked_lanes = 3
 spawn_interval = 2.6
-types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso")
+types = PackedStringArray("molhado", "barreira", "rampa", "pegajoso", "buraco")
 
 [sub_resource type="Resource" id="Terreno_platina"]
 script = ExtResource("2_params")

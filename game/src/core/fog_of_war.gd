@@ -85,6 +85,8 @@ var _road_ramp: float = 1.0
 var _road_half: float = 0.0
 var _road_side_clear: float = 0.0
 var _road_side_ramp: float = 1.0
+## D-113: how far (m along the road) the road fog was moved after her (set_road_shift).
+var _road_shift: float = 0.0
 
 
 ## Adds the fog under `parent` (named FogOfWar). `hide_lists`: arrays of Node3D (enemies,
@@ -116,6 +118,21 @@ func set_road_horizon(dir: Vector3, clear_s: float, ramp: float, half_road: floa
 	_road_side_clear = side_clear
 	_road_side_ramp = maxf(side_ramp, 0.01)
 	refresh()
+
+
+## D-113: the road horizon fog follows the heroine down the built track: the whole fog (bounds,
+## overlay plane, clear line) moves `ds` m along the road from where set_road_horizon put it. The
+## road density depends only on the point relative to the clear line, so the texture is unchanged.
+func set_road_shift(ds: float) -> void:
+	if not _road or absf(ds - _road_shift) < 0.0001:
+		return
+	var d: float = ds - _road_shift
+	_road_shift = ds
+	_bounds.position += _road_dir * d
+	_road_clear += d
+	_mesh.position = Vector3(_bounds.get_center().x, PLANE_HEIGHT, _bounds.get_center().y)
+	(_mesh.material_override as ShaderMaterial).set_shader_parameter(&"fog_rect",
+		Vector4(_bounds.position.x, _bounds.position.y, _bounds.size.x, _bounds.size.y))
 
 
 func get_fog_texture() -> Texture2D:

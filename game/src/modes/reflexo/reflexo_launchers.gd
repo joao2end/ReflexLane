@@ -64,6 +64,8 @@ var _start: PackedVector3Array = PackedVector3Array()
 var _end: PackedVector3Array = PackedVector3Array()
 var _order: PackedInt64Array = PackedInt64Array()
 var _launches: int = 0
+## D-113: how far the gate was moved after her (set_follow).
+var _shift: Vector3 = Vector3.ZERO
 
 
 static func _ensure_shared() -> void:
@@ -185,6 +187,13 @@ func _part(part_name: String, mesh: Mesh, mat: Material, at: Vector3, size: Vect
 	return mi
 
 
+## D-113: on the built track the gate stays ahead of the heroine: it is moved `ds` m along the
+## road from where setup() built it (the flying carriers are placed in world space every frame).
+func set_follow(ds: float) -> void:
+	_shift = _terrain.get_road_direction() * ds
+	position = _shift
+
+
 ## Launch point of skill `s` (world): the emitter of the lane of `from` for the travellers;
 ## high up the road over the landing point for the ones that fall from the sky.
 func origin_for(s: ReflexoSkill) -> Vector3:
@@ -192,7 +201,7 @@ func origin_for(s: ReflexoSkill) -> Vector3:
 		var land: Vector3 = land_point(s)
 		return land - _terrain.get_road_direction() * SKY_BACK + Vector3.UP * SKY_HEIGHT
 	var lane: int = _terrain.lane_at(_terrain.across(s.origin))
-	return _emitters[lane] if lane < _emitters.size() else s.origin + Vector3.UP * EMITTER_HEIGHT
+	return _emitters[lane] + _shift if lane < _emitters.size() else s.origin + Vector3.UP * EMITTER_HEIGHT
 
 
 ## Ground point where a sky carrier lands: the center (circle, anel) or the vertex (cone).
