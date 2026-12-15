@@ -1,4 +1,5 @@
 extends "res://tests/_support/contract_test.gd"
+const Deco = preload("res://tests/_support/decoracao.gd")
 ## D-070 + D-074: o mapa do Kiting vira um terreno modular futurista (D-061/D-062), maior
 ## que a arena antiga (30 x 30 m) e exploravel: caminhos, clareiras, obstaculos e
 ## plataformas elevadas com rampas. A camera segue a heroina dentro dos limites do mapa;
@@ -70,7 +71,6 @@ const MIN_DECOR_OUTSIDE: int = 4
 const MIN_OBSTACLE_CROSS: float = 3.0
 const CROSS_DISTANCES: Array[float] = [2.5, 3.5, 4.5, 5.5]
 ## Construido uma vez (D-002).
-const MAX_ARENA_NODES: int = 150
 const MAX_MESH_INSTANCES: int = 10
 const MAX_DRAWS: int = 48
 const MAX_ARENA_TRIS: int = 120000
@@ -313,16 +313,22 @@ func _triangles(root: Node3D) -> Array[Dictionary]:
 	return out
 
 
-func _draws(root: Node3D) -> int:
+## D-129: _draws (sem contar sombra) so das GeometryInstance3D visiveis que tocam o frustum de `cam`.
+func _draws_in_view(root: Node3D, cam: Camera3D) -> int:
 	var d: int = 0
-	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
-		var mi: MeshInstance3D = n as MeshInstance3D
-		if mi.mesh != null and mi.is_visible_in_tree():
-			d += mi.mesh.get_surface_count()
-	for n: Node in root.find_children("*", "MultiMeshInstance3D", true, false):
-		var mmi: MultiMeshInstance3D = n as MultiMeshInstance3D
-		if mmi.multimesh != null and mmi.multimesh.mesh != null and mmi.is_visible_in_tree():
-			d += mmi.multimesh.mesh.get_surface_count()
+	if cam == null:
+		fail_test("sem camera ativa")
+		return 0
+	var planes: Array[Plane] = cam.get_frustum()
+	for n: Node in root.find_children("*", "GeometryInstance3D", true, false):
+		var gi: GeometryInstance3D = n as GeometryInstance3D
+		if not gi.is_visible_in_tree() or Deco.outside_frustum(Deco.world_aabb(gi), planes):
+			continue
+		if gi is MeshInstance3D and (gi as MeshInstance3D).mesh != null:
+			d += (gi as MeshInstance3D).mesh.get_surface_count()
+		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh != null \
+				and (gi as MultiMeshInstance3D).multimesh.mesh != null:
+			d += (gi as MultiMeshInstance3D).multimesh.mesh.get_surface_count()
 	return d
 
 
@@ -926,12 +932,17 @@ func test_arena_dentro_do_orcamento() -> void:
 	var arena: Node3D = _arena(m)
 	if arena == null:
 		return
+	# D-129: todos os blocos montados (inativos escondidos): no maximo uma MultiMesh por modelo em cada bloco
+	# + um no por bloco + a raiz; draws so do que toca o frustum da camera.
+	var b: Rect2 = m.call(&"get_map_bounds")
+	var cs: float = float(m.call(&"get_chunk_size"))
+	var max_nodes: int = Deco.chunk_model_pairs(arena, b, cs) + Deco.chunk_count(b, cs) + 1
 	var nodes: int = arena.find_children("*", "", true, false).size()
-	assert_lte(nodes, MAX_ARENA_NODES, "Arena3D com %d nos (> %d): monte com MultiMesh/instancias" % [nodes, MAX_ARENA_NODES])
+	assert_lte(nodes, max_nodes, "Arena3D com %d nos (> %d): monte com MultiMesh/instancias" % [nodes, max_nodes])
 	assert_lt(arena.find_children("*", "MeshInstance3D", true, false).size(), MAX_MESH_INSTANCES,
 		"modulos repetidos viram MultiMeshInstance3D, nao um MeshInstance3D cada")
 	assert_gt(arena.find_children("*", "MultiMeshInstance3D", true, false).size(), 0, "sem MultiMeshInstance3D")
-	var draws: int = _draws(arena)
+	var draws: int = _draws_in_view(arena, m.get_viewport().get_camera_3d())
 	assert_lte(draws, MAX_DRAWS, "%d draw calls estimados > %d" % [draws, MAX_DRAWS])
 	var tris: int = _triangles(arena).size()
 	assert_lte(tris, MAX_ARENA_TRIS, "%d triangulos > %d" % [tris, MAX_ARENA_TRIS])

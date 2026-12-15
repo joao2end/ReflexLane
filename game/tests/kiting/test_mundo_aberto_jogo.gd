@@ -35,12 +35,9 @@ const SETTLE_S: float = 2.5
 const SEARCH_R: int = 30
 const CHUNK_SLACK: float = 2.0
 ## Orcamentos de antes (D-002; test_mapa_kiting / test_decoracao_kiting / test_mapa_semantico).
-const ARENA_MAX_NODES: int = 150
 const ARENA_MAX_MESH: int = 10
 const ARENA_MAX_DRAWS: int = 48
 const ARENA_MAX_TRIS: int = 120000
-const DECO_MAX_NODES: int = 64
-const DECO_MAX_MMI: int = 40
 const DECO_MAX_DRAWS: int = 48
 const DECO_MAX_TRIS: int = 150000
 const GROUND_MAX_DRAWS: int = 2
@@ -390,13 +387,21 @@ func test_orcamento_ao_atravessar_o_mundo() -> void:
 		if a == null or d == null or g == null:
 			return
 		var where: String = "parada %s" % stop
-		assert_lte(a.find_children("*", "", true, false).size(), ARENA_MAX_NODES, "%s: Arena3D <= %d nos" % [where, ARENA_MAX_NODES])
+		# D-129: todos os blocos montados (inativos escondidos). Nos: no maximo uma MultiMesh por modelo em
+		# cada bloco + um no por bloco + a raiz; draws: so o que toca o frustum da camera (o que a placa desenha).
+		var cam: Camera3D = _camera(m)
+		var b: Rect2 = m.call(&"get_map_bounds")
+		var cs: float = float(m.call(&"get_chunk_size"))
+		var a_pairs: int = Deco.chunk_model_pairs(a, b, cs)
+		var d_pairs: int = Deco.chunk_model_pairs(d, b, cs)
+		var chunks: int = Deco.chunk_count(b, cs)
+		assert_lte(a.find_children("*", "", true, false).size(), a_pairs + chunks + 1, "%s: Arena3D <= %d nos (uma MultiMesh por modelo por bloco)" % [where, a_pairs + chunks + 1])
 		assert_lt(a.find_children("*", "MeshInstance3D", true, false).size(), ARENA_MAX_MESH, "%s: Arena3D em MultiMesh" % where)
-		assert_lte(Deco.draws(a), ARENA_MAX_DRAWS, "%s: Arena3D <= %d draws" % [where, ARENA_MAX_DRAWS])
+		assert_lte(Deco.draws_in_view(a, cam), ARENA_MAX_DRAWS, "%s: Arena3D <= %d draws na tela" % [where, ARENA_MAX_DRAWS])
 		assert_lte(Deco.triangle_count(a), ARENA_MAX_TRIS, "%s: Arena3D <= %d triangulos" % [where, ARENA_MAX_TRIS])
-		assert_lte(d.find_children("*", "", true, false).size(), DECO_MAX_NODES, "%s: Decoracao3D <= %d nos" % [where, DECO_MAX_NODES])
-		assert_lte(d.find_children("*", "MultiMeshInstance3D", true, false).size(), DECO_MAX_MMI, "%s: Decoracao3D <= %d MultiMesh" % [where, DECO_MAX_MMI])
-		assert_lte(Deco.draws(d), DECO_MAX_DRAWS, "%s: Decoracao3D <= %d draws" % [where, DECO_MAX_DRAWS])
+		assert_lte(d.find_children("*", "", true, false).size(), d_pairs + chunks + 1, "%s: Decoracao3D <= %d nos (uma MultiMesh por modelo por bloco)" % [where, d_pairs + chunks + 1])
+		assert_lte(d.find_children("*", "MultiMeshInstance3D", true, false).size(), d_pairs, "%s: Decoracao3D <= %d MultiMesh (pares bloco-modelo)" % [where, d_pairs])
+		assert_lte(Deco.draws_in_view(d, cam), DECO_MAX_DRAWS, "%s: Decoracao3D <= %d draws na tela" % [where, DECO_MAX_DRAWS])
 		assert_lte(Deco.triangle_count(d), DECO_MAX_TRIS, "%s: Decoracao3D <= %d triangulos" % [where, DECO_MAX_TRIS])
 		assert_lte(Deco.draws(g), GROUND_MAX_DRAWS, "%s: Chao3D <= %d draws" % [where, GROUND_MAX_DRAWS])
 		assert_lte(Deco.triangle_count(g), GROUND_MAX_TRIS, "%s: Chao3D <= %d triangulos" % [where, GROUND_MAX_TRIS])

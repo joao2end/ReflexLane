@@ -334,3 +334,86 @@ static func buffers(root: Node) -> Array:
 		var mm: MultiMesh = (n as MultiMeshInstance3D).multimesh
 		out.append(mm.buffer if mm != null else PackedFloat32Array())
 	return out
+
+
+# --- D-129: orcamento por bloco (todos os blocos montados, so os ativos visiveis) ------------------
+
+## Caixa (mundo) de uma GeometryInstance3D: MeshInstance3D pela malha; MultiMeshInstance3D pela uniao das
+## caixas das instancias ate visible_instance_count (o servidor "dummy" do headless nao calcula a da MultiMesh).
+static func world_aabb(gi: GeometryInstance3D) -> AABB:
+	if gi is MeshInstance3D:
+		var mi: MeshInstance3D = gi as MeshInstance3D
+		return mi.global_transform * mi.mesh.get_aabb() if mi.mesh != null else AABB()
+	var mmi: MultiMeshInstance3D = gi as MultiMeshInstance3D
+	if mmi == null or mmi.multimesh == null or mmi.multimesh.mesh == null:
+		return AABB()
+	var mm: MultiMesh = mmi.multimesh
+	var a: AABB = mm.mesh.get_aabb()
+	var count: int = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+	var out: AABB = AABB()
+	for i: int in count:
+		var b: AABB = (mmi.global_transform * mm_xform(mm, i)) * a
+		out = b if i == 0 else out.merge(b)
+	return out
+
+
+## Caixa fora do frustum (os 8 cantos do lado de fora de um mesmo plano de Camera3D.get_frustum()).
+static func outside_frustum(a: AABB, planes: Array[Plane]) -> bool:
+	for pl: Plane in planes:
+		var out: int = 0
+		for k: int in 8:
+			if pl.is_point_over(a.get_endpoint(k)):
+				out += 1
+		if out == 8:
+			return true
+	return false
+
+
+## Draws estimados como draws() (superficies; sombra conta em dobro), so das GeometryInstance3D visiveis
+## cuja caixa toca o frustum de `cam`: o que a placa desenha com o mundo montado em blocos (D-129).
+static func draws_in_view(root: Node, cam: Camera3D) -> int:
+	var d: int = 0
+	if root == null or cam == null:
+		return 0
+	var planes: Array[Plane] = cam.get_frustum()
+	for n: Node in root.find_children("*", "GeometryInstance3D", true, false):
+		var gi: GeometryInstance3D = n as GeometryInstance3D
+		if not gi.is_visible_in_tree():
+			continue
+		var surfaces: int = 0
+		if gi is MeshInstance3D and (gi as MeshInstance3D).mesh != null:
+			surfaces = (gi as MeshInstance3D).mesh.get_surface_count()
+		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh != null \
+				and (gi as MultiMeshInstance3D).multimesh.mesh != null:
+			surfaces = (gi as MultiMeshInstance3D).multimesh.mesh.get_surface_count()
+		if surfaces == 0 or outside_frustum(world_aabb(gi), planes):
+			continue
+		var shadow: bool = gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		d += surfaces * (2 if shadow else 1)
+	return d
+
+
+## Pares (bloco, modelo) com instancias montadas sob `root` (visiveis ou nao), pelo bloco da origem de cada
+## instancia: teto de MultiMeshInstance3D de uma camada montada por blocos (uma por modelo em cada bloco).
+static func chunk_model_pairs(root: Node, bounds: Rect2, chunk_size: float) -> int:
+	var pairs: Dictionary = {}
+	if root == null or chunk_size <= 0.0:
+		return 0
+	for n: Node in root.find_children("*", "MultiMeshInstance3D", true, false):
+		var mmi: MultiMeshInstance3D = n as MultiMeshInstance3D
+		if mmi.multimesh == null:
+			continue
+		var mm: MultiMesh = mmi.multimesh
+		var id: String = model_of(mmi)
+		for i: int in mm.instance_count:
+			var o: Vector3 = (mmi.global_transform * mm_xform(mm, i)).origin
+			var c: Vector2i = Vector2i(floori((o.x - bounds.position.x) / chunk_size), floori((o.z - bounds.position.y) / chunk_size))
+			pairs[[c, id]] = true
+	return pairs.size()
+
+
+## Numero de blocos (chunk_size) do mundo `bounds`.
+static func chunk_count(bounds: Rect2, chunk_size: float) -> int:
+	if chunk_size <= 0.0:
+		return 0
+	return maxi(roundi(bounds.size.x / chunk_size), 1) * maxi(roundi(bounds.size.y / chunk_size), 1)

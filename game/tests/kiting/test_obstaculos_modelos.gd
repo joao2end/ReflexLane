@@ -69,11 +69,8 @@ const WORLD_WINDOW: float = 40.0
 const MAX_OCCLUDED: float = 0.02
 
 # --- orcamento (D-002) -------------------------------------------------------------------------
-const ARENA_MAX_NODES: int = 150
 const ARENA_MAX_DRAWS: int = 48
 const ARENA_MAX_TRIS: int = 120000
-const DECO_MAX_NODES: int = 64
-const DECO_MAX_MMI: int = 40
 const DECO_MAX_DRAWS: int = 48
 const DECO_MAX_TRIS: int = 150000
 const MIN_ARENA_MODELS_AT_START: int = 6
@@ -449,6 +446,25 @@ func test_pontes_e_vaus_cobrem_a_travessia_com_modelos() -> void:
 
 # === modo: o que e desenhado ==================================================================
 
+## D-129: "modelo@bloco" de cada par (bloco, modelo) desenhado por mais de uma MultiMeshInstance3D.
+static func _same_model_same_chunk(root: Node, b: Rect2, cs: float) -> Array:
+	var seen: Dictionary = {}
+	var dups: Dictionary = {}
+	for n: Node in root.find_children("*", "MultiMeshInstance3D", true, false):
+		var mmi: MultiMeshInstance3D = n as MultiMeshInstance3D
+		if mmi.multimesh == null:
+			continue
+		var mine: Dictionary = {}
+		for i: int in mmi.multimesh.instance_count:
+			var o: Vector3 = (mmi.global_transform * Deco.mm_xform(mmi.multimesh, i)).origin
+			mine["%s@%d,%d" % [Deco.model_of(mmi), floori((o.x - b.position.x) / cs), floori((o.z - b.position.y) / cs)]] = true
+		for k: Variant in mine:
+			if seen.has(k):
+				dups[k] = true
+			seen[k] = true
+	return dups.keys()
+
+
 ## Monta o modo da semente e guarda os dados pedidos (nos liberados com o teste; so dados ficam).
 func _mode_data(seed: int) -> Dictionary:
 	if _mode_cache.has(seed):
@@ -461,13 +477,25 @@ func _mode_data(seed: int) -> Dictionary:
 	if arena == null or deco == null:
 		fail_test("contrato: o modo precisa de %s e %s" % [ARENA_NODE, DECO_NODE])
 		return {}
+	# D-129: todos os blocos ficam montados (os inativos escondidos), uma MultiMesh por modelo em cada
+	# bloco; draws contam so o que toca o frustum da camera, nos ate pares (bloco, modelo) + blocos + raiz.
+	var cam: Camera3D = m.get_viewport().get_camera_3d()
+	var b: Rect2 = m.call(&"get_map_bounds")
+	var cs: float = float(m.call(&"get_chunk_size"))
+	var chunks: int = Deco.chunk_count(b, cs)
 	var d: Dictionary = {"arena_mmi": [], "arena_mesh": 0, "deco_mmi": [], "arena_nodes": 0, "deco_nodes": 0,
-		"arena_draws": Deco.draws(arena), "arena_tris": Deco.triangle_count(arena),
-		"deco_draws": Deco.draws(deco), "deco_tris": Deco.triangle_count(deco)}
+		"arena_draws": Deco.draws_in_view(arena, cam), "arena_tris": Deco.triangle_count(arena),
+		"deco_draws": Deco.draws_in_view(deco, cam), "deco_tris": Deco.triangle_count(deco),
+		"arena_max_nodes": Deco.chunk_model_pairs(arena, b, cs) + chunks + 1,
+		"deco_max_nodes": Deco.chunk_model_pairs(deco, b, cs) + chunks + 1,
+		"deco_max_mmi": Deco.chunk_model_pairs(deco, b, cs),
+		"arena_dups": _same_model_same_chunk(arena, b, cs), "deco_dups": _same_model_same_chunk(deco, b, cs)}
 	for n: Node in arena.find_children("*", "MultiMeshInstance3D", true, false):
-		(d["arena_mmi"] as Array).append(Deco.model_of(n))
+		if (n as Node3D).is_visible_in_tree():
+			(d["arena_mmi"] as Array).append(Deco.model_of(n))
 	for n: Node in deco.find_children("*", "MultiMeshInstance3D", true, false):
-		(d["deco_mmi"] as Array).append(Deco.model_of(n))
+		if (n as Node3D).is_visible_in_tree():
+			(d["deco_mmi"] as Array).append(Deco.model_of(n))
 	d["arena_mesh"] = arena.find_children("*", "MeshInstance3D", true, false).size()
 	d["arena_nodes"] = arena.find_children("*", "Node", true, false).size()
 	d["deco_nodes"] = deco.find_children("*", "Node", true, false).size()
@@ -481,10 +509,13 @@ func test_arena_e_decoracao_montadas_so_com_modelos_baixados() -> void:
 		var d: Dictionary = await _mode_data(s)
 		if d.is_empty():
 			return
+		# D-129: uma MultiMesh por modelo EM CADA BLOCO (antes: uma por modelo no mundo, refeita a cada troca).
+		for k: Variant in d["arena_dups"]:
+			problems.append("semente %d: dois MultiMesh do mesmo modelo no mesmo bloco em Arena3D (%s; D-002/D-129)" % [s, k])
+		for k: Variant in d["deco_dups"]:
+			problems.append("semente %d: dois MultiMesh do mesmo modelo no mesmo bloco em Decoracao3D (%s)" % [s, k])
 		var arena_ids: Dictionary = {}
 		for id: String in d["arena_mmi"]:
-			if arena_ids.has(id):
-				problems.append("semente %d: dois MultiMesh de '%s' em Arena3D (um por modelo; D-002)" % [s, id])
 			arena_ids[id] = true
 			if Obs.is_library_module(id) or Obs.source_of(id) == "":
 				problems.append("semente %d: Arena3D desenha '%s', que nao e um modelo baixado" % [s, id])
@@ -492,8 +523,6 @@ func test_arena_e_decoracao_montadas_so_com_modelos_baixados() -> void:
 		assert_gte(arena_ids.size(), MIN_ARENA_MODELS_AT_START, "semente %d: Arena3D mostra >= %d modelos diferentes no inicio (variedade visivel); tem %s" % [s, MIN_ARENA_MODELS_AT_START, arena_ids.keys()])
 		var deco_ids: Dictionary = {}
 		for id: String in d["deco_mmi"]:
-			if deco_ids.has(id):
-				problems.append("semente %d: dois MultiMesh de '%s' em Decoracao3D" % [s, id])
 			deco_ids[id] = true
 			if Obs.FORBIDDEN_PROCEDURAL.has(id):
 				problems.append("semente %d: Decoracao3D desenha '%s' (procedural da D-104)" % [s, id])
@@ -501,24 +530,24 @@ func test_arena_e_decoracao_montadas_so_com_modelos_baixados() -> void:
 
 
 func test_orcamento_com_os_modelos_baixados_em_varias_sementes() -> void:
-	# Mesmos limites de test_mundo_aberto_jogo (D-002), agora com ~20 modelos no mundo: nada afrouxado.
+	# Mesmos limites de test_mundo_aberto_jogo (D-002, D-129: nos por par bloco-modelo, draws na tela).
 	var problems: PackedStringArray = []
 	for s: int in MODE_SEEDS:
 		var d: Dictionary = await _mode_data(s)
 		if d.is_empty():
 			return
-		if int(d["arena_nodes"]) > ARENA_MAX_NODES:
-			problems.append("semente %d: Arena3D %d nos (> %d)" % [s, d["arena_nodes"], ARENA_MAX_NODES])
+		if int(d["arena_nodes"]) > int(d["arena_max_nodes"]):
+			problems.append("semente %d: Arena3D %d nos (> %d)" % [s, d["arena_nodes"], d["arena_max_nodes"]])
 		if int(d["arena_draws"]) > ARENA_MAX_DRAWS:
-			problems.append("semente %d: Arena3D %d draws (> %d; menos sombras ou menos superficies por modelo)" % [s, d["arena_draws"], ARENA_MAX_DRAWS])
+			problems.append("semente %d: Arena3D %d draws na tela (> %d; menos sombras ou menos superficies por modelo)" % [s, d["arena_draws"], ARENA_MAX_DRAWS])
 		if int(d["arena_tris"]) > ARENA_MAX_TRIS:
 			problems.append("semente %d: Arena3D %d triangulos (> %d)" % [s, d["arena_tris"], ARENA_MAX_TRIS])
-		if int(d["deco_nodes"]) > DECO_MAX_NODES:
-			problems.append("semente %d: Decoracao3D %d nos (> %d)" % [s, d["deco_nodes"], DECO_MAX_NODES])
-		if (d["deco_mmi"] as Array).size() > DECO_MAX_MMI:
-			problems.append("semente %d: Decoracao3D %d MultiMesh (> %d)" % [s, (d["deco_mmi"] as Array).size(), DECO_MAX_MMI])
+		if int(d["deco_nodes"]) > int(d["deco_max_nodes"]):
+			problems.append("semente %d: Decoracao3D %d nos (> %d)" % [s, d["deco_nodes"], d["deco_max_nodes"]])
+		if (d["deco_mmi"] as Array).size() > int(d["deco_max_mmi"]):
+			problems.append("semente %d: Decoracao3D %d MultiMesh (> %d pares bloco-modelo)" % [s, (d["deco_mmi"] as Array).size(), d["deco_max_mmi"]])
 		if int(d["deco_draws"]) > DECO_MAX_DRAWS:
-			problems.append("semente %d: Decoracao3D %d draws (> %d)" % [s, d["deco_draws"], DECO_MAX_DRAWS])
+			problems.append("semente %d: Decoracao3D %d draws na tela (> %d)" % [s, d["deco_draws"], DECO_MAX_DRAWS])
 		if int(d["deco_tris"]) > DECO_MAX_TRIS:
 			problems.append("semente %d: Decoracao3D %d triangulos (> %d)" % [s, d["deco_tris"], DECO_MAX_TRIS])
 	assert_eq(problems.size(), 0, "\n".join(problems))

@@ -788,9 +788,11 @@ func test_orcamento_estrutural_mantido() -> void:
 	if arena == null or deco == null:
 		fail_test("contrato: %s e %s" % [ARENA_NODE, DECO_NODE])
 		return
-	assert_lte(Deco.draws(arena), MAX_ARENA_DRAWS * 2, "Arena3D: draws (com passe de sombra) dentro do orcamento")
+	# D-129: todos os blocos montados, so os ativos visiveis; conta o que toca o frustum da camera.
+	var cam: Camera3D = m.get_viewport().get_camera_3d()
+	assert_lte(Deco.draws_in_view(arena, cam), MAX_ARENA_DRAWS * 2, "Arena3D: draws na tela (com passe de sombra) dentro do orcamento")
 	assert_lte(Deco.triangle_count(arena), MAX_ARENA_TRIS, "Arena3D: triangulos <= %d" % MAX_ARENA_TRIS)
-	assert_lte(Deco.draws(deco), MAX_DECO_DRAWS * 2, "Decoracao3D: draws (com passe de sombra) dentro do orcamento")
+	assert_lte(Deco.draws_in_view(deco, cam), MAX_DECO_DRAWS * 2, "Decoracao3D: draws na tela (com passe de sombra) dentro do orcamento")
 	assert_lte(Deco.triangle_count(deco), MAX_DECO_TRIS, "Decoracao3D: triangulos <= %d" % MAX_DECO_TRIS)
 	var problems: PackedStringArray = Estilo.light_budget_problems("kiting", m, MAX_SCENE_LIGHTS)
 	assert_eq(problems.size(), 0, "\n".join(problems))

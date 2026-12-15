@@ -66,8 +66,6 @@ const GRID: float = 1.0
 const MAX_OCCLUDED: float = 0.01
 const BIN: float = 4.0
 ## Orcamento (D-002).
-const MAX_NODES: int = 64
-const MAX_MMI: int = 40
 const MAX_MESH_INSTANCES: int = 2
 const MAX_DRAWS: int = 48
 const MAX_TRIS: int = 150000
@@ -348,18 +346,25 @@ func test_decoracao_nao_tapa_a_visao_da_camera() -> void:
 
 
 func test_decoracao_dentro_do_orcamento() -> void:
-	var d: Node3D = _deco(await _mode())
+	var m: Node = await _mode()
+	var d: Node3D = _deco(m)
 	if d == null:
 		return
+	# D-129: todos os blocos montados (inativos escondidos): uma MultiMesh por modelo em cada bloco, um no
+	# por bloco e a raiz; draws so do que toca o frustum da camera.
+	var b: Rect2 = m.call(&"get_map_bounds")
+	var cs: float = float(m.call(&"get_chunk_size"))
+	var pairs: int = Deco.chunk_model_pairs(d, b, cs)
+	var max_nodes: int = pairs + Deco.chunk_count(b, cs) + 1
 	var nodes: int = d.find_children("*", "", true, false).size()
-	assert_lte(nodes, MAX_NODES, "%s com %d nos (> %d): uma MultiMesh por modelo" % [NODE, nodes, MAX_NODES])
+	assert_lte(nodes, max_nodes, "%s com %d nos (> %d): uma MultiMesh por modelo por bloco" % [NODE, nodes, max_nodes])
 	var mmis: int = d.find_children("*", "MultiMeshInstance3D", true, false).size()
 	assert_gt(mmis, 0, "decoracao montada com MultiMeshInstance3D")
-	assert_lte(mmis, MAX_MMI, "%d MultiMeshInstance3D (> %d)" % [mmis, MAX_MMI])
+	assert_lte(mmis, pairs, "%d MultiMeshInstance3D (> %d pares bloco-modelo)" % [mmis, pairs])
 	assert_lte(d.find_children("*", "MeshInstance3D", true, false).size(), MAX_MESH_INSTANCES,
 		"instancias repetidas viram MultiMesh, nao MeshInstance3D")
-	var draws: int = Deco.draws(d)
-	assert_lte(draws, MAX_DRAWS, "%d draw calls estimados (sombra conta em dobro) > %d" % [draws, MAX_DRAWS])
+	var draws: int = Deco.draws_in_view(d, m.get_viewport().get_camera_3d())
+	assert_lte(draws, MAX_DRAWS, "%d draw calls estimados na tela (sombra conta em dobro) > %d" % [draws, MAX_DRAWS])
 	var tris: int = Deco.triangle_count(d)
 	assert_lte(tris, MAX_TRIS, "%d triangulos de decoracao > %d" % [tris, MAX_TRIS])
 	var lights: Array[Node] = d.find_children("*", "Light3D", true, false)
