@@ -1,5 +1,7 @@
 # Contrato: trilha eletrônica gerada e inimigos no tempo da batida (D-080)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo testador antes do código (D-018, D-045). O implementador não edita os testes; se um teste parecer contradizer `docs/decisoes.md` ou for impossível, avisa o gerente.
 
 Decisões: D-080 (trilha gerada, inimigos no tempo, heroína suave e afinada, volumes nas Opções), D-002 (performance: nada de alocação no caminho do áudio), D-021 (log estruturado), D-022 (headless), D-034/D-058 (sons de efeito continuam), D-055/D-064 (perigos escapáveis), D-036/D-055 (balanceamento por bots).

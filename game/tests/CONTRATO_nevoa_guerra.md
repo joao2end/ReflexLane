@@ -1,5 +1,7 @@
 # Contrato: nevoa de guerra (Kiting e Reflexo)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do codigo (D-018). O implementador nao edita estes testes; se um teste contradiz `docs/decisoes.md` ou e impossivel, avisa o gerente.
 
 Decisoes: **D-075** (fora da visao da heroina, nevoa; inimigos fora da visao nao sao desenhados; raio de visao em dados), **D-078** (refina a D-075: borda bem mais gradual, area fora da visao vira uma penumbra mais clara que escurece e dessatura, nevoa tambem no Reflexo com os avisos dos perigos por cima), D-077 (so Kiting e Reflexo existem), D-064 (todo perigo do Reflexo escapavel), D-074 (mapa exploravel, `TerrainMap`), D-002 (performance), D-023/D-037 (reinicio de fase), D-030 (atirador e projeteis).

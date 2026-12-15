@@ -127,23 +127,6 @@ func test_d053_clique_longe_de_todos_ataca_o_mais_proximo_do_clique() -> void:
 	assert_eq(ha.size(), 0)
 
 
-func test_a_sem_nenhum_inimigo_so_anda() -> void:
-	# D-077: Reflexo sem skills (antes era o Farm sem waves): nenhum alvo na arena.
-	var m: Node = spawn_mode("res://src/modes/reflexo/reflexo_mode.tscn", {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0], "max_hits": 999, "augments": "off"})
-	if m == null:
-		return
-	var p: Node3D = m.call(&"get_player") as Node3D
-	if p == null:
-		return
-	await wait_physics_frames(3)
-	var start: Vector3 = p.global_position
-	var target: Vector3 = start + Vector3(3, 0, 0)
-	await _key_a()
-	await _click(m, target, MOUSE_BUTTON_LEFT)
-	await wait_seconds(3.0)
-	assert_almost_eq(p.global_position.distance_to(target), 0.0, 0.5, "sem inimigos, A + clique anda ate o ponto")
-
-
 func test_clique_esquerdo_sem_a_nao_ataca() -> void:
 	var m: Node = _mode([[3, 0, 0]])
 	if m == null:

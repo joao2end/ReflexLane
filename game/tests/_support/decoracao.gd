@@ -1,6 +1,5 @@
 extends RefCounted
-## D-101 (cenario com mais detalhes): apoio estatico dos testes da decoracao (Kiting e laterais
-## da estrada do Reflexo) e do pipeline da natureza (tests/CONTRATO_cenario_detalhes.md).
+## D-101 (cenario com mais detalhes): apoio estatico dos testes da decoracao (Kiting) e do pipeline da natureza (tests/CONTRATO_cenario_detalhes.md).
 ## Nao e teste. Uso: const Deco = preload("res://tests/_support/decoracao.gd").
 
 const NATURE_DIR: String = "res://assets/natureza"

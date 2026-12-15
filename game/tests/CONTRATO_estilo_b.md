@@ -1,5 +1,7 @@
 # Contrato: estilo visual B — ruínas bioluminescentes (D-104)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do código (D-018). O implementador não edita estes testes; se um teste contradiz `docs/decisoes.md` ou é impossível, avisa o gerente.
 
 Decisões: D-104 (estilo B; substitui o visual "neon de computador" de D-062/D-070/D-085), D-002 (perf), D-019/D-020 (paleta única), D-062 (terreno modular), D-070/D-074 (mapa do Kiting, colisão igual), D-076 (iluminação cinematográfica), D-078 (névoa), D-085/D-090/D-091 (estrada do Reflexo), D-101/D-103 (natureza no Kiting). Referência: `docs/img/estilo/estilo_B_bioluminescente.png`.
@@ -70,7 +72,6 @@ Mais `shot.ps1` antes/depois (D-104 pede capturas de antes e depois).
 
 ### Perf (D-002) — passo manual do gerente
 ```
-.\scripts\perf.ps1 -Name terreno_reflexo -Scene res://tests/perf/perf_terreno_reflexo.tscn -Seconds 15   # PERF OK
 ```
 
 ## Testes travados ajustados (D-104)

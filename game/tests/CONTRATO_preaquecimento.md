@@ -1,5 +1,7 @@
 # Contrato: pré-aquecimento dos modos (nenhum engasgo no meio da partida)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo testador antes do código (D-018, D-045). O implementador não edita os testes; se um teste parecer contradizer `docs/decisoes.md` ou for impossível, avisa o gerente/usuário.
 
 Problema: o `perf.ps1` em `res://harness/scenes/wave_preview.tscn` mostra frame máximo de 45–95 ms (limite 33 ms, `docs/performance.md` / `scripts/perf-budget.json`), com p99 ~2 ms: um engasgo isolado.

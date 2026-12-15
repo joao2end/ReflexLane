@@ -1,5 +1,7 @@
 # Contrato: ESC pausa a partida (D-102)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do código (D-018). O implementador não edita `tests/pausa/test_pausa_esc.gd`.
 
 Hoje (antes da D-102): ESC (ação `menu_back`, tecla fixa `KEY_ESCAPE`) em Kiting e Reflexo chama `back_to_menu()` na hora, abandonando a partida (D-047). Isso muda: durante a partida ESC pausa.

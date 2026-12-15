@@ -2,7 +2,7 @@ extends "res://tests/_support/contract_test.gd"
 ## Pre-aquecimento dos modos (D-002, docs/performance.md: frame maximo <= 33 ms).
 ## Contrato: tests/CONTRATO_preaquecimento.md. Reproducao renderizada:
 ##   .\scripts\perf.ps1 -Name efeitos_kiting -Scene res://tests/perf/perf_efeitos_kiting.tscn
-## D-077: so os modos Kiting e Reflexo (Wave, Farm e Combos foram removidos).
+## D-114: so o modo Kiting (Wave, Farm, Combos e Reflexo foram removidos).
 ##
 ## Cada modo, ANTES do primeiro frame (logo depois do add_child), expoe
 ## get_prewarm_list() -> Array com toda PackedScene e todo Material que ele vai
@@ -19,7 +19,6 @@ extends "res://tests/_support/contract_test.gd"
 const RESULT_SCENE: String = "res://src/ui/resultado.tscn"
 const MODES: Dictionary = {
 	"kiting": "res://src/modes/kiting/kiting_mode.tscn",
-	"reflexo": "res://src/modes/reflexo/reflexo_mode.tscn",
 }
 const KILL: float = 1.0e9
 const STUN_SECONDS: float = 1.0
@@ -238,15 +237,3 @@ func test_kiting_preaquece_os_atiradores_da_fase_3() -> void:
 	await _watch(20)
 	_assert_all_prewarmed("kiting")
 
-
-## Reflexo: uma skill de cada tipo (linha, circulo, avanco) do aviso ao fim.
-func test_reflexo_preaquece_as_skills() -> void:
-	var m: Node = _start("reflexo", {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0]})
-	if m == null:
-		return
-	await _watch(5)
-	for type: String in ["skillshot", "circle", "dash"]:
-		var id: int = int(m.call(&"fire_skill", type, Vector3(8.0, 0.0, 0.0), Vector3.ZERO))
-		assert_gt(id, -1, "reflexo: fire_skill(%s) deveria lancar" % type)
-	await _watch(240)
-	_assert_all_prewarmed("reflexo")

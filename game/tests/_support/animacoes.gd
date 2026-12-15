@@ -7,7 +7,7 @@ extends "res://tests/_support/contract_test.gd"
 ##    dirigido por tick(DT) chamado pelo teste. O UnitModel decide tudo a partir do tempo
 ##    que recebe em tick(delta) (nao do relogio real), entao o teste pode simular segundos
 ##    dentro de um frame.
-##  - modos de verdade (Kiting, Farm, Reflexo), headless, pelo caminho normal do jogo.
+##  - modos de verdade (Kiting), headless, pelo caminho normal do jogo.
 ##
 ## API nova exigida do UnitModel (alem de attach/tick/play_attack/play_hit/play_death/current):
 ##   blend_seconds(from: StringName, to: StringName) -> float
@@ -21,7 +21,6 @@ extends "res://tests/_support/contract_test.gd"
 
 const MODELS: String = "res://assets/models"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const UNIT_MODELS: PackedStringArray = ["heroina", "imp"]
 const MODEL_API: PackedStringArray = [
 	"blend_seconds", "last_blend_seconds", "attack_phase", "attack_strike_seconds",

@@ -2,16 +2,13 @@ extends "res://tests/_support/musica.gd"
 ## D-080: os disparos inimigos ficam no tempo da batida. Kiting: o inicio do ataque do corpo a
 ## corpo e do atirador cai na grade (60 / bpm / attack_subdivision, contada do tempo 0 da partida),
 ## com tolerancia de 1 frame de fisica; cada disparo do atirador vira um elemento ritmico da
-## musica. Reflexo: o lancamento automatico cai na grade; perigos agendados (at) nao esperam a
-## grade (regras de escape D-055/D-064 intactas). A intensidade da partida chega a musica.
+## musica. A intensidade da partida chega a musica.
 ## Contrato: tests/CONTRATO_musica.md (secao 5).
 
 const ELO: String = "ouro"
 const DIFFICULTY: String = "res://src/core/difficulty.gd"
 const MELEE_SECONDS: float = 4.0
 const SHOOTER_SECONDS: float = 6.0
-const REFLEXO_SECONDS: float = 9.0
-const REFLEXO_INTERVAL: float = 0.9
 const RATE_SLACK: float = 1.5
 const INTENSITY_FRAMES: int = 10
 
@@ -211,114 +208,3 @@ func test_intensidade_sobe_com_mais_inimigos_vivos() -> void:
 	assert_gte((d.call(&"get_active_layers") as PackedStringArray).size(), low_layers)
 	assert_almost_eq(float(d.call(&"get_match_time")), float(five.call(&"get_music_time")), frame_s() + 1e-6,
 		"o modo passa o tempo da partida para o MusicDirector (follow_match_time)")
-
-
-# --- Reflexo ------------------------------------------------------------------
-
-func _reflexo(extra: Dictionary) -> Node:
-	var cfg: Dictionary = {"elo": ELO, "player_pos": [0, 0, 0], "augments": "off", "seed": 3, "max_hits": 99}
-	cfg.merge(extra, true)
-	Log.clear_buffer()
-	var m: Node = spawn_music_mode(REFLEXO, cfg)
-	if m == null or not need_method(m, "get_clock"):
-		return null
-	return m
-
-
-func _reflexo_time(m: Node) -> float:
-	return float((m.call(&"get_clock") as Object).get("elapsed"))
-
-
-## Roda `seconds` e devolve o tempo da partida no fim de cada frame em que saiu um reflexo/warn.
-func _watch_warns(m: Node, seconds: float) -> PackedFloat32Array:
-	var seen: Array[int] = [0]
-	var out: Array[float] = []
-	var mismatch: Array[float] = []
-	var pr: FrameProbe = probe(func() -> void:
-		if not is_instance_valid(m) or not m.is_inside_tree():
-			return
-		var n: int = Log.find("reflexo", "warn").size()
-		var t: float = _reflexo_time(m)
-		if absf(float(m.call(&"get_music_time")) - t) > 1e-9:
-			mismatch.append(t)
-		while seen[0] < n:
-			out.append(t)
-			seen[0] += 1
-	)
-	await run_frames(pr, int(seconds * _tps()))
-	pr.on_frame = Callable()
-	assert_eq(mismatch.size(), 0, "Reflexo: get_music_time() = get_clock().elapsed em todo frame")
-	return PackedFloat32Array(out)
-
-
-func test_reflexo_lancamento_automatico_na_grade() -> void:
-	var m: Node = _reflexo({"spawn": "auto", "spawn_interval": REFLEXO_INTERVAL})
-	if m == null:
-		return
-	var grid: float = mode_grid(m)
-	if is_nan(grid):
-		return
-	var warns: PackedFloat32Array = await _watch_warns(m, REFLEXO_SECONDS)
-	var expect: float = REFLEXO_SECONDS / REFLEXO_INTERVAL
-	assert_between(float(warns.size()), expect - RATE_SLACK, expect + RATE_SLACK,
-		"a cadencia continua a de spawn_interval (%d avisos em %.0f s)" % [warns.size(), REFLEXO_SECONDS])
-	_assert_on_grid(warns, grid, "aviso automatico do Reflexo")
-	_assert_on_grid(_logged_times("reflexo", "warn"), grid, "reflexo/warn (t)")
-
-
-func test_reflexo_cada_aviso_automatico_e_um_elemento_ritmico() -> void:
-	var d: Node = director()
-	if d == null:
-		return
-	var m: Node = _reflexo({"spawn": "auto", "spawn_interval": REFLEXO_INTERVAL})
-	if m == null:
-		return
-	var grid: float = mode_grid(m)
-	if is_nan(grid):
-		return
-	await wait_physics_frames(int(5.0 * _tps()))
-	var warns: int = Log.find("reflexo", "warn").size()
-	assert_gte(warns, 3, "pre-condicao: perigos lancados")
-	var hits: Array[Dictionary] = Log.find("music", "enemy_hit")
-	assert_eq(hits.size(), warns, "um music/enemy_hit por aviso automatico")
-	for e: Dictionary in hits:
-		var g: float = float((e["data"] as Dictionary).get("grid_t", NAN))
-		assert_lte(grid_distance(g, grid), 1e-4, "grid_t=%.4f e ponto da grade" % g)
-
-
-func test_reflexo_perigo_agendado_nao_espera_a_grade() -> void:
-	var grid: float = grid_from_data()
-	if is_nan(grid):
-		return
-	if grid * 0.5 <= 2.0 * frame_s():
-		pass_test("grade curta demais para distinguir (nada a provar)")
-		return
-	var at: float = 2.0 * grid + grid * 0.5
-	var m: Node = _reflexo({"spawn": "manual",
-		"skills": [{"type": "circle", "from": [5, 0, 0], "to": [3, 0, 3], "at": at}]})
-	if m == null:
-		return
-	var warns: PackedFloat32Array = await _watch_warns(m, at + 0.5)
-	assert_eq(warns.size(), 1, "o perigo agendado saiu")
-	if warns.size() == 1:
-		assert_almost_eq(warns[0], at, frame_s() + 1e-4,
-			"perigo agendado sai no 'at' pedido (%.3f s), sem esperar a grade" % at)
-
-
-func test_reflexo_intensidade_sobe_com_perigos() -> void:
-	var d: Node = director()
-	if d == null:
-		return
-	var calm: Node = _reflexo({"spawn": "manual"})
-	if calm == null:
-		return
-	await wait_physics_frames(int(1.0 * _tps()))
-	var low: float = float(d.call(&"get_intensity"))
-	remove_child(calm)
-	calm.free()
-	await wait_physics_frames(2)
-	var busy: Node = _reflexo({"spawn": "auto", "spawn_interval": 0.6})
-	if busy == null:
-		return
-	await wait_physics_frames(int(4.0 * _tps()))
-	assert_gt(float(d.call(&"get_intensity")), low, "lancando perigos a musica fica mais intensa que parada")

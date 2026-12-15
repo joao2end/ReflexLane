@@ -1,6 +1,6 @@
 extends "res://tests/_support/projeteis_vfx.gd"
 ## D-073: todo projetil (ataque basico e Q da heroina, tiro do atirador, projetil atordoante e gosma do Kiting,
-## projeteis do Reflexo; D-077 tirou as torres) ganha (a) nucleo emissivo, (b) rastro e mantem a cor
+## D-077 tirou as torres e a D-114 os projeteis do Reflexo) ganha (a) nucleo emissivo, (b) rastro e mantem a cor
 ## por dono legivel (heroina != inimigo). Contrato: tests/CONTRATO_projeteis_vfx.md.
 ## O impacto, o pool, o reuso do rastro e o pre-aquecimento ficam em
 ## test_projeteis_impacto.gd, test_projeteis_pool.gd e perf/test_projeteis_preaquecimento.gd.
@@ -48,45 +48,14 @@ func test_tiro_do_atirador_do_kiting() -> void:
 	await _check_kind("kiting_shot")
 
 
-func test_reflexo_skillshot() -> void:
-	await _check_kind("reflexo_skillshot")
-
-
-## Leque: cada dardo em voo tem o seu visual (um por dardo).
-func test_reflexo_leque_um_visual_por_dardo() -> void:
-	var ctx: Dictionary = {}
-	var m: Node = await start_kind("reflexo_leque", ctx)
-	if m == null:
-		return
-	var v: Node3D = await wait_vfx(m, TEAM_ENEMY, "reflexo_leque")
-	if v == null:
-		return
-	await wait_physics_frames(TRAIL_GROW_FRAMES)
-	var all: Array[Node3D] = vfx_in(m, TEAM_ENEMY)
-	var params: Resource = m.call(&"get_params") as Resource if m.has_method(&"get_params") else null
-	var count: int = int(params.get("leque_count")) if params != null else 3
-	assert_eq(all.size(), count, "leque: um visual por dardo em voo (leque_count)")
-	for d: Node3D in all:
-		check_core_and_trail(d, "reflexo_leque")
-
-
-func test_reflexo_orbe() -> void:
-	await _check_kind("reflexo_orbe")
-
-
-func test_reflexo_bolha() -> void:
-	await _check_kind("reflexo_bolha")
-
-
 ## Cor por dono (D-073, paleta D-019): a matiz da emissao do nucleo da heroina fica longe
 ## da de todo projetil inimigo.
-## A Bolha de Lentidao fica de fora: hoje e agua/ciano de proposito (ver Duvidas no contrato).
 func test_cor_por_dono_heroina_diferente_de_inimigo() -> void:
 	var hero: Dictionary = {}
 	for kind: String in ["hero_attack", "hero_q"]:
 		hero[kind] = await _check_kind(kind)
 	var enemy: Dictionary = {}
-	for kind: String in ["kiting_shot", "kiting_stun", "reflexo_skillshot", "reflexo_leque", "reflexo_orbe"]:
+	for kind: String in ["kiting_shot", "kiting_stun"]:
 		enemy[kind] = await _check_kind(kind)
 	for h: String in hero:
 		for e: String in enemy:

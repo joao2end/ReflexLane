@@ -1,5 +1,7 @@
 # Contrato: balanceamento por simulação (D-029)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo testador antes do código (D-018, D-045). O implementador não edita os testes; se um teste parecer contradizer `docs/decisoes.md` ou for impossível, avisa o gerente/usuário.
 
 Decisões cobertas: D-008, D-010, D-023, D-024, D-029, D-036, D-054, D-055, D-077. **D-077 removeu o Farm**: a antiga propriedade 4 (alavancas `farm_*` em `elos.tres`, faixas de CS/min do bot de last hit, testes 4a–4d), o `FarmBot`, `run_farm` e a checagem dos limiares de CS do `EloScore` saíram. O balanceamento agora mede só o Kiting.

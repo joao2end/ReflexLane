@@ -4,7 +4,7 @@ extends RefCounted
 ## lancamento automatico medem a mira contra a posicao do jogador NO AVISO.
 ## Grava no sinal SceneTree.physics_frame, que vem ANTES dos _physics_process do passo:
 ## e a mesma posicao que o modo le ao lancar, e Engine.get_physics_frames() ali e o
-## mesmo "frame" que o Log grava no reflexo/warn desse passo.
+## mesmo "frame" que o Log grava nos eventos desse passo.
 ##
 ## Uso:
 ##     var rastro := Rastro.new(get_tree(), player, Vector2.ZERO)

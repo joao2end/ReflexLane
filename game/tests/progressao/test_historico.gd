@@ -46,11 +46,12 @@ func test_append_monta_o_registro() -> void:
 	assert_eq(h.size(), 1)
 
 
-func test_append_reflexo_guarda_as_estatisticas() -> void:
+## D-114: registro de um modo removido (o Reflexo) continua sendo gravado e lido como antes.
+func test_append_de_modo_removido_guarda_as_estatisticas() -> void:
 	var st: Object = new_store(tmp_path())
 	if st == null:
 		return
-	var r: Dictionary = reflexo_result("ouro", 30, 10, 320.0, 300.0)
+	var r: Dictionary = legacy_reflexo_result("ouro", 30, 10, 320.0, 300.0)
 	if r.is_empty():
 		return
 	var rec: Dictionary = st.call(&"append", r) as Dictionary
@@ -97,7 +98,7 @@ func test_historico_sobrevive_ao_recarregar() -> void:
 	if st == null:
 		return
 	st.call(&"append", kiting_result("ferro", "time_up", 1, 0, 300.0))
-	st.call(&"append", reflexo_result("prata", 30, 5, 300.0))
+	st.call(&"append", legacy_reflexo_result("prata", 30, 5, 300.0))
 	st.call(&"append", kiting_result("ferro", "won", 5, 2, 260.0))
 	var again: Object = new_store(p)
 	if again == null:
@@ -135,7 +136,7 @@ func test_recent_mais_novo_primeiro() -> void:
 		return
 	for i: int in 6:
 		st.call(&"append", kiting_result("bronze", "time_up", i % 5, 0, 300.0))
-	st.call(&"append", reflexo_result("bronze", 10, 10, 500.0))
+	st.call(&"append", legacy_reflexo_result("bronze", 10, 10, 500.0))
 	var r: Array = st.call(&"recent", "kiting", 3) as Array
 	assert_eq(r.size(), 3)
 	if r.size() == 3:
@@ -176,7 +177,7 @@ func test_arquivos_corrompidos_ou_com_formato_errado_nao_quebram() -> void:
 			return
 		assert_eq((st.call(&"history") as Array).size(), 0, "conteudo invalido = historico vazio: %s" % txt)
 		assert_eq(str(st.call(&"highest_elo")), "", "conteudo invalido = sem maior elo: %s" % txt)
-		var rec: Dictionary = st.call(&"append", reflexo_result("ouro", 30, 5, 300.0)) as Dictionary
+		var rec: Dictionary = st.call(&"append", legacy_reflexo_result("ouro", 30, 5, 300.0)) as Dictionary
 		assert_false(rec.is_empty(), "da para gravar por cima de um save corrompido")
 		var again: Object = new_store(p)
 		if again != null:
@@ -215,7 +216,7 @@ func test_historico_tem_limite_e_descarta_os_mais_antigos() -> void:
 	var st: Object = new_store(p)
 	if st == null:
 		return
-	st.call(&"append", reflexo_result("ouro", 9999, 0, 300.0))
+	st.call(&"append", legacy_reflexo_result("ouro", 9999, 0, 300.0))
 	var again: Object = new_store(p)
 	if again == null:
 		return
@@ -360,8 +361,8 @@ func test_historico_mostra_as_ultimas_partidas_do_modo() -> void:
 	for i: int in shown + 1:
 		st.call(&"append", kiting_result("prata", "time_up", i % 5, 0, 300.0))
 	st.call(&"append", kiting_result("prata", "won", 5, 2, 250.0))
-	var other: Dictionary = reflexo_result("ouro", 30, 5, 300.0)
-	assert_ne(str(other.get("rating")), "grao_mestre", "pre-condicao: nota do Reflexo diferente da do Kiting")
+	var other: Dictionary = legacy_reflexo_result("ouro", 30, 5, 300.0)
+	assert_ne(str(other.get("rating")), "grao_mestre", "pre-condicao: nota do registro antigo diferente da do Kiting")
 	st.call(&"append", other)
 	var s: Node = _history_screen()
 	if s == null:
@@ -378,10 +379,11 @@ func test_historico_mostra_as_ultimas_partidas_do_modo() -> void:
 	assert_true(has_re(txt, "grão-mestre"), "mostra o nome de exibicao da nota. Texto: %s" % txt)
 	assert_true(has_re(txt, "prata"), "mostra o elo jogado. Texto: %s" % txt)
 	assert_eq(entries.filter(func(e: Variant) -> bool: return str((e as Dictionary).get("mode")) != "kiting").size(), 0,
-		"lista so o modo escolhido (Reflexo fora)")
+		"lista so o Kiting (registros antigos do Reflexo fora, D-114)")
 
 
-func test_historico_troca_de_modo_pelos_botoes() -> void:
+## D-114: so o Kiting tem aba; registros antigos do Reflexo ficam no arquivo e nunca aparecem.
+func test_historico_so_tem_o_kiting() -> void:
 	var p: String = use_tmp_default()
 	if p == "":
 		return
@@ -389,31 +391,19 @@ func test_historico_troca_de_modo_pelos_botoes() -> void:
 	if st == null:
 		return
 	st.call(&"append", kiting_result("bronze", "won", 5, 0, 150.0))
-	var r1: Dictionary = reflexo_result("ouro", 30, 5, 300.0)
-	var r2: Dictionary = reflexo_result("ouro", 10, 20, 700.0)
-	st.call(&"append", r1)
-	st.call(&"append", r2)
+	st.call(&"append", legacy_reflexo_result("ouro", 30, 5, 300.0))
 	var s: Node = _history_screen()
 	if s == null:
 		return
 	await wait_physics_frames(2)
-	if not press(s, ["reflexo"]):
-		return
-	await wait_physics_frames(1)
-	assert_eq(str(s.call(&"get_mode")), "reflexo")
-	var entries: Array = s.call(&"get_entries") as Array
-	assert_eq(entries.size(), 2)
-	assert_eq(ints(s.call(&"get_series")), [Rules.ELOS.find(str(r1.get("rating"))), Rules.ELOS.find(str(r2.get("rating")))])
-	var txt: String = visible_text(s)
-	for r: Dictionary in [r1, r2]:
-		assert_true(has_re(txt, Flow.elo_name(str(r.get("rating"))).to_lower()), "lista do Reflexo. Texto: %s" % txt)
-	s.call(&"select_mode", "modo_inexistente")
-	assert_eq(str(s.call(&"get_mode")), "reflexo", "modo desconhecido e ignorado")
+	assert_eq(str(s.call(&"get_mode")), "kiting")
+	assert_null(find_button(s, ["reflexo"]), "D-114: sem botao do Reflexo")
+	s.call(&"select_mode", "reflexo")
+	assert_eq(str(s.call(&"get_mode")), "kiting", "D-114: reflexo foi removido e e ignorado")
 	s.call(&"select_mode", "farm")
-	assert_eq(str(s.call(&"get_mode")), "reflexo", "D-077: farm foi removido e e ignorado")
-	if press(s, ["kiting"]):
-		assert_eq(str(s.call(&"get_mode")), "kiting")
-		assert_eq((s.call(&"get_entries") as Array).size(), 1)
+	assert_eq(str(s.call(&"get_mode")), "kiting", "D-077: farm foi removido e e ignorado")
+	assert_eq((s.call(&"get_entries") as Array).size(), 1, "so o registro do Kiting aparece")
+	assert_eq((st.call(&"history", "") as Array).size(), 2, "o registro antigo continua no arquivo")
 
 
 func test_historico_botao_menu() -> void:

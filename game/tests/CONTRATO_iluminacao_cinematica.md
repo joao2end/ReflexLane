@@ -1,5 +1,7 @@
 # Contrato: iluminação cinematográfica (D-076)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do código (D-018). O implementador não edita estes testes; se um teste contradiz `docs/decisoes.md` ou é impossível, avisa o usuário.
 
 Decisões: D-076 (sol baixo, sombras suaves, rim nas unidades, neon com glow, névoa volumétrica leve, tonemapping filmic/ACES, correção de cor, chave nas Opções para cada efeito caro, padrão no orçamento), D-063 (opções gráficas, padrão ligado, tela de Opções), D-071, D-077 (só Kiting e Reflexo), D-002 (perf), D-003 (câmera isométrica), D-019 (paleta), D-022 (headless).
@@ -61,7 +63,6 @@ LUT de correção (`adjustment_color_correction`) é opcional e não testada; se
 Os cenários de perf ligam todas as 6 opções (arquivo próprio apagado antes; padrão = tudo ligado) e imprimem `PERF_EFEITOS {…}`:
 
     .\scripts\perf.ps1 -Name efeitos_kiting -Scene res://tests/perf/perf_efeitos_kiting.tscn
-    .\scripts\perf.ps1 -Name efeitos_reflexo -Scene res://tests/perf/perf_efeitos_reflexo.tscn
 
 Os dois precisam imprimir **`PERF OK`** (limites de `scripts/perf-budget.json`). Se a névoa volumétrica estourar, baixe o custo dela (ex.: `ProjectSettings rendering/environment/volumetric_fog/volume_size`/`volume_depth` menores, `volumetric_fog_length` curto só até a arena) antes de mexer em qualquer padrão; mudar o padrão para desligado é decisão do usuário.
 

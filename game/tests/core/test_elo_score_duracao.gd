@@ -147,12 +147,3 @@ func test_d094_match_result_sem_duracao_e_5_min() -> void:
 	assert_almost_eq(float(r.get("duration_s", -1.0)), 300.0, 0.001, "sem o 6o parametro: 300 s (regressao)")
 	assert_eq(str(r.get("rating", "")), "desafiante", "D-036 inalterada para 5 min")
 
-
-func test_d094_reflexo_nao_tem_duracao() -> void:
-	var mr: GDScript = need_script(MATCH_RESULT)
-	var s: GDScript = _script()
-	if mr == null or s == null:
-		return
-	var r: Dictionary = mr.call(&"reflexo", "bronze", "time_up", 30, 5, 320.0, 300.0) as Dictionary
-	assert_false(r.has("duration_s"), "D-094 so vale para o Kiting; o Reflexo nao muda")
-	assert_eq(str(r.get("rating", "")), str(s.call(&"rate_reflexo", 30, 5, 320.0)))

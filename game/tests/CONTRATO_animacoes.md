@@ -1,5 +1,7 @@
 # Contrato: animacoes mais detalhadas sem pesar (D-072)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo testador antes do codigo (D-018, D-045). O implementador nao edita os testes; se um teste parecer contradizer `docs/decisoes.md` ou for impossivel, avisa o gerente/usuario.
 
 Decisoes: D-072 (animacoes mais detalhadas), D-014 (idle, andar, atacar, levar dano, morrer), D-042 (nomes de clipe, marcador `hit` no ataque), D-002 (performance primeiro), D-069 (W Correnteza), D-023/D-037 (acerto reinicia a fase), contrato do pre-aquecimento (`CONTRATO_preaquecimento.md`), regra de alocacao do `CONTRATO_projeteis_vfx.md`.

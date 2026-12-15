@@ -1,5 +1,7 @@
 # Contrato: W ativo "Correnteza" e passiva inata "Ressaca" (D-069)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo testador antes do código. O implementador não edita os testes
 (`tests/kit/test_w_correnteza.gd` e os dois testes novos de `tests/hud/test_hud_habilidades.gd`).
 D-077 removeu o modo Combos: o W ativo e a passiva inata dos 3 acertos continuam no kit; só a

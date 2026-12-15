@@ -1,5 +1,7 @@
 # Contrato: som da v1 (D-034)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo testador antes do código. O implementador não edita `tests/som/test_sfx.gd`.
 Decisões: D-034 (som: ataques, acertos, last hit, início/fim de fase), D-002 (performance: nada de alocação por som), D-021 (log estruturado).
 

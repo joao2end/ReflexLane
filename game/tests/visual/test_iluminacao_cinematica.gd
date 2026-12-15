@@ -7,7 +7,7 @@ extends "res://tests/_support/progress_test.gd"
 ## nao brilha (abaixo do limiar do glow) e a nevoa nao apaga a area de jogo.
 ## Contrato: tests/CONTRATO_iluminacao_cinematica.md. Headless: so objetos (Environment,
 ## DirectionalLight3D, materiais), nunca pixels. Perf (D-002) e passo do gerente (perf.ps1).
-## Modos: Kiting e Reflexo (D-077).
+## Modos: Kiting (D-114).
 ## D-104: o rim das unidades pode vir de um overlay na cor do time (ShaderMaterial com rim_color e
 ## rim_strength); o "neon" do cenario passa a ser runas/cristais/flores, mas continua emissivo
 ## acima do limiar do glow (check_neon vale como antes).
@@ -28,10 +28,9 @@ const TOGGLE_WORDS: Dictionary = {
 	"glow": ["brilho", "glow", "bloom"],
 	"volumetric_fog": ["névoa", "nevoa", "neblina"],
 }
-## D-077: so Kiting e Reflexo (Wave, Farm e Combos foram removidos).
+## D-114: so o Kiting (Wave, Farm, Combos e Reflexo foram removidos).
 const MODES: Dictionary = {
 	"kiting": ["res://src/modes/kiting/kiting_mode.tscn", {"elo": "ouro"}],
-	"reflexo": ["res://src/modes/reflexo/reflexo_mode.tscn", {"elo": "ouro"}],
 }
 
 # --- faixas do contrato (D-076) -------------------------------------------------------
@@ -542,7 +541,7 @@ func test_glow_e_nevoa_desligados_no_arquivo_custo_zero() -> void:
 
 func test_mudar_em_jogo_aplica_na_hora() -> void:
 	var p: Object = params()
-	var m: Node = spawn("reflexo")
+	var m: Node = spawn("kiting")
 	if p == null or m == null:
 		return
 	await wait_physics_frames(2)
@@ -551,11 +550,11 @@ func test_mudar_em_jogo_aplica_na_hora() -> void:
 		return
 	for k: String in NEW_KEYS:
 		g.call(&"set_enabled", k, false)
-	check_env("reflexo (desligado em jogo)", m, p, false, false)
+	check_env("kiting (desligado em jogo)", m, p, false, false)
 	g.call(&"set_enabled", "glow", true)
-	check_env("reflexo (glow religado)", m, p, true, false)
+	check_env("kiting (glow religado)", m, p, true, false)
 	g.call(&"set_enabled", "volumetric_fog", true)
-	check_env("reflexo (tudo religado)", m, p, true, true)
+	check_env("kiting (tudo religado)", m, p, true, true)
 
 
 func test_cada_chave_nova_sozinha() -> void:

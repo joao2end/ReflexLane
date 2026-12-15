@@ -7,7 +7,6 @@ extends "res://tests/_support/contract_test.gd"
 ## slot.get_cooldown_ratio() -> float (0 pronta .. 1 recem usada); hud.get_controls_hint() -> String.
 
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const SLOTS: Dictionary = {"q": "Q", "w": "W", "e": "E", "r": "R", "d": "D", "f": "F"}
 
 
@@ -131,19 +130,6 @@ func test_dica_de_controles() -> void:
 	var hint: String = str(h.call(&"get_controls_hint"))
 	for part: String in ["Clique direito", "A", "S", "Espaço"]:
 		assert_string_contains(hint, part, true)
-
-
-## D-077: o outro modo do jogo (antes era o Farm).
-func test_reflexo_tambem_tem_a_barra() -> void:
-	var m: Node = spawn_mode(REFLEXO, {"elo": "bronze", "spawn": "manual", "player_pos": [0, 0, 0], "max_hits": 999, "augments": "off"})
-	if m == null:
-		return
-	await wait_physics_frames(2)
-	var h: Node = _hud(m)
-	if h == null:
-		return
-	assert_not_null(_slot(h, "q"))
-	assert_not_null(_slot(h, "f"))
 
 
 ## D-069: o W virou ativo (Correnteza) e a barra mostra a recarga dele como a das outras.

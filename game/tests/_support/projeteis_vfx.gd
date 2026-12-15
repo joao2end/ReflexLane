@@ -16,7 +16,6 @@ extends "res://tests/_support/contract_test.gd"
 const GROUP_VFX: StringName = &"projectile_vfx"
 const GROUP_IMPACT: StringName = &"projectile_impact"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const DIFFICULTY: String = "res://src/core/difficulty.gd"
 
 const TEAM_HERO: String = "hero"
@@ -31,16 +30,13 @@ const TEAMS: PackedStringArray = ["hero", "ally", "enemy"]
 ##   kiting_stun (enemy) projetil do Atordoador do Kiting (D-105; fire_stun)
 ##   kiting_goo  (enemy) gosma do Gosmento do Kiting, em arco (D-105; fire_goo)
 ## D-105: o E do Kiting virou escudo; o tipo hero_e (Lanca da Mare) saiu.
-##   reflexo_skillshot / reflexo_leque / reflexo_orbe / reflexo_bolha (enemy)
+## D-114: os tipos do Reflexo (skillshot, leque, orbe, bolha) sairam com o modo.
 ## D-077: os tiros das torres (tower_enemy / tower_ally) sairam com os modos Wave e Farm.
 const KINDS: PackedStringArray = [
 	"hero_attack", "hero_q", "kiting_shot", "kiting_stun", "kiting_goo",
-	"reflexo_skillshot", "reflexo_leque", "reflexo_orbe", "reflexo_bolha",
 ]
 const KIND_TEAM: Dictionary = {
 	"hero_attack": "hero", "hero_q": "hero", "kiting_shot": "enemy", "kiting_stun": "enemy", "kiting_goo": "enemy",
-	"reflexo_skillshot": "enemy",
-	"reflexo_leque": "enemy", "reflexo_orbe": "enemy", "reflexo_bolha": "enemy",
 }
 
 ## (a) nucleo emissivo: emissao ligada, energia minima e cor saturada (cor do dono legivel).
@@ -67,10 +63,6 @@ const IMPACT_POOL_MAX: int = 8
 
 const HERO_ENEMY_POS: Vector3 = Vector3(4.0, 0.0, 0.0)
 const HERO_ENEMY2_POS: Vector3 = Vector3(-4.0, 0.0, 0.0)
-const REFLEXO_FROM: Vector3 = Vector3(8.0, 0.0, 0.0)
-const REFLEXO_FROM2: Vector3 = Vector3(0.0, 0.0, 8.0)
-const REFLEXO_TO: Vector3 = Vector3(-4.0, 0.0, 0.0)
-const LEQUE_FROM: Vector3 = Vector3(3.0, 0.0, 0.0)
 ## D-105: de onde saem o atordoante e a gosma nos testes (longe dos inimigos passivos em +-4 x).
 const KITING_MONSTER_FROM: Vector3 = Vector3(0.0, 0.0, -6.0)
 const WAIT_FRAMES: int = 600
@@ -100,18 +92,6 @@ func kiting_shooter_mode() -> Node:
 	if m == null:
 		return null
 	for meth: String in ["get_player", "get_enemies", "get_projectiles"]:
-		if not need_method(m, meth):
-			return null
-	return m
-
-
-func reflexo_mode() -> Node:
-	var m: Node = spawn_mode(REFLEXO, {
-		"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0], "max_hits": 999, "augments": "off",
-	})
-	if m == null:
-		return null
-	for meth: String in ["get_player", "fire_skill", "get_active_skills"]:
 		if not need_method(m, meth):
 			return null
 	return m
@@ -187,20 +167,8 @@ func start_kind(kind: String, ctx: Dictionary) -> Node:
 			shooter.connect(&"fired", func(from: Vector3, _aim: Vector3) -> void: ctx["from"] = from)
 			ctx["target"] = player_of(m)
 			return m
-		_:
-			var m: Node = reflexo_mode()
-			if m == null:
-				return null
-			await wait_physics_frames(2)
-			var type: String = kind.trim_prefix("reflexo_")
-			# Passa por cima da heroina (em 0,0,0) e segue alem dela. O leque sai de perto:
-			# com numero par de dardos nao ha dardo central, e perto todos passam por cima.
-			var from: Vector3 = LEQUE_FROM if type == "leque" else REFLEXO_FROM
-			var id: int = int(m.call(&"fire_skill", type, from, REFLEXO_TO))
-			assert_gt(id, -1, "reflexo: fire_skill(%s) deveria lancar" % type)
-			ctx["from"] = from
-			ctx["target"] = player_of(m)
-			return m
+	fail_test("tipo de projetil desconhecido: %s" % kind)
+	return null
 
 
 # --- visuais ---------------------------------------------------------------------

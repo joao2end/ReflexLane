@@ -126,8 +126,6 @@ func test_menu_so_mostra_duracao_com_kiting() -> void:
 	var m: Node = _menu()
 	if m == null:
 		return
-	m.call(&"select_mode", "reflexo")
-	assert_false(is_active(find_button(m, ["2 min"])), "Reflexo: sem escolha de duracao (D-094 so vale para o Kiting)")
 	m.call(&"select_mode", "kiting")
 	assert_true(is_active(find_button(m, ["2 min"])))
 
@@ -189,22 +187,6 @@ func test_menu_start_5_min_por_padrao() -> void:
 	if node == null or not need_method(node, "get_run"):
 		return
 	assert_almost_eq(float((node.call(&"get_run") as Object).get("clock").get("duration")), Rules.MAX_MATCH_SECONDS, 0.001)
-
-
-func test_menu_start_reflexo_continua_5_min() -> void:
-	use_tmp_default()
-	var m: Node = _menu()
-	if m == null:
-		return
-	var got: Array[Node] = capture(m)
-	m.call(&"select_duration", 2)
-	m.call(&"select_mode", "reflexo")
-	var node: Node = m.call(&"start") as Node
-	adopt(got, true)
-	if node == null or not need_method(node, "get_clock"):
-		return
-	assert_almost_eq(float((node.call(&"get_clock") as Object).get("duration")), Rules.MAX_MATCH_SECONDS, 0.001,
-		"Reflexo nao muda")
 
 
 # --- Flow / modo --------------------------------------------------------------

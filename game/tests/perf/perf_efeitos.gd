@@ -2,7 +2,6 @@ extends Node
 ## Cenario de perf do D-063 + D-076 (sol, ceu, DoF, motion blur, glow e nevoa volumetrica TODOS ligados). NAO e teste GUT
 ## (nao comeca com test_): renderiza de verdade numa area de trabalho invisivel, pelo perf.ps1:
 ##   .\scripts\perf.ps1 -Name efeitos_kiting -Scene res://tests/perf/perf_efeitos_kiting.tscn
-##   .\scripts\perf.ps1 -Name efeitos_reflexo -Scene res://tests/perf/perf_efeitos_reflexo.tscn
 ## As opcoes graficas vao para um arquivo proprio, apagado antes de abrir (padrao = tudo
 ## ligado), para nao depender do user://graficos.cfg do jogador.
 
@@ -11,7 +10,7 @@ const GFX_FILE: String = "user://perf_graficos.cfg"
 const PROGRESS_FILE: String = "user://preview_progresso.json"
 const KEYS: Array[String] = ["sun_shadows", "sky", "dof", "motion_blur", "glow", "volumetric_fog"]
 
-## Modo de Flow.MODE_SCENES aberto em ouro (D-077: "kiting" ou "reflexo").
+## Modo de Flow.MODE_SCENES aberto em ouro (D-114: so "kiting").
 @export var target: String = "kiting"
 
 

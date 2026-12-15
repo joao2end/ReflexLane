@@ -1,5 +1,7 @@
 # Contrato: duracao do treino do Kiting (D-094)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do codigo (D-018). Constroi sobre `CONTRATO_menu_resultado.md`, `CONTRATO_progressao_historico.md` e `CONTRATO_kiting_farm.md`.
 
 ## Testes

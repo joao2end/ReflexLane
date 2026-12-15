@@ -3,8 +3,7 @@ extends Node
 ## dano, morte, variacao de parado, poeira nos passos e brilho das habilidades). NAO e teste
 ## GUT (nao comeca com test_): renderiza de verdade numa area de trabalho invisivel, pelo perf.ps1:
 ##   .\scripts\perf.ps1 -Name animacoes -Scene res://tests/perf/perf_animacoes.tscn -Seconds 12
-## Passa com "PERF OK" (scripts/perf-budget.json). Modo Kiting (ouro; D-077: so Kiting e
-## Reflexo) com ENEMIES inimigos animados (Imp; 1 em cada SHOOTER_EVERY e atirador) num anel em
+## Passa com "PERF OK" (scripts/perf-budget.json). Modo Kiting (ouro; D-114: so o Kiting) com ENEMIES inimigos animados (Imp; 1 em cada SHOOTER_EVERY e atirador) num anel em
 ## volta da heroina: a cena de stress de 25 unidades do docs/performance.md. Eles perseguem,
 ## preparam e golpeiam (a heroina fica invulneravel, entao o acerto nao reinicia a fase), levam
 ## dano (reacao) e morrem (death). A heroina anda em zigue-zague (poeira), ataca o inimigo

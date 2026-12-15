@@ -188,25 +188,3 @@ func test_kiting_preaquece_os_visuais_do_atirador() -> void:
 	await _watch(40)
 	_assert_prewarmed("kiting (atirador)")
 
-
-## Reflexo: skillshot, leque, orbe e bolha ate acertarem a heroina.
-func test_reflexo_preaquece_os_projeteis() -> void:
-	var m: Node = _start(REFLEXO, {
-		"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0], "max_hits": 999, "augments": "off",
-	})
-	if m == null:
-		return
-	await _watch(2)
-	var ctx: Dictionary = {}
-	hook_hits("reflexo_skillshot", m, ctx)
-	var n: int = 0
-	for type: String in ["skillshot", "leque", "orbe", "bolha"]:
-		# Passa por onde a heroina esta (o orbe a empurra) e segue alem.
-		var at: Vector3 = player_of(m).global_position
-		var from: Vector3 = at + (LEQUE_FROM if type == "leque" else REFLEXO_FROM)
-		m.call(&"fire_skill", type, from, at + (at - from).normalized() * 4.0)
-		n += 1
-		await _watch_hits(ctx, n)
-		await _watch(10)
-	await _watch(40)
-	_assert_prewarmed("reflexo")

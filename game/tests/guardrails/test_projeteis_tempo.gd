@@ -1,7 +1,7 @@
 extends "res://tests/_support/projeteis_vfx.gd"
 ## D-073 so muda o VISUAL dos projeteis: velocidade, ponto de saida e momento do acerto
 ## continuam os mesmos (D-002/D-029: os dados de elos.tres, kit_jogavel.tres
-## e reflexo.tres continuam valendo; D-077 tirou a torre do Wave). Guarda: estes testes ja passam antes do D-073 e
+## continuam valendo; D-077 tirou a torre do Wave e a D-114 o Reflexo). Guarda: estes testes ja passam antes do D-073 e
 ## precisam continuar passando depois. O frame do acerto e comparado com a conta feita a
 ## partir dos dados (tolerancia de 1 frame pela ordem de processamento dos nos).
 ## Contrato: tests/CONTRATO_projeteis_vfx.md.
@@ -86,29 +86,3 @@ func test_tiro_do_atirador_acerta_no_mesmo_frame() -> void:
 	assert_almost_eq(hits[0] - int(fired[0][0]), want, FRAME_TOL,
 		"frames do disparo ao acerto do atirador (%.2f m a %.1f m/s)" % [d, speed])
 
-
-## Reflexo skillshot: acerto = aviso + tempo ate o fronte encostar (contato + corpo).
-func test_reflexo_skillshot_acerta_no_mesmo_frame() -> void:
-	var m: Node = reflexo_mode()
-	if m == null or not need_method(m, "get_params"):
-		return
-	await wait_physics_frames(2)
-	var p: Node3D = player_of(m)
-	var params: Object = m.call(&"get_params") as Object
-	var hits: Array[int] = []
-	p.connect(&"hit_taken", func(_a: float, _k: String) -> void: hits.append(Engine.get_physics_frames()))
-	var f0: int = Engine.get_physics_frames()
-	m.call(&"fire_skill", "skillshot", REFLEXO_FROM, Vector3.ZERO)
-	var skills: Array = m.call(&"get_active_skills") as Array
-	var contact: float = float((skills[0] as Object).call(&"contact_radius"))
-	var body: float = float(p.call(&"get_stat", "body_radius"))
-	await wait_until(func() -> bool: return not hits.is_empty(), 5.0)
-	assert_false(hits.is_empty(), "o skillshot deveria ter acertado")
-	if hits.is_empty():
-		return
-	var warn: float = float(params.get("skillshot_warn"))
-	var speed: float = float(params.get("skillshot_speed"))
-	var travel: float = REFLEXO_FROM.length() - contact - body
-	var want: int = int(ceil((warn + travel / speed) * float(Engine.physics_ticks_per_second) - 0.0001))
-	assert_almost_eq(hits[0] - f0, want, FRAME_TOL,
-		"frames do disparo ao acerto do skillshot (aviso %.2f s + %.2f m a %.1f m/s)" % [warn, travel, speed])

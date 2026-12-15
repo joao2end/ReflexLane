@@ -1,5 +1,7 @@
 # Contrato: cenario com mais detalhes (D-101, corrigida pela D-103)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do codigo (D-018). O implementador nao edita estes testes; se um teste contradiz `docs/decisoes.md` ou e impossivel, avisa o gerente.
 
 Decisoes: **D-103** (natureza so no Kiting e visivel na camera atual; laterais da estrada saem do Reflexo, que volta a ter so os trilhos), **D-101** (cenario com mais detalhes nos dois modos, MultiMesh, dentro do orcamento, nada bloqueia visao ou caminho), **D-084** (natureza do Ultimate Nature da Quaternius, CC0, FBX em `art/vendor/quaternius/nature/fbx`), D-002 (performance), D-013 (nada de LoL), D-019 (paleta/legibilidade), D-062/D-070/D-074 (terreno modular, mapa do Kiting), D-078 (nevoa), D-085/D-088/D-090/D-091/D-098 (estrada do Reflexo, faixas, trilhos, camera em perspectiva, nevoa so no horizonte). Regra do CLAUDE.md: **assets sao codigo** (modelo importado passa por script versionado).
@@ -96,7 +98,6 @@ A D-101 punha vegetacao e estruturas nas laterais da estrada; a D-103 tira tudo 
 Alem dos orcamentos estruturais acima, antes de juntar:
 ```powershell
 .\scripts\perf.ps1 -Name kiting_mapa -Scene res://tests/perf/perf_kiting_mapa.tscn -Seconds 15
-.\scripts\perf.ps1 -Name terreno_reflexo -Scene res://tests/perf/perf_terreno_reflexo.tscn -Seconds 15
 ```
 Os dois precisam dar **PERF OK** com os limites de `scripts/perf-budget.json` (sem mudar o orcamento). Screenshot dos dois modos (`shot.ps1`) visto antes de dizer pronto.
 

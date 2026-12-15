@@ -26,7 +26,7 @@ const FLIGHT_FRAMES: int = 30
 ## Scripts (GDScript) dos visuais e impactos vistos ao disparar cada tipo ate acertar.
 func _collect_scripts() -> Dictionary:
 	var scripts: Dictionary = {}
-	for kind: String in ["hero_attack", "kiting_shot", "reflexo_skillshot", "reflexo_leque"]:
+	for kind: String in ["hero_attack", "kiting_shot", "kiting_stun"]:
 		var ctx: Dictionary = {}
 		var m: Node = await start_kind(kind, ctx)
 		if m == null:
@@ -111,22 +111,3 @@ func test_rastro_e_impacto_nao_alocam_por_frame_estrutural() -> void:
 		"contrato D-073: o rastro precisa ser atualizado por uma funcao tick*/update*/follow*/advance*/_process do visual")
 	assert_eq(problems.size(), 0, "alocacao por frame no rastro/impacto:\n  %s" % "\n  ".join(problems))
 
-
-## Dinamico: orbe (lento) e leque em voo por FLIGHT_FRAMES frames sem criar Objects.
-func test_voo_dos_projeteis_nao_cria_objetos() -> void:
-	var m: Node = reflexo_mode()
-	if m == null:
-		return
-	await wait_physics_frames(2)
-	# Longe da heroina (em 0,0,0): voam sem acertar durante a janela.
-	m.call(&"fire_skill", "orbe", Vector3(10, 0, 6), Vector3(-10, 0, 6))
-	m.call(&"fire_skill", "leque", Vector3(10, 0, -6), Vector3(-10, 0, -6))
-	var v: Node3D = await wait_vfx(m, TEAM_ENEMY, "reflexo_orbe")
-	if v == null:
-		return
-	await wait_physics_frames(3)
-	var before: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
-	await wait_physics_frames(FLIGHT_FRAMES)
-	var after: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
-	assert_true(is_instance_valid(v) and v.is_visible_in_tree(), "o orbe ainda voa no fim da janela")
-	assert_eq(after, before, "Objects criados durante %d frames de voo (rastro alocando?)" % FLIGHT_FRAMES)

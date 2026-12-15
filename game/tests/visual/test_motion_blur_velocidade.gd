@@ -16,10 +16,9 @@ const KEYS_SCRIPT: String = "res://src/core/key_bindings.gd"
 const DRIVER_METHODS: Array[String] = [
 	"set_target", "get_target", "step", "get_speed", "get_intensity", "get_effect",
 ]
-## Mesmas configuracoes calmas do teste de iluminacao (D-077: so Kiting e Reflexo).
+## Mesmas configuracoes calmas do teste de iluminacao (D-114: so o Kiting).
 const MODES: Dictionary = {
 	"kiting": ["res://src/modes/kiting/kiting_mode.tscn", {"elo": "ouro"}],
-	"reflexo": ["res://src/modes/reflexo/reflexo_mode.tscn", {"elo": "ouro"}],
 }
 const DT: float = 1.0 / 60.0
 const EPS: float = 0.0001
@@ -386,7 +385,7 @@ func test_flash_nao_dispara_o_blur_ate_o_teto() -> void:
 
 
 func test_so_velocidade_horizontal_conta() -> void:
-	var ctx: Array = setup("reflexo")
+	var ctx: Array = setup("kiting")
 	if ctx.is_empty():
 		return
 	var d: Node = ctx[1]
@@ -397,7 +396,7 @@ func test_so_velocidade_horizontal_conta() -> void:
 
 
 func test_delta_zero_e_sem_heroina() -> void:
-	var ctx: Array = setup("reflexo")
+	var ctx: Array = setup("kiting")
 	if ctx.is_empty():
 		return
 	var d: Node = ctx[1]

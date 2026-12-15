@@ -1,5 +1,7 @@
 # Contrato: submodos do Kiting - Misto, Range, Melee e Survivor (D-096)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do codigo (D-018). Constroi sobre `CONTRATO_duracao_kiting.md` (D-094: `select_duration`/`get_duration`, `duration_s`, `MatchResult.kiting(..., duration_s)`, `KitingRun.new(elo, fase, duration_s)`), `CONTRATO_menu_resultado.md`, `CONTRATO_progressao_historico.md`, `CONTRATO_balanceamento.md` e `CONTRATO_mapa_kiting.md`. Onde este contrato nao fala, vale o que ja estava.
 
 ## Testes

@@ -4,11 +4,10 @@ extends "res://tests/_support/contract_test.gd"
 ## do raio) coleta; o item some e reaparece depois de respawn_seconds. Armas: uma por vez,
 ## pegar outra troca, a padrao volta ao reiniciar a fase. Aprimoramentos: 20 s, pegar de novo
 ## renova (sem acumular). Itens na nevoa so aparecem dentro da visao (D-075/D-078). O
-## BalanceRunner joga sem itens (bots nao coletam); o Reflexo nao tem itens.
+## BalanceRunner joga sem itens (bots nao coletam).
 ## Contrato completo: tests/CONTRATO_coletaveis_kiting.md.
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
-const REFLEXO_SCENE: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const DATA: String = "res://data/coletaveis_kiting.tres"
 const SET_SCRIPT: String = "res://src/core/pickup_set.gd"
 const ITEM_SCRIPT: String = "res://src/core/pickup_item.gd"
@@ -1230,7 +1229,7 @@ func test_atualizacao_dos_itens_nao_aloca_por_frame() -> void:
 	assert_eq(problems.size(), 0, "alocacao nas funcoes por frame dos itens:\n  %s" % "\n  ".join(problems))
 
 
-# === balanceamento e Reflexo ======================================================
+# === balanceamento ======================================================
 
 func test_sem_itens_com_pickups_false() -> void:
 	var m: Node = await _mode({"pickups": false})
@@ -1267,17 +1266,3 @@ func test_bot_nao_conhece_os_itens() -> void:
 	assert_false(src.contains("coletave"), "D-093: o bot nao coleta itens")
 	assert_false(src.contains("weapon"), "D-093: o bot nao usa armas")
 
-
-func test_reflexo_nao_tem_itens() -> void:
-	need_script(PICKUPS_SCRIPT)
-	var m: Node = spawn_mode(REFLEXO_SCENE, {"elo": "ouro", "spawn": "manual", "max_hits": 999, "augments": "off"})
-	if m == null:
-		return
-	if "auto_navigate" in m:
-		m.set("auto_navigate", false)
-	await _step(30)
-	assert_null(m.find_child(PICKUPS_NODE, true, false), "D-093: o Reflexo nao tem itens")
-	assert_eq(Log.find(LOG_CAT).size(), 0, "D-093: nenhum evento de item no Reflexo")
-	var p: Node = m.call(&"get_player") as Node if m.has_method("get_player") else null
-	if p != null and need_method(p, "get_weapon_id"):
-		assert_eq(str(p.call(&"get_weapon_id")), DEFAULT_WEAPON, "Reflexo: arma padrao")

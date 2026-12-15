@@ -84,7 +84,7 @@ const VIS_SAMPLE_EVERY: int = 2
 const WALL_VIS_TOL: float = 0.6
 const WALL_PROBE: float = 4.0
 const WALL_RAY_H: float = 0.5
-## Legibilidade (mesma regra de tests/reflexo/test_arenas_reflexo.gd e test_palette.gd).
+## Legibilidade (mesma regra de test_palette.gd).
 const MIN_LUMA_GAP: float = 0.2
 const MIN_HUE_GAP: float = 0.25
 const GRAY_SAT: float = 0.15
@@ -242,7 +242,7 @@ func _cell_rect(c: Dictionary, lib: Resource) -> Rect2:
 	return Rect2(float(c.get("x", 0)) * cs, float(c.get("z", 0)) * cs, float(fp.x) * cs, float(fp.y) * cs)
 
 
-# === helpers: geometria (mesmo formato de tests/reflexo/test_arenas_reflexo.gd) ==================
+# === helpers: geometria ==================
 
 var _arrays_cache: Dictionary = {}
 

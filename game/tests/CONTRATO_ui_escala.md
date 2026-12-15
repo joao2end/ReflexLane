@@ -1,5 +1,7 @@
 # Contrato: escala da interface (janelas de 1280x720 para cima)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo testador antes do código (D-018). O implementador não edita `tests/ui/test_ui_escala.gd`.
 
 Bug do usuário: a UI foi montada para 1920x1080; em 1280x720 o menu sai da tela (os botões "Histórico" e "Controles" ficam abaixo da borda; com 5 modos e as linhas de Objetivo/Exercício fica ainda mais alto e largo).

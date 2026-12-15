@@ -41,7 +41,6 @@ const RESULT: String = "res://src/ui/resultado.tscn"
 const MATCH_RESULT: String = "res://src/core/match_result.gd"
 const MENU: String = "res://src/ui/menu.tscn"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 
 
 # --- helpers -----------------------------------------------------------------
@@ -138,13 +137,6 @@ func _mr() -> GDScript:
 	return need_script(MATCH_RESULT)
 
 
-func _reflexo_result(elo: String, dodged: int, hit: int, avg_ms: float, seconds: float) -> Dictionary:
-	var mr: GDScript = _mr()
-	if mr == null:
-		return {}
-	return mr.call(&"reflexo", elo, "time_up", dodged, hit, avg_ms, seconds) as Dictionary
-
-
 func _kiting_result(elo: String, state: String, phases: int, restarts: int, seconds: float) -> Dictionary:
 	var mr: GDScript = _mr()
 	if mr == null:
@@ -206,7 +198,7 @@ func test_tela_kiting_mostra_elo_fases_reinicios_e_tempo() -> void:
 func test_botao_jogar_de_novo_mesmo_modo_e_elo() -> void:
 	var cases: Array[Dictionary] = [
 		_kiting_result("esmeralda", "won", 5, 0, 200.0),
-		_reflexo_result("mestre", 30, 5, 300.0, 300.0),
+		_kiting_result("mestre", "time_up", 3, 2, 300.0),
 	]
 	for r: Dictionary in cases:
 		if r.is_empty():
@@ -219,15 +211,14 @@ func test_botao_jogar_de_novo_mesmo_modo_e_elo() -> void:
 			return
 		assert_eq(got.size(), 1, "Jogar de novo emite scene_requested")
 		if got.size() >= 1:
-			var expected: String = KITING if str(r.get("mode")) == "kiting" else REFLEXO
-			assert_eq(got[0].scene_file_path, expected, "mesmo modo")
+			assert_eq(got[0].scene_file_path, KITING, "mesmo modo")
 			if need_method(got[0], "get_elo"):
 				assert_eq(str(got[0].call(&"get_elo")), str(r.get("elo_played")), "mesmo elo")
 		_adopt(got)
 
 
 func test_botao_menu() -> void:
-	var r: Dictionary = _reflexo_result("prata", 20, 10, 400.0, 300.0)
+	var r: Dictionary = _kiting_result("prata", "time_up", 2, 1, 300.0)
 	if r.is_empty():
 		return
 	var s: Node = _spawn_nav(RESULT, null, r)

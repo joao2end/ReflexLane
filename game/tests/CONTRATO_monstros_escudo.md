@@ -1,5 +1,7 @@
 # Contrato: Gosmento, Atordoador e o E do Kiting como escudo (D-105)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do codigo (D-018, D-045). O implementador nao edita os testes; se um teste contradiz `docs/decisoes.md` ou e impossivel, avisa o gerente.
 
 Decisoes: **D-105** (Gosmento, Atordoador, E = escudo no Kiting), D-010/D-029/D-055 (dados por elo, nunca mais facil subindo, escape com a reacao tipica do elo), D-021 (log), D-023/D-025/D-037 (acerto reinicia a fase, todo dano conta, reinicio volta tudo), D-030/D-082 (atirador), D-034/D-058/D-081/D-087 (som), D-044 (barra), D-067 (carta de Recarga), D-073 (projeteis com nucleo e rastro), D-075 (nevoa), D-080 (ataques no tempo da batida), D-093 (coletaveis, aprimoramento de recarga), D-096 (submodos), D-099 (E do Reflexo continua a Investida), D-102 (pausa), D-002 (pool, pre-aquecimento).

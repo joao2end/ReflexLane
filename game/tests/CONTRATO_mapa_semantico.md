@@ -1,5 +1,7 @@
 # Contrato: mapa do Kiting por modulos semanticos, com regras e semente (D-107)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do codigo (D-018). O implementador nao edita estes testes; se um teste contradiz `docs/decisoes.md` ou e impossivel, avisa o gerente.
 
 Decisoes: **D-107** (modular = montagem por modulos semanticos, nao um mapa de quadrados; tipos de terreno com formas organicas; chao misturado num unico material; modulos de assets com etiquetas; regras semanticas; gerador com semente, semente nova por partida; geometria de jogo fixa; agua so fora do andavel ou so visual; montagem uma vez, MultiMesh, orcamento), D-062 (esclarecida pela D-107), D-070/D-074 (mapa do Kiting: rotas, muros, obstaculos, plataformas, rampas, colisao), D-055/D-064 (treino e balanceamento: geometria fixa), D-101/D-103 (natureza no Kiting, visivel na camera, nada em ponto andavel, nada alto do lado da camera; a **lista fixa gerada offline sai**), D-104 (paleta do estilo B: `pedra_chao` #1d2a33, `pedra_bloco` #3a4656, `agua_base` #2fd6c8 etc.), D-078 (nevoa), D-002 (performance).
@@ -144,7 +146,6 @@ Modo Kiting (`kiting_mode.gd`):
 
 ```powershell
 .\scripts\perf.ps1 -Name kiting_mapa -Scene res://tests/perf/perf_kiting_mapa.tscn -Seconds 15   # PERF OK
-.\scripts\perf.ps1 -Name terreno_reflexo -Scene res://tests/perf/perf_terreno_reflexo.tscn -Seconds 15   # PERF OK
 ```
 Mais `shot.ps1` do Kiting (antes/depois) antes de dizer pronto.
 
