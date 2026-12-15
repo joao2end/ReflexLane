@@ -32,6 +32,8 @@ const VOLUME_NAMES: Dictionary = {
 }
 const MUTE_TEXT: String = "Sem som (mudo)"
 const CREDITS_TEXT: String = "Créditos"
+const CREDITS_DIM_ALPHA: float = 0.85
+const CREDITS_MARGIN: float = 28.0
 const SLIDER_MAX: float = 100.0
 const SLIDER_SIZE: Vector2 = Vector2(480.0, 40.0)
 const HINT: String = "Mudanças valem na hora e ficam salvas   ·   Esc: voltar ao menu"
@@ -80,6 +82,9 @@ func go_to_menu() -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(ACTION_MENU_BACK):
 		get_viewport().set_input_as_handled()
+		if _credits_panel != null and _credits_panel.visible:
+			toggle_credits()  # D-124: Esc closes the credits first
+			return
 		go_to_menu()
 
 
@@ -188,13 +193,22 @@ func _build_audio() -> VBoxContainer:
 
 ## D-124: the music credits (CC-BY attribution), closed until the "Créditos" button.
 func _build_credits() -> void:
-	_credits_panel = CenterContainer.new()
+	_credits_panel = Control.new()
 	_credits_panel.visible = false
 	add_child(_credits_panel)
 	UiStyle.full_rect(_credits_panel)
+	var dim: ColorRect = ColorRect.new()
+	dim.color = UiStyle.with_alpha(Palette.NEUTRO_ESCURO, CREDITS_DIM_ALPHA)
+	_credits_panel.add_child(dim)
+	UiStyle.full_rect(dim)
+	var center: CenterContainer = CenterContainer.new()
+	_credits_panel.add_child(center)
+	UiStyle.full_rect(center)
 	var panel: PanelContainer = PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", UiStyle.box(Palette.NEUTRO_ESCURO, Palette.AGUA_BASE))
-	_credits_panel.add_child(panel)
+	var style: StyleBoxFlat = UiStyle.box(Palette.NEUTRO_ESCURO, Palette.AGUA_BASE)
+	style.set_content_margin_all(CREDITS_MARGIN)
+	panel.add_theme_stylebox_override(&"panel", style)
+	center.add_child(panel)
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override(&"separation", ROW_GAP)
 	panel.add_child(col)

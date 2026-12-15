@@ -28,7 +28,7 @@ const FLIP_PROGRESS: float = 0.5
 ## The next track starts loading (in a thread) this long before its crossfade.
 const PREFETCH_SECONDS: float = 15.0
 ## The attack grid time follows the match clock and resyncs to the audio past this drift (s).
-const GRID_RESYNC_SECONDS: float = 0.05
+const GRID_RESYNC_SECONDS: float = 0.03
 const BUS: StringName = &"Music"
 const MAX_BLOCK_FRAMES: int = 1024
 ## Voices mixed at once (oldest stolen when full) and pending enemy hits.
