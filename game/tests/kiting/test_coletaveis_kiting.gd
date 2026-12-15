@@ -9,10 +9,12 @@ extends "res://tests/_support/contract_test.gd"
 ## D-115 (tests/CONTRATO_mundo_aberto.md): sem pontos fixos; os itens ficam espalhados perto da heroina
 ## no mundo aberto (regras em test_mundo_aberto_jogo). Saiu test_pontos_fixos_andaveis_fora_da_clareira_e_espalhados;
 ## as partidas fixam map_seed.
-## D-116 (tests/CONTRATO_arsenal_d116.md): as armas deixam de ser coletaveis; o mapa so tem os 3
-## aprimoramentos. As armas (e seus numeros da D-093) vivem em res://data/arsenal.tres e entram pela
-## montagem; a arma padrao e o Jato d'Agua ("jato_agua"); o reinicio de fase mantem a arma na mao.
+## D-116 (tests/CONTRATO_arsenal_d116.md): as armas (e seus numeros da D-093) vivem em res://data/arsenal.tres e
+## entram pela montagem; a arma padrao e o Jato d'Agua ("jato_agua"); o reinicio de fase mantem a arma na mao.
 ## Testes de arma deste arquivo passam a pegar a arma do arsenal (equip_weapon) em vez do mapa.
+## D-127 (tests/CONTRATO_coletaveis_kiting.md, secao D-127): refina a D-116. As armas podem cair no mapa,
+## mas so as ja liberadas (com o save novo so o padrao: nenhuma arma no mapa); no maximo 6 itens ao mesmo
+## tempo e reaparecimento de 60 s ou mais. Os testes novos da D-127 ficam em test_coletaveis_d127.gd.
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const DATA: String = "res://data/coletaveis_kiting.tres"
@@ -39,6 +41,9 @@ const VELOCIDADE: String = "velocidade"
 const RECARGA: String = "recarga"
 const ATAQUE: String = "ataque"
 const WEAPON_IDS: PackedStringArray = [ARCO, BESTA, CANHAO]
+## D-127: as armas do arsenal (D-116) que podem cair no mapa quando liberadas.
+const ARSENAL_WEAPON_IDS: PackedStringArray = ["jato_agua", "arco_longo", "besta_rapida", "canhao_mare",
+	"disco_bumerangue", "orbe_ricochete", "lanca_geada"]
 const BUFF_IDS: PackedStringArray = [VELOCIDADE, RECARGA, ATAQUE]
 
 ## D-093: numeros das armas. [range_mult, attack_speed_mult, damage_mult]
@@ -59,8 +64,9 @@ const BUFF_NUMBERS: Dictionary = {
 	ATAQUE: ["attack_speed", 1.3],
 }
 const BUFF_SECONDS: float = 20.0
-const RESPAWN_MIN: float = 15.0
-const RESPAWN_MAX: float = 60.0
+## D-127: o reaparecimento passou de 30 s para 60 s ou mais (era [15, 60]).
+const RESPAWN_MIN: float = 60.0
+const RESPAWN_MAX: float = 120.0
 const RADIUS_MIN: float = 0.8
 const RADIUS_MAX: float = 2.0
 const EPS: float = 0.001
@@ -415,13 +421,17 @@ func test_dados_existem_com_raio_respawn_e_duracao() -> void:
 	assert_between(radius, RADIUS_MIN, RADIUS_MAX, "pickup_radius (m) em [%s, %s]" % [RADIUS_MIN, RADIUS_MAX])
 	assert_almost_eq(float(d.get("buff_seconds")), BUFF_SECONDS, EPS, "D-093: aprimoramentos duram 20 s")
 	assert_true(d.has_method("get_item"), "PickupSet.get_item(id)")
+	# D-127 (refina a D-116): os 3 aprimoramentos sempre; o resto, so armas do arsenal (caem so se liberadas).
 	var ids: PackedStringArray = PackedStringArray()
 	for v: Variant in _items(d):
-		ids.append(str((v as Resource).get("id")))
-	ids.sort()
-	var want: PackedStringArray = PackedStringArray(BUFF_IDS)
-	want.sort()
-	assert_eq(ids, want, "D-116: no mapa so os 3 aprimoramentos (as armas sairam)")
+		var it: Resource = v as Resource
+		var id: String = str(it.get("id"))
+		ids.append(id)
+		if not BUFF_IDS.has(id):
+			assert_eq(str(it.get("kind")), KIND_WEAPON, "D-127: item que nao e aprimoramento e arma (%s)" % id)
+			assert_true(ARSENAL_WEAPON_IDS.has(id), "D-127: a arma '%s' e uma das 7 do arsenal" % id)
+	for id: String in BUFF_IDS:
+		assert_true(ids.has(id), "D-116/D-127: o aprimoramento %s continua no mapa" % id)
 
 
 func test_dados_armas_da_d093() -> void:
@@ -506,8 +516,12 @@ func test_modo_monta_os_itens_dos_dados() -> void:
 		return
 	assert_eq(pk.name, StringName(PICKUPS_NODE), "no dos itens chama Pickups")
 	assert_eq(pk.get_parent(), m, "Pickups e filho direto do modo (fora do Arena3D)")
-	var list: Array = _spawns(d)
-	assert_eq(int(pk.call(&"get_count")), list.size(), "um item por ponto dos dados")
+	# D-127: ponto de arma so existe com a arma liberada; com o save novo (so o padrao) sobram os aprimoramentos.
+	var list: Array = []
+	for v: Variant in _spawns(d):
+		if not ARSENAL_WEAPON_IDS.has(str((v as Dictionary).get("item", ""))):
+			list.append(v)
+	assert_eq(int(pk.call(&"get_count")), list.size(), "um item por ponto dos dados (menos as armas ainda travadas)")
 	for i: int in mini(list.size(), int(pk.call(&"get_count"))):
 		var s: Dictionary = list[i] as Dictionary
 		assert_eq(str(pk.call(&"get_item_id", i)), str(s.get("item", "")), "item do ponto %d" % i)

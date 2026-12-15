@@ -2,7 +2,7 @@
 
 Escrito pelo agente **testador** antes do código (D-018). O implementador não edita os testes listados aqui; se um teste contradiz `docs/decisoes.md` ou é impossível, avisa o gerente.
 
-Decisões: **D-116** (kit = 1 armadura + até 2 armas liberadas; montagem antes da partida; troca com 1 e 2; missões salvas entre partidas; armas deixam de ser coletáveis; aprimoramentos continuam; nomes, arte e efeitos originais, D-013), D-031/D-038/D-056/D-069/D-105 (kit de hoje = Traje da Maré), D-093 (armas e aprimoramentos), D-096 (submodos), D-054 (save), D-055/D-029 (balanceamento por bots), D-036 (fases), D-023/D-037 (reinício de fase), D-115 (mundo aberto: nada aqui depende do layout do mapa; inimigos sempre pelo `scenario_setup`).
+Decisões: **D-116** (kit = 1 armadura + até 2 armas liberadas; montagem antes da partida; troca com 1 e 2; missões salvas entre partidas; armas deixam de ser coletáveis (refinado pela D-127: podem cair no mapa, só as já liberadas); aprimoramentos continuam; nomes, arte e efeitos originais, D-013), D-031/D-038/D-056/D-069/D-105 (kit de hoje = Traje da Maré), D-093 (armas e aprimoramentos), D-096 (submodos), D-054 (save), D-055/D-029 (balanceamento por bots), D-036 (fases), D-023/D-037 (reinício de fase), D-115 (mundo aberto: nada aqui depende do layout do mapa; inimigos sempre pelo `scenario_setup`).
 
 Plano aprovado (D-116, documento "Plano do Kiting: missões, armas e armaduras") é a fonte da verdade.
 
@@ -95,7 +95,7 @@ Contadores: **soma** `kills`, `near_misses`, `e_blocks`, `flawless_phases`; **m�
 
 ### Mapa e teclas
 
-- `res://data/coletaveis_kiting.tres`: `items` e `spawns` só com os 3 aprimoramentos (`velocidade`, `recarga`, `ataque`); nenhum item `kind = "arma"`. `default_weapon_name` deixa de ser exigido (o nome vem do arsenal).
+- `res://data/coletaveis_kiting.tres`: **D-127 (refina)** `items` tem os 3 aprimoramentos (`velocidade`, `recarga`, `ataque`) e, se o implementador quiser, itens `kind = "arma"` só com ids das 7 armas do arsenal; as armas só caem no mapa se já estiverem liberadas pelas missões (com o save novo, nenhuma além da padrão). Antes (D-116 original): só os 3 aprimoramentos, nenhuma arma no mapa. `default_weapon_name` deixa de ser exigido (o nome vem do arsenal). Detalhes em `CONTRATO_coletaveis_kiting.md`, seção D-127.
 - `Rules.KEY_ACTIONS`: `"weapon_1": KEY_1`, `"weapon_2": KEY_2`, e as ações no Input Map (`project.godot`); remapeáveis como as outras (`KeyBindings`).
 
 ## ProgressStore (`src/core/progress_store.gd`)
@@ -203,6 +203,8 @@ O implementador pode ajustar números de armas/armaduras dentro das tolerâncias
 | Arquivo | Mudança | Por quê |
 | --- | --- | --- |
 | `tests/kiting/test_coletaveis_kiting.gd` | `DEFAULT_WEAPON` `"padrao"` → `"jato_agua"`; armas lidas do `arsenal.tres` (`_weapon`, e `_item` encaminha ids de arma); `test_dados_existem…` exige só os 3 aprimoramentos; `default_weapon_name` deixa de ser exigido; `test_dados_armas_da_d093` sem `kind`; `test_arma_troca_ao_pegar_outra_e_loga` → `test_arma_troca_com_equip_weapon_e_loga` (sem coleta); `test_reinicio_de_fase_volta_a_arma_padrao…` → `test_reinicio_de_fase_mantem_a_arma…`; som, névoa e visual usam aprimoramentos | D-116: armas não são mais coletáveis, a arma padrão é o Jato d'Água do arsenal e vem da montagem |
+| `tests/kiting/test_coletaveis_kiting.gd` (D-127) | `test_dados_existem…`: em vez de "só os 3 aprimoramentos", os 3 aprimoramentos estão nos dados e o que sobra é `kind = "arma"` com id do arsenal; faixa de `respawn_seconds` `[15, 60]` → `[60, 120]`; `test_modo_monta_os_itens_dos_dados` espera os pontos dos dados sem os de arma (save novo: só o padrão liberado) | D-127: as armas podem cair no mapa se liberadas; o reaparecimento passa a 60 s ou mais; a D-116 dizia "o mapa só tem os 3 aprimoramentos" |
+| `tests/arsenal/test_troca_de_arma.gd` (D-127) | `test_coletaveis_do_mapa_sao_so_aprimoramentos` → `test_coletaveis_do_mapa_so_tem_armas_do_arsenal_e_os_aprimoramentos`: não exige mais "nenhuma arma", exige os 3 aprimoramentos e que toda arma seja do arsenal; `test_passar_pelos_itens_nunca_troca_a_arma` não muda (com o save novo nenhuma arma cai) | D-127 (refina a D-116): armas liberadas podem cair |
 | `tests/ui/test_menu.gd` | `test_botao_jogar_carrega_kiting_com_o_elo`: `Jogar` abre a montagem e `Começar` abre o Kiting com o elo | D-116: a tela de montagem vem antes da partida |
 
 Os números das armas da D-093 continuam os mesmos (só mudaram de arquivo).

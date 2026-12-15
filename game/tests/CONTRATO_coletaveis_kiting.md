@@ -131,4 +131,40 @@ O Kiting virou um mundo aberto gerado por semente e montado por blocos ativos. O
 
 ## D-116 (armadura + armas por missoes)
 
-As armas deixam de ser coletaveis: o mapa so tem os 3 aprimoramentos, as armas (mesmos numeros da D-093) vivem em `res://data/arsenal.tres` e entram pela montagem; a arma padrao e o Jato d'Agua (`"jato_agua"`) e o reinicio de fase mantem a arma na mao. O que mudou nos testes deste contrato esta em `tests/CONTRATO_arsenal_d116.md` (secao "Testes travados alterados").
+As armas deixam de ser coletaveis (**refinado pela D-127**, secao no fim: podem cair no mapa, so as ja liberadas): o mapa so tem os 3 aprimoramentos, as armas (mesmos numeros da D-093) vivem em `res://data/arsenal.tres` e entram pela montagem; a arma padrao e o Jato d'Agua (`"jato_agua"`) e o reinicio de fase mantem a arma na mao. O que mudou nos testes deste contrato esta em `tests/CONTRATO_arsenal_d116.md` (secao "Testes travados alterados").
+
+
+## D-127 (menos itens, arma no chao com o modelo da mao, armas so se liberadas)
+
+Escrito pelo testador antes do codigo (D-018). Testes: `tests/kiting/test_coletaveis_d127.gd` (novo) e os ajustes de `test_coletaveis_kiting.gd` e `tests/arsenal/test_troca_de_arma.gd` (tabela em `CONTRATO_arsenal_d116.md`, "Testes travados alterados"). Decisao: **D-127** (refina D-093/D-116/D-120).
+
+Rodar: `.\scripts\test.ps1 -Filter test_coletaveis_d127`.
+
+### 1. Menos itens
+- `PickupSet.max_items` (int, dados): teto de itens ao mesmo tempo no mapa, em `[1, 6]` (antes: 12 pontos; no maximo metade).
+- `spawns` tem no maximo `max_items` pontos (e portanto no maximo 6). Os 3 aprimoramentos aparecem em pelo menos um ponto. Pontos de arma entram na mesma lista (um ponto de arma so ganha vida se a arma estiver liberada, abaixo).
+- `KitingPickups.get_count()` nunca passa de `max_items`, com qualquer conjunto de armas liberadas; os 3 aprimoramentos ficam sempre no mapa (as armas nao os tiram).
+- `respawn_seconds >= 60` (a faixa antiga `[15, 60]` do teste de dados passa a `[60, 120]`). Coletar com o tempo dos dados: `get_respawn_left(i)` ~ `respawn_seconds` (>= 60).
+- D-115 continua: os itens ficam espalhados perto dela (`scatter_distance`, `scatter_spacing` entre dois itens, em chao andavel); recall e reaparecimento em volta dela seguem as regras de `CONTRATO_mundo_aberto.md` (os testes de `test_mundo_aberto_jogo.gd` ficam como estao, e passam com 6 itens).
+
+### 2. Armas no mapa so se liberadas (concilia D-127 com D-116)
+- `scenario_setup` ganha **`unlocked_weapons`** (`Array` de ids de arma). Ausente = as armas liberadas do save (`ProgressStore.unlocked_weapons()`, D-116); com o save novo so o padrao (`jato_agua`). Com a chave, vale a lista dada (o modo nao confere com o save). So testes e cenarios usam a chave; o jogo real nao passa.
+- `items`/`spawns` de `coletaveis_kiting.tres` podem ter itens `kind = "arma"`, so com ids das 7 armas do arsenal (`jato_agua`, `arco_longo`, `besta_rapida`, `canhao_mare`, `disco_bumerangue`, `orbe_ricochete`, `lanca_geada`). O modo so monta (`get_count`, `get_item_id`, ...) os pontos de arma **cuja arma esta liberada**; ponto de arma travada nao existe no mapa. O padrao nao precisa cair no mapa (pode, se o implementador quiser).
+- Com o save novo: nenhuma arma que nao seja a padrao no mapa; sobram os aprimoramentos (o teste `test_modo_monta_os_itens_dos_dados` filtra os pontos de arma dos dados).
+- Com `unlocked_weapons = [jato_agua, arco_longo, canhao_mare]`: so esses ids de arma no mapa (nenhuma Besta, Disco, Orbe ou Lanca) e pelo menos um dos dois novos cai. Com todas liberadas: pelo menos uma arma cai, sempre `get_count() <= max_items`.
+- Pegar uma arma do mapa troca a arma da mao (`get_weapon_id()` = a pegada, log `pickup/weapon_change` com `to`, mao mostrando o modelo dela, D-120). Passar pelos itens com o save novo nunca troca a arma (`test_passar_pelos_itens_nunca_troca_a_arma`, D-116).
+- `equip_weapon` recebe o que a D-116 definir (hoje `PickupItem`, depois a definicao do arsenal); isso e do implementador, os testes so olham o id e o log.
+
+### 3. Arma no chao = modelo da mao
+Para cada item de arma no mapa, `get_visual(i)` tem um no com meta **`modelo`** = o mesmo caminho `res://` que `ItemModels.get_weapon(id).scene` (`modelos_itens.tres`) da para a mao:
+- o no tem malhas importadas (`ArrayMesh`), nunca `PrimitiveMesh`, nunca e o `Ring` nem o `Halo`, e e uma instancia propria (nao o no da mao: nao e descendente da heroina); ele usa a **mesma malha** (`Mesh`, mesmo recurso) que o filho `arma = id` do `ArmaNaMao` (as duas cenas vem do mesmo `.glb`);
+- `Ring` (toro emissivo) e `Halo` continuam; o modelo continua girando/flutuando e so desenhado a vista (D-075/D-078, regras gerais dos itens);
+- tamanho no chao: maior lado entre 0,3 m e 1,6 m (a lanca e o cajado tem 2,2 m na mao: no chao `scale` reduzida; o chao nao herda a pegada da mao, `offset`/`rotation_deg` da mao nao se aplicam);
+- pool (D-002): coletar e reaparecer a arma nao cria nem apaga nos sob `Pickups`, e o no do modelo e o mesmo (`get_instance_id` igual); nada de `instantiate`/`load` em tempo de jogo (a regra de nao alocar por frame e os testes de pool da D-093 valem tambem para as armas).
+- Os aprimoramentos seguem como na D-120 (`CONTRATO_modelos_d120.md`).
+
+### Leituras do testador (a confirmar pelo gerente)
+1. Com o save novo, nenhuma arma no mapa (o padrao nao cai, ou cairia sem efeito). "Nenhuma outra arma" da leitura do gerente fica na forma estrita: nenhuma arma que nao seja a padrao.
+2. `max_items` e o teto de itens vivos (`get_count()`), nao um numero de pontos exigido: com o save novo podem ser so os 3 aprimoramentos (ou mais pontos deles, ate o teto).
+3. Pegar arma do mapa troca "a arma da mao" (nao o slot): a relacao com o slot 1/2 da montagem fica para a implementacao da D-116 (teste so confere `get_weapon_id()` e o modelo da mao).
+4. `unlocked_weapons` e o nome da chave de teste (a D-116 pode ligar o save pelo `ProgressStore`; o padrao sem chave le o save).

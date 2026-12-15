@@ -1,6 +1,7 @@
 extends "res://tests/_support/arsenal.gd"
 ## D-116 etapa A: as 2 armas da montagem se trocam com as teclas 1 e 2, sem recarga; as armas
-## deixam de ser coletaveis no mapa (os aprimoramentos continuam).
+## so caem no mapa se ja estiverem liberadas (D-127 refina a D-116; os aprimoramentos continuam).
+## Com o save novo so o padrao esta liberado: passar pelos itens nao troca a arma.
 ## Contrato: tests/CONTRATO_arsenal_d116.md, secao "Troca de arma".
 
 const PICKUPS_DATA: String = "res://data/coletaveis_kiting.tres"
@@ -139,7 +140,9 @@ func test_hud_com_uma_arma_mostra_um_slot() -> void:
 
 # --- armas fora do mapa -------------------------------------------------------------------
 
-func test_coletaveis_do_mapa_sao_so_aprimoramentos() -> void:
+func test_coletaveis_do_mapa_so_tem_armas_do_arsenal_e_os_aprimoramentos() -> void:
+	# D-127 (refina a D-116): as armas podem cair no mapa, mas so as liberadas (ver test_coletaveis_d127.gd);
+	# nos dados, so ids de arma do arsenal e os 3 aprimoramentos continuam.
 	var d: Resource = load(PICKUPS_DATA)
 	if d == null:
 		fail_test("falta %s" % PICKUPS_DATA)
@@ -147,14 +150,16 @@ func test_coletaveis_do_mapa_sao_so_aprimoramentos() -> void:
 	var got: Array = []
 	for v: Variant in (d.get("items") as Array):
 		var it: Resource = v as Resource
-		assert_ne(str(it.get("kind")), "arma", "D-116: nenhuma arma coletavel (%s)" % it.get("id"))
-		got.append(str(it.get("id")))
-	got.sort()
-	var want: Array = Array(BUFF_IDS)
-	want.sort()
-	assert_eq(got, want, "D-116: os aprimoramentos temporarios continuam no mapa")
+		var id: String = str(it.get("id"))
+		got.append(id)
+		if not BUFF_IDS.has(id):
+			assert_eq(str(it.get("kind")), "arma", "D-127: o que nao e aprimoramento e arma (%s)" % id)
+			assert_true(WEAPON_IDS.has(id), "D-127: a arma '%s' e do arsenal" % id)
+	for id: String in BUFF_IDS:
+		assert_true(got.has(id), "D-116: o aprimoramento %s continua no mapa" % id)
 	for v: Variant in (d.get("spawns") as Array):
-		assert_true(BUFF_IDS.has(str((v as Dictionary).get("item", ""))), "ponto so de aprimoramento: %s" % v)
+		var sid: String = str((v as Dictionary).get("item", ""))
+		assert_true(BUFF_IDS.has(sid) or WEAPON_IDS.has(sid), "ponto so de aprimoramento ou arma do arsenal: %s" % v)
 
 
 func test_passar_pelos_itens_nunca_troca_a_arma() -> void:
