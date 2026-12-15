@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://dmcf2tvd3w8qr"
-path="res://.godot/imported/hero_hat.wav-e7f6637dccdfeaa894e8606ccebd9db1.sample"
+uid="uid://ckwk28fm6uoft"
+path="res://.godot/imported/hero_flame.wav-bd9aeea22dbb5a0277021140b68eae9b.sample"
 
 [deps]
 
-source_file="res://assets/sons/hero_hat.wav"
-dest_files=["res://.godot/imported/hero_hat.wav-e7f6637dccdfeaa894e8606ccebd9db1.sample"]
+source_file="res://assets/sons/hero_flame.wav"
+dest_files=["res://.godot/imported/hero_flame.wav-bd9aeea22dbb5a0277021140b68eae9b.sample"]
 
 [params]
 

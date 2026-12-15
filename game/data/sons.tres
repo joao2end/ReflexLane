@@ -15,7 +15,7 @@ sounds = Dictionary[String, String]({
 "goo_splat": "res://assets/sons/goo_splat.wav",
 "goo_throw": "res://assets/sons/goo_throw.wav",
 "heal": "res://assets/sons/hero_bell.wav",
-"hero_shot": "res://assets/sons/hero_hat.wav",
+"hero_shot": "res://assets/sons/hero_flame.wav",
 "match_end": "res://assets/sons/match_end.wav",
 "phase_cleared": "res://assets/sons/phase_cleared.wav",
 "phase_start": "res://assets/sons/phase_start.wav",
@@ -25,6 +25,14 @@ sounds = Dictionary[String, String]({
 "player_hit": "res://assets/sons/player_hit.wav",
 "player_stunned": "res://assets/sons/player_stunned.wav",
 "q_dash": "res://assets/sons/hero_brush.wav",
+"step_stone_1": "res://assets/sons/step_stone_1.wav",
+"step_stone_2": "res://assets/sons/step_stone_2.wav",
+"step_stone_3": "res://assets/sons/step_stone_3.wav",
+"step_stone_4": "res://assets/sons/step_stone_4.wav",
+"step_grass_1": "res://assets/sons/step_grass_1.wav",
+"step_grass_2": "res://assets/sons/step_grass_2.wav",
+"step_grass_3": "res://assets/sons/step_grass_3.wav",
+"step_grass_4": "res://assets/sons/step_grass_4.wav",
 "stun_shot": "res://assets/sons/stun_shot.wav",
 "ui_click": "res://assets/sons/ui_click.wav"
 })
@@ -34,12 +42,20 @@ volumes = Dictionary[String, float]({
 "ability_q": -9.0,
 "ability_r": -8.0,
 "ability_w": -9.0,
-"enemy_shot": -5.0,
+"enemy_shot": -4.0,
 "flash": -9.0,
 "heal": -9.0,
-"hero_shot": -9.0,
+"hero_shot": -11.0,
 "player_attack": -9.0,
 "q_dash": -9.0,
+"step_stone_1": -13.0,
+"step_stone_2": -13.0,
+"step_stone_3": -13.0,
+"step_stone_4": -13.0,
+"step_grass_1": -13.0,
+"step_grass_2": -13.0,
+"step_grass_3": -13.0,
+"step_grass_4": -13.0,
 "ui_click": -4.0
 })
 tunings = Dictionary[String, int]({
@@ -54,3 +70,9 @@ tunings = Dictionary[String, int]({
 "q_dash": 0
 })
 unit_size = 18.0
+max_seconds = Dictionary[String, float]({
+"enemy_shot": 0.3,
+"goo_throw": 0.3,
+"hero_shot": 0.3,
+"stun_shot": 0.3
+})

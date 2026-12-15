@@ -14,3 +14,8 @@ __pycache__/
 # Agent worktrees
 .claude/worktrees/
 game/harness/tools/lint_parse.gd.uid
+
+# D-118: pacote de fogo bruto (so os trechos .ogg ficam no repositorio)
+art/vendor/legit_audio_fire_staff/*.zip
+art/vendor/legit_audio_fire_staff/LEGIT*/
+art/vendor/legit_audio_fire_staff/sayhello.txt
