@@ -135,6 +135,11 @@ func _start(scene_path: String, parent: Node, elo: String, submode: String = "mi
 	# The runner drives the physics step; the engine must not run it again.
 	mode.process_mode = Node.PROCESS_MODE_DISABLED
 	parent.add_child(mode)
+	# D-124: the mode starts the playlist, a random track whose clock is the audio driver's
+	# (wall time): a hand-stepped match would get an attack grid that depends on the machine's
+	# speed and on the track drawn. The simulation plays on the synthesizer grid (musica.tres)
+	# carried by the match clock: deterministic, as the validated balance.
+	MusicDirector.stop_playlist()
 	var tree: SceneTree = parent.get_tree()
 	tree.node_added.connect(_on_tree_changed)
 	tree.node_removed.connect(_on_node_removed)
