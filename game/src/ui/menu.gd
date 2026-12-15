@@ -1,6 +1,9 @@
 extends Control
 ## Main menu (D-047, D-010, D-077): choose the mode (Kiting, D-114) and the elo, then "Jogar".
 ## Navigation contract in tests/CONTRATO_menu_resultado.md.
+## D-122: live 3D background (menu_fundo.tscn) behind a translucent panel holding the title
+## and the buttons, and "Sair" (closes the game after "Sair do jogo?"; Esc cancels).
+## Contract: tests/CONTRATO_menu_d122.md.
 
 signal scene_requested(next: Node)
 
@@ -8,7 +11,20 @@ const DEFAULT_MODE: String = "kiting"
 const DEFAULT_ELO: String = "bronze"
 const CONTROLS_SCENE: String = "res://src/ui/controles.tscn"
 const OPTIONS_SCENE: String = "res://src/ui/opcoes.tscn"
-const CONTROLS_BUTTON_SIZE: Vector2 = Vector2(320.0, 60.0)
+const CONTROLS_BUTTON_SIZE: Vector2 = Vector2(250.0, 60.0)
+const BACKGROUND_SCENE: String = "res://src/ui/menu_fundo.tscn"
+const ACTION_BACK: StringName = &"menu_back"
+## D-122: the panel over the live background (alpha keeps the text readable on any frame).
+const PANEL_ALPHA: float = 0.88
+const PANEL_PAD: Vector2 = Vector2(40.0, 26.0)
+## The panel sits on the left; the clearing of the background shows on the right.
+const PANEL_MARGIN_LEFT: int = 72
+const DIM_ALPHA: float = 0.55
+const QUIT_TEXT: String = "Sair do jogo?"
+const QUIT_LAYER: int = 5
+## Room (px) kept around the dialog when it has to shrink to fit.
+const QUIT_FIT_MARGIN: Vector2 = Vector2(32.0, 32.0)
+const QUIT_BUTTON_SIZE: Vector2 = Vector2(200.0, 64.0)
 const MODE_DESCRIPTIONS: Dictionary = {
 	"kiting": "Fuja e ataque sem ser atingido: 5 fases",
 }
@@ -41,6 +57,14 @@ var _submode_buttons: Dictionary = {}
 var _submode_box: Control
 var _elo_box: Control
 var _play_button: Button
+var _background: Node
+var _panel: PanelContainer
+var _quit_dialog: Control
+var _quit_no: Button
+var _quit_button: Button
+var _confirming_quit: bool = false
+var _quit_center: CenterContainer
+var _quit_panel: PanelContainer
 
 
 func _ready() -> void:
@@ -147,18 +171,33 @@ func open_options() -> Node:
 
 
 func _build() -> void:
-	var bg: ColorRect = ColorRect.new()
-	bg.color = Palette.NEUTRO_ESCURO
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-	UiStyle.full_rect(bg)
+	var packed_bg: PackedScene = load(BACKGROUND_SCENE) as PackedScene
+	if packed_bg != null:
+		_background = packed_bg.instantiate()
+		add_child(_background)
 
-	var center: CenterContainer = CenterContainer.new()
-	add_child(center)
-	UiStyle.full_rect(center)
+	var margin: MarginContainer = MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override(&"margin_left", PANEL_MARGIN_LEFT)
+	add_child(margin)
+	UiStyle.full_rect(margin)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(row)
+	_panel = PanelContainer.new()
+	_panel.name = "Painel"
+	_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var style: StyleBoxFlat = UiStyle.box(UiStyle.with_alpha(Palette.NEUTRO_ESCURO, PANEL_ALPHA), Palette.PEDRA_BLOCO)
+	style.content_margin_left = PANEL_PAD.x
+	style.content_margin_right = PANEL_PAD.x
+	style.content_margin_top = PANEL_PAD.y
+	style.content_margin_bottom = PANEL_PAD.y
+	_panel.add_theme_stylebox_override(&"panel", style)
+	row.add_child(_panel)
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override(&"separation", SECTION_GAP)
-	center.add_child(col)
+	_panel.add_child(col)
 
 	var head: VBoxContainer = VBoxContainer.new()
 	head.add_child(UiStyle.label("REFLEX LANE", UiStyle.SIZE_TITLE, Palette.AGUA_BASE))
@@ -261,10 +300,121 @@ func _build() -> void:
 	options.custom_minimum_size = CONTROLS_BUTTON_SIZE
 	options.pressed.connect(_on_options_pressed)
 	extras.add_child(options)
+	_quit_button = UiStyle.button("Sair", UiStyle.SIZE_BODY, Palette.TIME_INIMIGO)
+	_quit_button.custom_minimum_size = CONTROLS_BUTTON_SIZE
+	_quit_button.pressed.connect(press_quit)
+	extras.add_child(_quit_button)
 	col.add_child(extras)
 
-	col.add_child(UiStyle.label("Setas: navegar   ·   Enter: escolher   ·   Esc na partida: voltar ao menu",
+	col.add_child(UiStyle.label("Setas: navegar   ·   Enter: escolher   ·   Esc na partida: pausar",
 		UiStyle.SIZE_SMALL, UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
+	_build_quit_dialog()
+
+
+## D-122: "Sair do jogo?" with Nao (focused) and Sim, over a dimmed menu; hidden until "Sair".
+func _build_quit_dialog() -> void:
+	_quit_dialog = Control.new()
+	_quit_dialog.name = "SairDialogo"
+	_quit_dialog.visible = false
+	# Own layer: anchored to the viewport, not to the menu (which may be taller than it).
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = "SairCamada"
+	layer.layer = QUIT_LAYER
+	add_child(layer)
+	layer.add_child(_quit_dialog)
+	UiStyle.full_rect(_quit_dialog)
+	var dim: ColorRect = ColorRect.new()
+	dim.color = UiStyle.with_alpha(Palette.NEUTRO_ESCURO, DIM_ALPHA)
+	_quit_dialog.add_child(dim)
+	UiStyle.full_rect(dim)
+	var center: CenterContainer = CenterContainer.new()
+	_quit_dialog.add_child(center)
+	_quit_center = center
+	var panel: PanelContainer = PanelContainer.new()
+	_quit_panel = panel
+	var style: StyleBoxFlat = UiStyle.box(Palette.NEUTRO_ESCURO, Palette.AGUA_BASE)
+	style.set_content_margin_all(UiStyle.PANEL_PAD)
+	panel.add_theme_stylebox_override(&"panel", style)
+	center.add_child(panel)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.add_theme_constant_override(&"separation", SECTION_GAP * 2)
+	panel.add_child(col)
+	col.add_child(UiStyle.label(QUIT_TEXT, UiStyle.SIZE_HEADING, Palette.AGUA_BASE))
+	var buttons: HBoxContainer = HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override(&"separation", ROW_GAP)
+	col.add_child(buttons)
+	_quit_no = UiStyle.button("Não", UiStyle.SIZE_BODY, Palette.PLANTA_BASE)
+	_quit_no.custom_minimum_size = QUIT_BUTTON_SIZE
+	_quit_no.pressed.connect(cancel_quit)
+	buttons.add_child(_quit_no)
+	var yes: Button = UiStyle.button("Sim", UiStyle.SIZE_BODY, Palette.TIME_INIMIGO)
+	yes.custom_minimum_size = QUIT_BUTTON_SIZE
+	yes.pressed.connect(confirm_quit)
+	buttons.add_child(yes)
+
+
+## D-122: the live 3D background (instance of menu_fundo.tscn).
+func get_background() -> Node:
+	return _background
+
+
+## D-122: the translucent panel behind the title and the buttons.
+func get_content_panel() -> Control:
+	return _panel
+
+
+func get_quit_dialog() -> Control:
+	return _quit_dialog
+
+
+func is_confirming_quit() -> bool:
+	return _confirming_quit
+
+
+## "Sair": asks "Sair do jogo?" (nothing closes yet).
+func press_quit() -> void:
+	if _confirming_quit:
+		return
+	_confirming_quit = true
+	_quit_dialog.visible = true
+	_fit_quit_dialog()
+	_quit_no.grab_focus.call_deferred()
+
+
+func cancel_quit() -> void:
+	if not _confirming_quit:
+		return
+	_confirming_quit = false
+	_quit_dialog.visible = false
+	_quit_button.grab_focus.call_deferred()
+
+
+## "Sim": closes the game (Flow.request_quit; tests inject Flow.quit_hook).
+func confirm_quit() -> void:
+	if not _confirming_quit:
+		return
+	_confirming_quit = false
+	_quit_dialog.visible = false
+	Flow.request_quit(self)
+
+
+## Scales the dialog down when the visible area is smaller than it (never up).
+func _fit_quit_dialog() -> void:
+	var view: Vector2 = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2.ZERO
+	if view.x <= 0.0 or view.y <= 0.0:
+		return
+	var need: Vector2 = _quit_panel.get_combined_minimum_size() + QUIT_FIT_MARGIN
+	var k: float = minf(1.0, minf(view.x / need.x, view.y / need.y))
+	_quit_center.scale = Vector2(k, k)
+	_quit_center.position = Vector2.ZERO
+	_quit_center.size = view / k
+
+
+func _input(event: InputEvent) -> void:
+	if _confirming_quit and event.is_action_pressed(ACTION_BACK):
+		get_viewport().set_input_as_handled()
+		cancel_quit()
 
 
 func _on_play_pressed() -> void:

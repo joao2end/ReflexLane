@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="LoadingTips" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/loading_tips.gd" id="1_tips"]
+
+[resource]
+script = ExtResource("1_tips")
+tips = Array[String](["Ataque e se mova logo em seguida: o kiting vive no intervalo entre um tiro e outro.", "Com A + clique esquerdo você ataca o inimigo mais próximo do cursor sem parar de andar.", "O Q rola para o lado e deixa o próximo ataque mais forte.", "O E empurra o inimigo; se ele bater numa pedra ou árvore, fica atordoado.", "Três acertos seguidos no mesmo alvo causam dano verdadeiro.", "A Correnteza (W) dá velocidade por pouco tempo: guarde para escapar de um cerco.", "Flash (D) salva de um golpe certo; Curar (F) devolve vida no meio da luta.", "Segure Espaço para centralizar a câmera na heroína.", "Rios só se cruzam por vaus e pontes: não se deixe encurralar na margem.", "Os inimigos chegam de fora da sua visão. Fique de olho nas bordas da névoa.", "Atiradores param para mirar: use esse instante para se aproximar ou sair da linha.", "No Survivor não há fases: sobreviva o máximo que puder e derrote o que der."])

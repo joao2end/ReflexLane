@@ -1,7 +1,7 @@
 class_name PauseMenu
 extends Control
 ## D-102: pause menu of the Kiting (Continuar / Opcoes / Sair para o
-## menu, the last one with a confirmation). The pause belongs to the mode (never
+## menu, the last one with a confirmation; D-122: Sair do jogo, also confirmed). The pause belongs to the mode (never
 ## get_tree().paused, D-060): `engage` freezes the mode's children by switching their
 ## process_mode to DISABLED and lowers the music; `release` undoes both.
 ## Contract: tests/CONTRATO_pausa_esc.md.
@@ -20,6 +20,9 @@ const PANEL_ALPHA: float = 0.8
 const DIM_ALPHA: float = 0.6
 const TEXT_CONFIRM: String = "Sair para o menu?"
 const TEXT_CONFIRM_BODY: String = "A partida será abandonada e não conta para o elo."
+## D-122: closing the game from the pause.
+const TEXT_EXIT_GAME: String = "Sair do jogo"
+const TEXT_EXIT_CONFIRM: String = "Sair do jogo?"
 
 var _frozen: Dictionary = {}
 ## Several menus can be paused at once (tests): the music comes back with the last one.
@@ -31,6 +34,9 @@ var _options: Node
 var _continue_button: Button
 var _cancel_button: Button
 var _confirming: bool = false
+var _exit_confirm: Control
+var _exit_no_button: Button
+var _confirming_exit: bool = false
 
 
 ## Builds a PauseMenu in its own CanvasLayer under `mode_root` (hidden until `engage`).
@@ -102,12 +108,44 @@ func confirm_quit() -> void:
 	quit_confirmed.emit()
 
 
-## ESC inside the pause: closes the Opcoes, cancels the confirmation, or asks to continue.
+## D-122: "Sair do jogo" asks "Sair do jogo?" (Sim / Nao); Sim goes through Flow.request_quit.
+func is_confirming_exit_game() -> bool:
+	return _confirming_exit
+
+
+func press_exit_game() -> void:
+	if not visible or is_options_open() or _confirming:
+		return
+	_confirming_exit = true
+	_main.visible = false
+	_exit_confirm.visible = true
+	_exit_no_button.grab_focus.call_deferred()
+
+
+func cancel_exit_game() -> void:
+	if not _confirming_exit:
+		return
+	_confirming_exit = false
+	_exit_confirm.visible = false
+	_main.visible = true
+	_continue_button.grab_focus.call_deferred()
+
+
+func confirm_exit_game() -> void:
+	if not _confirming_exit:
+		return
+	_confirming_exit = false
+	Flow.request_quit(self)
+
+
+## ESC inside the pause: closes the Opcoes, cancels a confirmation, or asks to continue.
 func handle_back() -> void:
 	if is_options_open():
 		close_options()
 	elif _confirming:
 		cancel_quit()
+	elif _confirming_exit:
+		cancel_exit_game()
 	else:
 		continue_requested.emit()
 
@@ -139,6 +177,8 @@ func engage(mode: Node) -> void:
 		child.process_mode = Node.PROCESS_MODE_DISABLED
 	_confirming = false
 	_confirm.visible = false
+	_confirming_exit = false
+	_exit_confirm.visible = false
 	_main.visible = true
 	visible = true
 	if not _ducked:
@@ -157,6 +197,8 @@ func release() -> void:
 			(child as Node).process_mode = _frozen[child] as Node.ProcessMode
 	_frozen.clear()
 	_confirming = false
+	_confirming_exit = false
+	_exit_confirm.visible = false
 	visible = false
 	restore_music()
 
@@ -198,6 +240,7 @@ func _build() -> void:
 	_main.add_child(_continue_button)
 	_main.add_child(_button("Opções", Palette.AGUA_BASE, press_options))
 	_main.add_child(_button("Sair para o menu", Palette.TIME_INIMIGO, press_quit))
+	_main.add_child(_button(TEXT_EXIT_GAME, Palette.TIME_INIMIGO, press_exit_game))
 	_main.add_child(UiStyle.label("Esc: continuar", UiStyle.SIZE_SMALL,
 			UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA)))
 
@@ -212,6 +255,14 @@ func _build() -> void:
 	_cancel_button = _button("Voltar", Palette.PLANTA_BASE, cancel_quit)
 	_confirm.add_child(_cancel_button)
 	_confirm.add_child(_button("Sim, sair", Palette.TIME_INIMIGO, confirm_quit))
+
+	_exit_confirm = _column()
+	_exit_confirm.visible = false
+	holder.add_child(_exit_confirm)
+	_exit_confirm.add_child(UiStyle.label(TEXT_EXIT_CONFIRM, UiStyle.SIZE_HEADING, Palette.AGUA_BASE))
+	_exit_no_button = _button("Não", Palette.PLANTA_BASE, cancel_exit_game)
+	_exit_confirm.add_child(_exit_no_button)
+	_exit_confirm.add_child(_button("Sim", Palette.TIME_INIMIGO, confirm_exit_game))
 
 
 func _column() -> VBoxContainer:

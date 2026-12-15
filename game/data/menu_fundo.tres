@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MenuFundoParams" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/menu_fundo_params.gd" id="1_params"]
+
+[resource]
+script = ExtResource("1_params")
+ground_color = Color(0.4, 0.6, 0.27, 1)
+dirt_color = Color(0.55, 0.43, 0.29, 1)
+sun_color = Color(1, 0.95, 0.85, 1)
+sun_energy = 1.15
+sun_rotation_deg = Vector3(-42, 35, 0)
+sky_top_color = Color(0.36, 0.58, 0.86, 1)
+sky_horizon_color = Color(0.74, 0.84, 0.92, 1)
+ground_bottom_color = Color(0.25, 0.32, 0.2, 1)
+ambient_energy = 0.7
+fog_color = Color(0.74, 0.84, 0.92, 1)
+fog_density = 0.012
+mote_color = Color(1, 0.97, 0.82, 0.85)
