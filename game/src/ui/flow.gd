@@ -11,12 +11,10 @@ const HISTORY_SCENE: String = "res://src/ui/historico.tscn"
 const RESULT_LAYER: int = 10
 const MODE_SCENES: Dictionary = {
 	"kiting": "res://src/modes/kiting/kiting_mode.tscn",
-	"reflexo": "res://src/modes/reflexo/reflexo_mode.tscn",
 }
-## Button / title text for each mode (menu order). D-077: only Kiting and Reflexo.
+## Button / title text for each mode (menu order). D-114: only Kiting.
 const MODE_NAMES: Dictionary = {
 	"kiting": "Kiting",
-	"reflexo": "Reflexo",
 }
 ## D-009: display names for Rules.ELOS.
 const ELO_NAMES: Dictionary = {
@@ -54,13 +52,10 @@ static func build_mode(mode: String, elo: String, extra: Dictionary = {}) -> Nod
 	return node
 
 
-## D-079: setup keys of a real match of `mode` (menu and "Jogar de novo"): the Reflexo
-## has the dynamic terrain on. Flow.build_mode without extra keeps it off (tests, perf).
-## D-094: Kiting also gets the training length (`duration_s`, default 300 s).
+## Setup keys of a real match of `mode` (menu and "Jogar de novo").
+## D-094: Kiting gets the training length (`duration_s`, default 300 s).
 ## D-096: and the submode (`submode`, when given); the Survivor has no duration.
 static func play_extra(mode: String, duration_s: float = 0.0, submode: String = "") -> Dictionary:
-	if mode == "reflexo":
-		return {"terrain": "auto"}
 	var out: Dictionary = {}
 	if mode != "kiting":
 		return out

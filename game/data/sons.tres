@@ -9,8 +9,6 @@ sounds = Dictionary[String, String]({
 "ability_q": "res://assets/sons/hero_clap.wav",
 "ability_r": "res://assets/sons/hero_crash.wav",
 "ability_w": "res://assets/sons/hero_shaker.wav",
-"bubble_pop": "res://assets/sons/bubble_pop.wav",
-"e_dash": "res://assets/sons/hero_brush.wav",
 "e_shield_block": "res://assets/sons/e_shield_block.wav",
 "enemy_shot": "res://assets/sons/enemy_shot.wav",
 "flash": "res://assets/sons/hero_zap.wav",
@@ -27,9 +25,6 @@ sounds = Dictionary[String, String]({
 "player_hit": "res://assets/sons/player_hit.wav",
 "player_stunned": "res://assets/sons/player_stunned.wav",
 "q_dash": "res://assets/sons/hero_brush.wav",
-"r_hook": "res://assets/sons/hero_zap.wav",
-"skill_warn": "res://assets/sons/skill_warn.wav",
-"space_jump": "res://assets/sons/hero_tom.wav",
 "stun_shot": "res://assets/sons/stun_shot.wav",
 "ui_click": "res://assets/sons/ui_click.wav"
 })
@@ -39,15 +34,12 @@ volumes = Dictionary[String, float]({
 "ability_q": -9.0,
 "ability_r": -8.0,
 "ability_w": -9.0,
-"e_dash": -9.0,
 "enemy_shot": -5.0,
 "flash": -9.0,
 "heal": -9.0,
 "hero_shot": -9.0,
 "player_attack": -9.0,
 "q_dash": -9.0,
-"r_hook": -9.0,
-"space_jump": -10.0,
 "ui_click": -4.0
 })
 tunings = Dictionary[String, int]({
@@ -55,13 +47,10 @@ tunings = Dictionary[String, int]({
 "ability_q": 0,
 "ability_r": 0,
 "ability_w": 0,
-"e_dash": 0,
 "flash": 7,
 "heal": 4,
 "hero_shot": 0,
 "player_attack": 0,
-"q_dash": 0,
-"r_hook": 0,
-"space_jump": 7
+"q_dash": 0
 })
 unit_size = 18.0

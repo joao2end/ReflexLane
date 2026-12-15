@@ -157,11 +157,6 @@ func test_tempo_esgotado_nao_promove() -> void:
 	await _assert_no_promotion(kiting_result("prata", "time_up", 4, 0, 300.0), "tempo esgotado (D-054: so vencer tudo promove)")
 
 
-func test_resultado_do_reflexo_nao_oferece_proximo_elo() -> void:
-	use_tmp_default()
-	await _assert_no_promotion(reflexo_result("ouro", 60, 0, 150.0), "Reflexo (sem fases)")
-
-
 func test_nota_continua_visivel_com_promocao() -> void:
 	use_tmp_default()
 	var r: Dictionary = kiting_result("bronze", "won", 5, 4, 290.0)

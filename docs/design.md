@@ -4,7 +4,7 @@ Resumo legível do jogo. O histórico de cada decisão (com data e motivo) está
 
 ## Visão
 
-Reflex Lane é um treinador de mecânicas de MOBA para uso pessoal. Ele isola habilidades do LoL (kiting e desvio de habilidades) em partidas curtas; desde a D-077 só existem os modos Kiting e Reflexo, com controles idênticos ao LoL, para treinar memória muscular e reflexo. Não é um clone: personagens, arte e mundo são originais.
+Reflex Lane é um treinador de mecânicas de MOBA para uso pessoal. Ele isola habilidades do LoL em partidas curtas; desde a D-114 só existe o modo Kiting (submodos Misto, Range, Melee e Survivor, D-096), com controles idênticos ao LoL, para treinar memória muscular e reflexo. Não é um clone: personagens, arte e mundo são originais.
 
 **Pilares**
 

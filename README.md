@@ -10,7 +10,7 @@ Um treinador de mecânicas de MOBA com controles idênticos aos que você já us
 [![Última versão](https://img.shields.io/github/v/release/joao2end/ReflexLane?style=for-the-badge&color=f2b33d&label=vers%C3%A3o)](https://github.com/joao2end/ReflexLane/releases/latest)
 ![Godot 4.7](https://img.shields.io/badge/Godot-4.7-478cbf?style=for-the-badge&logo=godotengine&logoColor=white)
 
-<img src="docs/img/menu.png" alt="Menu do Reflex Lane com os modos Kiting e Reflexo e os dez elos" width="820">
+<img src="docs/img/menu.png" alt="Menu do Reflex Lane com o modo Kiting e os dez elos" width="820">
 
 </div>
 
@@ -18,28 +18,22 @@ Um treinador de mecânicas de MOBA com controles idênticos aos que você já us
 
 ## O que é
 
-Reflex Lane isola as duas habilidades que mais decidem uma lane, **kitar** e **desviar**, e transforma cada uma num treino curto, honesto e repetível. Sem farm de conta, sem fila, sem partida de 40 minutos: você abre, escolhe o elo e treina memória muscular em sessões de no máximo 5 minutos.
+Reflex Lane isola a habilidade que mais decide uma lane, **kitar**, e a transforma num treino curto, honesto e repetível. Sem farm de conta, sem fila, sem partida de 40 minutos: você abre, escolhe o elo e treina memória muscular em sessões de no máximo 5 minutos.
 
 - 🎮 **Controles de MOBA de verdade.** Clique direito para mover, attack-move, QWER, Flash e Curar. O que você treina aqui vai direto para o jogo.
 - 🏆 **Dez elos de dificuldade.** De Ferro a Desafiante: inimigos mais rápidos e agressivos, heroína mais frágil e, no topo, sem marcadores de alcance.
-- 📊 **Resultado mensurável.** Cada partida mede acertos, desvios e tempo de reação, e o histórico guarda sua evolução.
+- 📊 **Resultado mensurável.** Cada partida mede fases vencidas, reinícios e tempo, e o histórico guarda sua evolução.
 - 🌌 **Visual futurista.** Arena em grade neon, criaturas elementais de gosma, cristal e planta modeladas do zero, com silhuetas legíveis num relance.
 - 🎧 **Trilha eletrônica ao vivo.** A música é gerada em tempo real e os inimigos atacam no tempo da batida. Ouvir o ritmo é parte do treino.
 - ⚡ **Leve e rápido.** Input sem atraso e FPS estável vêm antes de qualquer efeito.
 
-## Dois modos
-
-### 🎯 Kiting
+## O modo: Kiting
 
 <img src="docs/img/kiting.png" alt="Modo Kiting: a heroína dentro do seu alcance de ataque, com um inimigo se aproximando" width="820">
 
 Ataque e se mova sem tomar **nenhum** acerto. São 5 fases: a fase 1 tem um inimigo, a fase 5 tem cinco. Tomou um golpe, a fase recomeça do zero. É o treino clássico de *stutter-step* e *orb-walk*, com atiradores que punem quem para no lugar.
 
-### 🌀 Reflexo
-
-<img src="docs/img/reflexo.png" alt="Modo Reflexo: uma habilidade em linha vermelha cruzando a arena em direção à heroína" width="820">
-
-Habilidades chegam de todos os lados e você precisa sair da área antes do impacto. O piso corre como uma estrada, trazendo buracos, pisos escorregadios, barreiras e rampas que lançam a heroína no ar por cima do perigo. O jogo mede quantos desvios você fez e o seu **tempo médio de reação**.
+Quatro submodos: **Misto** (inimigos corpo a corpo e à distância), **Range** (só atiradores), **Melee** (só corpo a corpo) e **Survivor** (ondas sem fim: quanto tempo você aguenta).
 
 ## Controles
 

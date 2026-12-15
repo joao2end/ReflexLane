@@ -9,7 +9,6 @@ const MENU: String = "res://src/ui/menu.tscn"
 const RESULT: String = "res://src/ui/resultado.tscn"
 const HISTORY: String = "res://src/ui/historico.tscn"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const ELO_NAMES: Dictionary = {
 	"ferro": "Ferro", "bronze": "Bronze", "prata": "Prata", "ouro": "Ouro",
 	"platina": "Platina", "esmeralda": "Esmeralda", "diamante": "Diamante",
@@ -131,12 +130,17 @@ func kiting_result(elo: String, state: String, phases: int, restarts: int, secon
 	return mr.call(&"kiting", elo, state, phases, restarts, seconds) as Dictionary
 
 
-## Resultado do Reflexo (D-077: o segundo modo do jogo; substitui o antigo farm_result).
-func reflexo_result(elo: String, dodged: int, hit: int, avg_ms: float, seconds: float = 300.0) -> Dictionary:
-	var mr: GDScript = need_script(MATCH_RESULT)
-	if mr == null:
-		return {}
-	return mr.call(&"reflexo", elo, "time_up", dodged, hit, avg_ms, seconds) as Dictionary
+## D-114: o Reflexo saiu do jogo, mas saves antigos ainda guardam resultados dele. Monta um
+## resultado no formato que o Reflexo gravava (modo "reflexo", nota pela taxa de desvio).
+func legacy_reflexo_result(elo: String, dodged: int, hit: int, avg_ms: float, seconds: float = 300.0) -> Dictionary:
+	var total: int = dodged + hit
+	var rate: float = float(dodged) / float(total) if total > 0 else 0.0
+	var top: int = Rules.ELOS.size() - 1
+	return {
+		"mode": "reflexo", "elo_played": elo, "seconds": seconds, "state": "time_up",
+		"dodged": dodged, "hit": hit, "dodge_rate": rate, "avg_reaction_ms": avg_ms,
+		"rating": Rules.ELOS[clampi(floori(rate * float(top) + 0.000001), 0, top)],
+	}
 
 
 # --- navegacao (contrato D-047) ----------------------------------------------

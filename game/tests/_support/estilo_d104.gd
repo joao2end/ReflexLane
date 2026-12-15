@@ -1,6 +1,6 @@
 extends RefCounted
 ## D-104 (estilo visual B: ruinas bioluminescentes): apoio estatico dos testes do estilo no
-## Kiting (tests/visual/test_estilo_b_kiting.gd) e no Reflexo (tests/visual/test_estilo_b_reflexo.gd).
+## Kiting (tests/visual/test_estilo_b_kiting.gd).
 ## Nao e teste. Uso: const Estilo = preload("res://tests/_support/estilo_d104.gd").
 ## Contrato: tests/CONTRATO_estilo_b.md. Headless: so objetos (materiais, luzes, malhas), nunca pixels.
 

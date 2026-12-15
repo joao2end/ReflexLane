@@ -1,7 +1,8 @@
 extends "res://tests/_support/progress_test.gd"
 ## D-077: o jogo fica so com os modos Kiting e Reflexo. Controle de Wave, Farm (lane,
 ## torres, minions, balanceamento de CS por elo) e Combos saem do menu, do codigo, dos
-## dados, do historico e dos resultados. O W ativo (D-069) e a passiva inata dos 3
+## dados, do historico e dos resultados. D-114: o Reflexo sai do mesmo jeito; so o Kiting
+## fica (com os submodos Misto, Range, Melee e Survivor). O W ativo (D-069) e a passiva inata dos 3
 ## acertos continuam no kit (tests/kit/). Contrato: tests/CONTRATO_menu_resultado.md
 ## (secao "D-077") e tests/CONTRATO_progressao_historico.md (save antigo).
 ##
@@ -15,15 +16,16 @@ const ELO_SCORE: String = "res://src/core/elo_score.gd"
 const RUNNER: String = "res://src/sim/balance_runner.gd"
 const SONS_DATA: String = "res://data/sons.tres"
 
-## Ordem do menu: Kiting primeiro (padrao), depois Reflexo.
-const KEPT_MODES: Array[String] = ["kiting", "reflexo"]
-const KEPT_NAMES: Dictionary = {"kiting": "Kiting", "reflexo": "Reflexo"}
-const REMOVED_MODES: Array[String] = ["farm", "wave", "combos"]
+## D-114: so o Kiting.
+const KEPT_MODES: Array[String] = ["kiting"]
+const KEPT_NAMES: Dictionary = {"kiting": "Kiting"}
+const REMOVED_MODES: Array[String] = ["farm", "wave", "combos", "reflexo"]
 ## Texto (minusculo) que nenhum botao/rotulo visivel do menu, historico ou resultado mostra.
-const REMOVED_WORDS: Array[String] = ["farm", "controle de wave", "combos"]
+const REMOVED_WORDS: Array[String] = ["farm", "controle de wave", "combos", "reflexo"]
 ## Pastas que deixam de existir (o codigo antigo fica no historico do git).
 const REMOVED_DIRS: Array[String] = [
-	"res://src/modes/farm", "res://src/modes/wave", "res://src/modes/combos",
+	"res://src/modes/farm", "res://src/modes/wave", "res://src/modes/combos", "res://src/modes/reflexo",
+	"res://tests/reflexo",
 ]
 ## Arquivos usados so pelos modos removidos.
 const REMOVED_FILES: Array[String] = [
@@ -37,6 +39,28 @@ const REMOVED_FILES: Array[String] = [
 	"res://tests/perf/perf_wave_partida.tscn",
 	"res://tests/perf/perf_wave_partida.gd",
 	"res://tests/perf/perf_efeitos_wave.tscn",
+	# D-114 (Reflexo)
+	"res://data/reflexo.tres",
+	"res://data/terreno_reflexo.tres",
+	"res://data/padroes_reflexo.tres",
+	"res://data/levas_reflexo.tres",
+	"res://data/pista_reflexo.tres",
+	"res://data/terreno/layouts/estacao_orbital.json",
+	"res://data/terreno/layouts/hangar_neon.json",
+	"res://src/core/reflexo_params.gd",
+	"res://src/core/reflexo_table.gd",
+	"res://src/core/terreno_reflexo_params.gd",
+	"res://src/core/terreno_reflexo_table.gd",
+	"res://src/core/padroes_reflexo.gd",
+	"res://src/core/levas_reflexo.gd",
+	"res://src/core/pista_reflexo.gd",
+	"res://harness/scenes/arena_preview.tscn",
+	"res://harness/scenes/terreno_preview.tscn",
+	"res://harness/scenes/salto_probe.tscn",
+	"res://harness/scenes/aprimoramentos_preview.tscn",
+	"res://tests/perf/perf_efeitos_reflexo.tscn",
+	"res://tests/perf/perf_terreno_reflexo.tscn",
+	"res://tests/perf/perf_salto_reflexo.tscn",
 ]
 ## class_name dos scripts removidos: nenhum pode continuar registrado.
 const REMOVED_CLASSES: Array[String] = [
@@ -44,11 +68,18 @@ const REMOVED_CLASSES: Array[String] = [
 	"TowerShots", "WaveLaner", "WaveMinion", "WaveObjectives", "WaveParams",
 	"WaveProjectile", "WaveTower", "ComboExercise", "ComboTable", "ComboTarget",
 	"CsCounter", "FarmBot",
+	# D-114 (Reflexo)
+	"ReflexoArenas", "ReflexoAugmentHud", "ReflexoAugments", "ReflexoLaunchers", "ReflexoSkill",
+	"ReflexoTerrain", "ReflexoTrack", "ReflexoRoadCamera", "ReflexoParams", "ReflexoTable",
+	"TerrenoReflexoParams", "TerrenoReflexoTable", "PadroesReflexo", "LevasReflexo", "PistaReflexo",
+	"AugmentIcons",
 ]
 ## Caminhos de recurso que nenhum arquivo do jogo pode citar mais.
 const REMOVED_PATH_REFS: Array[String] = [
 	"res://src/modes/farm/", "res://src/modes/wave/", "res://src/modes/combos/",
 	"res://data/farm_mode.tres", "res://data/wave_mode.tres", "res://data/combos.tres",
+	"res://src/modes/reflexo/", "res://data/reflexo.tres", "res://data/terreno_reflexo.tres",
+	"res://data/padroes_reflexo.tres", "res://data/levas_reflexo.tres", "res://data/pista_reflexo.tres",
 ]
 ## Onde procurar referencias (codigo, cenas e dados do jogo; os testes nao entram).
 const SCAN_ROOTS: Array[String] = ["res://src", "res://data", "res://harness"]
@@ -57,12 +88,15 @@ const SCAN_EXTS: Array[String] = ["gd", "tscn", "tres"]
 const FARM_ELO_FIELD: String = "opponent_harass_damage"
 const FARM_ELO_PREFIX: String = "farm_"
 ## Funcoes so dos modos removidos (MatchResult / EloScore / BalanceRunner).
-const REMOVED_RESULT_FUNCS: Array[String] = ["farm", "wave", "combos"]
-const REMOVED_SCORE_FUNCS: Array[String] = ["rate", "rate_wave", "rate_combos"]
-const REMOVED_SCORE_CONSTS: Array[String] = ["CS_THRESHOLDS", "WAVE_MET_BASE", "WAVE_TIME_THRESHOLDS", "COMBO_HIT_BANDS"]
-const REMOVED_RESULT_CONSTS: Array[String] = ["MODE_FARM", "MODE_WAVE", "MODE_COMBOS"]
-## Eventos de som que so existiam no Farm (last hit) e no Wave (tiro de torre).
-const REMOVED_SFX_EVENTS: Array[String] = ["last_hit", "tower_shot"]
+const REMOVED_RESULT_FUNCS: Array[String] = ["farm", "wave", "combos", "reflexo"]
+const REMOVED_SCORE_FUNCS: Array[String] = ["rate", "rate_wave", "rate_combos", "rate_reflexo"]
+const REMOVED_SCORE_CONSTS: Array[String] = ["CS_THRESHOLDS", "WAVE_MET_BASE", "WAVE_TIME_THRESHOLDS", "COMBO_HIT_BANDS",
+	"REFLEXO_FAST_MS", "REFLEXO_SLOW_MS", "REFLEXO_SLOW_FACTOR"]
+const REMOVED_RESULT_CONSTS: Array[String] = ["MODE_FARM", "MODE_WAVE", "MODE_COMBOS", "MODE_REFLEXO"]
+## Eventos de som que so existiam no Farm (last hit), no Wave (tiro de torre) e no Reflexo
+## (investida, gancho, pulo, aviso de habilidade, bolha; D-114).
+const REMOVED_SFX_EVENTS: Array[String] = ["last_hit", "tower_shot", "e_dash", "r_hook", "space_jump",
+	"skill_warn", "bubble_pop"]
 
 
 # --- helpers -------------------------------------------------------------------
@@ -139,15 +173,15 @@ func _old_save(path: String) -> void:
 
 # --- modos: Flow e menu ------------------------------------------------------------
 
-func test_flow_so_tem_kiting_e_reflexo() -> void:
+func test_flow_so_tem_kiting() -> void:
 	var s: GDScript = need_script(FLOW)
 	if s == null:
 		return
 	var cm: Dictionary = s.get_script_constant_map()
 	var scenes: Dictionary = cm.get("MODE_SCENES", {}) as Dictionary
 	var names: Dictionary = cm.get("MODE_NAMES", {}) as Dictionary
-	assert_eq(scenes.keys(), KEPT_MODES, "D-077: Flow.MODE_SCENES = kiting e reflexo, nessa ordem")
-	assert_eq(names, KEPT_NAMES, "D-077: Flow.MODE_NAMES so com Kiting e Reflexo")
+	assert_eq(scenes.keys(), KEPT_MODES, "D-114: Flow.MODE_SCENES = so kiting")
+	assert_eq(names, KEPT_NAMES, "D-114: Flow.MODE_NAMES so com Kiting")
 	for mode: String in REMOVED_MODES:
 		var n: Variant = s.call(&"build_mode", mode, "ouro")
 		assert_null(n, "D-077: Flow.build_mode(%s) devolve null (modo removido)" % mode)
@@ -155,7 +189,7 @@ func test_flow_so_tem_kiting_e_reflexo() -> void:
 			(n as Node).free()
 
 
-func test_menu_oferece_exatamente_kiting_e_reflexo() -> void:
+func test_menu_oferece_so_o_kiting() -> void:
 	if use_tmp_default() == "":
 		return
 	var m: Node = spawn_nav(MENU)
@@ -163,7 +197,7 @@ func test_menu_oferece_exatamente_kiting_e_reflexo() -> void:
 		return
 	await wait_physics_frames(2)
 	var modes: Array[String] = _texts(_mode_buttons(m))
-	assert_eq(modes, ["Kiting", "Reflexo"], "D-077: os botoes de modo do menu sao Kiting e Reflexo")
+	assert_eq(modes, ["Kiting"], "D-114: o unico botao de modo do menu e o Kiting")
 	for b: Button in _all_buttons(m):
 		var t: String = b.text.strip_edges().to_lower()
 		for w: String in REMOVED_WORDS:
@@ -174,17 +208,15 @@ func test_menu_oferece_exatamente_kiting_e_reflexo() -> void:
 	for mode: String in REMOVED_MODES:
 		m.call(&"select_mode", mode)
 		assert_eq(str(m.call(&"get_mode")), "kiting", "D-077: select_mode(%s) e ignorado" % mode)
-	m.call(&"select_mode", "reflexo")
-	assert_eq(str(m.call(&"get_mode")), "reflexo")
 	await wait_physics_frames(1)
 	var txt: String = visible_text(m).to_lower()
-	_assert_no_removed_words(txt, "o menu (Reflexo selecionado)")
+	_assert_no_removed_words(txt, "o menu")
 	assert_false(txt.contains("objetivo"), "D-077: sem a linha de Objetivo do Controle de Wave. Texto: %s" % txt)
 	assert_false(txt.contains("exercício") or txt.contains("exercicio"),
 		"D-077: sem a linha de Exercicio do Combos. Texto: %s" % txt)
 
 
-func test_jogar_so_abre_kiting_ou_reflexo() -> void:
+func test_jogar_so_abre_o_kiting() -> void:
 	if use_tmp_default() == "":
 		return
 	var m: Node = spawn_nav(MENU)
@@ -277,16 +309,14 @@ func test_resultado_e_nota_sem_funcoes_dos_modos_removidos() -> void:
 	var mr_funcs: Array[String] = _script_funcs(mr)
 	for f: String in REMOVED_RESULT_FUNCS:
 		assert_false(mr_funcs.has(f), "D-077: MatchResult.%s() era de um modo removido" % f)
-	for f: String in ["kiting", "reflexo"]:
-		assert_true(mr_funcs.has(f), "MatchResult.%s() continua" % f)
+	assert_true(mr_funcs.has("kiting"), "MatchResult.kiting() continua")
 	var mr_consts: Dictionary = mr.get_script_constant_map()
 	for c: String in REMOVED_RESULT_CONSTS:
 		assert_false(mr_consts.has(c), "D-077: MatchResult.%s era de um modo removido" % c)
 	var es_funcs: Array[String] = _script_funcs(es)
 	for f: String in REMOVED_SCORE_FUNCS:
 		assert_false(es_funcs.has(f), "D-077: EloScore.%s() era de um modo removido (CS/Wave/Combos)" % f)
-	for f: String in ["rate_kiting", "rate_reflexo"]:
-		assert_true(es_funcs.has(f), "EloScore.%s() continua" % f)
+	assert_true(es_funcs.has("rate_kiting"), "EloScore.rate_kiting() continua")
 	var es_consts: Dictionary = es.get_script_constant_map()
 	for c: String in REMOVED_SCORE_CONSTS:
 		assert_false(es_consts.has(c), "D-077: EloScore.%s era de um modo removido" % c)
@@ -322,7 +352,7 @@ func test_save_antigo_com_modos_removidos_carrega_sem_quebrar() -> void:
 		return
 	assert_eq(str(st.call(&"highest_elo")), "ouro", "o maior elo do save antigo continua")
 	assert_eq((st.call(&"history", "kiting") as Array).size(), 1)
-	assert_eq((st.call(&"history", "reflexo") as Array).size(), 1)
+	assert_eq((st.call(&"history", "reflexo") as Array).size(), 1, "D-114: o registro antigo do Reflexo fica no arquivo")
 	assert_eq(ints(st.call(&"rating_indices", "kiting")), [Rules.ELOS.find("ouro")])
 	var rec: Dictionary = st.call(&"append", kiting_result("prata", "time_up", 2, 0, 300.0)) as Dictionary
 	assert_false(rec.is_empty(), "da para gravar por cima de um save antigo")
@@ -334,7 +364,7 @@ func test_save_antigo_com_modos_removidos_carrega_sem_quebrar() -> void:
 	assert_eq((again.call(&"history", "kiting") as Array).size(), 2)
 
 
-func test_historico_so_lista_kiting_e_reflexo() -> void:
+func test_historico_so_lista_o_kiting() -> void:
 	var p: String = use_tmp_default()
 	if p == "":
 		return
@@ -346,7 +376,7 @@ func test_historico_so_lista_kiting_e_reflexo() -> void:
 		if not need_method(s, meth):
 			return
 	await wait_physics_frames(2)
-	assert_eq(_texts(_mode_buttons(s)), ["Kiting", "Reflexo"], "D-077: o historico so tem as abas Kiting e Reflexo")
+	assert_eq(_texts(_mode_buttons(s)), ["Kiting"], "D-114: o historico so tem a aba Kiting")
 	for mode: String in REMOVED_MODES:
 		s.call(&"select_mode", mode)
 		assert_eq(str(s.call(&"get_mode")), "kiting", "D-077: historico ignora select_mode(%s)" % mode)
@@ -361,10 +391,8 @@ func test_historico_so_lista_kiting_e_reflexo() -> void:
 
 
 func test_resultado_nao_cita_os_modos_removidos() -> void:
-	var results: Array[Dictionary] = [kiting_result("prata", "won", 5, 1, 170.0)]
-	var mr: GDScript = need_script(MATCH_RESULT)
-	if mr != null:
-		results.append(mr.call(&"reflexo", "ouro", "time_up", 30, 5, 300.0, 300.0) as Dictionary)
+	var results: Array[Dictionary] = [kiting_result("prata", "won", 5, 1, 170.0),
+		kiting_result("ouro", "time_up", 2, 3, 300.0)]
 	for r: Dictionary in results:
 		if r.is_empty():
 			return

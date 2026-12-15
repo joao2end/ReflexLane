@@ -1,5 +1,7 @@
 # Contrato: iluminação com sol e céu, desfoque e motion blur (D-063)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do código (D-018). O implementador não edita estes testes; se um teste contradiz `docs/decisoes.md` ou é impossível, avisa o usuário.
 
 Decisões: D-063 (sol, céu, DoF, motion blur, tela de Opções, padrão ligado), D-002 (performance), D-003 (câmera isométrica ortogonal), D-019 (paleta), D-047 (navegação, Esc volta ao menu).

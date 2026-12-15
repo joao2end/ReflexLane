@@ -17,7 +17,6 @@ extends "res://tests/_support/contract_test.gd"
 ## Contrato: tests/CONTRATO_som.md, secao "Sons da heroina audiveis".
 
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const SONS_DATA: String = "res://data/sons.tres"
 const BUS_SFX: StringName = &"SFX"
 const BUS_MASTER: StringName = &"Master"
@@ -207,23 +206,6 @@ func test_habilidades_e_ataque_audiveis_no_kiting() -> void:
 	await _check("Kiting", "R", func() -> void: p.call(&"cast_r"))
 	await _check("Kiting", "Flash", func() -> void: p.call(&"cast_flash", p.global_position + Vector3(0, 0, -2)))
 	await _check("Kiting", "Heal", func() -> void: p.call(&"cast_heal"))
-
-
-func test_habilidades_audiveis_no_reflexo() -> void:
-	var m: Node = spawn_mode(REFLEXO, {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0],
-		"max_hits": 999, "augments": "off", "round_seconds": 600.0})
-	if m == null:
-		return
-	await wait_physics_frames(3)
-	var p: Node3D = _hero(m)
-	if p == null:
-		return
-	p.call(&"grant_invulnerability", 999.0)
-	await _check("Reflexo", "Q", func() -> void: p.call(&"cast_q", p.global_position + Vector3(-3, 0, 0)))
-	await _check("Reflexo", "W", func() -> void: p.call(&"cast_w"))
-	await _check("Reflexo", "R", func() -> void: p.call(&"cast_r"))
-	await _check("Reflexo", "Flash", func() -> void: p.call(&"cast_flash", p.global_position + Vector3(0, 0, -2)))
-	await _check("Reflexo", "Heal", func() -> void: p.call(&"cast_heal"))
 
 
 ## Streams que as vozes do Sfx estao tocando agora ("" = nenhuma).

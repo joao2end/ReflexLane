@@ -3,12 +3,10 @@ extends "res://tests/_support/contract_test.gd"
 ## Kiting e composto e mostrado. A geometria de jogo (andavel, alturas, celulas que bloqueiam a
 ## visao, colisao de parede da camada 2) fica identica ao instantaneo tirado do main antes da
 ## D-107 (tests/kiting/fixtures/mapa_kiting_pre_d107.json), para manter o treino e o
-## balanceamento (D-055/D-064). O Reflexo continua sem natureza nem gerador semantico (D-103).
+## balanceamento (D-055/D-064).
 ## Contrato: tests/CONTRATO_mapa_semantico.md.
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
-const REFLEXO_SCENE: String = "res://src/modes/reflexo/reflexo_mode.tscn"
-const REFLEXO_DIR: String = "res://src/modes/reflexo"
 const SNAPSHOT: String = "res://tests/kiting/fixtures/mapa_kiting_pre_d107.json"
 const LIBRARY: String = "res://data/terreno/modulos.tres"
 const LAYOUT: String = "res://data/terreno/layouts/kiting_futurista.json"
@@ -17,7 +15,6 @@ const LAYOUT_BUILDER: String = "res://src/core/terrain_builder.gd"
 const WALL_LAYER: int = 2
 const HEIGHT_TOL: float = 0.02
 const MAP_SEED: int = 1001
-const FORBIDDEN_IN_REFLEXO: PackedStringArray = ["Chao3D", "Decoracao3D"]
 
 
 func _snapshot() -> Dictionary:
@@ -142,20 +139,3 @@ func test_celulas_que_bloqueiam_a_visao_iguais_a_antes_da_d107() -> void:
 					example = "celula (%d, %d) antes %s, agora %s" % [int(o[0]) + i, int(o[1]) + j, was, now]
 	assert_eq(diff, 0, "D-107: %d celulas mudaram de bloqueio (nevoa/visao, D-075) (ex.: %s)" % [diff, example])
 
-
-func test_reflexo_sem_chao_semantico_nem_decoracao() -> void:
-	var m: Node = spawn_mode(REFLEXO_SCENE, {"elo": "bronze"})
-	if m == null:
-		return
-	await wait_physics_frames(3)
-	for name: String in FORBIDDEN_IN_REFLEXO:
-		var found: Array[Node] = m.find_children(name, "", true, false)
-		assert_eq(found.size(), 0, "D-103/D-107: o Reflexo nao tem %s" % name)
-	var dir: DirAccess = DirAccess.open(REFLEXO_DIR)
-	assert_not_null(dir, "pasta do Reflexo")
-	if dir == null:
-		return
-	for f: String in dir.get_files():
-		if f.ends_with(".gd"):
-			var text: String = FileAccess.get_file_as_string(REFLEXO_DIR.path_join(f))
-			assert_false(text.contains("SemanticMapGenerator"), "D-107 e so no Kiting: %s nao usa o gerador semantico" % f)

@@ -1,5 +1,5 @@
 extends Control
-## Main menu (D-047, D-010, D-077): choose the mode (Kiting or Reflexo) and the elo, then "Jogar".
+## Main menu (D-047, D-010, D-077): choose the mode (Kiting, D-114) and the elo, then "Jogar".
 ## Navigation contract in tests/CONTRATO_menu_resultado.md.
 
 signal scene_requested(next: Node)
@@ -11,7 +11,6 @@ const OPTIONS_SCENE: String = "res://src/ui/opcoes.tscn"
 const CONTROLS_BUTTON_SIZE: Vector2 = Vector2(320.0, 60.0)
 const MODE_DESCRIPTIONS: Dictionary = {
 	"kiting": "Fuja e ataque sem ser atingido: 5 fases",
-	"reflexo": "Desvie das habilidades: mede desvios e tempo de reação",
 }
 ## D-094: Kiting training length options, in minutes.
 const DURATIONS: Array[int] = [1, 2, 3, 5, 10]

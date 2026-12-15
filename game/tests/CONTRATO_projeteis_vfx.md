@@ -1,5 +1,7 @@
 # Contrato: projeteis com nucleo emissivo, rastro e impacto (D-073)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo testador antes do codigo (D-018, D-045). O implementador nao edita os testes; se um teste parecer contradizer `docs/decisoes.md` ou for impossivel, avisa o gerente/usuario.
 
 Decisoes: D-073 (projeteis com chama, rastro e particulas), D-002 (performance primeiro), D-019 (paleta), D-013 (efeitos originais), D-023/D-037 (acerto reinicia a fase), contrato do pre-aquecimento (`CONTRATO_preaquecimento.md`).
@@ -70,7 +72,6 @@ D-073 so muda o visual. Velocidade, ponto de saida, alcance e o frame do acerto 
 
 Orcamento de `scripts/perf-budget.json` / `docs/performance.md`. Cenario renderizado novo (nao e teste GUT):
 
-    .\scripts\perf.ps1 -Name projeteis -Scene res://tests/perf/perf_projeteis.tscn -Seconds 12
 
 Reflexo com um projetil a cada 0,3 s (skillshot, leque, orbe, bolha em rodizio), varios em voo e impactos; o primeiro disparo cai dentro da janela medida. Precisa imprimir `PERF OK`. Conferir tambem `perf_efeitos_kiting.tscn`.
 
@@ -84,7 +85,6 @@ Reflexo com um projetil a cada 0,3 s (skillshot, leque, orbe, bolha em rodizio),
 | `tests/perf/test_projeteis_preaquecimento.gd` | materiais e shaders de particulas pre-aquecidos (Kiting heroina, Kiting atirador, Reflexo) |
 | `tests/perf/test_projeteis_sem_alocacao.gd` | sem alocacao por frame (estrutural e contagem de Objects) |
 | `tests/guardrails/test_projeteis_tempo.gd` | frame do acerto igual (guarda, ja verde) |
-| `tests/perf/perf_projeteis.tscn` | cenario de perf renderizado |
 
 Apoio: `tests/_support/projeteis_vfx.gd` (montagem de cada tipo, busca dos grupos, checagens).
 

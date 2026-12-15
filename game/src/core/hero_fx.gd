@@ -92,21 +92,8 @@ const W_WAKE_ALPHA: float = 0.5
 const W_WAKE_INTERVAL: float = 0.05
 const W_WAKE_SECONDS: float = 0.45
 const W_WAKE_END_SCALE: float = 0.15
-## D-099 dash trail: afterimages (capsules) left along the path, pooled, that shrink and fade.
-const DASH_TRAIL_POOL: int = 20
-const DASH_TRAIL_SECONDS: float = 0.28
-const DASH_TRAIL_RADIUS: float = 0.2
-const DASH_TRAIL_HEIGHT: float = 1.4
-const DASH_TRAIL_Y: float = 0.9
-const DASH_TRAIL_ALPHA: float = 0.2
-const DASH_TRAIL_END_SCALE: float = 0.25
 ## Prewarm: rendered frames the tiny copies stay on screen at load (shader/pipeline compile).
 const PREWARM_SCALE: float = 0.01
-## D-106 hook line (one pooled node): a thin glowing water cord from her hands to the ring.
-const HOOK_LINE_NODE: String = "HookLine"
-const HOOK_LINE_RADIUS: float = 0.035
-const HOOK_LINE_ENERGY: float = 2.4
-const HOOK_LINE_MIN: float = 0.01
 ## D-072 footstep dust (group "footstep_dust"): a small flat puff left at her feet every
 ## step while she walks/runs; it swells, rises a little and shrinks away.
 const GROUP_DUST: StringName = &"footstep_dust"
@@ -180,15 +167,6 @@ var _glow_mesh: SphereMesh
 var _glow_water_mat: StandardMaterial3D
 var _glow_heal_mat: StandardMaterial3D
 
-var _dash_trail: Array[MeshInstance3D] = []
-var _dash_trail_left: PackedFloat32Array = PackedFloat32Array()
-var _dash_trail_next: int = 0
-var _dash_trail_mesh: CapsuleMesh
-var _dash_trail_mat: StandardMaterial3D
-var _hook_line: MeshInstance3D
-var _hook_line_mesh: CylinderMesh
-var _hook_line_mat: StandardMaterial3D
-
 var _shield_fx: Node3D
 var _shield_ring: MeshInstance3D
 var _shield_bubble: MeshInstance3D
@@ -245,9 +223,7 @@ func _init(player: Player) -> void:
 		effects_root.add_child(mi)
 		_wakes.append(mi)
 	_build_dust_and_glow()
-	_build_dash_trail()
 	_build_shield_and_stun()
-	_build_hook_line()
 
 
 ## Puts the containers under `parent` (the mode). Call from the mode's _ready.
@@ -297,15 +273,11 @@ func clear() -> void:
 		_dust_left[i] = 0.0
 		_dusts[i].visible = false
 	_dust_step_left = 0.0
-	for i: int in DASH_TRAIL_POOL:
-		_dash_trail_left[i] = 0.0
-		_dash_trail[i].visible = false
 	for i: int in GLOW_POOL:
 		_glow_left[i] = 0.0
 		_glows[i].visible = false
 	show_shield(false)
 	show_stun(false)
-	hide_hook_line()
 
 
 func active_shots() -> int:
@@ -445,111 +417,8 @@ func tick(delta: float) -> void:
 			_splash_fx.visible = false
 	_tick_w(delta)
 	_tick_shield_and_stun(delta)
-	_tick_dash_trail(delta)
 	_tick_dust(delta)
 	_tick_glow(delta)
-
-
-## D-106: shows the hook line from `from` (her hands) to `to` (the ring). Called every physics
-## frame while she is on the hook; the first call after hidden snaps (no interpolated smear).
-func hook_line(from: Vector3, to: Vector3) -> void:
-	var d: Vector3 = to - from
-	var length: float = d.length()
-	if length < HOOK_LINE_MIN:
-		d = Vector3.UP * HOOK_LINE_MIN
-		length = HOOK_LINE_MIN
-	var y: Vector3 = d / length
-	var x: Vector3 = y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-	var z: Vector3 = x.cross(y)
-	_hook_line.transform = Transform3D(Basis(x, y * length, z), (from + to) * 0.5)
-	if not _hook_line.visible:
-		_hook_line.visible = true
-		_hook_line.reset_physics_interpolation()
-
-
-func hide_hook_line() -> void:
-	if _hook_line != null:
-		_hook_line.visible = false
-
-
-func is_hook_line_visible() -> bool:
-	return _hook_line != null and _hook_line.visible
-
-
-func _build_hook_line() -> void:
-	_hook_line_mesh = CylinderMesh.new()
-	_hook_line_mesh.top_radius = HOOK_LINE_RADIUS
-	_hook_line_mesh.bottom_radius = HOOK_LINE_RADIUS
-	_hook_line_mesh.height = 1.0
-	_hook_line_mesh.radial_segments = 6
-	_hook_line_mesh.rings = 1
-	_hook_line_mat = StandardMaterial3D.new()
-	_hook_line_mat.albedo_color = Palette.AGUA_ACENTO
-	_hook_line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_hook_line_mat.emission_enabled = true
-	_hook_line_mat.emission = Palette.AGUA_ACENTO
-	_hook_line_mat.emission_energy_multiplier = HOOK_LINE_ENERGY
-	_hook_line = _mesh(_hook_line_mesh, _hook_line_mat)
-	_hook_line.name = HOOK_LINE_NODE
-	_hook_line.visible = false
-	effects_root.add_child(_hook_line)
-
-
-## D-099: true while any afterimage of the dash trail is on screen.
-func is_dash_trail_visible() -> bool:
-	for n: MeshInstance3D in _dash_trail:
-		if n.visible:
-			return true
-	return false
-
-
-## D-099: leaves the first afterimage at her feet (call when the dash starts); the rest are
-## left each frame by tick() while she dashes.
-func dash_trail(on: bool) -> void:
-	if on:
-		_drop_afterimage()
-
-
-func _drop_afterimage() -> void:
-	var n: MeshInstance3D = _dash_trail[_dash_trail_next]
-	_dash_trail_left[_dash_trail_next] = DASH_TRAIL_SECONDS
-	var p: Vector3 = _player.global_position
-	n.position = Vector3(p.x, DASH_TRAIL_Y, p.z)
-	n.scale = Vector3.ONE
-	n.visible = true
-	n.reset_physics_interpolation()
-	_dash_trail_next = (_dash_trail_next + 1) % DASH_TRAIL_POOL
-
-
-func _tick_dash_trail(delta: float) -> void:
-	if _player.is_e_dashing():
-		_drop_afterimage()
-	for i: int in DASH_TRAIL_POOL:
-		if _dash_trail_left[i] <= 0.0:
-			continue
-		_dash_trail_left[i] = maxf(_dash_trail_left[i] - delta, 0.0)
-		var k: float = _dash_trail_left[i] / DASH_TRAIL_SECONDS
-		var sc: float = lerpf(DASH_TRAIL_END_SCALE, 1.0, k)
-		_dash_trail[i].scale = Vector3(sc, 1.0, sc)
-		if _dash_trail_left[i] <= 0.0:
-			_dash_trail[i].visible = false
-
-
-func _build_dash_trail() -> void:
-	_dash_trail_mesh = CapsuleMesh.new()
-	_dash_trail_mesh.radius = DASH_TRAIL_RADIUS
-	_dash_trail_mesh.height = DASH_TRAIL_HEIGHT
-	_dash_trail_mesh.radial_segments = 8
-	_dash_trail_mesh.rings = 3
-	_dash_trail_mat = _alpha_material(Palette.AGUA_ACENTO, DASH_TRAIL_ALPHA)
-	_dash_trail_left.resize(DASH_TRAIL_POOL)
-	_dash_trail_left.fill(0.0)
-	for i: int in DASH_TRAIL_POOL:
-		var mi: MeshInstance3D = _mesh(_dash_trail_mesh, _dash_trail_mat)
-		mi.name = "DashTrail%d" % i
-		mi.visible = false
-		effects_root.add_child(mi)
-		_dash_trail.append(mi)
 
 
 ## Puffs at alternating feet while the model walks/runs; none while standing.
@@ -640,7 +509,6 @@ func build_prewarm() -> Node3D:
 		[_ring_mesh_of(_r_fx), _r_mat], [_ring_mesh_of(_flash_from), _flash_mat],
 		[_ring_mesh_of(_heal_fx), _heal_mat], [_ring_mesh_of(_w_ring), _w_mat],
 		[_wake_mesh, _wake_mat],
-		[_dash_trail_mesh, _dash_trail_mat], [_hook_line_mesh, _hook_line_mat],
 		[_dust_mesh, _dust_mat], [_glow_mesh, _glow_water_mat], [_glow_mesh, _glow_heal_mat],
 	]
 	for pair: Array in pairs:

@@ -1,6 +1,6 @@
 extends Control
 ## Match history screen (D-054, backlog #13): the last SHOWN matches of a mode and
-## the rating evolution chart. D-077: tabs only for Flow.MODE_SCENES (Kiting, Reflexo);
+## the rating evolution chart. D-077: tabs only for Flow.MODE_SCENES (Kiting, D-114);
 ## saved records of removed modes stay in the file but are never shown. Reads the default ProgressStore when it enters the tree.
 ## Contract: tests/CONTRATO_progressao_historico.md.
 

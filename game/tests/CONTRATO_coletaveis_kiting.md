@@ -1,5 +1,7 @@
 # Contrato: armas e aprimoramentos coletaveis no Kiting (D-093)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do codigo (D-018). O implementador nao edita `tests/kiting/test_coletaveis_kiting.gd`; se um teste contradiz `docs/decisoes.md` ou e impossivel, avisa o gerente.
 
 Decisoes: **D-093** (itens coletaveis em pontos fixos fora da clareira central; armas, uma por vez; aprimoramentos de 20 s que renovam; reaparecem; giram/brilham; so aparecem quando visiveis; icone e som; simulacao de balanceamento sem itens; Reflexo sem itens), D-074 (mapa explorável), D-075/D-078 (nevoa: o que esta fora da visao nao e desenhado), D-067 (recarga das cartas, `cooldown_mult`), D-069 (W), D-023/D-037 (reinicio de fase), D-055/D-029 (balanceamento por bots), D-002 (performance), D-044 (HUD).

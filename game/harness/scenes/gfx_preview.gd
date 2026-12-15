@@ -2,15 +2,13 @@ extends Node
 ## Screenshot helper (D-063): a mode with the graphics options forced, never touching the
 ## player's user://graficos.cfg.
 ##   .\scripts\shot.ps1 -Name gfx_kiting_on -Scene res://harness/scenes/gfx_preview.tscn -ExtraArgs '--mode=kiting'
-##   ... -ExtraArgs '--mode=reflexo','--gfx=off'
-## --gfx=on|off sets all four options; --off=<key> turns one off. "reflexo" shows the
-## arena preview (enemy warnings in flight). --run=<mul> (D-071): the heroine runs in a
+##   ... -ExtraArgs '--mode=kiting','--gfx=off'
+## --gfx=on|off sets all four options; --off=<key> turns one off. --run=<mul> (D-071): the heroine runs in a
 ## straight line at <mul> x her normal speed (1 = normal), to see the speed motion blur.
 ## --cast=w (D-069): after CAST_DELAY_FRAMES the heroine walks and uses W (Current fx + HUD).
 
 const GFX_FILE: String = "user://preview_graficos.cfg"
 const PROGRESS_FILE: String = "user://preview_progresso.json"
-const ARENA_PREVIEW: String = "res://harness/scenes/arena_preview.tscn"
 const CAST_DELAY_FRAMES: int = 20
 const CAST_RETRY_FRAMES: int = 120
 const CAST_WALK: Vector3 = Vector3(6.0, 0.0, 2.0)
@@ -39,9 +37,6 @@ func _ready() -> void:
 		g.set_enabled(k, all_on and not off.has(k))
 	print("GFX_PREVIEW ", mode, " ", g.get_all())
 	ProgressStore.set_default_path(PROGRESS_FILE)
-	if mode == "reflexo":
-		add_child((load(ARENA_PREVIEW) as PackedScene).instantiate())
-		return
 	var node: Node = Flow.build_mode(mode, "ouro")
 	node.set(&"auto_navigate", false)
 	add_child(node)

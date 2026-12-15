@@ -10,7 +10,6 @@ extends "res://tests/_support/contract_test.gd"
 ##   - HealthBar.get_fill_ratio() -> float == hp / max_hp (1.0 cheia, 0.0 vazia).
 
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const MAX_FACING_ERROR_DEG: float = 5.0
 ## A barra fica acima da cabeca: pelo menos isto acima da origem (pes) da unidade...
 const MIN_BAR_HEIGHT: float = 1.0
@@ -28,14 +27,6 @@ func after_each() -> void:
 func _kiting(player_pos: Array, enemies: Array) -> Node:
 	var m: Node = spawn_mode(KITING, {"elo": "ouro", "player_pos": player_pos, "enemies": enemies, "enemies_passive": true})
 	if m == null or not need_method(m, "get_player") or not need_method(m, "get_enemies"):
-		return null
-	return m
-
-
-## Reflexo sem skills automaticas: o jogador nunca morre nem reinicia a fase ao levar dano.
-func _reflexo() -> Node:
-	var m: Node = spawn_mode(REFLEXO, {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0], "max_hits": 999, "augments": "off"})
-	if m == null or not need_method(m, "get_player"):
 		return null
 	return m
 
@@ -208,8 +199,9 @@ func test_inimigo_cheio_e_depois_do_dano() -> void:
 	_check_bar(e, _cam(m), "inimigo ferido")
 
 
+## D-114: no Kiting um acerto reinicia a fase (vida cheia), entao a vida e baixada direto.
 func test_jogador_ferido_mostra_a_vida_na_barra() -> void:
-	var m: Node = _reflexo()
+	var m: Node = _kiting([0, 0, 0], [[12, 0, 12]])
 	if m == null:
 		return
 	var p: Node3D = m.call(&"get_player") as Node3D
@@ -219,7 +211,7 @@ func test_jogador_ferido_mostra_a_vida_na_barra() -> void:
 		return
 	assert_almost_eq(_ratio(bar), 1.0, RATIO_EPS, "jogador comeca cheio")
 	var max_hp: float = num(p, "max_hp")
-	p.call(&"take_hit", max_hp * 0.5, "teste")
+	p.set(&"hp", max_hp * 0.5)
 	await wait_physics_frames(2)
 	assert_almost_eq(_ratio(bar), num(p, "hp") / max_hp, RATIO_EPS, "fill = hp / max_hp do jogador")
 	assert_almost_eq(_ratio(bar), 0.5, RATIO_EPS)

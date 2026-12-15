@@ -26,7 +26,7 @@ extends Resource
 ## Linear gain of the enemy percussion voices.
 @export var enemy_gain: float = 0.3
 ## Match intensity = intensity_base + intensity_per_threat * threats on the field
-## (living enemies in Kiting, hazards in flight in Reflexo), limited to 0..1.
+## (living enemies in Kiting), limited to 0..1.
 @export var intensity_base: float = 0.15
 @export var intensity_per_threat: float = 0.18
 ## Synthesis rate (Hz). 22050 keeps the GDScript synth cheap.

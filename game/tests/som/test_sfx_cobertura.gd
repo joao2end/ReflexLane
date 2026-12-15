@@ -1,20 +1,19 @@
 extends "res://tests/_support/contract_test.gd"
 ## D-058: sons reais (Kenney, CC0) no lugar dos gerados (D-046) e cobertura maior:
-## disparo do heroi, avanco do Q, inimigo atirando, aviso do Reflexo e
-## clique de interface. Contrato: tests/CONTRATO_som.md (secao D-058).
+## disparo do heroi, avanco do Q, inimigo atirando e clique de interface (D-114: o aviso
+## do Reflexo saiu com o modo). Contrato: tests/CONTRATO_som.md (secao D-058).
 ## Como em test_sfx.gd, no headless o que se verifica e o log sfx/<evento> (D-021).
 
 const SONS_DATA: String = "res://data/sons.tres"
 const SONS_DIR: String = "res://assets/sons/"
 const CREDITOS: String = "res://assets/sons/CREDITOS.md"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const MENU: String = "res://src/ui/menu.tscn"
 const RESULT: String = "res://src/ui/resultado.tscn"
 const HISTORY: String = "res://src/ui/historico.tscn"
 const CONTROLS: String = "res://src/ui/controles.tscn"
 const MATCH_RESULT: String = "res://src/core/match_result.gd"
-const NEW_EVENTS: PackedStringArray = ["hero_shot", "q_dash", "enemy_shot", "skill_warn", "ui_click"]
+const NEW_EVENTS: PackedStringArray = ["hero_shot", "q_dash", "enemy_shot", "ui_click"]
 const MIN_LEN: float = 0.05
 const MAX_LEN: float = 2.0
 const MAX_DIR_BYTES: int = 15 * 1024 * 1024
@@ -298,23 +297,6 @@ func test_atirador_do_kiting_toca_enemy_shot() -> void:
 	assert_eq(_count("enemy_shot"), fired, "D-058: um enemy_shot por disparo do atirador")
 
 
-func test_aviso_do_reflexo_toca_skill_warn() -> void:
-	Log.clear_buffer()
-	var m: Node = _spawn_nav(REFLEXO, {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0], "augments": "off"})
-	if m == null or not need_method(m, "fire_skill"):
-		return
-	await wait_physics_frames(2)
-	Log.clear_buffer()
-	var from: Vector3 = Vector3(-6, 0, 0)
-	var to: Vector3 = Vector3(6, 0, 0)
-	for type: String in ["skillshot", "circle", "dash"]:
-		m.call(&"fire_skill", type, from, to)
-	await wait_physics_frames(1)
-	var warns: int = Log.find("reflexo", "warn").size()
-	assert_eq(warns, 3, "pre-condicao: tres avisos")
-	assert_eq(_count("skill_warn"), warns, "D-058: um skill_warn por aviso do Reflexo")
-
-
 func test_clique_no_menu_toca_ui_click() -> void:
 	var menu: Node = _spawn_nav(MENU)
 	if menu == null:
@@ -358,7 +340,7 @@ func test_clique_no_resultado_toca_ui_click() -> void:
 	var mr: GDScript = need_script(MATCH_RESULT)
 	if mr == null:
 		return
-	var r: Dictionary = mr.call(&"reflexo", "ouro", "time_up", 30, 5, 300.0, 300.0) as Dictionary
+	var r: Dictionary = mr.call(&"kiting", "ouro", "time_up", 2, 1, 300.0) as Dictionary
 	var s: Node = _spawn_nav(RESULT, null, r)
 	if s == null:
 		return

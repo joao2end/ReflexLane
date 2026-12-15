@@ -1,7 +1,7 @@
 extends "res://tests/_support/animacoes.gd"
 ## D-072 (8) guarda: as animacoes novas sao so visuais. Tempo do ataque da heroina, frame do
 ## golpe do inimigo e velocidade de movimento continuam os mesmos (ja verdes antes do D-072;
-## tem que continuar verdes depois). Os testes antigos de kiting, kit, farm, wave, reflexo e
+## tem que continuar verdes depois). Os testes antigos de kiting, kit, farm, wave e
 ## tests/guardrails/test_projeteis_tempo.gd continuam valendo sem mudanca.
 ## Contrato: tests/CONTRATO_animacoes.md.
 

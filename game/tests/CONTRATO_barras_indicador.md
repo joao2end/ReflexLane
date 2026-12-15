@@ -1,5 +1,7 @@
 # Contrato: barras de vida de frente para a câmera e indicador do attack-move
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo testador antes do código. O implementador não edita os testes
 (`tests/hud/test_barras_de_vida.gd`, `tests/hud/test_indicador_attack_move.gd`).
 

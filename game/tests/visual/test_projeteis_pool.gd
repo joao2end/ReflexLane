@@ -85,29 +85,3 @@ func test_rastro_do_ataque_basico_recomeca_no_reuso() -> void:
 func test_rastro_do_tiro_do_atirador_recomeca_no_reuso() -> void:
 	await _check_reset("kiting_shot", func(_m: Node) -> void: pass)
 
-
-## Reflexo: 1o skillshot de +x, o 2o (mesmo no do pool) de +z.
-func test_rastro_do_reflexo_recomeca_no_reuso() -> void:
-	await _check_reset("reflexo_skillshot", func(m: Node) -> void:
-		m.call(&"fire_skill", "skillshot", REFLEXO_FROM2, Vector3.ZERO))
-
-
-## Disparos repetidos nao fazem a contagem de nos crescer depois da 1a rodada (pool).
-## (Guarda: ja vale hoje; continua valendo com os visuais novos.)
-func test_disparos_repetidos_nao_criam_nos() -> void:
-	var m: Node = reflexo_mode()
-	if m == null:
-		return
-	await wait_physics_frames(2)
-	var counts: Array[int] = []
-	for round_i: int in 3:
-		for type: String in ["skillshot", "leque", "orbe", "bolha"]:
-			m.call(&"fire_skill", type, Vector3(8, 0, 0), Vector3(-8, 0, 2))
-		for i: int in WAIT_FRAMES:
-			if (m.call(&"get_active_skills") as Array).is_empty():
-				break
-			await wait_physics_frames(1)
-		await wait_physics_frames(int(ceil(IMPACT_MAX_SECONDS * 60.0)) + 2)
-		counts.append(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
-	assert_eq(counts[2], counts[1], "nos totais estaveis entre rodadas iguais de disparos: %s" % str(counts))
-	assert_eq(counts[1], counts[0], "nos totais estaveis entre rodadas iguais de disparos: %s" % str(counts))

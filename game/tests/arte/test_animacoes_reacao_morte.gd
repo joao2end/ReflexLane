@@ -82,34 +82,6 @@ func test_d072_inimigo_levando_dano_continua_perseguindo() -> void:
 	assert_gte(after, before * SPEED_RATIO_MIN, "jogo igual: o dano nao freia o inimigo (%.3f vs %.3f)" % [after, before])
 
 
-## Reflexo (acerto nao reinicia nada com max_hits alto): heroina andando leva dano e segue.
-func test_d072_heroina_levando_dano_continua_andando() -> void:
-	var m: Node = spawn_mode(REFLEXO, {
-		"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0], "max_hits": 999, "augments": "off",
-	})
-	if m == null or not need_method(m, "get_player"):
-		return
-	await tick_frames(2)
-	var p: Node3D = m.call(&"get_player") as Node3D
-	var um: UnitModel = model_of(p)
-	if um == null or not model_api(um):
-		return
-	p.call(&"command_move", Vector3(-12, 0, 0))
-	await tick_frames(5)
-	var a: Vector3 = p.global_position
-	await tick_frames(MEASURE_FRAMES)
-	var before: float = ground_dist(a, p.global_position)
-	p.call(&"take_hit", 1.0, "teste_d072")
-	await tick_frames(1)
-	assert_gt(fnum(um, &"hit_reaction_weight"), 0.0, "reacao na heroina")
-	assert_eq(str(um.current()), "walk", "continua andando")
-	var b: Vector3 = p.global_position
-	await tick_frames(MEASURE_FRAMES)
-	var after: float = ground_dist(b, p.global_position)
-	assert_gt(before, 0.1, "ela estava andando")
-	assert_gte(after, before * SPEED_RATIO_MIN, "jogo igual: o dano nao freia a heroina (%.3f vs %.3f)" % [after, before])
-
-
 ## Corpo morto: sai das listas no mesmo frame, barra/marca/anel somem na hora, death toca
 ## inteiro (sem voltar ao comeco nem a outro clipe), sem reacao/fase de ataque, e o corpo
 ## some (liberado ou escondido) ate a duracao do clipe death + CORPSE_GRACE.

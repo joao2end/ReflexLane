@@ -1,5 +1,7 @@
 # Contrato: mapa futurista e exploravel do Kiting
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do codigo (D-018). O implementador nao edita estes testes; se um teste contradiz `docs/decisoes.md` ou e impossivel, avisa o gerente.
 
 Decisoes: **D-070** (Kiting com o terreno modular futurista; paredes onde o E precisa; chao legivel; decoracao fora da area de jogo; montado uma vez), **D-074** (mapa maior e exploravel: caminhos, clareiras, obstaculos, plataformas elevadas com rampas; camera segue a heroina; inimigos navegam contornando obstaculos; paredes servem ao E; montado uma vez a partir de dados), D-061/D-062 (terreno modular, biblioteca + layout + TerrainBuilder com MultiMesh), D-002 (performance), D-003 (camera isometrica), D-019 (paleta), D-031 (E atordoa na parede), D-023/D-037 (reinicio de fase). Fora do escopo: nevoa de guerra (D-075, tarefa separada).

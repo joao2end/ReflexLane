@@ -1,6 +1,6 @@
 class_name FogParams
 extends Resource
-## D-078 look of the fog of war (Kiting and Reflexo): a wide soft edge around the vision
+## D-078 look of the fog of war (Kiting): a wide soft edge around the vision
 ## radius and, outside the sight, a light penumbra that darkens and desaturates the scene
 ## (never black). The instance lives in res://data/nevoa.tres; FogOfWar reads it.
 ## Contract: tests/CONTRATO_nevoa_guerra.md.

@@ -1,5 +1,5 @@
 shader_type spatial;
-// D-075 / D-078: fog of war overlay (Kiting and Reflexo). One plane above the map; every
+// D-075 / D-078: fog of war overlay (Kiting). One plane above the map; every
 // pixel looks up the world point behind it (depth buffer) and reads the fog density there,
 // so walls and units in the fog are covered too, not only the floor. The density comes
 // from a small CPU texture (FogOfWar, <= 128 x 128, 0 = clear, 1 = full penumbra) that

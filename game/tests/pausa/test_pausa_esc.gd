@@ -1,11 +1,10 @@
 extends "res://tests/_support/contract_test.gd"
-## D-102: ESC pausa a partida (Kiting misto/survivor e Reflexo com estrada), em vez de
+## D-102: ESC pausa a partida (Kiting misto/survivor; D-114: so o Kiting), em vez de
 ## voltar ao menu. Contrato: tests/CONTRATO_pausa_esc.md. Pausa no nivel do modo
 ## (nunca get_tree().paused, como a escolha de aprimoramento, D-060).
 ## Isolamento do save: contract_test.gd (user:// proprio, restaurado no after_each).
 
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const MENU: String = "res://src/ui/menu.tscn"
 const OPCOES: String = "res://src/ui/opcoes.tscn"
 const MODE_METHODS: PackedStringArray = [
@@ -19,23 +18,17 @@ const BUTTONS: PackedStringArray = ["Continuar", "Opções", "Sair para o menu"]
 const DUCK_MIN_DB: float = 3.0
 const EPS: float = 0.0001
 const FRAMES_PAUSED: int = 60
-const KINDS: PackedStringArray = ["misto", "survivor", "reflexo"]
+const KINDS: PackedStringArray = ["misto", "survivor"]
 
 
 # --- apoio ----------------------------------------------------------------------
 
 func _cfg(kind: String) -> Dictionary:
-	match kind:
-		"misto":
-			return {"elo": "bronze", "submode": "misto"}
-		"survivor":
-			return {"elo": "bronze", "submode": "survivor"}
-	return {"elo": "ouro", "spawn": "auto", "spawn_interval": 0.6, "max_hits": 999,
-			"augments": "off", "terrain": "auto", "seed": 7}
+	return {"elo": "bronze", "submode": kind}
 
 
-func _path(kind: String) -> String:
-	return REFLEXO if kind == "reflexo" else KITING
+func _path(_kind: String) -> String:
+	return KITING
 
 
 ## Modo configurado, sem trocar de cena (auto_navigate = false).
@@ -77,12 +70,11 @@ func _esc() -> void:
 		await wait_physics_frames(2)
 
 
-## Modo ja rodando: espera a partida andar (relogio e, no Reflexo, estrada).
+## Modo ja rodando: espera a partida andar (relogio).
 func _running(kind: String, api: bool = true) -> Node:
 	var m: Node = _spawn(kind, api)
 	if m == null:
 		return null
-	m.set_meta(&"road0", _road(m))
 	await wait_physics_frames(45)
 	return m
 
@@ -94,38 +86,23 @@ func _clock(m: Node) -> float:
 	return float((run.get("clock") as Object).get("elapsed"))
 
 
-## Fotografia do que precisa ficar parado: relogio, posicao da heroina, inimigos / perigos
-## (posicao e quantidade) e deslocamento da estrada.
+## Fotografia do que precisa ficar parado: relogio, posicao da heroina e inimigos
+## (posicao e quantidade).
 func _snap(m: Node) -> Dictionary:
 	var pos: Array[Vector3] = []
 	var things: Array = []
-	if m.has_method(&"get_active_skills"):
-		things = m.call(&"get_active_skills")
-	elif m.has_method(&"get_enemies"):
+	if m.has_method(&"get_enemies"):
 		things = m.call(&"get_enemies")
 	for t: Variant in things:
 		pos.append((t as Node3D).global_position)
-	var road: float = _road(m)
 	return {
-		"clock": _clock(m), "road": road, "things": pos,
+		"clock": _clock(m), "things": pos,
 		"player": (m.call(&"get_player") as Node3D).global_position,
 	}
 
 
-## O que anda sozinho na estrada do Reflexo: o deslocamento da estrada (D-085) e, com a pista
-## montada da D-113 (a estrada fica parada), a mare que vem por tras.
-func _road(m: Node) -> float:
-	var road: float = 0.0
-	if m.has_method(&"get_road_offset"):
-		road += float(m.call(&"get_road_offset"))
-	if m.has_method(&"get_tide_progress"):
-		road += float(m.call(&"get_tide_progress"))
-	return road
-
-
 func _same(a: Dictionary, b: Dictionary, what: String) -> void:
 	assert_almost_eq(float(a["clock"]), float(b["clock"]), EPS, "%s: relogio da partida andou" % what)
-	assert_almost_eq(float(a["road"]), float(b["road"]), EPS, "%s: a estrada andou" % what)
 	var pa: Array = a["things"]
 	var pb: Array = b["things"]
 	assert_eq(pa.size(), pb.size(), "%s: surgiram/sumiram inimigos ou perigos" % what)
@@ -224,8 +201,6 @@ func test_nada_avanca_durante_a_pausa() -> void:
 		if m == null:
 			return
 		var before: Dictionary = _snap(m)
-		if kind == "reflexo":
-			assert_gt(float(before["road"]), float(m.get_meta(&"road0", 0.0)), "pre-condicao: a estrada (D-113: a mare) ja andou antes da pausa")
 		assert_gt(float(before["clock"]), 0.2, "pre-condicao: a partida ja andou antes da pausa")
 		await _esc()
 		var at_pause: Dictionary = _snap(m)
@@ -261,8 +236,6 @@ func _resume_continues(kind: String, via_esc: bool) -> void:
 	await wait_physics_frames(30)
 	var grown: float = _clock(m) - resumed_at
 	assert_between(grown, 0.3, 0.7, "%s: depois de retomar o relogio anda (~0,5 s em 30 quadros), andou %.3f" % [kind, grown])
-	if kind == "reflexo":
-		assert_gt(_road(m), float(frozen["road"]), "reflexo: a estrada (D-113: a mare) voltou a andar")
 
 
 func test_esc_de_novo_retoma_do_mesmo_ponto() -> void:
@@ -405,36 +378,6 @@ func test_esc_dentro_das_opcoes_volta_ao_menu_de_pausa() -> void:
 			open_options = true
 		stack.append_array(n.get_children())
 	assert_false(open_options, "as Opcoes foram fechadas")
-	_free_captured(got)
-
-
-# --- ESC durante a escolha de aprimoramento (Reflexo) -------------------------------
-
-func test_esc_na_escolha_de_aprimoramento_nao_faz_nada() -> void:
-	var packed: PackedScene = need_scene(REFLEXO)
-	if packed == null:
-		return
-	var m: Node = packed.instantiate()
-	m.set("auto_navigate", false)
-	m.call(&"scenario_setup", {"elo": "ouro", "spawn": "manual", "player_pos": [0, 0, 0],
-			"augments": "manual", "seed": 1})
-	add_child_autofree(m)
-	for meth: String in MODE_METHODS:
-		if not need_method(m, meth):
-			return
-	await wait_physics_frames(3)
-	if not need_method(m, "open_augment_offer") or not need_method(m, "is_choosing_augment"):
-		return
-	m.call(&"open_augment_offer")
-	assert_true(bool(m.call(&"is_choosing_augment")), "pre-condicao: a escolha esta aberta")
-	var got: Array[Node] = _capture(m)
-	await _esc()
-	assert_false(bool(m.call(&"is_paused")), "ESC na escolha de aprimoramento nao pausa")
-	assert_true(bool(m.call(&"is_choosing_augment")), "a tela de cartas continua aberta")
-	assert_eq(got.size(), 0, "ESC na escolha de aprimoramento nao sai da partida")
-	var menu: Node = m.call(&"get_pause_menu") as Node
-	if menu != null:
-		assert_false(menu.is_visible_in_tree(), "nenhum menu de pausa sobre as cartas")
 	_free_captured(got)
 
 

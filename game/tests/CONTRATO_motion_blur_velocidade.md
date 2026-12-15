@@ -1,5 +1,7 @@
 # Contrato: motion blur ligado à velocidade da heroína (D-071)
 
+> **D-114:** o modo Reflexo foi removido do jogo; o que este contrato diz sobre o Reflexo fica só como histórico (os testes do Reflexo saíram).
+
 Escrito pelo agente **testador** antes do código (D-018). O implementador não edita estes testes; se um teste contradiz `docs/decisoes.md` ou é impossível, avisa o usuário.
 
 Decisões: D-071 (intensidade segue a velocidade, teto, transição suave, desligado = custo zero), D-063 (motion blur como `CompositorEffect` próprio, opção na tela de Opções), D-002 (performance), D-069 (W +40% de velocidade).

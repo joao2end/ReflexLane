@@ -7,7 +7,6 @@ extends RefCounted
 ## raised platforms, D-074). Each module is baked once into a
 ## single mesh (one surface per material) and all its cells become instances of one
 ## MultiMeshInstance3D, so a layout costs about one draw per module material (D-002).
-## Contract: tests/CONTRATO_arenas_reflexo.md.
 
 const ROOT_NAME: String = "Terreno"
 const FIELD_CELLS: String = "cells"

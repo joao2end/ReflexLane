@@ -2,11 +2,10 @@ extends "res://tests/_support/contract_test.gd"
 ## D-105: no Kiting o E deixa de ser a Lanca da Mare e vira um escudo ("Escudo da Maré"):
 ## ao apertar (sem alvo), por ~2 s, bloqueia todos os projeteis de monstros que a atingiriam
 ## (tiro de fogo, gosma, projetil atordoante); nao bloqueia corpo a corpo; recarga ~8 s;
-## visual de bolha d'agua e som proprio. No Reflexo o E continua a Investida (D-099).
+## visual de bolha d'agua e som proprio.
 ## Contrato: tests/CONTRATO_monstros_escudo.md.
 
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const REFLEXO: String = "res://src/modes/reflexo/reflexo_mode.tscn"
 const KIT: String = "res://data/kit_jogavel.tres"
 const ELO: String = "ouro"
 const FAR_ENEMY: Array = [-10, 0, -10]
@@ -424,28 +423,3 @@ func test_hud_kiting_mostra_escudo_da_mare_no_e() -> void:
 	var texts: String = _slot_texts(m)
 	assert_true(texts.contains(HUD_NAME), "slot E do Kiting chama '%s' (%s)" % [HUD_NAME, texts])
 	assert_false(texts.contains("Lança"), "sem 'Lança da Maré' no Kiting")
-
-
-# === Reflexo (guarda D-099) ========================================================
-
-func test_reflexo_e_continua_a_investida() -> void:
-	var m: Node = spawn_mode(REFLEXO, {"elo": ELO, "spawn": "manual", "player_pos": [0, 0, 0], "max_hits": 999,
-		"augments": "off"})
-	if m == null:
-		return
-	await _step(3)
-	var p: Node3D = m.call(&"get_player") as Node3D
-	assert_true(bool(p.get("e_dash_enabled")), "no Reflexo o E e o dash")
-	assert_almost_eq(float(p.call(&"cooldown_duration", "e")), _kv("e_dash_cooldown"), 0.001, "recarga do dash")
-	Log.clear_buffer()
-	p.call(&"cast_e_dash", p.global_position + Vector3(4, 0, 0))
-	await _step(2)
-	var dash: int = 0
-	for e: Dictionary in Log.find("combat", "ability"):
-		if str((e.get("data", {}) as Dictionary).get("kind", "")) == "dash":
-			dash += 1
-	assert_eq(dash, 1, "a Investida continua (D-099)")
-	if p.has_method(&"is_e_shield_up"):
-		assert_false(bool(p.call(&"is_e_shield_up")), "no Reflexo o E nao levanta escudo")
-	var texts: String = _slot_texts(m)
-	assert_true(texts.contains("Investida"), "slot E do Reflexo continua 'Investida' (%s)" % texts)

@@ -2,7 +2,7 @@ class_name TerrainModule
 extends Resource
 ## One terrain module of the modular terrain system (D-062): a wrapper scene in
 ## res://assets/terreno/ (Kenney CC0 kit piece, recolored with the palette) that fills
-## `footprint` cells of the layout grid. Contract: tests/CONTRATO_arenas_reflexo.md.
+## `footprint` cells of the layout grid.
 
 ## Unique id used by layouts ("m" of a cell).
 @export var id: String = ""

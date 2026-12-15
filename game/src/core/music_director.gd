@@ -229,7 +229,7 @@ func enemy_hit(voice: String, grid_t: float) -> void:
 	Log.event("music", "enemy_hit", {"voice": voice, "grid_t": grid_t, "t": _match_time})
 
 
-## The i-th enemy percussion voice of the data (wraps): Kiting shots use 0, Reflexo 1.
+## The i-th enemy percussion voice of the data (wraps): Kiting shots use 0.
 func enemy_voice(i: int) -> String:
 	var v: PackedStringArray = _params.enemy_voices
 	return v[i % v.size()] if not v.is_empty() else VOICE_PERC

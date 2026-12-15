@@ -180,9 +180,6 @@ func test_menu_so_mostra_submodos_com_kiting() -> void:
 	var m: Node = _menu()
 	if m == null:
 		return
-	m.call(&"select_mode", "reflexo")
-	for id: String in SUBMODES:
-		assert_false(is_active(find_button(m, [SUBMODE_BUTTONS[id]])), "Reflexo: sem botao %s" % SUBMODE_BUTTONS[id])
 	m.call(&"select_mode", "kiting")
 	for id: String in SUBMODES:
 		assert_true(is_active(find_button(m, [SUBMODE_BUTTONS[id]])), "Kiting: botao %s" % SUBMODE_BUTTONS[id])
@@ -273,20 +270,6 @@ func test_menu_start_survivor_sem_duracao() -> void:
 	assert_eq(str(node.call(&"get_submode")), "survivor")
 	if node.has_method(&"get_duration_s"):
 		assert_ne(float(node.call(&"get_duration_s")), 60.0, "Survivor nao usa a duracao escolhida")
-
-
-func test_menu_start_reflexo_ignora_submodo() -> void:
-	use_tmp_default()
-	var m: Node = _menu()
-	if m == null:
-		return
-	m.call(&"select_submode", "range")
-	m.call(&"select_mode", "reflexo")
-	var node: Node = _start(m)
-	if node == null:
-		return
-	assert_false(node.has_method(&"get_submode") and str(node.call(&"get_submode")) == "range",
-		"o Reflexo nao tem submodo")
 
 
 # --- KitingRun ----------------------------------------------------------------
