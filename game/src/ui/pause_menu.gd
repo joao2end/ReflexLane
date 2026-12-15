@@ -1,6 +1,6 @@
 class_name PauseMenu
 extends Control
-## D-102: pause menu shared by the Kiting and the Reflexo (Continuar / Opcoes / Sair para o
+## D-102: pause menu of the Kiting (Continuar / Opcoes / Sair para o
 ## menu, the last one with a confirmation). The pause belongs to the mode (never
 ## get_tree().paused, D-060): `engage` freezes the mode's children by switching their
 ## process_mode to DISABLED and lowers the music; `release` undoes both.

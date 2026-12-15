@@ -1,5 +1,5 @@
 extends Control
-## Result screen (D-009, D-036, D-047, D-077: Kiting and Reflexo): overlay shown by a mode when the match
+## Result screen (D-009, D-036, D-047, D-077: Kiting, D-114): overlay shown by a mode when the match
 ## ends, with the elo earned and the numbers behind it. setup() before the tree.
 
 signal scene_requested(next: Node)
@@ -9,7 +9,6 @@ const TILE_MIN_WIDTH: float = 200.0
 const BUTTON_SIZE: Vector2 = Vector2(320.0, 72.0)
 const SECTION_GAP: int = 24
 const TILE_GAP: int = 20
-const PERCENT: float = 100.0
 const SECONDS_PER_MINUTE: int = 60
 const STATE_TITLES: Dictionary = {
 	"won": "Vitória!",
@@ -18,10 +17,6 @@ const STATE_TITLES: Dictionary = {
 	"dead": "Fim do Survivor",
 }
 const DEFAULT_TITLE: String = "Fim da partida"
-## D-060: chosen Reflexo augments, as chips under the tiles.
-const AUGMENTS_CAPTION: String = "Aprimoramentos escolhidos"
-const CHIP_GAP: int = 12
-const CHIP_PAD: Vector2 = Vector2(16.0, 6.0)
 
 var auto_navigate: bool = true
 
@@ -49,7 +44,7 @@ func play_again() -> void:
 	_request(next)
 
 
-## D-096: the Kiting submode of the result ("" when none, e.g. the Reflexo).
+## D-096: the Kiting submode of the result ("" when none).
 func _submode() -> String:
 	return str(_result.get("submode", ""))
 
@@ -150,7 +145,7 @@ func _build() -> void:
 	col.add_child(UiStyle.label("Enter: escolher   ·   Esc: menu", UiStyle.SIZE_SMALL, muted))
 
 
-## Elo earned and the numbers behind it (Kiting Misto/Range/Melee, Reflexo).
+## Elo earned and the numbers behind it (Kiting Misto/Range/Melee).
 func _rated_body(col: Container, mode: String, seconds: float, muted: Color) -> void:
 	var elo_box: VBoxContainer = VBoxContainer.new()
 	elo_box.add_child(UiStyle.label("Seu elo", UiStyle.SIZE_BODY, muted))
@@ -162,14 +157,7 @@ func _rated_body(col: Container, mode: String, seconds: float, muted: Color) -> 
 		_tile(tiles, "%d/%d" % [int(_result.get("phases_cleared", 0)), Rules.KITING_MAX_ENEMIES], "Fases vencidas")
 		_tile(tiles, str(int(_result.get("restarts", 0))), "Reinícios")
 		_tile(tiles, "%d min" % roundi(float(_result.get("duration_s", EloScore.KITING_BASE_SECONDS)) / SECONDS_PER_MINUTE), "Duração")
-	elif mode == MatchResult.MODE_REFLEXO:
-		var avg: float = float(_result.get("avg_reaction_ms", -1.0))
-		_tile(tiles, "%d%%" % roundi(float(_result.get("dodge_rate", 0.0)) * PERCENT), "Taxa de desvio")
-		_tile(tiles, "%d ms" % roundi(avg) if avg >= 0.0 else "-", "Reação média")
-		_tile(tiles, "%d / %d" % [int(_result.get("dodged", 0)), int(_result.get("hit", 0))], "Desvios / acertos")
 	_tile(tiles, _clock_text(seconds), "Tempo")
-	if mode == MatchResult.MODE_REFLEXO:
-		_augment_chips(col, muted)
 
 
 ## D-096 Survivor: time survived, kills and the record (the best of the saved one and this).
@@ -200,46 +188,6 @@ func _title() -> String:
 
 func _on_next_pressed() -> void:
 	next_elo()
-
-
-## D-060: one chip per chosen augment (stacked ones once, "Nome x2"), rarity border.
-func _augment_chips(parent: Container, muted: Color) -> void:
-	var ids: Variant = _result.get("augments", [])
-	if not ids is Array or (ids as Array).is_empty():
-		return
-	var order: Array[String] = []
-	var counts: Dictionary = {}
-	for v: Variant in ids as Array:
-		var id: String = str(v)
-		if not counts.has(id):
-			order.append(id)
-			counts[id] = 0
-		counts[id] = int(counts[id]) + 1
-	var data: AugmentSet = AugmentSet.load_default()
-	var box: VBoxContainer = VBoxContainer.new()
-	box.add_child(UiStyle.label(AUGMENTS_CAPTION, UiStyle.SIZE_SMALL, muted))
-	var flow: HFlowContainer = HFlowContainer.new()
-	flow.alignment = FlowContainer.ALIGNMENT_CENTER
-	flow.add_theme_constant_override(&"h_separation", CHIP_GAP)
-	flow.add_theme_constant_override(&"v_separation", CHIP_GAP)
-	box.add_child(flow)
-	for id: String in order:
-		var aug: Augment = data.find(id) if data != null else null
-		var text: String = aug.name if aug != null else id
-		var n: int = int(counts[id])
-		if n > 1:
-			text = "%s x%d" % [text, n]
-		var chip: PanelContainer = PanelContainer.new()
-		var style: StyleBoxFlat = UiStyle.box(Palette.NEUTRO_ESCURO,
-			UiStyle.rarity_color(aug.rarity if aug != null else ""))
-		style.content_margin_left = CHIP_PAD.x
-		style.content_margin_right = CHIP_PAD.x
-		style.content_margin_top = CHIP_PAD.y
-		style.content_margin_bottom = CHIP_PAD.y
-		chip.add_theme_stylebox_override(&"panel", style)
-		chip.add_child(UiStyle.label(text, UiStyle.SIZE_SMALL, Palette.AGUA_ACENTO))
-		flow.add_child(chip)
-	parent.add_child(box)
 
 
 ## Value on top, caption below (reads "4 / Reinícios").

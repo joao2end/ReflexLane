@@ -3,8 +3,7 @@ extends RefCounted
 ## Animated model of a unit (D-014, D-040, D-041, D-042): instances a Quaternius
 ## .glb (res://assets/models, built by art/blender/assets/*.py), adds the team
 ## ring on the ground and drives the AnimationPlayer by state:
-##   death (dying) > special (e.g. cast_q dash) > jump (airborne, D-091) > landing >
-##   walk/run (moving) > attack > hit > run in place (D-097, road running) > idle.
+##   death (dying) > special (e.g. cast_q dash) > walk/run (moving) > attack > hit > idle.
 ## The model faces +Z (playbook/blender.md); face() turns it toward a ground direction.
 ## No allocations per frame: tick() only compares positions and StringNames.
 ## D-072 (tests/CONTRATO_animacoes.md): every clip change blends by blend_seconds(from, to);
@@ -21,33 +20,8 @@ const ANIM_HIT: StringName = &"hit"
 const ANIM_DEATH: StringName = &"death"
 ## D-072: heroine's W (Current) locomotion; units without it keep walking.
 const ANIM_RUN: StringName = &"run"
-## D-091: jump off a ramp (takeoff, in the air, landing; UAL Jump_Start/Loop/Land). The air
-## clip is "jump_air" (a "_loop" suffix is stripped by the Godot importer, D-097).
-## D-099: E dash pose. A runtime copy of the run clip (played faster) plus a forward lean.
-const ANIM_DASH: StringName = &"dash"
-const DASH_CLIP_SPEED: float = 1.8
-const DASH_LEAN_DEG: float = 24.0
-const ANIM_JUMP_START: StringName = &"jump_start"
-const ANIM_JUMP_AIR: StringName = &"jump_air"
-const ANIM_JUMP_LAND: StringName = &"jump_land"
-const LOOPING: Array[StringName] = [&"idle", &"walk", &"run", &"jump_air", &"dash"]
-const ONE_SHOTS: Array[StringName] = [&"attack", &"hit", &"death", &"jump_start", &"jump_land"]
-## D-091 jump: the takeoff clip plays this long (then the air loop), the landing clip this
-## long; procedural stretch at takeoff and squash at landing (relative Y of "Model", the XZ
-## widen by half of it). D-097: no snap: clips at most JUMP_CLIP_SPEED_MAX x, the stretch and
-## the squash swell and fade (sine bump) instead of starting at full weight.
-const JUMP_START_SECONDS: float = 0.3
-const JUMP_LAND_SECONDS: float = 0.45
-const JUMP_CLIP_SPEED_MAX: float = 1.0
-const TAKEOFF_STRETCH: float = 0.04
-const TAKEOFF_STRETCH_SECONDS: float = 0.3
-const LAND_SQUASH: float = 0.07
-const LAND_SQUASH_SECONDS: float = 0.36
-## D-097 run in place on the moving road: run clip speed = road speed / RUN_CLIP_SPEED,
-## kept in [RUN_PLAYBACK_MIN, RUN_PLAYBACK_MAX].
-const RUN_CLIP_SPEED: float = 4.0
-const RUN_PLAYBACK_MIN: float = 0.3
-const RUN_PLAYBACK_MAX: float = 1.6
+const LOOPING: Array[StringName] = [&"idle", &"walk", &"run"]
+const ONE_SHOTS: Array[StringName] = [&"attack", &"hit", &"death"]
 ## Clips used while standing still (the first one is the default idle).
 const IDLE_VARIANTS: PackedStringArray = ["idle"]
 ## D-072 blend table (seconds), see blend_seconds().
@@ -56,8 +30,6 @@ const BLEND_ATTACK_IN: float = 0.06
 const BLEND_ATTACK_OUT: float = 0.18
 const BLEND_DEATH: float = 0.12
 const BLEND_OTHER: float = 0.12
-## D-097: into and out of the jump clips (takeoff crouch, landing crouch spread over frames).
-const BLEND_JUMP: float = 0.3
 ## Fraction of the attack clip where the swing lands when the manifest has no "hit" marker.
 const DEFAULT_HIT_FRACTION: float = 0.5
 ## Hit reaction: lean back (degrees) and squash (relative Y) at full weight, fading out.
@@ -100,8 +72,6 @@ var _attack_left: float = 0.0
 var _hit_left: float = 0.0
 var _special_left: float = 0.0
 var _special: StringName = &""
-var _dash_left: float = 0.0
-var _dash_total: float = 0.001
 var _dead: bool = false
 ## D-072 state.
 var _state: StringName = &""
@@ -125,16 +95,6 @@ var _death_end: float = 0.0
 ## Per mesh (same order as _meshes), per surface: the stealth variant material.
 var _ghost: Array[Array] = []
 var _ghost_materials: Array[Material] = []
-## D-091 jump state: in the air, seconds since the takeoff, landing time left.
-var _air: bool = false
-var _air_time: float = 0.0
-var _land_left: float = 0.0
-## D-097: speed of the road running under the unit (0 = none).
-var _road_speed: float = 0.0
-## D-109 (heroine on the road): forward lean of the body (degrees, from the motion) and her speed
-## relative to the running ground (m/s; < 0 = off: walk clip at its own pace).
-var _move_lean_deg: float = 0.0
-var _ground_pace: float = -1.0
 
 
 ## Instances `scene` under `owner` (child "Model") with a `team` colored ring of `ring_radius`.
@@ -147,7 +107,6 @@ static func attach(owner: Node3D, scene: PackedScene, team: Color, ring_radius: 
 	var found: Array[Node] = m.model.find_children("*", "AnimationPlayer", true, false)
 	if not found.is_empty():
 		m.player = found[0] as AnimationPlayer
-		_add_dash_clip(m.player)
 		_set_loops(m.player)
 		m._has_run = m.player.has_animation(ANIM_RUN)
 	var marker: float = _hit_marker_seconds(scene)
@@ -164,16 +123,6 @@ static func attach(owner: Node3D, scene: PackedScene, team: Color, ring_radius: 
 	m._last_pos = owner.global_position if owner.is_inside_tree() else owner.position
 	m._play(ANIM_IDLE)
 	return m
-
-
-## D-099: the dash pose clip is the run clip duplicated under another name (once, at load).
-static func _add_dash_clip(ap: AnimationPlayer) -> void:
-	if ap.has_animation(ANIM_DASH) or not ap.has_animation(ANIM_RUN):
-		return
-	var lib: AnimationLibrary = ap.get_animation_library(&"")
-	if lib == null:
-		return
-	lib.add_animation(ANIM_DASH, ap.get_animation(ANIM_RUN).duplicate() as Animation)
 
 
 static func _set_loops(ap: AnimationPlayer) -> void:
@@ -279,17 +228,6 @@ func play_special(anim: StringName, seconds: float) -> void:
 	_special_left = _play_once(anim, seconds)
 
 
-## D-099: dash pose for `seconds` (fast run clip + forward lean, see _apply_pose).
-func play_dash(seconds: float) -> void:
-	_dash_total = maxf(seconds, 0.001)
-	_dash_left = _dash_total
-	_special = ANIM_DASH
-	_special_left = _dash_total
-	if player != null and player.has_animation(ANIM_DASH):
-		_switch(ANIM_DASH, DASH_CLIP_SPEED)
-		player.seek(0.0, true)
-
-
 ## Plays death (no reaction, no attack phase, ring hidden) and returns how long the owner
 ## keeps the body: the clip minus a small margin, so the last pose holds until it goes.
 func play_death() -> float:
@@ -299,7 +237,6 @@ func play_death() -> float:
 	_hit_left = 0.0
 	_react_left = 0.0
 	_special_left = 0.0
-	_dash_left = 0.0
 	_death_time = 0.0
 	_death_end = maxf(_clip_length(ANIM_DEATH) - DEATH_END_MARGIN, 0.0)
 	if player != null:
@@ -319,62 +256,10 @@ func reset() -> void:
 	_hit_left = 0.0
 	_react_left = 0.0
 	_special_left = 0.0
-	_dash_left = 0.0
 	_special = &""
 	_last_pos = _owner.global_position if _owner.is_inside_tree() else _owner.position
 	_play(ANIM_IDLE)
 	_apply_pose()
-
-
-## D-091: the owner is in the air (jump off a ramp) or not; call every physics frame before
-## tick(). Takeoff starts the jump clips and a stretch; touching down plays the landing and a
-## squash.
-func set_airborne(on: bool) -> void:
-	if on == _air or _dead:
-		return
-	_air = on
-	## The team ring stays a ground mark: hidden in the air (the jump shadow marks the ground).
-	_ring_node.visible = not on
-	if on:
-		_air_time = 0.0
-		_land_left = 0.0
-		_play_jump_clip(ANIM_JUMP_START, JUMP_START_SECONDS)
-	else:
-		_land_left = LAND_SQUASH_SECONDS
-		_play_jump_clip(ANIM_JUMP_LAND, JUMP_LAND_SECONDS)
-
-
-func is_airborne() -> bool:
-	return _air
-
-
-## D-091 landing squash weight: D-097 a sine bump (0 at touchdown, 1 halfway, 0 when over).
-func landing_weight() -> float:
-	if _dead or _land_left <= 0.0:
-		return 0.0
-	return sin(PI * (1.0 - _land_left / LAND_SQUASH_SECONDS))
-
-
-## D-097: speed (m/s) of the road running under the unit; on the ground and not moving it
-## runs in place at that pace (0 = no road: idle).
-func set_road_speed(speed: float) -> void:
-	_road_speed = maxf(speed, 0.0)
-
-
-## D-109: forward lean (degrees, positive = forward like the dash pose) from the motion.
-func set_move_lean(deg: float) -> void:
-	_move_lean_deg = deg
-
-
-## D-109: walking on the road she runs at the pace of her speed relative to the running ground
-## (`speed` m/s; < 0 = off).
-func set_ground_pace(speed: float) -> void:
-	_ground_pace = speed
-
-
-## Playback speed of the run clip in place on a road at `speed` m/s.
-static func road_run_playback(speed: float) -> float:
-	return clampf(speed / RUN_CLIP_SPEED, RUN_PLAYBACK_MIN, RUN_PLAYBACK_MAX)
 
 
 ## D-072: heroine with W (Current) active runs instead of walking (when the model has run).
@@ -395,8 +280,6 @@ func blend_seconds(from: StringName, to: StringName) -> float:
 		return BLEND_ATTACK_OUT
 	if _is_locomotion(from) and _is_locomotion(to):
 		return BLEND_LOCOMOTION
-	if _is_jump(from) or _is_jump(to):
-		return BLEND_JUMP
 	return BLEND_OTHER
 
 
@@ -426,10 +309,6 @@ func idle_variants() -> PackedStringArray:
 
 func breathing_amplitude() -> float:
 	return BREATH_AMPLITUDE
-
-
-static func _is_jump(anim: StringName) -> bool:
-	return anim == ANIM_JUMP_START or anim == ANIM_JUMP_AIR or anim == ANIM_JUMP_LAND
 
 
 static func _is_locomotion(anim: StringName) -> bool:
@@ -522,49 +401,23 @@ func tick(delta: float) -> void:
 		_attack_left = maxf(_attack_left - delta, 0.0)
 	_hit_left = maxf(_hit_left - delta, 0.0)
 	_special_left = maxf(_special_left - delta, 0.0)
-	_dash_left = maxf(_dash_left - delta, 0.0)
 	_react_left = maxf(_react_left - delta, 0.0)
-	_land_left = maxf(_land_left - delta, 0.0)
-	if _air:
-		_air_time += delta
 	_breath_time = fmod(_breath_time + delta, BREATH_PERIOD)
 	var moving: bool = step.length() > MOVE_EPSILON
 	if moving:
 		face(step)
 	if _special_left > 0.0:
 		_play(_special)
-	elif _air:
-		if _air_time >= JUMP_START_SECONDS or player == null or not player.has_animation(ANIM_JUMP_START):
-			_play(ANIM_JUMP_AIR)
-	elif _land_left > 0.0 and player != null and player.has_animation(ANIM_JUMP_LAND):
-		_play(ANIM_JUMP_LAND)
 	elif moving:
 		_attack_left = 0.0
-		_play(ANIM_RUN if _has_run and (_running or _ground_pace >= 0.0) else ANIM_WALK)
+		_play(ANIM_RUN if _has_run and _running else ANIM_WALK)
 	elif _attack_left > 0.0:
 		_play(ANIM_ATTACK)
 	elif _hit_left > 0.0:
 		_play(ANIM_HIT)
-	elif _road_speed > 0.0 and _has_run:
-		_play(ANIM_RUN)
 	else:
 		_play(ANIM_IDLE)
-	_apply_road_pace(moving)
 	_apply_pose()
-
-
-## D-097: running in place on the road, the run clip keeps the pace of the road; any other
-## state plays at its own speed.
-func _apply_road_pace(moving: bool) -> void:
-	if player == null:
-		return
-	var pace: float = 1.0
-	if _road_speed > 0.0 and not moving and not _air and _state == ANIM_RUN and _special_left <= 0.0:
-		pace = road_run_playback(_road_speed)
-	elif _ground_pace >= 0.0 and moving and not _air and _state == ANIM_RUN and _special_left <= 0.0:
-		pace = road_run_playback(_ground_pace)
-	if player.speed_scale != pace:
-		player.speed_scale = pace
 
 
 ## Procedural layer on the "Model" node: breathing (Y scale), damage reaction (lean back
@@ -580,18 +433,8 @@ func _apply_pose() -> void:
 		var since: float = _attack_total - _attack_left
 		if since < RECOIL_TILT_SECONDS:
 			lean = maxf(lean, RECOIL_TILT_DEG * (1.0 - since / RECOIL_TILT_SECONDS))
-	lean -= _move_lean_deg
-	if _dash_left > 0.0:
-		lean = maxf(lean, 0.0) - DASH_LEAN_DEG * clampf(_dash_left * 3.0 / _dash_total, 0.0, 1.0)
 	var sy: float = 1.0 + BREATH_AMPLITUDE * sin(_breath_time * TAU / BREATH_PERIOD) - HIT_SQUASH * w
 	var sxz: float = 1.0 + HIT_SQUASH * 0.5 * w
-	## D-091: stretch right after the takeoff, squash at the landing.
-	var jump_k: float = 0.0
-	if _air and _air_time < TAKEOFF_STRETCH_SECONDS:
-		jump_k = TAKEOFF_STRETCH * sin(PI * _air_time / TAKEOFF_STRETCH_SECONDS)
-	jump_k -= LAND_SQUASH * landing_weight()
-	sy += jump_k
-	sxz -= jump_k * 0.5
 	if _dead:
 		lean = 0.0
 		sy = 1.0
@@ -629,16 +472,6 @@ func _play_once(anim: StringName, seconds: float) -> float:
 	_switch(anim, speed)
 	player.seek(0.0, true)
 	return length / speed
-
-
-## D-097: a jump clip fit into `seconds` but never faster than JUMP_CLIP_SPEED_MAX x (a short
-## clip at its own speed); the state lasts `seconds` either way.
-func _play_jump_clip(anim: StringName, seconds: float) -> void:
-	if player == null or not player.has_animation(anim):
-		return
-	var speed: float = clampf(_clip_length(anim) / maxf(seconds, 0.001), 1.0, JUMP_CLIP_SPEED_MAX)
-	_switch(anim, speed)
-	player.seek(0.0, true)
 
 
 func _clip_length(anim: StringName) -> float:

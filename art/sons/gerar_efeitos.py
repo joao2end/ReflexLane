@@ -140,14 +140,6 @@ SOUNDS = {
         L(IMP, "impactPunch_heavy_002.ogg", 0, filt="highpass=f=60"),
         L(IMP, "impactPunch_medium_000.ogg", -9, dur=0.2, pitch=0.85, filt="lowpass=f=1500"),
     ], eq="lowpass=f=8000,equalizer=f=250:t=q:w=1:g=1.5"),
-    "skill_warn.wav": dict(cat="jogo", desc="aviso de habilidade do Reflexo", layers=[
-        L(UI, "error_007.ogg", 0, filt="highpass=f=200"),
-        L(IMP, "impactGlass_light_001.ogg", -12, dur=0.08, filt="highpass=f=2000"),
-    ], eq="lowpass=f=9000"),
-    "bubble_pop.wav": dict(cat="jogo", desc="Bolha de Lentidao estoura no jogador", layers=[
-        L(UI, "drop_002.ogg", 0, filt="highpass=f=150"),
-        L(SCI, "slime_000.ogg", -12, dur=0.15, filt="highpass=f=300,lowpass=f=5000"),
-    ], eq="lowpass=f=10000"),
     # D-093: collectibles of the Kiting map (weapons and buffs sound different).
     "pickup_weapon.wav": dict(cat="jogo", desc="Kiting: pega uma arma do mapa", layers=[
         L(RPG, "metalLatch.ogg", 0, dur=0.3, filt="highpass=f=300,lowpass=f=8000"),

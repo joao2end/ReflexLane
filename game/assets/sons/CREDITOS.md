@@ -17,8 +17,6 @@ afinados em Dó (D-080/D-081). Rode `python art/sons/gerar_efeitos.py` para refa
 | `phase_cleared.wav` | fase do Kiting limpa | `art/sons/gerar_efeitos.py` + Kenney Interface Sounds / `confirmation_002.ogg`, `glass_002.ogg` | CC0 |
 | `match_end.wav` | fim da partida | `art/sons/gerar_efeitos.py` + Kenney Interface Sounds / `confirmation_004.ogg`, `bong_001.ogg` | CC0 |
 | `enemy_shot.wav` | atirador do Kiting dispara | `art/sons/gerar_efeitos.py` + Kenney Sci-fi Sounds / `laserRetro_000.ogg` + Kenney Impact Sounds / `impactGeneric_light_001.ogg` | CC0 |
-| `skill_warn.wav` | aviso de habilidade do Reflexo | `art/sons/gerar_efeitos.py` + Kenney Interface Sounds / `error_007.ogg` + Kenney Impact Sounds / `impactGlass_light_001.ogg` | CC0 |
-| `bubble_pop.wav` | Bolha de Lentidão do Reflexo estoura no jogador | `art/sons/gerar_efeitos.py` + Kenney Interface Sounds / `drop_002.ogg` + Kenney Sci-fi Sounds / `slime_000.ogg` | CC0 |
 | `ui_click.wav` | clique em botão de tela | `art/sons/gerar_efeitos.py` + Kenney Interface Sounds / `click_001.ogg`, `tick_001.ogg` | CC0 |
 | `hero_rim.wav` | ataque básico (rimshot suave) | `art/sons/gerar_efeitos.py` + Kenney Impact Sounds / `impactGeneric_light_000.ogg`, `impactPlate_light_000.ogg` | CC0 |
 | `hero_hat.wav` | projétil do herói sai (chimbal fechado) | `art/sons/gerar_efeitos.py` + Kenney Impact Sounds / `impactGlass_light_000.ogg`, `impactMetal_light_000.ogg` | CC0 |

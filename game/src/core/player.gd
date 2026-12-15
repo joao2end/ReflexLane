@@ -10,7 +10,6 @@ extends Node3D
 ##     same target adds true damage.
 ##   E Tide Shield (Kiting, D-105) - a water bubble for e_shield_seconds that blocks every
 ##     monster projectile that would reach her (the mode asks is_e_shield_up()); no target.
-##     In the Reflexo the E is a dash instead (D-092/D-099, e_dash_enabled).
 ##   R Flood Hour - bonus attack damage for a while; Q also grants brief stealth.
 ##   D Flash - instant blink toward the cursor, capped at flash_distance.
 ##   F Heal - instant heal plus a short move speed bonus.
@@ -70,24 +69,7 @@ const SLOT_R: int = 2
 const SLOT_D: int = 3
 const SLOT_F: int = 4
 const SLOT_W: int = 5
-## D-106: Space jump of the Reflexo with the road (cooldown_remaining("jump")).
-const SLOT_JUMP: int = 6
-const SLOT_COUNT: int = 7
-## D-106 (Reflexo with the road): the E dash always goes forward (road_forward); the cursor
-## only tilts it sideways up to this many degrees. A cursor this close to straight behind (or
-## on her) gives a straight dash.
-const E_DASH_MAX_TILT_DEG: float = 45.0
-const E_DASH_BEHIND_DEG: float = 1.0
-## D-106 hook: hanging, her feet are this far under the ring center (hands on the ring); the
-## line leaves her hands at this height over her feet.
-const HOOK_HANG_DROP: float = 1.9
-const HOOK_HAND_HEIGHT: float = 1.75
-const HOOK_NONE: int = 0
-const HOOK_PULL: int = 1
-const HOOK_HANG: int = 2
-## Slack on the hook timers (float sums of the fixed delta).
-const HOOK_EPSILON: float = 0.0001
-const ACTION_JUMP: StringName = &"center_camera"
+const SLOT_COUNT: int = 6
 ## D-060 augment stats (tests/CONTRATO_aprimoramentos.md): value = (base + sum of
 ## adds) * product of muls. Index constants follow AUGMENT_STATS.
 const AUGMENT_STATS: PackedStringArray = [
@@ -109,7 +91,7 @@ const STAT_SHIELD_HITS: int = 10
 const STAT_WARN_BONUS: int = 11
 ## D-067: multiplies the full cooldown of Q, W (D-069), E, R, D and F (base 1).
 const STAT_COOLDOWN_MULT: int = 12
-## D-067: extra hits of max life (only the Reflexo mode reads it; base 0).
+## D-067: extra hits of max life (base 0).
 const STAT_MAX_HITS_BONUS: int = 13
 
 var max_hp: float = 1.0
@@ -148,31 +130,6 @@ var _facing: Vector3 = DEFAULT_FACING
 var _dash_dir: Vector3 = Vector3.ZERO
 var _dash_left: float = 0.0
 var _dash_speed: float = 0.0
-## D-092: the Reflexo turns E into a dash (flag set by the mode); the mode may also set a
-## resolver (from, to) -> Vector3 that clamps the destination (rails, arena) and moves it
-## past a solid it would end inside.
-var e_dash_enabled: bool = false
-var e_dash_resolver: Callable = Callable()
-## D-106: forward of the Reflexo road on the ground (toward the horizon); ZERO = no road (the
-## E dash follows the cursor anywhere, D-092).
-var road_forward: Vector3 = Vector3.ZERO
-## D-106: R is the hook (Reflexo with the road) and Space jumps in place. The mode sets the
-## rings source: hook_rings () -> Array of {id, position}, hook_ring_position (id) -> Vector3
-## (INF when gone), and the fixed gravity / air control of the road jump (D-097).
-var r_hook_enabled: bool = false
-var space_jump_enabled: bool = false
-var hook_rings: Callable = Callable()
-var hook_ring_position: Callable = Callable()
-var road_gravity: float = 9.8
-var road_air_control: float = 1.0
-var _hook_phase: int = HOOK_NONE
-var _hook_ring: int = -1
-var _hook_t: float = 0.0
-## Her offset from the ring when the hook caught it (the pull eases it to the hang point).
-var _hook_rel: Vector3 = Vector3.ZERO
-var _e_dash_active: bool = false
-var _e_dash_total: float = 0.0
-var _e_dash_t: float = 0.0
 var _empowered_left: float = 0.0
 var _w_target: Unit = null
 var _w_stacks: int = 0
@@ -197,13 +154,9 @@ var _prewarm_frames: int = 0
 var _stat_add: PackedFloat64Array = PackedFloat64Array()
 var _stat_mul: PackedFloat64Array = PackedFloat64Array()
 var _shield_charges: int = 0
-## D-064: temporary slow (Reflexo bubble). Renews, never stacks: one factor, one timer.
+## D-064: temporary slow. Renews, never stacks: one factor, one timer.
 var _slow_factor: float = 1.0
 var _slow_left: float = 0.0
-## D-064: short external push (Reflexo orb knockback): ground velocity and seconds left.
-## Not a player command; the pending move resumes after it.
-var _push_velocity: Vector3 = Vector3.ZERO
-var _push_left: float = 0.0
 ## D-060: the mode paused the match (augment choice): no movement, cooldowns or input.
 var _frozen: bool = false
 ## D-074: walkable map of the mode (null = open flat ground). Moves follow its paths
@@ -212,44 +165,11 @@ var terrain: TerrainMap = null
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_i: int = 0
 ## D-083: the mode decides whether the heroine's range/aim indicators (RangeMarker,
-## AttackMoveIndicator) may show. Reflexo sets false; applied live and kept across configure().
+## AttackMoveIndicator) may show; applied live and kept across configure().
 var show_range_indicators: bool = true:
 	set = _set_show_range_indicators
 ## D-011/D-026: what the elo says about the RangeMarker (combined with show_range_indicators).
 var _elo_range_marker: bool = true
-## D-079: floor under the body, set every physics frame by the Reflexo dynamic terrain
-## (ReflexoTerrain): speed multiplier (sticky floor) and the fraction of the speed difference
-## kept after 1 s (wet floor; 0 = normal grip, the body goes at the commanded velocity).
-var floor_speed_factor: float = 1.0
-var floor_inertia: float = 0.0
-## D-097: speed (m/s) of the Reflexo road running under her (0 = no road / stopped): on the
-## ground she runs in place at that pace (purely visual, see UnitModel.set_road_speed).
-var road_run_speed: float = 0.0
-## Ground velocity of the last step (carried into wet floor).
-var _ground_velocity: Vector3 = Vector3.ZERO
-## D-079: below this speed (m/s) a body sliding with no command rests.
-const SLIDE_REST_SPEED: float = 0.02
-## D-085 / D-097: jump off a ramp of the Reflexo road. The body flies a ballistic arc from the
-## takeoff height: y(t) = base + vy0 t - gravity t^2 / 2 (constant gravity, the takeoff speed is
-## the climb speed of the ramp), until it reaches the ground; meanwhile it moves at
-## current_move_speed() x _air_control toward the move command.
-var _in_air: bool = false
-var _air_t: float = 0.0
-var _air_vy0: float = 0.0
-var _air_g: float = 9.8
-var _air_base: float = 0.0
-var _air_control: float = 1.0
-## Ground (m) under the arc: she lands when the arc gets down to it.
-var _air_floor: float = 0.0
-## D-091: physics frames walked since the takeoff (the ground speed eases to the air speed over
-## AIR_EASE_FRAMES frames instead of halving at once).
-var _air_frames: int = 0
-const AIR_EPSILON: float = 0.000001
-## D-097: touching down, the last step stays a step of the arc: she lands on the frame the
-## arc is less than this fraction of its own step above the ground (instead of a tiny step).
-const LAND_STEP_FRACTION: float = 0.5
-## D-091: frames the ground speed takes to ease to the air speed after a takeoff (<= 2).
-const AIR_EASE_FRAMES: int = 2
 ## D-093: weapon id when no collectible weapon is equipped.
 const DEFAULT_WEAPON_ID: String = "padrao"
 const PICKUP_LOG: String = "pickup"
@@ -388,15 +308,9 @@ func reset_kit() -> void:
 	_w_left = 0.0
 	_slow_left = 0.0
 	_slow_factor = 1.0
-	_push_left = 0.0
 	_e_shield_left = 0.0
 	_stun_left = 0.0
 	_goo_factor = 1.0
-	_hook_phase = HOOK_NONE
-	_hook_ring = -1
-	_carry_on = false
-	_stagger_left = 0.0
-	_falling = false
 	_set_stealth(0.0)
 	if _fx != null:
 		_fx.clear()
@@ -416,18 +330,15 @@ func _slot_cooldown(i: int) -> float:
 		SLOT_Q:
 			base = _stat(STAT_Q_COOLDOWN)
 		SLOT_E:
-			base = kit.e_dash_cooldown if e_dash_enabled else kit.e_shield_cooldown
+			base = kit.e_shield_cooldown
 		SLOT_R:
-			base = kit.r_hook_cooldown if r_hook_enabled else kit.r_cooldown
+			base = kit.r_cooldown
 		SLOT_D:
 			base = _stat(STAT_FLASH_COOLDOWN)
 		SLOT_F:
 			base = _stat(STAT_HEAL_COOLDOWN)
 		SLOT_W:
 			base = kit.w_cooldown
-		SLOT_JUMP:
-			## D-106: the short jump cooldown is not cut by the Recarga card.
-			return kit.space_jump_cooldown
 	return base * _stat(STAT_COOLDOWN_MULT) * _buff_cooldown_mult
 
 
@@ -440,17 +351,6 @@ func cooldown_remaining(slot: String) -> float:
 
 
 ## Seconds until the next basic attack can fire; 0 = ready.
-## D-099: takes up to `seconds` off the remaining cooldown of `slot` (never below 0);
-## returns what was actually taken off.
-func refund_cooldown(slot: String, seconds: float) -> float:
-	var i: int = _slot_index(slot)
-	if i < 0 or seconds <= 0.0:
-		return 0.0
-	var taken: float = minf(_cooldowns[i], seconds)
-	_cooldowns[i] -= taken
-	return taken
-
-
 func attack_cooldown_remaining() -> float:
 	return _cooldown_left
 
@@ -600,7 +500,6 @@ func current_move_speed() -> float:
 	if _w_left > 0.0:
 		speed *= 1.0 + kit.w_speed_bonus
 	speed *= _buff_move_mult
-	speed *= _grip if road_motion else floor_speed_factor
 	speed *= _goo_factor
 	return speed * _slow_factor if _slow_left > 0.0 else speed
 
@@ -635,8 +534,6 @@ func apply_stun(seconds: float) -> void:
 		return
 	_stun_left = maxf(_stun_left, seconds)
 	_dash_left = 0.0
-	_e_dash_active = false
-	_ground_velocity = Vector3.ZERO
 	_fx.show_stun(true)
 	Log.event("combat", "player_stunned", {"seconds": seconds})
 	Sfx.play("player_stunned", global_position)
@@ -660,87 +557,10 @@ func get_e_shield_left() -> float:
 	return _e_shield_left
 
 
-## D-064: pushes the player by `offset` (ground) over `seconds` (0 = at once). It is not a
-## player command (no command_issued) and a new push replaces the one in progress.
-func push(offset: Vector3, seconds: float) -> void:
-	var flat: Vector3 = Vector3(offset.x, 0.0, offset.z)
-	if seconds <= 0.0:
-		global_position += flat
-		_push_left = 0.0
-		return
-	_push_velocity = flat / seconds
-	_push_left = seconds
-
-
-## D-079: cancels every motion in progress (move order, attack, dash, push, slide); used
-## when the body is put back on the floor after falling in a hole.
-func halt() -> void:
-	stop()
-	_dash_left = 0.0
-	_push_left = 0.0
-	_ground_velocity = Vector3.ZERO
-	_carry_on = false
-	_stagger_left = 0.0
-
-
-func is_pushed() -> bool:
-	return _push_left > 0.0
-
-
-## D-097: takes off now on a ballistic arc: from `base` m (the top of the ramp) with a vertical
-## speed `vy0` (m/s, the climb speed of the ramp) under a constant `gravity` (m/s^2);
-## `control` = fraction of the move speed kept in the air. `lead` s of the arc are flown at
-## once (she crossed the top of the ramp that long ago, inside this frame).
-func jump(vy0: float, gravity: float, control: float, lead: float = 0.0, base: float = NAN) -> void:
-	_in_air = true
-	_air_t = maxf(lead, 0.0)
-	_air_frames = 0
-	_air_vy0 = vy0
-	_air_g = maxf(gravity, 0.01)
-	_air_base = maxf(global_position.y if is_nan(base) else base, 0.0)
-	_air_floor = 0.0
-	_air_control = control
-	global_position.y = maxf(_arc_y(_air_t), 0.0)
-
-
-## In the air: a jump arc (ramp, Space, the fall after the hook) or on the hook (pull + hang).
-func is_airborne() -> bool:
-	return _in_air or _hook_phase != HOOK_NONE
-
-
-## Height of the arc `t` s after the takeoff.
-func _arc_y(t: float) -> float:
-	return _air_base + _air_vy0 * t - 0.5 * _air_g * t * t
-
-
-func _tick_air(delta: float) -> void:
-	if not _in_air:
-		return
-	var prev: float = global_position.y
-	_air_t += delta
-	_air_frames += 1
-	var y: float = _arc_y(_air_t)
-	var fall: float = maxf(prev - y, 0.0)
-	if y - _air_floor <= fall * LAND_STEP_FRACTION + AIR_EPSILON:
-		_in_air = false
-		global_position.y = _air_floor
-		return
-	global_position.y = y
-
-
-func _air_factor() -> float:
-	if not _in_air:
-		return 1.0
-	return lerpf(1.0, _air_control, minf(float(_air_frames + 1) / float(AIR_EASE_FRAMES + 1), 1.0))
 
 
 func is_dashing() -> bool:
 	return _dash_left > 0.0
-
-
-## D-092: true while the E dash is under way (the terrain lets her through solids).
-func is_e_dashing() -> bool:
-	return _e_dash_active and _dash_left > 0.0
 
 
 # --- D-060 augments ---------------------------------------------------------
@@ -826,13 +646,12 @@ func _stat_base(i: int) -> float:
 ## Q Slick Glide: dash q_dash_distance toward `point` (facing if `point` is on
 ## the player) and empower the next basic attack. During R, also stealth.
 func cast_q(point: Vector3) -> void:
-	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_Q] > 0.0 or _falling:
+	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_Q] > 0.0:
 		return
 	_cooldowns[SLOT_Q] = _slot_cooldown(SLOT_Q)
 	# D-056: like Vayne's Tumble, Q resets the basic-attack timer; the empowered
 	# attack fires as soon as the dash ends (the dash blocks attacking).
 	_cooldown_left = 0.0
-	_e_dash_active = false
 	_dash_dir = _ground_dir_to(point)
 	_facing = _dash_dir
 	_dash_left = _stat(STAT_Q_DASH_DISTANCE)
@@ -863,65 +682,13 @@ func cast_w() -> void:
 	ability_cast.emit("w")
 
 
-## D-092 (Reflexo only) E dash: e_dash_distance toward `point` in e_dash_seconds, through
-## barriers and other solids; the resolver keeps it on the road and out of solids.
-func cast_e_dash(point: Vector3) -> void:
-	if not e_dash_enabled or not _active or _stun_left > 0.0 or _cooldowns[SLOT_E] > 0.0 or _falling:
-		return
-	_cooldowns[SLOT_E] = _slot_cooldown(SLOT_E)
-	var dir: Vector3 = _forward_dash_dir(point) if road_forward != Vector3.ZERO else _ground_dir_to(point)
-	var from: Vector3 = global_position
-	var to: Vector3 = from + dir * kit.e_dash_distance
-	if e_dash_resolver.is_valid():
-		to = e_dash_resolver.call(from, to)
-	var move: Vector3 = to - from
-	move.y = 0.0
-	_facing = dir
-	_e_dash_active = true
-	_dash_dir = move.normalized() if move.length() > ARRIVE_EPSILON else dir
-	_dash_left = move.length()
-	_e_dash_total = _dash_left
-	_e_dash_t = 0.0
-	_dash_speed = 0.0
-	_carry_setup()
-	# D-099: the dash cancels the current order; she ends still and ready to act.
-	stop()
-	# Bug "o E ainda volta": it ends a barrier stagger too (never resumed after the dash).
-	_stagger_left = 0.0
-	_stagger_vec = Vector3.ZERO
-	_model.play_dash(kit.e_dash_seconds)
-	_fx.dash_trail(true)
-	_fx.flash(from, to)
-	Log.event("combat", "ability", {"slot": "e", "kind": "dash", "dir": [_dash_dir.x, _dash_dir.z]})
-	Sfx.play("e_dash", from)
-	ability_cast.emit("e")
-	command_issued.emit()
-
-
-## D-106: dash direction on the road: the forward tilted toward the cursor by its signed ground
-## angle from the forward, clamped to E_DASH_MAX_TILT_DEG (positive toward the across axis).
-## Cursor on her or straight behind: straight forward.
-func _forward_dash_dir(point: Vector3) -> Vector3:
-	var f: Vector3 = Vector3(road_forward.x, 0.0, road_forward.z).normalized()
-	var side: Vector3 = Vector3(f.z, 0.0, -f.x)
-	var to: Vector3 = point - global_position
-	to.y = 0.0
-	if to.length() <= ARRIVE_EPSILON:
-		return f
-	var a: float = atan2(to.dot(side), to.dot(f))
-	if absf(a) > PI - deg_to_rad(E_DASH_BEHIND_DEG):
-		return f
-	var max_tilt: float = deg_to_rad(E_DASH_MAX_TILT_DEG)
-	var t: float = clampf(a, -max_tilt, max_tilt)
-	return f * cos(t) + side * sin(t)
-
 
 ## D-105 E Tide Shield (Kiting): a water bubble for e_shield_seconds that blocks every monster
 ## projectile that would reach her (fire shots, stunning bolts and a goo landing on her; the
 ## mode checks is_e_shield_up()). It does not stop melee swings nor puddles. `_target` is
-## ignored (old calls with a target still raise the shield). The Reflexo E is cast_e_dash.
+## ignored (old calls with a target still raise the shield).
 func cast_e(_target: Node3D = null) -> void:
-	if e_dash_enabled or not _active or _stun_left > 0.0 or _cooldowns[SLOT_E] > 0.0:
+	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_E] > 0.0:
 		return
 	_cooldowns[SLOT_E] = _slot_cooldown(SLOT_E)
 	_e_shield_left = kit.e_shield_seconds
@@ -931,12 +698,8 @@ func cast_e(_target: Node3D = null) -> void:
 	ability_cast.emit("e")
 
 
-## R Flood Hour: + r_bonus_ad attack damage for r_duration. D-106: with r_hook_enabled (Reflexo
-## with the road) R is the hook instead (see _cast_hook).
+## R Flood Hour: + r_bonus_ad attack damage for r_duration.
 func cast_r() -> void:
-	if r_hook_enabled:
-		_cast_hook()
-		return
 	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_R] > 0.0:
 		return
 	_cooldowns[SLOT_R] = _slot_cooldown(SLOT_R)
@@ -947,164 +710,10 @@ func cast_r() -> void:
 	ability_cast.emit("r")
 
 
-# --- D-106 hook and jump ------------------------------------------------------------
-
-## R on the road: caught on the ring nearest AHEAD within r_hook_range (ground distance), or the
-## nearest one in reach when none is ahead; pulled to it, hangs, falls. R again lets go. No ring
-## in reach: nothing happens and the cooldown is not spent.
-func _cast_hook() -> void:
-	if not _active:
-		return
-	if _hook_phase != HOOK_NONE:
-		_release_hook()
-		return
-	if _cooldowns[SLOT_R] > 0.0 or is_stunned() or _falling:
-		return
-	var id: int = _pick_ring()
-	if id < 0:
-		return
-	var rp: Vector3 = _ring_pos(id)
-	if not rp.is_finite():
-		return
-	_cooldowns[SLOT_R] = _slot_cooldown(SLOT_R)
-	stop()
-	_dash_left = 0.0
-	_push_left = 0.0
-	_in_air = false
-	_hook_ring = id
-	_hook_phase = HOOK_PULL
-	_hook_t = 0.0
-	_hook_rel = global_position - rp
-	_swing_setup(rp)
-	var to: Vector3 = rp - global_position
-	to.y = 0.0
-	if to.length() > ARRIVE_EPSILON:
-		_facing = to.normalized()
-	_fx.glow(HeroFx.GLOW_WATER)
-	_fx.hook_line(global_position + Vector3.UP * HOOK_HAND_HEIGHT, rp)
-	Log.event("combat", "ability", {"slot": "r", "kind": "hook", "ring": id})
-	Sfx.play("r_hook", global_position)
-	ability_cast.emit("r")
-	command_issued.emit()
-
-
-## Ring to hook: nearest ahead (along road_forward) within reach, else the nearest in reach; -1.
-func _pick_ring() -> int:
-	if not hook_rings.is_valid():
-		return -1
-	var reach: float = kit.r_hook_range
-	var best_ahead: int = -1
-	var d_ahead: float = INF
-	var best_any: int = -1
-	var d_any: float = INF
-	for v: Variant in hook_rings.call() as Array:
-		var d: Dictionary = v as Dictionary
-		if d == null:
-			continue
-		var q: Vector3 = d.get("position", Vector3.INF) as Vector3
-		if not q.is_finite():
-			continue
-		var dist: float = _ground_distance(q)
-		if dist > reach:
-			continue
-		var id: int = int(d.get("id", -1))
-		if dist < d_any:
-			d_any = dist
-			best_any = id
-		var ahead: float = (q - global_position).dot(road_forward)
-		if ahead > 0.0 and dist < d_ahead:
-			d_ahead = dist
-			best_ahead = id
-	return best_ahead if best_ahead >= 0 else best_any
-
-
-func _ring_pos(id: int) -> Vector3:
-	if id < 0 or not hook_ring_position.is_valid():
-		return Vector3.INF
-	return hook_ring_position.call(id) as Vector3
-
-
-func is_hooked() -> bool:
-	return _hook_phase != HOOK_NONE
-
-
-func is_hanging() -> bool:
-	return _hook_phase == HOOK_HANG
-
-
-func get_hook_ring() -> int:
-	return _hook_ring
-
-
-## Hook timers (physics frame): pull for r_hook_pull_seconds, hang r_hook_hang_seconds, let go.
-func _tick_hook(delta: float) -> void:
-	var rp: Vector3 = _ring_pos(_hook_ring)
-	if not rp.is_finite():
-		_release_hook()
-		return
-	_hook_t += delta
-	if _hook_phase == HOOK_PULL:
-		if _hook_t >= kit.r_hook_pull_seconds - HOOK_EPSILON:
-			_hook_phase = HOOK_HANG
-			_hook_t = 0.0
-	elif _hook_t >= kit.r_hook_hang_seconds - HOOK_EPSILON:
-		_release_hook()
-		return
-	_place_on_hook(rp)
-
-
-## The road moved the ring after she moved: she goes with it (called by the road every frame).
-func sync_hook() -> void:
-	if _hook_phase == HOOK_NONE:
-		return
-	var rp: Vector3 = _ring_pos(_hook_ring)
-	if rp.is_finite():
-		_place_on_hook(rp)
-
-
-## Her place on the hook of the ring at `rp`: easing from where she was caught to the hang point.
-func _place_on_hook(rp: Vector3) -> void:
-	var k: float = 1.0
-	if _hook_phase == HOOK_PULL:
-		var u: float = clampf(_hook_t / maxf(kit.r_hook_pull_seconds, 0.001), 0.0, 1.0)
-		k = 1.0 - (1.0 - u) * (1.0 - u)
-	## D-109: the hang point swings like a pendulum (the pull eases to where the swing starts).
-	var p: Vector3 = rp + _hook_rel * (1.0 - k) + _swing_offset() * k
-	p.y = maxf(p.y, 0.0)
-	global_position = p
-	_fx.hook_line(p + Vector3.UP * HOOK_HAND_HEIGHT, rp)
-
-
-## Lets go of the ring: falls from where she is under the fixed jump gravity (D-097). D-109: she
-## leaves with the swing's momentum (its vertical speed and its horizontal speed in the air).
-func _release_hook() -> void:
-	var id: int = _hook_ring
-	var swing: Vector3 = _swing_velocity() if _hook_phase == HOOK_HANG else Vector3.ZERO
-	_hook_phase = HOOK_NONE
-	_hook_ring = -1
-	_fx.hide_hook_line()
-	Log.event("combat", "hook_release", {"ring": id})
-	jump(swing.y, maxf(kit.space_jump_gravity, 0.01), road_air_control, 0.0, global_position.y)
-	_ground_velocity = Vector3(swing.x, 0.0, swing.z)
-
-
-## Space on the road (D-106): a jump in place with the physics of the ramp jump (fixed gravity,
-## apex space_jump_apex), only on the ground, off the hook, not stunned and off cooldown.
-func cast_space_jump() -> void:
-	if not space_jump_enabled or not _active or _frozen:
-		return
-	if is_airborne() or is_stunned() or _cooldowns[SLOT_JUMP] > 0.0 or _falling:
-		return
-	_cooldowns[SLOT_JUMP] = _slot_cooldown(SLOT_JUMP)
-	var g: float = maxf(kit.space_jump_gravity, 0.01)
-	jump(sqrt(2.0 * g * kit.space_jump_apex), g, road_air_control, 0.0, global_position.y)
-	Log.event("combat", "ability", {"slot": "jump", "apex": kit.space_jump_apex})
-	Sfx.play("space_jump", global_position)
-
 
 ## D Flash: instant blink to `point`, capped at flash_distance.
 func cast_flash(point: Vector3) -> void:
-	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_D] > 0.0 or _falling:
+	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_D] > 0.0:
 		return
 	_cooldowns[SLOT_D] = _slot_cooldown(SLOT_D)
 	var reach: float = _stat(STAT_FLASH_DISTANCE)
@@ -1119,7 +728,7 @@ func cast_flash(point: Vector3) -> void:
 	global_position += to
 	if terrain != null:
 		global_position = terrain.blink_landing(from, global_position)
-	# A blink is a jump: no interpolated smear between the two points.
+	# A blink teleports: no interpolated smear between the two points.
 	reset_physics_interpolation()
 	_fx.flash(from, global_position)
 	Log.event("combat", "ability", {"slot": "d", "to": [global_position.x, global_position.z]})
@@ -1228,10 +837,6 @@ func _input(event: InputEvent) -> void:
 		return
 	if is_stunned():
 		return
-	if space_jump_enabled and event.is_action_pressed(ACTION_JUMP):
-		cast_space_jump()
-		get_viewport().set_input_as_handled()
-		return
 	if event.is_action_pressed(ACTION_ATTACK_MOVE):
 		_attack_move_armed = true
 		get_viewport().set_input_as_handled()
@@ -1285,8 +890,6 @@ func _handle_ability_input(event: InputEvent) -> bool:
 		cast_q(_aim_point(_stat(STAT_Q_DASH_DISTANCE)))
 	elif event.is_action_pressed(ACTION_W):
 		cast_w()
-	elif event.is_action_pressed(ACTION_E) and e_dash_enabled:
-		cast_e_dash(_aim_point(kit.e_dash_distance))
 	elif event.is_action_pressed(ACTION_E):
 		cast_e()
 	elif event.is_action_pressed(ACTION_R):
@@ -1350,8 +953,6 @@ func _slot_index(slot: String) -> int:
 			return SLOT_D
 		"f":
 			return SLOT_F
-		"jump":
-			return SLOT_JUMP
 	return -1
 
 
@@ -1445,7 +1046,6 @@ func _physics_process(delta: float) -> void:
 		return
 	var before: Vector3 = global_position
 	_player_physics(delta)
-	_tick_air(delta)
 	if terrain != null:
 		global_position = terrain.settle(before, global_position)
 	if _active:
@@ -1456,10 +1056,6 @@ func _physics_process(delta: float) -> void:
 		return
 	_model.face(_facing)
 	_model.set_running(_w_left > 0.0)
-	_model.set_airborne(is_airborne())
-	_model.set_road_speed(road_run_speed)
-	if road_motion:
-		_lean_tick(delta)
 	_model.tick(delta)
 
 
@@ -1476,46 +1072,13 @@ func _player_physics(delta: float) -> void:
 	if _stun_left > 0.0:
 		# D-105: stunned: she stays put; the orders wait for the end of the stun.
 		_stun_left = maxf(_stun_left - delta, 0.0)
-		_ground_velocity = Vector3.ZERO
 		if _stun_left <= 0.0:
 			_fx.show_stun(false)
 		return
-	if _hook_phase != HOOK_NONE:
-		_tick_hook(delta)
-		if _hook_phase != HOOK_NONE:
-			_ground_velocity = Vector3.ZERO
-		return
-	if _push_left > 0.0:
-		var push_step: float = minf(delta, _push_left)
-		global_position += _push_velocity * push_step
-		_push_left -= push_step
-		_ground_velocity = Vector3.ZERO
-		return
 	if _dash_left > 0.0:
-		var step: float
-		if _e_dash_active and _carry_v > 0.0:
-			step = _carry_dash_step(delta)
-		elif _e_dash_active:
-			# D-099: cubic ease-out, exact total: position(t) = total * (1 - (1 - t)^3).
-			var prev: float = _e_dash_t
-			_e_dash_t = minf(_e_dash_t + delta, kit.e_dash_seconds)
-			step = _e_dash_total * (_ease_out(_e_dash_t / kit.e_dash_seconds) - _ease_out(prev / kit.e_dash_seconds))
-			if _e_dash_t >= kit.e_dash_seconds:
-				step = _dash_left
-			step = minf(step, _dash_left)
-		else:
-			step = minf(_dash_speed * delta, _dash_left)
+		var step: float = minf(_dash_speed * delta, _dash_left)
 		global_position += _dash_dir * step
 		_dash_left -= step
-		_ground_velocity = Vector3.ZERO
-		if _dash_left <= 0.0 and _carry_v > 0.0:
-			_carry_on = true
-			_carry_t = 0.0
-		return
-	if road_motion and _d109_motion(delta):
-		return
-	if _stun_left > 0.0:
-		_ground_velocity = Vector3.ZERO
 		return
 	if _attack_target != null:
 		if not is_instance_valid(_attack_target) or _attack_target.is_dead():
@@ -1538,52 +1101,12 @@ func _player_physics(delta: float) -> void:
 			if _cooldown_left <= 0.0:
 				_attack()
 			return
-	if road_motion and not (floor_inertia > 0.0 and not _in_air):
-		_step_road(delta)
-		return
-	if floor_inertia > 0.0:
-		_slide(delta)
-		return
-	var start: Vector3 = global_position
 	if _moving and _step_towards(_path[_path_i] if _path_i < _path.size() else _move_target, delta):
 		if _path_i < _path.size():
 			_path_i += 1
 		else:
 			_moving = false
 			_attack_moving = false
-	if delta > 0.0:
-		_ground_velocity = Vector3(global_position.x - start.x, 0.0, global_position.z - start.z) / delta
-
-
-static func _ease_out(k: float) -> float:
-	var r: float = 1.0 - clampf(k, 0.0, 1.0)
-	return 1.0 - r * r * r
-
-
-## D-079 wet floor: the ground velocity only eases toward the commanded one,
-## v = v_wanted + (v - v_wanted) * floor_inertia ^ delta, so the body slides when it stops
-## and keeps going forward for a while when it turns.
-func _slide(delta: float) -> void:
-	var wanted: Vector3 = Vector3.ZERO
-	if _moving:
-		var point: Vector3 = _path[_path_i] if _path_i < _path.size() else _move_target
-		var to: Vector3 = point - global_position
-		to.y = 0.0
-		var dist: float = to.length()
-		var speed: float = current_move_speed()
-		if dist <= maxf(ARRIVE_EPSILON, speed * delta):
-			if _path_i < _path.size():
-				_path_i += 1
-			else:
-				_moving = false
-				_attack_moving = false
-		else:
-			_facing = to / dist
-			wanted = _facing * speed
-	_ground_velocity = wanted + (_ground_velocity - wanted) * pow(floor_inertia, delta)
-	if wanted == Vector3.ZERO and _ground_velocity.length_squared() < SLIDE_REST_SPEED * SLIDE_REST_SPEED:
-		_ground_velocity = Vector3.ZERO
-	global_position += _ground_velocity * delta
 
 
 ## Moves toward `point` on the ground; returns true when arrived.
@@ -1594,7 +1117,7 @@ func _step_towards(point: Vector3, delta: float) -> bool:
 	if dist <= ARRIVE_EPSILON:
 		return true
 	_facing = to / dist
-	var step: float = current_move_speed() * _air_factor() * delta
+	var step: float = current_move_speed() * delta
 	if step >= dist:
 		global_position += to
 		return true
@@ -1694,312 +1217,3 @@ func _exit_tree() -> void:
 	if _fx != null:
 		_fx.free_unattached()
 
-
-# --- D-109 motion on the road (Reflexo with the road on; tests/CONTRATO_levas_reflexo.md) ---
-# Everything below only runs with road_motion (set by the mode with the road on): Kiting and the
-# Reflexo without the road keep the instant D-033 movement.
-
-const GRIP_NONE: int = 0
-const GRIP_HOLD: int = 1
-const GRIP_ON: int = 2
-const GRIP_RELEASE: int = 3
-## The body lean follows its target with this time constant (s); its target mixes the speed
-## (fraction of the full speed) and the acceleration along the facing (fraction of the most).
-const LEAN_SECONDS: float = 0.08
-const LEAN_SPEED_SHARE: float = 0.6
-const LEAN_ACCEL_SHARE: float = 0.4
-## Sticky floor grabs her when her center is this fraction of the body radius from it.
-const STICKY_TOUCH_FRACTION: float = 0.5
-const MOTION_EPSILON: float = 0.000001
-## Close enough to the clicked point (m): she brakes into it instead of stopping short.
-const MOTION_ARRIVE: float = 0.001
-
-## D-109: short acceleration/braking, lean, momentum in the air, sticky grip, barrier stagger,
-## hole fall, hook pendulum and dash carry. `floor_probe` (x, z, pad) -> bool: sticky floor within
-## `pad` of the point (set by the mode with the road on).
-var road_motion: bool = false
-var floor_probe: Callable = Callable()
-var _accel_seconds: float = 0.12
-var _decel_seconds: float = 0.08
-var _lean_max: float = 8.0
-var _air_steer: float = 0.3
-var _sticky_hold: float = 0.2
-var _sticky_release: float = 0.6
-var _sticky_target: float = 0.6
-## Speed multiplier of the sticky floor as she feels it (eases in and out; 1 = free).
-var _grip: float = 1.0
-var _grip_phase: int = GRIP_NONE
-var _grip_t: float = 0.0
-var _lean_deg: float = 0.0
-var _prev_velocity: Vector3 = Vector3.ZERO
-## E dash carry: speed at the end of the dash (m/s, 0 = no carry), dash and carry times (whole
-## physics frames), carry under way and its time.
-var _carry_v: float = 0.0
-var _carry_dash_seconds: float = 0.0
-var _carry_seconds: float = 0.0
-var _carry_on: bool = false
-var _carry_t: float = 0.0
-## Barrier stagger: push left (s), its length and the whole push.
-var _stagger_left: float = 0.0
-var _stagger_total: float = 0.001
-var _stagger_vec: Vector3 = Vector3.ZERO
-## Sinking in a hole (the terrain moves her and gives the hit afterwards).
-var _falling: bool = false
-## Hook pendulum: the along-road axis and the side she came from.
-var _swing_axis: Vector3 = Vector3(0.0, 0.0, 1.0)
-var _swing_sign: float = 1.0
-
-
-## The mode turns the road motion on with the numbers of the road table.
-func setup_road_motion(t: TerrenoReflexoTable) -> void:
-	road_motion = true
-	_accel_seconds = maxf(t.move_accel_seconds, 0.001)
-	_decel_seconds = maxf(t.move_decel_seconds, 0.001)
-	_lean_max = t.lean_max_deg
-	_air_steer = t.air_steer
-	_sticky_hold = t.sticky_hold_factor
-	_sticky_release = maxf(t.sticky_release_seconds, 0.001)
-	_sticky_target = t.sticky_factor
-
-
-func is_carrying() -> bool:
-	return _carry_on
-
-
-func is_staggered() -> bool:
-	return _stagger_left > 0.0
-
-
-func is_falling() -> bool:
-	return _falling
-
-
-## Ground velocity now (m/s, D-109 momentum).
-func get_ground_velocity() -> Vector3:
-	return _ground_velocity
-
-
-## Barrier stagger: pushed by `offset` (ground) over `seconds`; the move order is cancelled.
-func begin_stagger(offset: Vector3, seconds: float) -> void:
-	stop()
-	_carry_on = false
-	_ground_velocity = Vector3.ZERO
-	_stagger_vec = Vector3(offset.x, 0.0, offset.z)
-	_stagger_total = maxf(seconds, 0.001)
-	_stagger_left = _stagger_total
-
-
-## Hole: she stops and sinks (the terrain moves her) until end_fall().
-func begin_fall() -> void:
-	halt()
-	_falling = true
-
-
-func end_fall() -> void:
-	_falling = false
-
-
-## Stagger, fall and dash carry take the frame (true); the walk is _step_road.
-func _d109_motion(delta: float) -> bool:
-	_update_grip(delta)
-	if _falling:
-		_ground_velocity = Vector3.ZERO
-		return true
-	if _stagger_left > 0.0:
-		_stagger_step(delta)
-		return true
-	if _carry_on:
-		_carry_step(delta)
-		return true
-	return false
-
-
-## Walk with momentum: the velocity eases to the commanded one (accelerating in
-## move_accel_seconds, braking in move_decel_seconds, x air_steer in the air, where no command
-## keeps the momentum); it brakes to stop on the clicked point without passing it.
-func _step_road(delta: float) -> void:
-	var full: float = current_move_speed()
-	var wanted: Vector3 = Vector3.ZERO
-	var point: Vector3 = Vector3.ZERO
-	var dist: float = 0.0
-	var final: bool = false
-	if _moving:
-		final = _path_i >= _path.size()
-		point = _move_target if final else _path[_path_i]
-		var to: Vector3 = point - global_position
-		to.y = 0.0
-		dist = to.length()
-		if dist <= (MOTION_ARRIVE if final else ARRIVE_EPSILON):
-			if final:
-				_moving = false
-				_attack_moving = false
-				if not _in_air:
-					_ground_velocity = Vector3.ZERO
-			else:
-				_path_i += 1
-			return
-		_facing = to / dist
-		var cap: float = full * (_air_control if _in_air else 1.0)
-		if final and not _in_air:
-			## Discrete braking: the speed can still drop to 0 (a x dt per frame) within `dist`.
-			var a: float = full / _decel_seconds
-			cap = minf(cap, a * (sqrt(0.25 * delta * delta + 2.0 * dist / a) - 0.5 * delta))
-		wanted = _facing * cap
-	if not (_in_air and wanted == Vector3.ZERO):
-		var braking: bool = wanted == Vector3.ZERO or _ground_velocity.dot(wanted) < 0.0 \
-			or wanted.length_squared() < _ground_velocity.length_squared()
-		var rate: float = full / (_decel_seconds if braking else _accel_seconds)
-		if _in_air:
-			rate *= _air_steer
-		_ground_velocity = _ground_velocity.move_toward(wanted, rate * delta)
-	var step: Vector3 = _ground_velocity * delta
-	if _moving and step.length() >= dist:
-		if final:
-			global_position += Vector3(point.x - global_position.x, 0.0, point.z - global_position.z)
-			_moving = false
-			_attack_moving = false
-			if not _in_air:
-				_ground_velocity = Vector3.ZERO
-			return
-		_path_i += 1
-	global_position += step
-
-
-## Sticky floor: grabs her (sticky_hold_factor) when she steps on it, lets go little by little
-## up to sticky_factor over sticky_release_seconds; off it, back to full speed over the same time.
-func _update_grip(delta: float) -> void:
-	var on: bool = floor_speed_factor < 1.0 and not _in_air
-	if on:
-		_sticky_target = floor_speed_factor
-	match _grip_phase:
-		GRIP_NONE:
-			if on or _sticky_touch(delta, STICKY_TOUCH_FRACTION):
-				_grip_phase = GRIP_ON if on else GRIP_HOLD
-				_grip = _sticky_hold
-				_grip_t = 0.0
-				_ground_velocity = _ground_velocity.limit_length(current_move_speed())
-		GRIP_HOLD:
-			if on:
-				_grip_phase = GRIP_ON
-				_grip_t = 0.0
-			elif not _sticky_touch(0.0, 1.0):
-				_grip_phase = GRIP_RELEASE
-		GRIP_ON:
-			if not on:
-				_grip_phase = GRIP_RELEASE
-			else:
-				_grip_t += delta
-				var u: float = clampf(_grip_t / _sticky_release, 0.0, 1.0)
-				_grip = _sticky_hold + (_sticky_target - _sticky_hold) * u * u
-		GRIP_RELEASE:
-			if on:
-				_grip_phase = GRIP_ON
-				var span: float = maxf(_sticky_target - _sticky_hold, MOTION_EPSILON)
-				_grip_t = _sticky_release * sqrt(clampf((_grip - _sticky_hold) / span, 0.0, 1.0))
-			else:
-				_grip = minf(_grip + (1.0 - _sticky_target) / _sticky_release * delta, 1.0)
-				if _grip >= 1.0:
-					_grip_phase = GRIP_NONE
-
-
-## Sticky floor within `fraction` x body radius of where this frame's step takes her center
-## (`delta` 0 = where she is).
-func _sticky_touch(delta: float, fraction: float) -> bool:
-	if not floor_probe.is_valid() or _in_air:
-		return false
-	var q: Vector3 = global_position + _ground_velocity * delta
-	return bool(floor_probe.call(q.x, q.z, BODY_RADIUS * fraction))
-
-
-func _stagger_step(delta: float) -> void:
-	var u0: float = 1.0 - _stagger_left / _stagger_total
-	_stagger_left = maxf(_stagger_left - delta, 0.0)
-	if _stagger_left < MOTION_EPSILON:
-		_stagger_left = 0.0
-	var u1: float = 1.0 - _stagger_left / _stagger_total
-	global_position += _stagger_vec * ((1.0 - (1.0 - u1) * (1.0 - u1)) - (1.0 - (1.0 - u0) * (1.0 - u0)))
-	_ground_velocity = Vector3.ZERO
-
-
-## E dash with the road: the dash eases out to the carry speed at its end (exact distance in
-## whole frames), then the carry slows to a stop over e_dash_carry_seconds (steps never grow).
-func _carry_setup() -> void:
-	_carry_on = false
-	_carry_v = 0.0
-	## In the air the dash keeps the arc and there is no ground to carry her on.
-	if not road_motion or _in_air or kit.e_dash_carry_distance <= 0.0 or kit.e_dash_carry_seconds <= 0.0:
-		return
-	var dt: float = 1.0 / float(Engine.physics_ticks_per_second)
-	_carry_dash_seconds = maxf(ceilf(kit.e_dash_seconds / dt - HOOK_EPSILON) * dt, dt)
-	_carry_seconds = maxf(ceilf(kit.e_dash_carry_seconds / dt - HOOK_EPSILON) * dt, dt)
-	_carry_v = minf(2.0 * kit.e_dash_carry_distance / _carry_seconds, 0.5 * _e_dash_total / _carry_dash_seconds)
-
-
-func _carry_dash_pos(t: float) -> float:
-	var k: float = clampf(t / _carry_dash_seconds, 0.0, 1.0)
-	return _carry_v * minf(t, _carry_dash_seconds) + (_e_dash_total - _carry_v * _carry_dash_seconds) * _ease_out(k)
-
-
-func _carry_dash_step(delta: float) -> float:
-	var prev: float = _e_dash_t
-	_e_dash_t = minf(_e_dash_t + delta, _carry_dash_seconds)
-	if _e_dash_t >= _carry_dash_seconds - MOTION_EPSILON:
-		return _dash_left
-	return minf(_carry_dash_pos(_e_dash_t) - _carry_dash_pos(prev), _dash_left)
-
-
-func _carry_pos(t: float) -> float:
-	return _carry_v * t - _carry_v / (2.0 * _carry_seconds) * t * t
-
-
-func _carry_step(delta: float) -> void:
-	var t0: float = _carry_t
-	_carry_t = minf(_carry_t + delta, _carry_seconds)
-	global_position += _dash_dir * (_carry_pos(_carry_t) - _carry_pos(t0))
-	_ground_velocity = Vector3.ZERO
-	if _carry_t >= _carry_seconds - MOTION_EPSILON:
-		_carry_on = false
-
-
-## Hook pendulum: in the plane along the road, starting on the side she came from.
-func _swing_setup(rp: Vector3) -> void:
-	var axis: Vector3 = Vector3(-road_forward.x, 0.0, -road_forward.z)
-	_swing_axis = axis.normalized() if axis.length_squared() > MOTION_EPSILON else Vector3(0.0, 0.0, 1.0)
-	_swing_sign = 1.0 if (global_position - rp).dot(_swing_axis) >= 0.0 else -1.0
-
-
-## Swing angle now (from the vertical, signed along the axis); the pull aims at its start.
-func _swing_angle() -> float:
-	var t: float = _hook_t if _hook_phase == HOOK_HANG else 0.0
-	var w: float = TAU / maxf(kit.r_hook_swing_period, 0.01)
-	return _swing_sign * deg_to_rad(kit.r_hook_swing_deg) * cos(w * t)
-
-
-func _swing_offset() -> Vector3:
-	var a: float = _swing_angle()
-	return _swing_axis * (HOOK_HANG_DROP * sin(a)) + Vector3.DOWN * (HOOK_HANG_DROP * cos(a))
-
-
-## Velocity of the swing now (horizontal along the axis + vertical).
-func _swing_velocity() -> Vector3:
-	var w: float = TAU / maxf(kit.r_hook_swing_period, 0.01)
-	var a: float = _swing_angle()
-	var da: float = -_swing_sign * deg_to_rad(kit.r_hook_swing_deg) * w * sin(w * _hook_t)
-	return _swing_axis * (HOOK_HANG_DROP * cos(a) * da) + Vector3.UP * (HOOK_HANG_DROP * sin(a) * da)
-
-
-## Body lean toward the motion and run pace on the moving road (purely visual).
-func _lean_tick(delta: float) -> void:
-	var full: float = maxf(current_move_speed(), 0.01)
-	var v: Vector3 = Vector3(_ground_velocity.x, 0.0, _ground_velocity.z)
-	var target: float = 0.0
-	if not is_airborne() and not _falling:
-		var acc: float = (v - _prev_velocity).dot(_facing) / maxf(delta, MOTION_EPSILON)
-		target = _lean_max * (LEAN_SPEED_SHARE * clampf(v.length() / full, 0.0, 1.0)
-			+ LEAN_ACCEL_SHARE * clampf(acc * _accel_seconds / full, -1.0, 1.0))
-	_prev_velocity = v
-	_lean_deg = clampf(_lean_deg + (target - _lean_deg) * minf(delta / LEAN_SECONDS, 1.0), -_lean_max, _lean_max)
-	_model.set_move_lean(_lean_deg)
-	var rel: Vector3 = v + road_forward * road_run_speed
-	rel.y = 0.0
-	_model.set_ground_pace(rel.length())

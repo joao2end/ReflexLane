@@ -78,4 +78,4 @@ Referência: `docs/img/estilo/estilo_B_bioluminescente.png`. Ruínas antigas na 
 - Luz: luar frio #a9c2ff fraco com sombras suaves; luz quente #ffd9a0 seguindo a heroína (raio da visão); glow leve; vaga-lumes fora da área de jogo.
 - Emissão só em runas, cristais, flores e marcadores.
 - Personagens: rim light leve na cor do time.
-- Reflexo: estrada como calçada de pedra antiga; trilhos viram faixas de runa ciano; perigos mantêm as cores.
+- ~~Reflexo: estrada como calçada de pedra antiga; trilhos viram faixas de runa ciano; perigos mantêm as cores.~~ (modo removido pela D-114)

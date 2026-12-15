@@ -1,6 +1,6 @@
 class_name AugmentSet
 extends Resource
-## D-060/D-067/D-068: the Reflexo augment pool and offer rules (res://data/aprimoramentos.tres).
+## D-060/D-067/D-068: the augment pool and offer rules (res://data/aprimoramentos.tres).
 
 const PATH: String = "res://data/aprimoramentos.tres"
 const MIN_WEIGHT: float = 0.001
