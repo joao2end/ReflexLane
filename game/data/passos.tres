@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="FootstepParams" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/footstep_params.gd" id="1_steps"]
+
+[resource]
+script = ExtResource("1_steps")
+stride_length = 2.0
+ground_groups = Dictionary[String, String]({
+"agua": "stone",
+"clareira": "grass",
+"grama": "grass",
+"laje": "stone",
+"rocha": "stone",
+"trilha": "grass"
+})
+fallback_group = "grass"
+variants = Dictionary[String, PackedStringArray]({
+"grass": PackedStringArray("step_grass_1", "step_grass_2", "step_grass_3", "step_grass_4"),
+"stone": PackedStringArray("step_stone_1", "step_stone_2", "step_stone_3", "step_stone_4")
+})

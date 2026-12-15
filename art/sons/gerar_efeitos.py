@@ -21,6 +21,12 @@ so they do not sound like pure tones (D-087, spectral residual >= -35 dB).
 
 Run from the repository root:   python art/sons/gerar_efeitos.py [file.wav ...] [--report]
 Needs only the Python standard library plus ffmpeg on PATH (or FFMPEG_BIN).
+
+D-118: the fire sounds (hero_flame, enemy_shot, goo_throw, stun_shot) are made from the CC0 pack
+"Fire Staff Sound Effects" by LEGIT Audio (OpenGameArt), kept as small mono Ogg Vorbis excerpts in
+art/vendor/legit_audio_fire_staff/ (fire_staff_NN.ogg = "LEGIT_FIR_Fire_Staff NN-Audio.wav" of the
+pack, first second). The footsteps (step_stone_*, step_grass_*) come from the Kenney Impact Sounds
+footstep_concrete_* / footstep_grass_* recordings.
 Deterministic: same recordings, same ffmpeg, same bytes.
 """
 
@@ -38,6 +44,8 @@ import wave
 RATE = 44100
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 KENNEY = os.path.join(ROOT, "art", "vendor", "kenney")
+FIRE_PACK = "legit_audio_fire_staff"
+FIRE_DIR = os.path.join(ROOT, "art", "vendor", FIRE_PACK)
 OUT = os.path.join(ROOT, "game", "assets", "sons")
 
 PEAK_LO_DB, PEAK_HI_DB = -5.5, -1.5   # contract: -6..-1 dBFS, with margin
@@ -67,6 +75,7 @@ def L(pack, name, gain=0.0, start=0.0, dur=None, pitch=1.0, delay_ms=0, reverse=
 
 
 IMP, UI, RPG, SCI = "impact-sounds", "interface-sounds", "rpg-audio", "sci-fi-sounds"
+FIRE = FIRE_PACK  # D-118: LEGIT Audio, Fire Staff Sound Effects (CC0)
 
 # Default glue/space; a sound can override "comp", "eq", "room" (wet dB) and "room_s".
 COMP = "acompressor=threshold=-20dB:ratio=2.5:attack=4:release=90:knee=4:makeup=1"
@@ -94,10 +103,10 @@ SOUNDS = {
         L(IMP, "impactGeneric_light_000.ogg", -6, dur=0.06, filt="highpass=f=900"),
         L(IMP, "impactPlate_light_000.ogg", 3, dur=0.4, pitch=0.96, fade_out=0.15, filt="highpass=f=300,lowpass=f=6000"),
     ], eq="equalizer=f=2400:t=q:w=1.2:g=2", comp=HIT_COMP),
-    "hero_hat.wav": dict(cat="heroina", desc="projetil da heroina: chimbal fechado", layers=[
-        L(IMP, "impactGlass_light_000.ogg", 0, dur=0.12, filt="highpass=f=4500"),
-        L(IMP, "impactMetal_light_000.ogg", 0, dur=0.18, fade_out=0.08, filt="highpass=f=5000"),
-    ], eq="lowpass=f=12500,highshelf=f=8000:g=-2", comp=HIT_COMP),
+    "hero_flame.wav": dict(cat="heroina", max_s=0.30, desc="projetil da heroina: chama lancada, suave", layers=[
+        L(FIRE, "fire_staff_11.ogg", 0, dur=0.28, fade_out=0.2, fade_in=0.006, filt="highpass=f=350,lowpass=f=4800"),
+        L(FIRE, "fire_staff_03.ogg", -9, dur=0.26, fade_out=0.2, fade_in=0.02, delay_ms=8, filt="highpass=f=250,lowpass=f=3200"),
+    ], eq="highshelf=f=5000:g=-3", comp=HIT_COMP),
     "hero_clap.wav": dict(cat="heroina", desc="Q: palma suave", layers=[
         L(IMP, "footstep_concrete_000.ogg", 0, filt="highpass=f=800,lowpass=f=5000"),
         L(IMP, "footstep_concrete_001.ogg", -3, delay_ms=11, filt="highpass=f=900,lowpass=f=4500"),
@@ -132,10 +141,10 @@ SOUNDS = {
         L(UI, "glass_001.ogg", -8, dur=0.25, filt="highpass=f=1500"),
     ], eq="lowpass=f=9000,equalizer=f=2500:t=q:w=1:g=-2", room=-11),
     # --- game -------------------------------------------------------------------------
-    "enemy_shot.wav": dict(cat="jogo", desc="atirador do Kiting dispara", layers=[
-        L(SCI, "laserRetro_000.ogg", 0, filt="highpass=f=200"),
-        L(IMP, "impactGeneric_light_001.ogg", -10, dur=0.05, filt="highpass=f=600"),
-    ], eq="lowpass=f=9000,equalizer=f=3500:t=q:w=1:g=-2"),
+    "enemy_shot.wav": dict(cat="jogo", max_s=0.30, desc="atirador do Kiting dispara (fogo aspero)", layers=[
+        L(FIRE, "fire_staff_06.ogg", 0, dur=0.27, fade_out=0.15, filt="highpass=f=300"),
+        L(FIRE, "fire_staff_20.ogg", -4, dur=0.2, fade_out=0.12, filt="highpass=f=1500"),
+    ], eq="equalizer=f=3000:t=q:w=1:g=3"),
     "player_hit.wav": dict(cat="jogo", desc="jogador leva acerto", layers=[
         L(IMP, "impactPunch_heavy_002.ogg", 0, filt="highpass=f=60"),
         L(IMP, "impactPunch_medium_000.ogg", -9, dur=0.2, pitch=0.85, filt="lowpass=f=1500"),
@@ -150,18 +159,18 @@ SOUNDS = {
         L(UI, "glass_003.ogg", -6, filt="highpass=f=1500"),
     ], eq="lowpass=f=10000"),
     # D-105: the Kiting Gosmento (goo), Atordoador (stunning bolt) and the E shield.
-    "goo_throw.wav": dict(cat="jogo", desc="Kiting: Gosmento lanca a gosma", layers=[
-        L(UI, "drop_004.ogg", 0, pitch=0.8, filt="highpass=f=150"),
-        L(IMP, "impactSoft_medium_002.ogg", -8, dur=0.12, filt="highpass=f=200"),
-    ], eq="lowpass=f=9000,equalizer=f=400:t=q:w=1:g=1.5"),
+    "goo_throw.wav": dict(cat="jogo", max_s=0.30, desc="Kiting: Gosmento lanca a gosma (fogo grave e aspero)", layers=[
+        L(FIRE, "fire_staff_09.ogg", 0, dur=0.22, fade_out=0.2, pitch=0.8, filt="highpass=f=150,lowpass=f=6000"),
+        L(FIRE, "fire_staff_07.ogg", -5, dur=0.17, fade_out=0.15, pitch=0.7, filt="highpass=f=200"),
+    ], eq="equalizer=f=500:t=q:w=1:g=2"),
     "goo_splat.wav": dict(cat="jogo", desc="Kiting: a gosma cai e vira poca", layers=[
         L(IMP, "impactSoft_medium_001.ogg", 0, dur=0.25, fade_out=0.1, filt="highpass=f=80"),
         L(SCI, "slime_000.ogg", -6, dur=0.25, pitch=0.7, filt="highpass=f=150,lowpass=f=5000"),
     ], eq="lowpass=f=8000,equalizer=f=250:t=q:w=1:g=1.5"),
-    "stun_shot.wav": dict(cat="jogo", desc="Kiting: Atordoador dispara o projetil atordoante", layers=[
-        L(SCI, "laserSmall_002.ogg", 0, dur=0.25, pitch=0.7, filt="highpass=f=300"),
-        L(SCI, "forceField_002.ogg", -7, dur=0.4, pitch=0.85, fade_in=0.02, filt="highpass=f=200,lowpass=f=7000"),
-    ], eq="lowpass=f=9000,equalizer=f=2500:t=q:w=1:g=-1.5"),
+    "stun_shot.wav": dict(cat="jogo", max_s=0.30, desc="Kiting: Atordoador dispara o projetil atordoante (fogo agudo e aspero)", layers=[
+        L(FIRE, "fire_staff_08.ogg", 0, dur=0.27, fade_out=0.18, pitch=1.15, filt="highpass=f=700"),
+        L(FIRE, "fire_staff_13.ogg", -5, dur=0.22, fade_out=0.15, pitch=1.3, filt="highpass=f=900"),
+    ], eq="equalizer=f=4000:t=q:w=1:g=2"),
     "player_stunned.wav": dict(cat="jogo", desc="Kiting: a heroina fica atordoada", layers=[
         L(UI, "glitch_002.ogg", 0, filt="highpass=f=200"),
         L(IMP, "impactBell_heavy_002.ogg", -10, dur=0.5, pitch=1.6, fade_out=0.2, filt="highpass=f=600"),
@@ -170,6 +179,31 @@ SOUNDS = {
         L(UI, "drop_003.ogg", 0, filt="highpass=f=150"),
         L(IMP, "impactGlass_medium_001.ogg", -9, dur=0.25, filt="highpass=f=1200"),
     ], eq="lowpass=f=10000"),
+    # D-118: footsteps of the heroine (Kenney Impact Sounds footstep recordings).
+    "step_stone_1.wav": dict(cat="jogo", max_s=0.28, room=-20, desc="passo da heroina (stone)", layers=[
+        L(IMP, "footstep_concrete_000.ogg", 0, dur=0.26, filt="highpass=f=90"),
+    ], eq="highpass=f=160,lowpass=f=7000"),
+    "step_stone_2.wav": dict(cat="jogo", max_s=0.28, room=-20, desc="passo da heroina (stone)", layers=[
+        L(IMP, "footstep_concrete_001.ogg", 0, dur=0.26, filt="highpass=f=90"),
+    ], eq="highpass=f=160,lowpass=f=7000"),
+    "step_stone_3.wav": dict(cat="jogo", max_s=0.28, room=-20, desc="passo da heroina (stone)", layers=[
+        L(IMP, "footstep_concrete_002.ogg", 0, dur=0.26, filt="highpass=f=90"),
+    ], eq="highpass=f=160,lowpass=f=7000"),
+    "step_stone_4.wav": dict(cat="jogo", max_s=0.28, room=-20, desc="passo da heroina (stone)", layers=[
+        L(IMP, "footstep_concrete_003.ogg", 0, dur=0.26, filt="highpass=f=90"),
+    ], eq="highpass=f=160,lowpass=f=7000"),
+    "step_grass_1.wav": dict(cat="jogo", max_s=0.28, room=-20, desc="passo da heroina (grass)", layers=[
+        L(IMP, "footstep_grass_000.ogg", 0, dur=0.26, filt="highpass=f=90"),
+    ], eq="highpass=f=160,lowpass=f=7000"),
+    "step_grass_2.wav": dict(cat="jogo", max_s=0.28, room=-20, desc="passo da heroina (grass)", layers=[
+        L(IMP, "footstep_grass_001.ogg", 0, dur=0.26, filt="highpass=f=90"),
+    ], eq="highpass=f=160,lowpass=f=7000"),
+    "step_grass_3.wav": dict(cat="jogo", max_s=0.28, room=-20, desc="passo da heroina (grass)", layers=[
+        L(IMP, "footstep_grass_002.ogg", 0, dur=0.26, filt="highpass=f=90"),
+    ], eq="highpass=f=160,lowpass=f=7000"),
+    "step_grass_4.wav": dict(cat="jogo", max_s=0.28, room=-20, desc="passo da heroina (grass)", layers=[
+        L(IMP, "footstep_grass_003.ogg", 0, dur=0.26, filt="highpass=f=90"),
+    ], eq="highpass=f=160,lowpass=f=7000"),
     # --- interface ----------------------------------------------------------------------
     "ui_click.wav": dict(cat="interface", desc="clique em botao de tela", layers=[
         L(UI, "click_001.ogg", 0, filt="highpass=f=300"),
@@ -216,13 +250,19 @@ def room_ir(path, seconds):
          "-ac", "1", "-c:a", "pcm_f32le", path])
 
 
+def layer_path(ly):
+    if ly["pack"] == FIRE_PACK:
+        return os.path.join(FIRE_DIR, ly["name"])
+    return os.path.join(KENNEY, ly["pack"], "Audio", ly["name"])
+
+
 def render(spec, ir, tmp_wav, mix_only=False, pre_db=0.0):
     """Layers -> EQ -> acompressor -> afir room tail, padded; float wav in tmp_wav.
     mix_only: just the layer mix (to read its peak); pre_db: gain that puts that peak at
     -1 dBFS, so the acompressor thresholds are relative to the sound."""
     args, chains, labels = [], [], []
     for i, ly in enumerate(spec["layers"]):
-        args += ["-i", os.path.join(KENNEY, ly["pack"], "Audio", ly["name"])]
+        args += ["-i", layer_path(ly)]
         f = ["aformat=sample_fmts=flt:sample_rates=%d:channel_layouts=mono" % RATE]
         trim = "atrim=start=%.4f" % ly["start"]
         if ly["dur"]:
@@ -433,12 +473,14 @@ def contract_warnings(name, y):
     return out
 
 
-def choose_length(x, lead, cat):
+def choose_length(x, lead, cat, max_s=None):
     """Shortest length (after the loudest block) whose last 20 % sits near TAIL_AIM_DB under
     the active level; the final fade takes ~3 dB more off that region."""
     body = x[int(lead * RATE):]
     act = active_db(body)
     cap = min(HERO_MAX_S if cat == "heroina" else GAME_MAX_S, len(body) / RATE)
+    if max_s:
+        cap = min(cap, max_s)
     t = max(MIN_S, loudest_s(body) / 0.7)
     best, best_err = None, 1e9
     while t <= cap + 1e-9:
@@ -466,7 +508,7 @@ def build(names, report):
         render(spec, ir, raw, pre_db=-1.0 - volumedetect(raw))
         x = read_wav(raw)
         lead = max(0.0, lead_s(x, db(max(abs(v) for v in x)) + LEAD_REL_DB) - LEAD_KEEP_S)
-        length = choose_length(x, lead, spec["cat"])
+        length = choose_length(x, lead, spec["cat"], spec.get("max_s"))
         shape(raw, shaped, lead, length)
         pre[name] = dict(tmp=shaped, peak=volumedetect(shaped), act=active_db(read_wav(shaped)))
     # One gain per file: same active level inside a category, peak inside -6..-1 dBFS.
