@@ -123,7 +123,7 @@ func step(parent: Node3D) -> bool:
 			var ground: Node3D = parent.get_node_or_null(^"Ground") as Node3D
 			if ground != null:
 				ground.visible = false
-			BlendedGround.build_world(parent, world["field"] as TerrainField, _rules)
+			BlendedGround.build_world(parent, world, _rules)
 			_end_stage(STAGE_GROUND)
 		STAGE_CHUNKS:
 			chunks = WorldChunks.attach(parent, world, _library, _rules, _focus)

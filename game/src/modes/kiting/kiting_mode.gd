@@ -474,6 +474,7 @@ func _take_prep() -> void:
 		_map = _world["map"] as TerrainMap
 		_terrain_field = _world["field"] as TerrainField
 	_chunks = _prep.chunks
+	_chunks.follow = _player
 
 
 func _on_ground(p: Vector3) -> Vector3:
@@ -1088,9 +1089,9 @@ func _on_enemy_died(by_player: bool, e: Unit) -> void:
 
 
 func _take_projectile() -> KitingProjectile:
-	if _projectile_pool.is_empty():
-		return KitingProjectile.new()
-	return _projectile_pool.pop_back() as KitingProjectile
+	var pr: KitingProjectile = KitingProjectile.new() if _projectile_pool.is_empty() else _projectile_pool.pop_back() as KitingProjectile
+	pr.terrain = _map
+	return pr
 
 
 func _on_goo_fired(from: Vector3, aim: Vector3, thrower: KitingGooThrower) -> void:

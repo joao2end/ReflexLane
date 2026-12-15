@@ -15,6 +15,10 @@ extends Node3D
 ## UPDATE_HZ times a second, in place (Image, texture and buffers built once). Per update:
 ## RAYS rays over the cell grid give, per direction, how far the sight goes; only the
 ## texels inside the radius are computed, the rest stay dark.
+## D-117: the sight runs in 3D over the relief: a point is visible when it is within the radius
+## and the line from her eye (eye_height above the ground under her) to target_height above
+## the ground at the point clears the ground and every cell that blocks the sight
+## (TerrainMap.is_visible_from). The texture marches the relief along each ray (horizon).
 ## D-115: on a map larger than the texture (the open world) the texture covers a window
 ## (get_fog_window, MAX_TEXTURE texels of TEXEL_M) that follows the heroine: it moves (snapped
 ## to the texels) when her sight would leave it; outside the window everything is penumbra.
@@ -41,6 +45,8 @@ const MOVE_EPS: float = 0.02
 ## D-115: the window moves when her sight comes this close (m) to its edge.
 const WINDOW_MARGIN: float = 6.0
 const META_BLOCKED: StringName = &"fog_blocked"
+## D-117: relief samples (m apart) along each ray for the texture.
+const RELIEF_STEP: float = 1.0
 const SHADER: Shader = preload("res://src/core/fog_of_war.gdshader")
 
 ## Sight radius (m), EloParams.vision_radius of the match.
@@ -63,6 +69,10 @@ var _cj0: int = 0
 var _nci: int = 0
 var _ncj: int = 0
 var _blocked: PackedByteArray = PackedByteArray()
+## D-117: the map (relief) and, per ray and relief sample, 1 = hidden by the relief.
+var _map: TerrainMap
+var _relief_n: int = 0
+var _hidden: PackedByteArray = PackedByteArray()
 ## Sight distance per direction (angle -PI + k * TAU / RAYS).
 var _rays: PackedFloat32Array = PackedFloat32Array()
 var _ray_dir: PackedVector2Array = PackedVector2Array()
@@ -112,6 +122,9 @@ func is_point_visible(x: float, z: float) -> bool:
 	var d: float = sqrt(dx * dx + dz * dz)
 	if d > vision_radius:
 		return false
+	if _map != null:
+		var eye: Vector3 = Vector3(_hero.x, _map.get_ground_height(_hero.x, _hero.y) + _look.eye_height, _hero.y)
+		return _map.is_visible_from(eye, Vector3(x, _map.get_ground_height(x, z) + _look.target_height, z))
 	if d < 0.0001:
 		return not _is_blocked(floori(x / _cs), floori(z / _cs))
 	return _sight(_hero.x, _hero.y, dx / d, dz / d, d) >= d
@@ -170,6 +183,7 @@ func _physics_process(delta: float) -> void:
 # --- build (once) -------------------------------------------------------------------
 
 func _build(map: TerrainMap) -> void:
+	_map = map
 	_bounds = map.bounds
 	_cs = map.get_cell_size()
 	_ci0 = floori(_bounds.position.x / _cs) - 1
@@ -187,6 +201,9 @@ func _build(map: TerrainMap) -> void:
 		map.set_meta(META_BLOCKED, _blocked)
 	_rays.resize(RAYS)
 	_ray_dir.resize(RAYS)
+	_relief_n = ceili((vision_radius + _edge) / RELIEF_STEP) + 2
+	_hidden.resize(RAYS * _relief_n)
+	_hidden.fill(0)
 	for k: int in RAYS:
 		var a: float = -PI + TAU * float(k) / float(RAYS)
 		_ray_dir[k] = Vector2(cos(a), sin(a))
@@ -257,6 +274,21 @@ func _cast_rays() -> void:
 	for k: int in RAYS:
 		var d: Vector2 = _ray_dir[k]
 		_rays[k] = _sight(_hero.x, _hero.y, d.x, d.y, reach)
+	if _map == null:
+		return
+	# D-117: horizon along each ray: a sample is hidden when the ground before it rises above
+	# the line from her eye to it.
+	var eye: float = _map.get_ground_height(_hero.x, _hero.y) + _look.eye_height
+	for k: int in RAYS:
+		var d: Vector2 = _ray_dir[k]
+		var horizon: float = -INF
+		var base: int = k * _relief_n
+		_hidden[base] = 0
+		for s: int in range(1, _relief_n):
+			var dist: float = float(s) * RELIEF_STEP
+			var g: float = _map.get_ground_height(_hero.x + d.x * dist, _hero.y + d.y * dist)
+			_hidden[base + s] = 1 if (g + _look.target_height - eye) / dist < horizon else 0
+			horizon = maxf(horizon, (g - eye) / dist)
 
 
 ## Density of the texels around the heroine (D-078: a smooth ramp edge_width m wide,
@@ -288,8 +320,12 @@ func _fill_density() -> void:
 				var k0: int = floori(f)
 				var t: float = f - float(k0)
 				k0 = posmod(k0, RAYS)
-				var block: float = lerpf(_rays[k0], _rays[(k0 + 1) % RAYS], t)
+				var k1: int = (k0 + 1) % RAYS
+				var block: float = lerpf(_rays[k0], _rays[k1], t)
 				dens = maxf(dens, smoothstep(block + SHADOW_REACH, block + SHADOW_REACH + SHADOW_SOFT, d))
+				if _map != null:
+					var si: int = mini(int(d / RELIEF_STEP + 0.5), _relief_n - 1)
+					dens = maxf(dens, lerpf(float(_hidden[k0 * _relief_n + si]), float(_hidden[k1 * _relief_n + si]), t))
 			_buffer[row + i] = int(dens * 255.0 + 0.5)
 
 

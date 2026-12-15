@@ -138,6 +138,25 @@ const KITING_PATH: String = "res://data/terreno/semantico/kiting.tres"
 @export var bridge_model: String = ""
 @export var ford_model: String = ""
 
+@export_group("Relevo")
+## D-117: relief of the world. Height span (m) of the walkable ground: [min, max] (the
+## generator aims at the middle), the steepest walkable slope (degrees; steeper ground is a
+## steep bank or a cliff) and the most a cliff makes one walk around (m past the straight line).
+@export var relief_range: Vector2 = Vector2(8.0, 12.0)
+@export var max_walk_slope_deg: float = 28.0
+@export var max_cliff_detour: float = 70.0
+## Rivers: water over the ford bottom (m), steepest walkable bank slope (degrees, within 3 m of
+## the water), how far (m) the ground is wet (ground color) and the least drop (m) of a course.
+@export var ford_max_depth: float = 0.3
+@export var bank_max_slope_deg: float = 15.0
+@export var wet_distance: float = 8.0
+@export var river_min_drop: float = 1.0
+## Height noise: base frequency (1/m) and octaves (scales of the shapes).
+@export var relief_frequency: float = 0.012
+@export var relief_octaves: int = 4
+## Steepest slope (degrees) of the start clearing.
+@export var start_max_slope_deg: float = 5.0
+
 
 ## The Kiting data (cached shared object).
 static func kiting() -> SemanticMapRules:

@@ -16,6 +16,9 @@ extends RefCounted
 ## D-115: a map can also come from a cell grid (for_grid, the open world of
 ## SemanticMapGenerator.generate_world): flat ground (y = 0), free or blocked cells, and a
 ## separate sight grid (water stops a unit, not the sight).
+## D-117: a grid map can carry a relief: ground heights at the cell corners (bilinear inside
+## each cell, so the ground is continuous and its slope exact) and the water surface per cell.
+## The sight then runs in 3D over that ground (is_visible_from).
 
 const LAYOUT_BOUNDS: String = "bounds"
 const TAG_RAMP: String = "rampa"
@@ -34,6 +37,15 @@ const MIN_WALL_HEIGHT: float = 1.0
 const GOAL_SEARCH: int = 12
 ## Step (m) when walking back a blink or marching a click ray.
 const MARCH_STEP: float = 0.1
+## D-117: sight samples (m) along a line of sight; slope finite difference (m) without relief;
+## click ray march over the relief (m per step, most steps, bisection rounds).
+const SIGHT_STEP: float = 0.25
+const SLOPE_FD: float = 0.25
+const PICK_STEP: float = 0.25
+const PICK_MAX_STEPS: int = 600
+const PICK_REFINE: int = 8
+## Floats per bridge deck (see _deck_p).
+const DECK_FIELDS: int = 6
 const KIND_BLOCKED: int = 0
 const KIND_FLAT: int = 1
 const KIND_RAMP: int = 2
@@ -64,6 +76,18 @@ var _node_step: float = NODE_STEP
 var _sight: PackedByteArray = PackedByteArray()
 ## Every floor cell is flat at y = 0 (no cliff edges to look for).
 var _flat: bool = false
+## D-117 relief of a grid map: corner heights ((nx + 1) x (nz + 1), row-major over `bounds`),
+## the water surface per cell (nx x nz, -INF where dry) and the height span.
+var _hc: PackedFloat32Array = PackedFloat32Array()
+var _wl: PackedFloat32Array = PackedFloat32Array()
+var _gnx: int = 0
+var _gnz: int = 0
+## D-117 bridge decks: per cell the deck (index + 1, 0 none) and per deck [a.x, a.z, (b - a).x / L2,
+## (b - a).z / L2, height at a, height at b] (straight from bank to bank).
+var _deck_id: PackedInt32Array = PackedInt32Array()
+var _deck_p: PackedFloat32Array = PackedFloat32Array()
+var _hmin: float = 0.0
+var _hmax: float = 0.0
 ## Wall collision boxes [center, size] (layer 2), merged per row run.
 var _boxes: Array[AABB] = []
 
@@ -83,8 +107,16 @@ static func for_layout(layout: Dictionary, library: TerrainLibrary) -> TerrainMa
 ## D-115: map of a cell grid over `rect` (cells of `cell` m, row-major k = j * nx + i, rect
 ## aligned to the cell size): `free` 1 = flat walkable floor at y = 0, `sight` 1 = the cell
 ## blocks the sight (blocked cells only). Not cached (the generator caches its worlds).
-static func for_grid(rect: Rect2, cell: float, free: PackedByteArray, sight: PackedByteArray) -> TerrainMap:
+## D-117: `heights` (optional) are the ground heights at the (nx + 1) x (nz + 1) cell corners and
+## `water` (optional) the water surface of each cell (-INF where there is none).
+static func for_grid(rect: Rect2, cell: float, free: PackedByteArray, sight: PackedByteArray,
+		heights: PackedFloat32Array = PackedFloat32Array(), water: PackedFloat32Array = PackedFloat32Array(),
+		deck_id: PackedInt32Array = PackedInt32Array(), deck_p: PackedFloat32Array = PackedFloat32Array()) -> TerrainMap:
 	var m: TerrainMap = TerrainMap.new()
+	m._set_relief(rect, cell, heights, water)
+	if deck_id.size() == water.size() and not deck_p.is_empty():
+		m._deck_id = deck_id
+		m._deck_p = deck_p
 	m._build_grid(rect, cell, free, sight)
 	return m
 
@@ -121,12 +153,88 @@ func is_cell_blocked(i: int, j: int) -> bool:
 	return _sight[k] == 1
 
 
-## Top of the walkable ground at (x, z) (0 off the grid or on a blocked cell).
+## Top of the walkable ground at (x, z) (0 off the grid or on a blocked cell). D-117: on a map
+## with relief, the ground everywhere (rock, river bed, bridge deck), bilinear in the cell.
 func get_ground_height(x: float, z: float) -> float:
+	if _gnx > 0:
+		var gx: float = clampf((x - bounds.position.x) / _cs, 0.0, float(_gnx) - 0.0001)
+		var gz: float = clampf((z - bounds.position.y) / _cs, 0.0, float(_gnz) - 0.0001)
+		var i: int = int(gx)
+		var j: int = int(gz)
+		if not _deck_id.is_empty() and _deck_id[j * _gnx + i] > 0:
+			var d: int = (_deck_id[j * _gnx + i] - 1) * DECK_FIELDS
+			var t: float = clampf((x - _deck_p[d]) * _deck_p[d + 2] + (z - _deck_p[d + 1]) * _deck_p[d + 3], 0.0, 1.0)
+			return _deck_p[d + 4] + (_deck_p[d + 5] - _deck_p[d + 4]) * t
+		var fx: float = gx - float(i)
+		var fz: float = gz - float(j)
+		var row: int = _gnx + 1
+		var k: int = j * row + i
+		var a: float = _hc[k] + (_hc[k + 1] - _hc[k]) * fx
+		var b: float = _hc[k + row] + (_hc[k + row + 1] - _hc[k + row]) * fx
+		return a + (b - a) * fz
 	var c: int = _cell_at(x, z)
 	if c < 0:
 		return 0.0
 	return _cell_height(c, x, z)
+
+
+## D-117: slope (degrees) of the ground at (x, z) (exact gradient of the bilinear ground).
+func get_slope_deg(x: float, z: float) -> float:
+	if _gnx <= 0:
+		var gx0: float = (get_ground_height(x + SLOPE_FD, z) - get_ground_height(x - SLOPE_FD, z)) / (2.0 * SLOPE_FD)
+		var gz0: float = (get_ground_height(x, z + SLOPE_FD) - get_ground_height(x, z - SLOPE_FD)) / (2.0 * SLOPE_FD)
+		return rad_to_deg(atan(sqrt(gx0 * gx0 + gz0 * gz0)))
+	var gx: float = clampf((x - bounds.position.x) / _cs, 0.0, float(_gnx) - 0.0001)
+	var gz: float = clampf((z - bounds.position.y) / _cs, 0.0, float(_gnz) - 0.0001)
+	var i: int = int(gx)
+	var j: int = int(gz)
+	if not _deck_id.is_empty() and _deck_id[j * _gnx + i] > 0:
+		var d: int = (_deck_id[j * _gnx + i] - 1) * DECK_FIELDS
+		var t: float = (x - _deck_p[d]) * _deck_p[d + 2] + (z - _deck_p[d + 1]) * _deck_p[d + 3]
+		if t <= 0.0 or t >= 1.0:
+			return 0.0
+		var rise: float = _deck_p[d + 5] - _deck_p[d + 4]
+		return rad_to_deg(atan(absf(rise) * sqrt(_deck_p[d + 2] * _deck_p[d + 2] + _deck_p[d + 3] * _deck_p[d + 3])))
+	var fx: float = gx - float(i)
+	var fz: float = gz - float(j)
+	var row: int = _gnx + 1
+	var k: int = j * row + i
+	var h00: float = _hc[k]
+	var h10: float = _hc[k + 1]
+	var h01: float = _hc[k + row]
+	var h11: float = _hc[k + row + 1]
+	var dx: float = ((h10 - h00) * (1.0 - fz) + (h11 - h01) * fz) / _cs
+	var dz: float = ((h01 - h00) * (1.0 - fx) + (h11 - h10) * fx) / _cs
+	return rad_to_deg(atan(sqrt(dx * dx + dz * dz)))
+
+
+## D-117: water surface at (x, z) (river, ford, under a bridge, deep water); -INF where dry.
+func get_water_level(x: float, z: float) -> float:
+	if _wl.is_empty():
+		return -INF
+	var i: int = floori((x - bounds.position.x) / _cs)
+	var j: int = floori((z - bounds.position.y) / _cs)
+	if i < 0 or j < 0 or i >= _gnx or j >= _gnz:
+		return -INF
+	return _wl[j * _gnx + i]
+
+
+## D-117: 3D line of sight from `eye` to `target` over the relief: false when the ground rises
+## above the segment or the segment crosses a cell that blocks the sight (samples every
+## SIGHT_STEP m on the ground).
+func is_visible_from(eye: Vector3, target: Vector3) -> bool:
+	var dx: float = target.x - eye.x
+	var dz: float = target.z - eye.z
+	var n: int = maxi(ceili(sqrt(dx * dx + dz * dz) / SIGHT_STEP), 1)
+	for s: int in n + 1:
+		var u: float = float(s) / float(n)
+		var x: float = eye.x + dx * u
+		var z: float = eye.z + dz * u
+		if is_cell_blocked(floori(x / _cs), floori(z / _cs)):
+			return false
+		if s > 0 and s < n and get_ground_height(x, z) > eye.y + (target.y - eye.y) * u:
+			return false
+	return true
 
 
 ## The straight ground segment a -> b stays on walkable points.
@@ -134,7 +242,7 @@ func is_clear(a: Vector3, b: Vector3) -> bool:
 	return _clear(Vector2(a.x, a.z), Vector2(b.x, b.z))
 
 
-## Fills `out` with the waypoints (y = 0, the goal excluded) from `from` to `to` around
+## Fills `out` with the waypoints (y = ground height, the goal excluded) from `from` to `to` around
 ## obstacles and over ramps, and returns the goal actually used (`to`, or the nearest
 ## walkable point when `to` is not walkable). `out` stays empty when the way is straight.
 func find_path(from: Vector3, to: Vector3, out: PackedVector3Array) -> Vector3:
@@ -147,15 +255,16 @@ func find_path(from: Vector3, to: Vector3, out: PackedVector3Array) -> Vector3:
 	if not is_walkable(goal.x, goal.y):
 		var g: Vector2i = _nearest_open_node(goal, Vector2.INF)
 		if g.x < 0:
-			return Vector3(from.x, 0.0, from.z)
+			return Vector3(from.x, get_ground_height(from.x, from.z), from.z)
 		goal = _node_pos(g)
 	var start: Vector2 = Vector2(from.x, from.z)
+	var end: Vector3 = Vector3(goal.x, get_ground_height(goal.x, goal.y), goal.y)
 	if _clear(start, goal):
-		return Vector3(goal.x, 0.0, goal.y)
+		return end
 	var s: Vector2i = _nearest_open_node(start, start)
 	var e: Vector2i = _nearest_open_node(goal, goal)
 	if s.x < 0 or e.x < 0:
-		return Vector3(goal.x, 0.0, goal.y)
+		return end
 	var pts: PackedVector2Array = _astar.get_point_path(s, e, true)
 	# String pulling: from each anchor, the farthest path point still in straight sight.
 	var anchor: Vector2 = start
@@ -168,9 +277,9 @@ func find_path(from: Vector3, to: Vector3, out: PackedVector3Array) -> Vector3:
 		while far + 1 < n and _clear(anchor, pts[far + 1]):
 			far += 1
 		anchor = pts[far]
-		out.append(Vector3(anchor.x, 0.0, anchor.y))
+		out.append(Vector3(anchor.x, get_ground_height(anchor.x, anchor.y), anchor.y))
 		k = far + 1
-	return Vector3(goal.x, 0.0, goal.y)
+	return end
 
 
 ## Where a unit that moved from `before` to `after` this frame ends up: walls and
@@ -206,6 +315,8 @@ func blink_landing(from: Vector3, to: Vector3) -> Vector3:
 func pick(origin: Vector3, dir: Vector3) -> Variant:
 	if dir.y >= -0.0001:
 		return null
+	if _gnx > 0:
+		return _pick_relief(origin, dir)
 	var t0: float = maxf((origin.y - (_top + 0.05)) / -dir.y, 0.0)
 	var t1: float = origin.y / -dir.y
 	var horiz: float = Vector2(dir.x, dir.z).length() * (t1 - t0)
@@ -219,6 +330,34 @@ func pick(origin: Vector3, dir: Vector3) -> Variant:
 				return Vector3(p.x, h, p.z)
 	var ground: Vector3 = origin + dir * t1
 	return Vector3(ground.x, 0.0, ground.z)
+
+
+## D-117: first point of the ray under the relief (marched from the highest ground down to the
+## lowest, then refined by bisection).
+func _pick_relief(origin: Vector3, dir: Vector3) -> Vector3:
+	var t0: float = maxf((origin.y - (_hmax + 0.05)) / -dir.y, 0.0)
+	var t1: float = (origin.y - (_hmin - 0.05)) / -dir.y
+	var horiz: float = Vector2(dir.x, dir.z).length() * (t1 - t0)
+	var steps: int = clampi(ceili(horiz / PICK_STEP), 1, PICK_MAX_STEPS)
+	var prev: float = t0
+	for s: int in steps + 1:
+		var t: float = lerpf(t0, t1, float(s) / float(steps))
+		var p: Vector3 = origin + dir * t
+		if p.y <= get_ground_height(p.x, p.z):
+			var lo: float = prev
+			var hi: float = t
+			for b: int in PICK_REFINE:
+				var mid: float = (lo + hi) * 0.5
+				var q: Vector3 = origin + dir * mid
+				if q.y <= get_ground_height(q.x, q.z):
+					hi = mid
+				else:
+					lo = mid
+			var hit: Vector3 = origin + dir * hi
+			return Vector3(hit.x, get_ground_height(hit.x, hit.z), hit.z)
+		prev = t
+	var end: Vector3 = origin + dir * t1
+	return Vector3(end.x, get_ground_height(end.x, end.z), end.z)
 
 
 ## StaticBody3D (layer `layer`) with one box per merged run of walls and platform sides.
@@ -307,6 +446,24 @@ func _add_cell(c: Dictionary, library: TerrainLibrary, has_floor: PackedByteArra
 			else:
 				# Anything that is not floor blocks its cells (walls, obstacles).
 				wall_top[k] = maxf(wall_top[k], y + maxf(h, MIN_WALL_HEIGHT))
+
+
+## D-117: corner heights and water levels of a grid map (see for_grid).
+func _set_relief(rect: Rect2, cell: float, heights: PackedFloat32Array, water: PackedFloat32Array) -> void:
+	var nx: int = roundi(rect.size.x / cell)
+	var nz: int = roundi(rect.size.y / cell)
+	if heights.size() != (nx + 1) * (nz + 1):
+		return
+	_hc = heights
+	_gnx = nx
+	_gnz = nz
+	_hmin = INF
+	_hmax = -INF
+	for h: float in heights:
+		_hmin = minf(_hmin, h)
+		_hmax = maxf(_hmax, h)
+	if water.size() == nx * nz:
+		_wl = water
 
 
 ## D-115: map of a cell grid (see for_grid).

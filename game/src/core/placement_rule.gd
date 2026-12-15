@@ -29,3 +29,15 @@ const WALKABLE: String = "andavel"
 @export var avoid_distance: float = 0.0
 ## Highest top (m, world) of an item of this rule (0 = no limit): low trees on the islands.
 @export var max_top: float = 0.0
+
+@export_group("Relevo")
+## D-117: the item goes only where the ground slope (degrees) is in this range...
+@export var slope_range: Vector2 = Vector2(0.0, 90.0)
+## ... the ground height, normalized by the world relief (0 lowest, 1 highest), is in this one...
+@export var height_range: Vector2 = Vector2(0.0, 1.0)
+## ... and the distance (m) to the nearest water is in this one.
+@export var water_distance: Vector2 = Vector2(0.0, 1000.0)
+## Largest lean (degrees) of an item off the vertical (random, leaning down the slope).
+@export var tilt_max_deg: float = 0.0
+## Strength (0..1) of the density noise: 0 spreads the items evenly, 1 gathers them in clumps.
+@export var cluster: float = 0.0

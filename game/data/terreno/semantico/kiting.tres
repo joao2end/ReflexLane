@@ -159,6 +159,9 @@ affinity_distance = 2.0
 avoid = ""
 avoid_distance = 0.0
 max_top = 2.4
+slope_range = Vector2(0, 18)
+height_range = Vector2(0, 0.8)
+tilt_max_deg = 3.0
 
 [sub_resource type="Resource" id="r_plantas_ilha"]
 script = ExtResource("rule")
@@ -174,6 +177,9 @@ affinity_distance = 2.0
 avoid = ""
 avoid_distance = 0.0
 max_top = 1.9
+slope_range = Vector2(0, 10)
+tilt_max_deg = 6.0
+cluster = 0.4
 
 [sub_resource type="Resource" id="r_flores_clareira"]
 script = ExtResource("rule")
@@ -189,6 +195,9 @@ affinity_distance = 0.0
 avoid = ""
 avoid_distance = 0.0
 max_top = 0.0
+slope_range = Vector2(0, 8)
+tilt_max_deg = 5.0
+cluster = 0.9
 
 [sub_resource type="Resource" id="r_grama_clareira"]
 script = ExtResource("rule")
@@ -204,6 +213,9 @@ affinity_distance = 0.0
 avoid = ""
 avoid_distance = 0.0
 max_top = 0.0
+slope_range = Vector2(0, 25)
+tilt_max_deg = 6.0
+cluster = 0.5
 
 [sub_resource type="Resource" id="r_arvores_rio"]
 script = ExtResource("rule")
@@ -219,6 +231,10 @@ affinity_distance = 8.0
 avoid = ""
 avoid_distance = 0.0
 max_top = 0.0
+slope_range = Vector2(0, 20)
+height_range = Vector2(0, 0.7)
+water_distance = Vector2(0, 10)
+tilt_max_deg = 3.0
 
 [sub_resource type="Resource" id="r_arbustos_grama"]
 script = ExtResource("rule")
@@ -234,6 +250,9 @@ affinity_distance = 0.0
 avoid = ""
 avoid_distance = 0.0
 max_top = 0.0
+slope_range = Vector2(0, 30)
+tilt_max_deg = 5.0
+cluster = 0.5
 
 [sub_resource type="Resource" id="r_tufos_grama"]
 script = ExtResource("rule")
@@ -249,6 +268,9 @@ affinity_distance = 0.0
 avoid = ""
 avoid_distance = 0.0
 max_top = 0.0
+slope_range = Vector2(0, 35)
+tilt_max_deg = 8.0
+cluster = 0.6
 
 [sub_resource type="Resource" id="r_pedras_margem"]
 script = ExtResource("rule")
@@ -264,6 +286,9 @@ affinity_distance = 4.0
 avoid = ""
 avoid_distance = 0.0
 max_top = 0.0
+slope_range = Vector2(15, 90)
+tilt_max_deg = 8.0
+cluster = 0.5
 
 [sub_resource type="Resource" id="r_juncos_rio"]
 script = ExtResource("rule")
@@ -279,6 +304,9 @@ affinity_distance = 0.0
 avoid = ""
 avoid_distance = 0.0
 max_top = 0.0
+water_distance = Vector2(0, 2)
+tilt_max_deg = 7.0
+cluster = 0.9
 
 [sub_resource type="Resource" id="r_ruinas_laje"]
 script = ExtResource("rule")
@@ -294,6 +322,8 @@ affinity_distance = 0.0
 avoid = ""
 avoid_distance = 0.0
 max_top = 0.0
+slope_range = Vector2(0, 15)
+tilt_max_deg = 2.0
 
 [sub_resource type="Resource" id="r_cristais_laje"]
 script = ExtResource("rule")
@@ -309,6 +339,9 @@ affinity_distance = 0.0
 avoid = ""
 avoid_distance = 0.0
 max_top = 0.0
+slope_range = Vector2(0, 20)
+tilt_max_deg = 6.0
+cluster = 0.4
 
 [sub_resource type="Resource" id="r_postes_trilha"]
 script = ExtResource("rule")
@@ -324,6 +357,7 @@ affinity_distance = 0.0
 avoid = ""
 avoid_distance = 0.0
 max_top = 0.0
+slope_range = Vector2(0, 15)
 
 [sub_resource type="Resource" id="t_floresta"]
 script = ExtResource("type")
@@ -547,3 +581,13 @@ blocker_models = {
 blocker_border_depth = 2.5
 bridge_model = "piso_liso"
 ford_model = "piso_fundo"
+relief_range = Vector2(8, 12)
+max_walk_slope_deg = 28.0
+max_cliff_detour = 70.0
+ford_max_depth = 0.3
+bank_max_slope_deg = 15.0
+wet_distance = 8.0
+river_min_drop = 1.0
+relief_frequency = 0.012
+relief_octaves = 4
+start_max_slope_deg = 5.0

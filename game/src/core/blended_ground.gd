@@ -22,9 +22,27 @@ const MAX_TYPES: int = 8
 ## D-115: the world plane (quads per side) and the meta caching the world material.
 const WORLD_SUBDIVIDE: int = 7
 const META_MATERIAL: StringName = &"ground_material"
+## D-117: relief mesh step (m), finite difference of its normals (m), slope at full G mask
+## (degrees), wetness bias (m, the chamfer of the cells is a bit short at a corner) and "far".
+const WORLD_STEP: float = 2.0
+const NORMAL_FD: float = 0.5
+const RELIEF_SLOPE_FULL: float = 45.0
+const WET_BIAS: float = 0.2
+const BIG_DISTANCE: float = 1.0e6
+const META_MESH: String = "_ground_mesh"
+## D-117 ground color on the relief (the shader uniforms of the same name).
+const ROCK_SLOPE: Vector2 = Vector2(14.0, 34.0)
+const ROCK_CALM: float = 0.7
+const HEIGHT_TONE: float = 0.36
+const HEIGHT_PIVOT: float = 0.65
+const HEIGHT_TINT: Vector3 = Vector3(0.05, 0.04, -0.03)
+const WET_TINT: Vector3 = Vector3(0.62, 0.8, 0.7)
+const RELIEF_NOISE_SCALE: Vector2 = Vector2(0.035, 0.31)
+const RELIEF_NOISE: float = 0.1
 const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 static var _noise_tex: Texture2D
+static var _noise_img: Image
 
 
 ## Builds Chao3D under `parent` for `layout` and the types of `field` (colors from `rules`).
@@ -42,27 +60,96 @@ static func build(parent: Node3D, layout: Dictionary, library: TerrainLibrary, f
 	return root
 
 
-## D-115: Chao3D of the open world: one flat plane over the whole world (y = 0) with the
-## blended material of the world field (built once per world, shared by its matches).
-static func build_world(parent: Node3D, field: TerrainField, rules: SemanticMapRules) -> Node3D:
+## D-115: Chao3D of the open world, with the blended material of the world field (built once per
+## world, shared by its matches). D-117: the ground is a mesh following the relief (a vertex
+## every WORLD_STEP m at the ground height) with the masks in COLOR per vertex: R = height
+## normalized by the relief, G = slope / RELIEF_SLOPE_FULL degrees, B = wetness (1 in the water, 0
+## at wet_distance m); the material reads them (ground_color, D-104 style B).
+static func build_world(parent: Node3D, world: Dictionary, rules: SemanticMapRules) -> Node3D:
+	var field: TerrainField = world["field"]
 	var root: Node3D = Node3D.new()
 	root.name = NODE_NAME
 	parent.add_child(root)
-	var r: Rect2 = field.get_rect()
-	var plane: PlaneMesh = PlaneMesh.new()
-	plane.size = r.size
-	plane.subdivide_width = WORLD_SUBDIVIDE
-	plane.subdivide_depth = WORLD_SUBDIVIDE
+	if not world.has(META_MESH):
+		world[META_MESH] = _relief_mesh(world)
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = MESH_NAME
-	mi.mesh = plane
-	mi.position = Vector3(r.get_center().x, 0.0, r.get_center().y)
+	mi.mesh = world[META_MESH] as ArrayMesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not field.has_meta(META_MATERIAL):
-		field.set_meta(META_MATERIAL, _world_material(field, rules))
+		var mat: ShaderMaterial = _world_material(field, rules)
+		mat.set_shader_parameter(&"relief_masks", true)
+		mat.set_shader_parameter(&"rock_color", world.get("rock_color", Color.GRAY))
+		field.set_meta(META_MATERIAL, mat)
 	mi.material_override = field.get_meta(META_MATERIAL) as ShaderMaterial
 	root.add_child(mi)
 	return root
+
+
+## D-117: the relief mesh of `world`: a grid of WORLD_STEP m over the map, vertices on the ground,
+## smooth normals and the masks in COLOR (see build_world).
+static func _relief_mesh(world: Dictionary) -> ArrayMesh:
+	var map: TerrainMap = world["map"]
+	var r: Rect2 = map.bounds
+	var nx: int = maxi(roundi(r.size.x / WORLD_STEP), 1)
+	var nz: int = maxi(roundi(r.size.y / WORLD_STEP), 1)
+	var rel: Vector2 = world.get("relief", Vector2(0.0, 1.0))
+	var span: float = maxf(rel.y - rel.x, 0.001)
+	var wet: PackedFloat32Array = world.get("wet", PackedFloat32Array())
+	var wet_d: float = maxf(float(world.get("wet_distance", 8.0)), 0.001)
+	var cnx: int = roundi(r.size.x)
+	var cnz: int = roundi(r.size.y)
+	var verts: PackedVector3Array = PackedVector3Array()
+	var normals: PackedVector3Array = PackedVector3Array()
+	var colors: PackedColorArray = PackedColorArray()
+	verts.resize((nx + 1) * (nz + 1))
+	normals.resize(verts.size())
+	colors.resize(verts.size())
+	for j: int in nz + 1:
+		for i: int in nx + 1:
+			var x: float = r.position.x + float(i) * WORLD_STEP
+			var z: float = r.position.y + float(j) * WORLD_STEP
+			var h: float = map.get_ground_height(x, z)
+			var k: int = j * (nx + 1) + i
+			verts[k] = Vector3(x, h, z)
+			var gx: float = map.get_ground_height(x + NORMAL_FD, z) - map.get_ground_height(x - NORMAL_FD, z)
+			var gz: float = map.get_ground_height(x, z + NORMAL_FD) - map.get_ground_height(x, z - NORMAL_FD)
+			normals[k] = Vector3(-gx, 2.0 * NORMAL_FD, -gz).normalized()
+			# Wetness: nearest water among the cells touching this corner (chamfer, m).
+			var d: float = BIG_DISTANCE
+			if not wet.is_empty():
+				var ci: int = roundi(x - r.position.x)
+				var cj: int = roundi(z - r.position.y)
+				for b: int in range(maxi(cj - 1, 0), mini(cj, cnz - 1) + 1):
+					for a: int in range(maxi(ci - 1, 0), mini(ci, cnx - 1) + 1):
+						d = minf(d, wet[b * cnx + a])
+				d += WET_BIAS
+			colors[k] = Color(clampf((h - rel.x) / span, 0.0, 1.0),
+				clampf(map.get_slope_deg(x, z) / RELIEF_SLOPE_FULL, 0.0, 1.0),
+				clampf(1.0 - d / wet_d, 0.0, 1.0), 1.0)
+	var idx: PackedInt32Array = PackedInt32Array()
+	idx.resize(nx * nz * 6)
+	var n: int = 0
+	for j: int in nz:
+		for i: int in nx:
+			var k: int = j * (nx + 1) + i
+			# Clockwise seen from above (Godot's front face up).
+			idx[n] = k
+			idx[n + 1] = k + 1
+			idx[n + 2] = k + nx + 2
+			idx[n + 3] = k
+			idx[n + 4] = k + nx + 2
+			idx[n + 5] = k + nx + 1
+			n += 6
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 ## Material of a one-hot world field: the masks come straight from the dominant type of each
@@ -130,9 +217,60 @@ static func _noise() -> Texture2D:
 	n.fractal_type = FastNoiseLite.FRACTAL_FBM
 	n.fractal_octaves = 3
 	var img: Image = n.get_seamless_image(NOISE_SIZE, NOISE_SIZE)
+	_noise_img = img.duplicate() as Image
 	img.generate_mipmaps()
 	_noise_tex = ImageTexture.create_from_image(img)
 	return _noise_tex
+
+
+## D-117: the edge noise (0..1) at uv (repeat, bilinear), as the shader samples it.
+static func noise_at(u: float, v: float) -> float:
+	if _noise_img == null:
+		_noise()
+	var w: int = _noise_img.get_width()
+	var h: int = _noise_img.get_height()
+	var fx: float = fposmod(u, 1.0) * float(w) - 0.5
+	var fy: float = fposmod(v, 1.0) * float(h) - 0.5
+	var x0: int = floori(fx)
+	var y0: int = floori(fy)
+	var tx: float = fx - float(x0)
+	var ty: float = fy - float(y0)
+	var a: float = lerpf(_noise_img.get_pixel(posmod(x0, w), posmod(y0, h)).r, _noise_img.get_pixel(posmod(x0 + 1, w), posmod(y0, h)).r, tx)
+	var b: float = lerpf(_noise_img.get_pixel(posmod(x0, w), posmod(y0 + 1, h)).r, _noise_img.get_pixel(posmod(x0 + 1, w), posmod(y0 + 1, h)).r, tx)
+	return lerpf(a, b, ty)
+
+
+## D-117: final ground color (albedo before the light, sRGB) at (x, z) of a generate_world world,
+## the formula of the ground shader (chao_misturado.gdshader, relief_masks) on the dominant type.
+static func ground_color(world: Dictionary, x: float, z: float) -> Color:
+	var map: TerrainMap = world["map"]
+	var field: TerrainField = world["field"]
+	var colors: PackedColorArray = world.get("colors", PackedColorArray())
+	var t: int = field.type_index_at(x, z)
+	var base: Color = colors[t] if t >= 0 and t < colors.size() else Color.GRAY
+	var rock: Color = world.get("rock_color", Color.GRAY)
+	var rel: Vector2 = world.get("relief", Vector2(0.0, 1.0))
+	var hn: float = clampf((map.get_ground_height(x, z) - rel.x) / maxf(rel.y - rel.x, 0.001), 0.0, 1.0) - HEIGHT_PIVOT
+	var slope: float = minf(map.get_slope_deg(x, z), RELIEF_SLOPE_FULL)
+	var wet: PackedFloat32Array = world.get("wet", PackedFloat32Array())
+	var wd: float = BIG_DISTANCE
+	var b: Rect2 = map.bounds
+	var ci: int = floori(x - b.position.x)
+	var cj: int = floori(z - b.position.y)
+	var cnx: int = roundi(b.size.x)
+	if not wet.is_empty() and ci >= 0 and cj >= 0 and ci < cnx and cj < roundi(b.size.y):
+		wd = wet[cj * cnx + ci]
+	var wetness: float = clampf(1.0 - wd / maxf(float(world.get("wet_distance", 8.0)), 0.001), 0.0, 1.0)
+	var rk: float = smoothstep(ROCK_SLOPE.x, ROCK_SLOPE.y, slope)
+	var c: Vector3 = Vector3(base.r, base.g, base.b).lerp(Vector3(rock.r, rock.g, rock.b), rk)
+	var calm: float = 1.0 - ROCK_CALM * rk
+	c *= 1.0 + calm * hn * HEIGHT_TONE
+	c += HEIGHT_TINT * (calm * hn)
+	c = c.lerp(c * WET_TINT, wetness)
+	var n: float = (noise_at(x * RELIEF_NOISE_SCALE.x, z * RELIEF_NOISE_SCALE.x) - 0.5) * 1.2 \
+		+ (noise_at(x * RELIEF_NOISE_SCALE.y, z * RELIEF_NOISE_SCALE.y) - 0.5) * 0.8
+	c *= 1.0 + calm * RELIEF_NOISE * n
+	return Color(maxf(c.x, 0.0), maxf(c.y, 0.0), maxf(c.z, 0.0), 1.0)
 
 
 ## Floor cells of `layout`: {Vector2i: [y, rise, high_dir (Vector2)]}.

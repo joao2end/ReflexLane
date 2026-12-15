@@ -21,6 +21,8 @@ const FOCUS_EPS: float = 0.5
 ## Models whose blockers cast shadows (rocks; bushes stay flat-lit, half the draws).
 const BLOCKER_SHADOWS: bool = true
 
+## D-117: the camera focus is on the plane at this node's height (the heroine); null = y 0.
+var follow: Node3D = null
 var _bounds: Rect2 = Rect2()
 var _cs: float = 16.0
 var _radius: float = 60.0
@@ -111,7 +113,7 @@ func _process(_delta: float) -> void:
 	var fwd: Vector3 = -cam.global_transform.basis.z
 	if absf(fwd.y) < 0.0001:
 		return
-	var t: float = -o.y / fwd.y
+	var t: float = ((follow.global_position.y if follow != null else 0.0) - o.y) / fwd.y
 	var f: Vector2 = Vector2(o.x + fwd.x * t, o.z + fwd.z * t)
 	if f.distance_squared_to(_last_focus) >= FOCUS_EPS * FOCUS_EPS:
 		update_focus(f)
