@@ -18,13 +18,14 @@ uniform int type_count = 8;
 uniform float type_roughness[8];
 // Edge noise: a tiling noise image, its scale (1/m) and how far (m) it warps the edges.
 uniform sampler2D edge_noise : filter_linear_mipmap, repeat_enable;
-uniform float noise_scale = 0.09;
-uniform float noise_warp = 1.1;
+uniform float noise_scale = 0.03;
+uniform float noise_warp = 0.6;
 // Fine noise (1/m) that breaks each type into subtle tones, and its strength.
 uniform float detail_noise_scale = 0.45;
 uniform float detail_strength = 0.07;
-// Larger = crisper (still soft) borders between types.
-uniform float edge_sharpness = 4.0;
+// D-123: sharpening of the type weights (data, SemanticMapRules.edge_sharpness): larger = crisper
+// (still soft) borders. The masks are already low-pass filtered (no 1 m stairs).
+uniform float edge_sharpness = 1.5;
 // D-117 relief masks per vertex (COLOR): R = height (0 lowest, 1 highest), G = slope / 45 deg,
 // B = wetness. Slope pulls toward the exposed rock (sRGB rock_color) between rock_slope.x and .y
 // degrees; height tones (lows cool and dark, highs warm and light); wetness darkens and greens;
@@ -39,8 +40,37 @@ uniform vec3 height_tint = vec3(0.05, 0.04, -0.03);
 uniform vec3 wet_tint = vec3(0.62, 0.8, 0.7);
 uniform vec2 relief_noise_scale = vec2(0.035, 0.31);
 uniform float relief_noise = 0.1;
+// D-117 baked relief shading (direction toward its light, strength, range) and the walkable
+// luma kept in [luma_floor, luma_cap], readable at any hour of the day/night cycle.
+uniform vec3 shade_dir = vec3(-0.45, 0.6, -0.66);
+uniform float shade_strength = 1.3;
+uniform vec2 shade_range = vec2(0.55, 1.3);
+uniform vec2 cliff_calm = vec2(30.0, 40.0);
+uniform float luma_floor = 0.05;
+uniform float luma_cap = 1.0;
 
 varying vec3 world_pos;
+varying vec3 world_nrm;
+
+// D-123: cubic B-spline sample (4 linear taps): smooth borders between types, no kinks.
+vec4 bspline(sampler2D tex, vec2 uv) {
+	vec2 size = vec2(textureSize(tex, 0));
+	vec2 st = uv * size - 0.5;
+	vec2 i = floor(st);
+	vec2 f = st - i;
+	vec2 f2 = f * f;
+	vec2 f3 = f2 * f;
+	vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+	vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+	vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
+	vec2 w3 = f3 / 6.0;
+	vec2 g0 = w0 + w1;
+	vec2 g1 = w2 + w3;
+	vec2 p0 = (i - w0 / g0 + 0.5) / size;
+	vec2 p1 = (i + 1.0 + w3 / g1 + 0.5) / size;
+	return g0.y * (g0.x * textureLod(tex, vec2(p0.x, p0.y), 0.0) + g1.x * textureLod(tex, vec2(p1.x, p0.y), 0.0))
+		+ g1.y * (g0.x * textureLod(tex, vec2(p0.x, p1.y), 0.0) + g1.x * textureLod(tex, vec2(p1.x, p1.y), 0.0));
+}
 
 vec3 to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
@@ -48,14 +78,15 @@ vec3 to_linear(vec3 c) {
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
 	vec2 p = world_pos.xz;
-	vec2 warp = vec2(texture(edge_noise, p * noise_scale).r, texture(edge_noise, p * noise_scale + vec2(0.37, 0.71)).r) - 0.5;
+	vec2 warp = vec2(textureLod(edge_noise, p * noise_scale, 0.0).r, textureLod(edge_noise, p * noise_scale + vec2(0.37, 0.71), 0.0).r) - 0.5;
 	vec2 uv = (p + warp * 2.0 * noise_warp - mask_rect.xy) / mask_rect.zw;
-	vec4 a = texture(type_mask, uv);
-	vec4 b = texture(type_mask_b, uv);
+	vec4 a = bspline(type_mask, uv);
+	vec4 b = bspline(type_mask_b, uv);
 	float w[8] = float[8](a.r, a.g, a.b, a.a, b.r, b.g, b.b, b.a);
 	if (relief_masks) {
 		vec3 base = vec3(0.0);
@@ -81,7 +112,14 @@ void fragment() {
 		float n = (texture(edge_noise, p * relief_noise_scale.x).r - 0.5) * 1.2
 			+ (texture(edge_noise, p * relief_noise_scale.y).r - 0.5) * 0.8;
 		c *= 1.0 + calm * relief_noise * n;
-		ALBEDO = to_linear(max(c, vec3(0.0)));
+		float shade = clamp(1.0 + shade_strength * (dot(normalize(world_nrm), shade_dir) - shade_dir.y), shade_range.x, shade_range.y);
+		c *= mix(shade, 1.0, smoothstep(cliff_calm.x, cliff_calm.y, COLOR.g * 45.0));
+		c = max(c, vec3(0.0));
+		float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		if (l > 0.0001) {
+			c *= clamp(l, luma_floor, luma_cap) / l;
+		}
+		ALBEDO = to_linear(c);
 		ROUGHNESS = rr / max(rsum, 0.0001);
 		METALLIC = 0.0;
 	} else {

@@ -39,6 +39,21 @@ const HEIGHT_TINT: Vector3 = Vector3(0.05, 0.04, -0.03)
 const WET_TINT: Vector3 = Vector3(0.62, 0.8, 0.7)
 const RELIEF_NOISE_SCALE: Vector2 = Vector2(0.035, 0.31)
 const RELIEF_NOISE: float = 0.1
+## D-123 masks: texel size (m) after the low-pass filter; edge warp (shader noise_scale,
+## noise_warp and the uv offset of its second channel).
+const MASK_STEP: float = 2.0
+const META_MASKS: String = "_ground_masks"
+const NOISE_SCALE: float = 0.03
+const NOISE_WARP: float = 0.0
+const WARP_OFFSET: Vector2 = Vector2(0.37, 0.71)
+## D-117 baked relief shading: strength (per unit of n.L above flat) and its range.
+const SHADE_STRENGTH: float = 1.3
+const SHADE_RANGE: Vector2 = Vector2(0.55, 1.3)
+## On cliffs (past the walkable slope) the shading fades: exposed rock keeps its color.
+const CLIFF_CALM: Vector2 = Vector2(30.0, 40.0)
+## Luma weights (Rec. 709) and the headroom over the brightest walkable type color.
+const LUMA_W: Vector3 = Vector3(0.2126, 0.7152, 0.0722)
+const LUMA_HEADROOM: float = 0.07
 const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 static var _noise_tex: Texture2D
@@ -77,9 +92,14 @@ static func build_world(parent: Node3D, world: Dictionary, rules: SemanticMapRul
 	mi.mesh = world[META_MESH] as ArrayMesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not field.has_meta(META_MATERIAL):
-		var mat: ShaderMaterial = _world_material(field, rules)
+		var mat: ShaderMaterial = _material_from(world_masks(world), field, rules)
+		var look: Dictionary = world.get("ground_look", {})
 		mat.set_shader_parameter(&"relief_masks", true)
 		mat.set_shader_parameter(&"rock_color", world.get("rock_color", Color.GRAY))
+		mat.set_shader_parameter(&"edge_sharpness", float(look.get("edge_sharpness", rules.edge_sharpness)))
+		mat.set_shader_parameter(&"shade_dir", look.get("shade_dir", rules.relief_shade_dir.normalized()))
+		mat.set_shader_parameter(&"luma_floor", float(look.get("min_luma", rules.min_ground_luma)))
+		mat.set_shader_parameter(&"luma_cap", float(look.get("max_luma", 1.0)))
 		field.set_meta(META_MATERIAL, mat)
 	mi.material_override = field.get_meta(META_MATERIAL) as ShaderMaterial
 	root.add_child(mi)
@@ -155,13 +175,15 @@ static func _relief_mesh(world: Dictionary) -> ArrayMesh:
 	return mesh
 
 
-## Material of a one-hot world field: the masks come straight from the dominant type of each
-## sample (no per-weight loop), then are upscaled bilinearly (the soft edges).
-static func _world_material(field: TerrainField, rules: SemanticMapRules) -> ShaderMaterial:
-	var nt: int = field.ids.size()
-	var masks: int = ceili(float(mini(nt, MAX_TYPES)) / float(TerrainField.TYPES_PER_MASK))
-	# Two local buffers (types 0..3 and 4..7): writing through an Array of packed arrays would
-	# copy the buffer on every write.
+## D-123: the type masks of a generate_world world (cached in it): one-hot weights of the 1 m
+## cells, low-pass filtered (Lanczos down to MASK_STEP m texels), so the borders between types
+## are smooth curves and not 1 m stairs. The shader samples exactly these images (linear).
+static func world_masks(world: Dictionary) -> Array[Image]:
+	if world.has(META_MASKS):
+		var cached: Array[Image] = []
+		cached.assign(world[META_MASKS])
+		return cached
+	var field: TerrainField = world["field"]
 	var d0: PackedByteArray = PackedByteArray()
 	d0.resize(field.nx * field.nz * 4)
 	d0.fill(0)
@@ -173,14 +195,91 @@ static func _world_material(field: TerrainField, rules: SemanticMapRules) -> Sha
 			d0[k * 4 + t] = 255
 		elif t < 2 * TerrainField.TYPES_PER_MASK:
 			d1[k * 4 + t - TerrainField.TYPES_PER_MASK] = 255
-	var data: Array[PackedByteArray] = [d0, d1]
-	var up: int = maxi(1, ceili(TerrainField.MASK_TEXELS_PER_M * field.step))
-	var images: Array[Image] = []
-	for m: int in masks:
-		var img: Image = Image.create_from_data(field.nx, field.nz, false, Image.FORMAT_RGBA8, data[m])
-		img.resize(field.nx * up, field.nz * up, Image.INTERPOLATE_BILINEAR)
-		images.append(img)
-	return _material_from(images, field, rules)
+	var out: Array[Image] = []
+	var w: int = maxi(roundi(float(field.nx) * field.step / MASK_STEP), 1)
+	var h: int = maxi(roundi(float(field.nz) * field.step / MASK_STEP), 1)
+	for d: PackedByteArray in [d0, d1]:
+		var img: Image = Image.create_from_data(field.nx, field.nz, false, Image.FORMAT_RGBA8, d)
+		img.resize(w, h, Image.INTERPOLATE_LANCZOS)
+		out.append(img)
+	world[META_MASKS] = out
+	return out
+
+
+## D-123: blend weights {type id: weight} (sum 1) the ground shader uses at (x, z): the edge
+## noise warp, the filtered masks (linear) and the sharpening (edge_sharpness).
+static func blend_weights(world: Dictionary, x: float, z: float) -> Dictionary:
+	var field: TerrainField = world["field"]
+	var masks: Array[Image] = world_masks(world)
+	var look: Dictionary = world.get("ground_look", {})
+	var e: float = float(look.get("edge_sharpness", 1.0))
+	var r: Rect2 = field.get_rect()
+	var wx: float = noise_at(x * NOISE_SCALE, z * NOISE_SCALE) - 0.5
+	var wz: float = noise_at(x * NOISE_SCALE + WARP_OFFSET.x, z * NOISE_SCALE + WARP_OFFSET.y) - 0.5
+	var u: float = (x + wx * 2.0 * NOISE_WARP - r.position.x) / r.size.x
+	var v: float = (z + wz * 2.0 * NOISE_WARP - r.position.y) / r.size.y
+	var out: Dictionary = {}
+	var sum: float = 0.0
+	var nt: int = mini(field.ids.size(), MAX_TYPES)
+	for m: int in masks.size():
+		var c: Color = _sample_bspline(masks[m], u, v)
+		for ch: int in TerrainField.TYPES_PER_MASK:
+			var t: int = m * TerrainField.TYPES_PER_MASK + ch
+			if t >= nt:
+				break
+			var k: float = pow(maxf(c[ch], 0.0), e)
+			out[field.ids[t]] = k
+			sum += k
+	for id: Variant in out:
+		out[id] = float(out[id]) / maxf(sum, 0.0001)
+	return out
+
+
+## Cubic B-spline sample of `img` at uv (texel centers at (i + 0.5) / size, clamped): the
+## smooth sampling of the ground shader (its borders are curves, without the kinks of linear).
+static func _sample_bspline(img: Image, u: float, v: float) -> Color:
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	var sx: float = u * float(w) - 0.5
+	var sy: float = v * float(h) - 0.5
+	var ix: int = floori(sx)
+	var iy: int = floori(sy)
+	var wx: Vector4 = _bspline_weights(sx - float(ix))
+	var wy: Vector4 = _bspline_weights(sy - float(iy))
+	var out: Color = Color(0, 0, 0, 0)
+	for b: int in 4:
+		var yy: int = clampi(iy - 1 + b, 0, h - 1)
+		var row: Color = Color(0, 0, 0, 0)
+		for a: int in 4:
+			row += img.get_pixel(clampi(ix - 1 + a, 0, w - 1), yy) * wx[a]
+		out += row * wy[b]
+	return out
+
+
+static func _bspline_weights(f: float) -> Vector4:
+	var f2: float = f * f
+	var f3: float = f2 * f
+	return Vector4((1.0 - f) * (1.0 - f) * (1.0 - f), 4.0 - 6.0 * f2 + 3.0 * f3, 1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3, f3) / 6.0
+
+
+## Linear sample of `img` at uv (texel centers at (i + 0.5) / size, clamped to the edge).
+static func _sample(img: Image, u: float, v: float) -> Color:
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	var fx: float = clampf(u * float(w) - 0.5, 0.0, float(w - 1))
+	var fy: float = clampf(v * float(h) - 0.5, 0.0, float(h - 1))
+	var x0: int = mini(int(fx), w - 1)
+	var y0: int = mini(int(fy), h - 1)
+	var x1: int = mini(x0 + 1, w - 1)
+	var y1: int = mini(y0 + 1, h - 1)
+	var tx: float = fx - float(x0)
+	var ty: float = fy - float(y0)
+	return img.get_pixel(x0, y0).lerp(img.get_pixel(x1, y0), tx).lerp(img.get_pixel(x0, y1).lerp(img.get_pixel(x1, y1), tx), ty)
+
+
+## Rec. 709 luma of an sRGB color (the readability rules of the ground use it).
+static func luma(c: Color) -> float:
+	return LUMA_W.x * c.r + LUMA_W.y * c.g + LUMA_W.z * c.b
 
 
 ## The blended material of `field` (one instance for the whole ground).
@@ -206,6 +305,9 @@ static func _material_from(masks: Array[Image], field: TerrainField, rules: Sema
 	mat.set_shader_parameter(&"type_roughness", rough)
 	mat.set_shader_parameter(&"type_count", mini(colors.size(), MAX_TYPES))
 	mat.set_shader_parameter(&"edge_noise", _noise())
+	mat.set_shader_parameter(&"noise_scale", NOISE_SCALE)
+	mat.set_shader_parameter(&"noise_warp", NOISE_WARP)
+	mat.set_shader_parameter(&"edge_sharpness", rules.edge_sharpness)
 	return mat
 
 
@@ -249,8 +351,12 @@ static func ground_color(world: Dictionary, x: float, z: float) -> Color:
 	var map: TerrainMap = world["map"]
 	var field: TerrainField = world["field"]
 	var colors: PackedColorArray = world.get("colors", PackedColorArray())
-	var t: int = field.type_index_at(x, z)
-	var base: Color = colors[t] if t >= 0 and t < colors.size() else Color.GRAY
+	var look: Dictionary = world.get("ground_look", {})
+	var base: Vector3 = Vector3.ZERO
+	var ws: Dictionary = blend_weights(world, x, z)
+	for t: int in mini(field.ids.size(), colors.size()):
+		var wt: float = float(ws.get(field.ids[t], 0.0))
+		base += Vector3(colors[t].r, colors[t].g, colors[t].b) * wt
 	var rock: Color = world.get("rock_color", Color.GRAY)
 	var rel: Vector2 = world.get("relief", Vector2(0.0, 1.0))
 	var hn: float = clampf((map.get_ground_height(x, z) - rel.x) / maxf(rel.y - rel.x, 0.001), 0.0, 1.0) - HEIGHT_PIVOT
@@ -265,7 +371,7 @@ static func ground_color(world: Dictionary, x: float, z: float) -> Color:
 		wd = wet[cj * cnx + ci]
 	var wetness: float = clampf(1.0 - wd / maxf(float(world.get("wet_distance", 8.0)), 0.001), 0.0, 1.0)
 	var rk: float = smoothstep(ROCK_SLOPE.x, ROCK_SLOPE.y, slope)
-	var c: Vector3 = Vector3(base.r, base.g, base.b).lerp(Vector3(rock.r, rock.g, rock.b), rk)
+	var c: Vector3 = base.lerp(Vector3(rock.r, rock.g, rock.b), rk)
 	var calm: float = 1.0 - ROCK_CALM * rk
 	c *= 1.0 + calm * hn * HEIGHT_TONE
 	c += HEIGHT_TINT * (calm * hn)
@@ -273,11 +379,32 @@ static func ground_color(world: Dictionary, x: float, z: float) -> Color:
 	var n: float = (noise_at(x * RELIEF_NOISE_SCALE.x, z * RELIEF_NOISE_SCALE.x) - 0.5) * 1.2 \
 		+ (noise_at(x * RELIEF_NOISE_SCALE.y, z * RELIEF_NOISE_SCALE.y) - 0.5) * 0.8
 	c *= 1.0 + calm * RELIEF_NOISE * n
-	var out: Color = Color.BLACK
-	out.r = maxf(c.x, 0.0)
-	out.g = maxf(c.y, 0.0)
-	out.b = maxf(c.z, 0.0)
-	return out
+	# Relief shading baked in the ground (D-117): slopes facing shade_dir lighter, the others darker.
+	var gx: float = (map.get_ground_height(x + NORMAL_FD, z) - map.get_ground_height(x - NORMAL_FD, z)) / (2.0 * NORMAL_FD)
+	var gz: float = (map.get_ground_height(x, z + NORMAL_FD) - map.get_ground_height(x, z - NORMAL_FD)) / (2.0 * NORMAL_FD)
+	var shade: float = relief_shade(Vector3(-gx, 1.0, -gz).normalized(), look.get("shade_dir", Vector3.UP))
+	c *= lerpf(shade, 1.0, smoothstep(CLIFF_CALM.x, CLIFF_CALM.y, slope))
+	return _luma_clamp(c, float(look.get("min_luma", 0.0)), float(look.get("max_luma", 1.0)))
+
+
+## D-117: the baked relief shading factor of a ground with normal `nrm` (1 on flat ground).
+static func relief_shade(nrm: Vector3, dir: Vector3) -> float:
+	return clampf(1.0 + SHADE_STRENGTH * (nrm.dot(dir) - dir.y), SHADE_RANGE.x, SHADE_RANGE.y)
+
+
+## Color `c` (sRGB) scaled so its luma stays in [lo, hi].
+static func _luma_clamp(c: Vector3, lo: float, hi: float) -> Color:
+	var col: Color = Color.BLACK
+	col.r = maxf(c.x, 0.0)
+	col.g = maxf(c.y, 0.0)
+	col.b = maxf(c.z, 0.0)
+	var l: float = luma(col)
+	if l > 0.0001 and (l < lo or l > hi):
+		var f: float = clampf(l, lo, hi) / l
+		col.r *= f
+		col.g *= f
+		col.b *= f
+	return col
 
 
 ## Floor cells of `layout`: {Vector2i: [y, rise, high_dir (Vector2)]}.

@@ -225,7 +225,11 @@ func _ready() -> void:
 	_footsteps = Footsteps.new(load(FootstepParams.PATH) as FootstepParams)
 	_attach_fx_fallback.call_deferred()
 	_build_prewarm()
-	_marker.material_override = Arena.material(Palette.ALCANCE, true)
+	var marker_mat: StandardMaterial3D = Arena.material(Palette.ALCANCE, true)
+	# D-117: drawn over the relief (no depth test), never cut by higher ground around her.
+	marker_mat.no_depth_test = true
+	marker_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_marker.material_override = marker_mat
 	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marker.position = Vector3(0.0, MARKER_HEIGHT, 0.0)
 	_elo_range_marker = _marker.visible

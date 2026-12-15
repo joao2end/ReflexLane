@@ -156,6 +156,17 @@ const KITING_PATH: String = "res://data/terreno/semantico/kiting.tres"
 @export var relief_octaves: int = 4
 ## Steepest slope (degrees) of the start clearing.
 @export var start_max_slope_deg: float = 5.0
+## D-123: borders between ground types: sharpening exponent of the blend weights (shader
+## uniform edge_sharpness) and the narrowest transition (m, fraction 0.8 to 0.2).
+@export var edge_sharpness: float = 1.5
+@export var edge_min_width: float = 0.8
+## D-117: relief shading baked in the ground color (readable at any hour of the day/night
+## cycle): direction toward its light (normalized), slope facing / away luma contrast, tops /
+## valleys luma contrast and the darkest walkable ground luma.
+@export var relief_shade_dir: Vector3 = Vector3(-0.45, 0.6, -0.66)
+@export var relief_shade_contrast: float = 1.3
+@export var relief_height_contrast: float = 1.12
+@export var min_ground_luma: float = 0.05
 
 
 ## The Kiting data (cached shared object).

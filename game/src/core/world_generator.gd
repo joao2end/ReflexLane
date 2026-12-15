@@ -218,6 +218,11 @@ const CK_BED: int = 2
 const CK_FORD: int = 3
 const CK_BORDER: int = 5
 ## Class of a cell for the corner rules.
+## Majority filter of the ground types: passes and the votes (of 9) a new type needs.
+const TYPE_SMOOTH_PASSES: int = 2
+const TYPE_SMOOTH_MIN: int = 5
+## Rock patches need a core this deep (m) to stay rock in the drawn ground types.
+const ROCK_OPEN: float = 1.5
 const CC_DRY: int = 0
 const CC_RIVER: int = 1
 const CC_BORDER: int = 2
@@ -341,6 +346,7 @@ func _run(rules: SemanticMapRules, library: TerrainLibrary, seed: int) -> Dictio
 	var map: TerrainMap = TerrainMap.for_grid(_rect, CELL, _free, sight, _hc, _wl, deck_id, deck_p)
 	_relief = _relief_span()
 	_seat_crossings(map)
+	_smooth_types()
 	var field: TerrainField = _field()
 	var ctx: SemanticMapGenerator.Ctx = _ctx(map)
 	var open_d: PackedFloat32Array = _distance(_free, false)
@@ -360,7 +366,18 @@ func _run(rules: SemanticMapRules, library: TerrainLibrary, seed: int) -> Dictio
 	return {"seed": seed, "start": Vector3.ZERO, "map": map, "field": field, "items": items,
 		"blockers": blockers, "obstacles": _obstacles, "crossings": _crossings, "shadows": shadows,
 		"rivers": _river_lines(), "relief": _relief, "wet": _d_wet, "wet_distance": rules.wet_distance,
-		"colors": colors, "rock_color": rock}
+		"colors": colors, "rock_color": rock, "ground_look": _ground_look()}
+
+
+## D-117/D-123: what the ground color needs from the data (BlendedGround.ground_color, shader):
+## blend sharpening, relief shading light, the darkest and brightest walkable luma.
+func _ground_look() -> Dictionary:
+	var top: float = 0.0
+	for t: TerrainType in _rules.terrain_types:
+		if t != null and t.walkable:
+			top = maxf(top, BlendedGround.luma(t.color))
+	return {"edge_sharpness": _rules.edge_sharpness, "shade_dir": _rules.relief_shade_dir.normalized(),
+		"min_luma": _rules.min_ground_luma, "max_luma": top + BlendedGround.LUMA_HEADROOM}
 
 
 # --- grid helpers -------------------------------------------------------------------------
@@ -1780,6 +1797,77 @@ func _geodesic(free: PackedByteArray, sources: PackedByteArray, max_m: float) ->
 	for k: int in _n:
 		out[k] = float(du[k]) * CELL * 0.5 if du[k] <= maxu else INF
 	return out
+
+
+## D-123: majority filter (3 x 3, TYPE_SMOOTH_PASSES) of the dry ground types: no lone cells nor
+## 1 m teeth (the borders of the drawn ground follow smooth curves). Water and the border band
+## keep their types.
+func _smooth_types() -> void:
+	var counts: PackedInt32Array = PackedInt32Array()
+	counts.resize(_ids.size())
+	# Exposed rock of the cliffs a cell wider each side (the rock band reads), then rock patches
+	# thinner than 2 x ROCK_OPEN m go back to the ground around them (opening).
+	for k: int in _n:
+		if _reg[k] == REG_CLIFF:
+			var ci: int = k % _nx
+			var cj: int = k / _nx
+			for b: int in range(maxi(cj - 1, 0), mini(cj + 1, _nz - 1) + 1):
+				for a: int in range(maxi(ci - 1, 0), mini(ci + 1, _nx - 1) + 1):
+					var q: int = b * _nx + a
+					if _typ[q] != _t_agua and _border_d[q] >= 0.0:
+						_typ[q] = _t_rocha
+	var rock: PackedByteArray = PackedByteArray()
+	rock.resize(_n)
+	for k: int in _n:
+		rock[k] = 1 if _typ[k] == _t_rocha else 0
+	var not_rock: PackedByteArray = PackedByteArray()
+	not_rock.resize(_n)
+	for k: int in _n:
+		not_rock[k] = 1 - rock[k]
+	var inside: PackedFloat32Array = _distance(not_rock, false)
+	var core: PackedByteArray = PackedByteArray()
+	core.resize(_n)
+	for k: int in _n:
+		core[k] = 1 if rock[k] == 1 and inside[k] >= ROCK_OPEN else 0
+	var near_core: PackedFloat32Array = _distance(core, false)
+	for k: int in _n:
+		if rock[k] == 0 or near_core[k] <= ROCK_OPEN + 0.5 or _border_d[k] < 0.0:
+			continue
+		counts.fill(0)
+		var ci2: int = k % _nx
+		var cj2: int = k / _nx
+		for b: int in range(maxi(cj2 - 2, 0), mini(cj2 + 2, _nz - 1) + 1):
+			for a: int in range(maxi(ci2 - 2, 0), mini(ci2 + 2, _nx - 1) + 1):
+				var q: int = _typ[b * _nx + a]
+				if q != _t_agua and q != _t_rocha:
+					counts[q] += 1
+		var best: int = _t_grama
+		for c: int in counts.size():
+			if counts[c] > counts[best]:
+				best = c
+		_typ[k] = best
+	for pass_i: int in TYPE_SMOOTH_PASSES:
+		var src: PackedByteArray = _typ.duplicate()
+		for j: int in range(1, _nz - 1):
+			for i: int in range(1, _nx - 1):
+				var k: int = j * _nx + i
+				var t: int = src[k]
+				if t == _t_agua or _border_d[k] < 0.0:
+					continue
+				if src[k - 1] == t and src[k + 1] == t and src[k - _nx] == t and src[k + _nx] == t:
+					continue
+				counts.fill(0)
+				for b: int in range(-1, 2):
+					for a: int in range(-1, 2):
+						var q: int = src[k + b * _nx + a]
+						if q != _t_agua:
+							counts[q] += 1
+				var best: int = t
+				for c: int in counts.size():
+					if counts[c] > counts[best]:
+						best = c
+				if best != t and counts[best] >= TYPE_SMOOTH_MIN:
+					_typ[k] = best
 
 
 # --- 6. field ---------------------------------------------------------------------------------

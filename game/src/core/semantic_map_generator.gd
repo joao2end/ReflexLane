@@ -131,6 +131,12 @@ static func ground_color(world: Dictionary, x: float, z: float) -> Color:
 	return BlendedGround.ground_color(world, x, z)
 
 
+## D-123: blend weights {type id: weight} (sum 1) of the ground shader at (x, z), sharpening
+## (edge_sharpness) included.
+static func blend_weights(world: Dictionary, x: float, z: float) -> Dictionary:
+	return BlendedGround.blend_weights(world, x, z)
+
+
 # === layout analysis (cached) ===================================================================
 
 ## Seed-independent data of a layout: cell classes, island tops, islands, field samples.
