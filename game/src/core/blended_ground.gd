@@ -246,10 +246,10 @@ static func _sample_bspline(img: Image, u: float, v: float) -> Color:
 	var iy: int = floori(sy)
 	var wx: Vector4 = _bspline_weights(sx - float(ix))
 	var wy: Vector4 = _bspline_weights(sy - float(iy))
-	var out: Color = Color(0, 0, 0, 0)
+	var out: Color = Color.TRANSPARENT
 	for b: int in 4:
 		var yy: int = clampi(iy - 1 + b, 0, h - 1)
-		var row: Color = Color(0, 0, 0, 0)
+		var row: Color = Color.TRANSPARENT
 		for a: int in 4:
 			row += img.get_pixel(clampi(ix - 1 + a, 0, w - 1), yy) * wx[a]
 		out += row * wy[b]
