@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-121 ajuste",
-    "locked_at":  "2026-12-15T13:35:39",
+    "item":  "D-120 modelos",
+    "locked_at":  "2026-12-15T13:38:01",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "F33A77DD897B03C338ADE4C487CC81CFE647654E01A120DF05A4B4418B6C3F7E",
                   "game/tests/_support/arsenal.gd":  "0E77DE7C76D2C39D582F7B7390FC198534F66473FC33E0DA465A4D20DE646EA2",
@@ -16,6 +16,7 @@
                   "game/tests/_support/progress_test.gd":  "B4B55255EC5B9E00A8C31C2D33DCEF22D7F337D59733F2FC91FC07AF34E30CB8",
                   "game/tests/_support/projeteis_vfx.gd":  "9B632BAFC0E5B96315833CA35AE2B54488C9169EE5E9FC56D201B1A22015A283",
                   "game/tests/_support/rastro_jogador.gd":  "1FBC0F2C7592A020EA8128D64EDBDB11499BA750A7298090443B906651C86DB8",
+                  "game/tests/arsenal/test_arma_na_mao_d120.gd":  "58CB47E3B21F6ACF2D5839DEEEEEF1179919BAAB700B2BE1296940A5C7A821CD",
                   "game/tests/arsenal/test_armadura_pedra.gd":  "41C5E4A79E8E70B14F86F1D83940B81280FB729AF74C04D3FB84D95FA2FB4ADA",
                   "game/tests/arsenal/test_armadura_relampago.gd":  "BEF04AE60F28D7D699E1FD923BE130DBE19729BD67654F15CF44E6D6847FD511",
                   "game/tests/arsenal/test_armadura_traje.gd":  "BF480C14489D7939A114FD7F357EC84451E4C4447DDE6739922ABA93FA817470",
@@ -59,6 +60,7 @@
                   "game/tests/CONTRATO_mapa_kiting.md":  "082ED25D10CAF534D341C616862D780D875EBD7BBC836952CC15528E0091986A",
                   "game/tests/CONTRATO_mapa_semantico.md":  "42427C14C931D82B3A02777668EC4D40272558C6FFCD899CF1DBF78771B817A4",
                   "game/tests/CONTRATO_menu_resultado.md":  "32C3C995AA63E6E7080FE84C793A7F311F0E71FAE7BBAA90C386F6D5A76A11B2",
+                  "game/tests/CONTRATO_modelos_d120.md":  "1BEE30EAE99A95DC6E9A86C3663FC335476DF238EBA11CAB5394AB19528FCF58",
                   "game/tests/CONTRATO_monstros_escudo.md":  "36FAA033876232955A25DBBD2C4EB7D52261FBA6B3076171D97FF15D911CF367",
                   "game/tests/CONTRATO_motion_blur_velocidade.md":  "DDEED34DB96E0486AFD04564D91A70105DD3486666D8065FD2EE34E4B2366F74",
                   "game/tests/CONTRATO_mundo_aberto.md":  "A84476D621F3D60304F16A60D79E7B4EBC80A5ACF501EDADF1930E41528C2CAD",
@@ -103,6 +105,7 @@
                   "game/tests/kiting/test_coletaveis_kiting.gd":  "562F703B49C063730469C3BE707A855EDE87D5A256B2E001AB8C1EFFAD2A64CB",
                   "game/tests/kiting/test_decoracao_kiting.gd":  "ADDDF350686DE42C700BD444A553BED5CA96E4A6CA125B8C7ABE5B70AF0F04FA",
                   "game/tests/kiting/test_inimigo_atirador.gd":  "623B013DFFD0B534FFEC9309065C404844A30D170C553AAD7680817C95943BE8",
+                  "game/tests/kiting/test_itens_modelos_d120.gd":  "7BA36E59F2D544A7F6F834FF85D8238B1D7D062A86927D6954DBFDB01F68CE79",
                   "game/tests/kiting/test_kiting_mode.gd":  "0C57D26B00D4A953F99A94F5EFFBE38E787D19DB60DFF57F2C63ADC585F7CFB8",
                   "game/tests/kiting/test_kiting_run.gd":  "4138C7219AD07243E3A51C9A420C35F45DDF976AEEEF4CFF6ECD58F4EC1F15DA",
                   "game/tests/kiting/test_mapa_kiting.gd":  "1BDEDD57F0866611463EA4BA23F4A5DC2ABE57905CB8626E670DC6E40ED81610",
