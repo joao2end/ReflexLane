@@ -13,12 +13,12 @@ $Script:ToolsDir = Join-Path $Root '.tools'
 # Tests/lint/diff use --headless. Anything that must really render (screenshots, perf,
 # watched scenarios) runs on a separate, invisible Windows desktop via Invoke-Hidden:
 # no window, no taskbar entry, no focus stealing.
-if (-not ('RLHiddenDesktop' -as [type])) {
+if (-not ('RLHiddenDesktop2' -as [type])) {
 Add-Type -TypeDefinition @'
 using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-public static class RLHiddenDesktop {
+public static class RLHiddenDesktop2 {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct STARTUPINFO {
         public int cb; public string lpReserved; public string lpDesktop; public string lpTitle;
@@ -38,6 +38,46 @@ public static class RLHiddenDesktop {
     [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr h, uint code);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
 
+    // D-123: every harness process (and the processes it starts) runs in a job object that
+    // pins it to BELOW_NORMAL priority. Godot raises itself to ABOVE_NORMAL, the same as the
+    // visible game, so without this the agents' tests and renders make the game stutter.
+    [StructLayout(LayoutKind.Sequential)]
+    struct JOBOBJECT_BASIC_LIMIT_INFORMATION {
+        public long PerProcessUserTimeLimit, PerJobUserTimeLimit; public uint LimitFlags;
+        public UIntPtr MinimumWorkingSetSize, MaximumWorkingSetSize; public uint ActiveProcessLimit;
+        public UIntPtr Affinity; public uint PriorityClass, SchedulingClass;
+    }
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern IntPtr CreateJobObject(IntPtr sa, string name);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool SetInformationJobObject(IntPtr job, int cls, ref JOBOBJECT_BASIC_LIMIT_INFORMATION info, uint len);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr proc);
+    [DllImport("kernel32.dll")] static extern uint ResumeThread(IntPtr h);
+    const uint LIMIT_PRIORITY_CLASS = 0x20, BELOW_NORMAL = 0x4000, CREATE_SUSPENDED = 0x4;
+    static IntPtr LowJob() {
+        IntPtr job = CreateJobObject(IntPtr.Zero, null);
+        if (job == IntPtr.Zero) return IntPtr.Zero;
+        JOBOBJECT_BASIC_LIMIT_INFORMATION info = new JOBOBJECT_BASIC_LIMIT_INFORMATION();
+        info.LimitFlags = LIMIT_PRIORITY_CLASS; info.PriorityClass = BELOW_NORMAL;
+        SetInformationJobObject(job, 2, ref info, (uint)Marshal.SizeOf(typeof(JOBOBJECT_BASIC_LIMIT_INFORMATION)));
+        return job;
+    }
+    // Starts `cmdline` suspended (inheriting the console/std handles), puts it in a low job, resumes, waits.
+    public static int RunLow(string cmdline, string cwd) {
+        STARTUPINFO si = new STARTUPINFO();
+        si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+        PROCESS_INFORMATION pi;
+        if (!CreateProcess(null, cmdline, IntPtr.Zero, IntPtr.Zero, true, CREATE_SUSPENDED | BELOW_NORMAL, IntPtr.Zero, cwd, ref si, out pi))
+            throw new Win32Exception();
+        IntPtr job = LowJob();
+        if (job != IntPtr.Zero) AssignProcessToJobObject(job, pi.hProcess);
+        ResumeThread(pi.hThread);
+        WaitForSingleObject(pi.hProcess, 0xFFFFFFFF);
+        uint code; GetExitCodeProcess(pi.hProcess, out code);
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+        if (job != IntPtr.Zero) CloseHandle(job);
+        return (int)code;
+    }
     public static int Run(string desktop, string cmdline, string cwd, uint timeoutMs) {
         IntPtr d = CreateDesktop(desktop, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000u, IntPtr.Zero);
         if (d == IntPtr.Zero) throw new Win32Exception();
@@ -46,12 +86,16 @@ public static class RLHiddenDesktop {
             si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
             si.lpDesktop = "WinSta0\\" + desktop;
             PROCESS_INFORMATION pi;
-            if (!CreateProcess(null, cmdline, IntPtr.Zero, IntPtr.Zero, false, 0x08000000u, IntPtr.Zero, cwd, ref si, out pi))
+            if (!CreateProcess(null, cmdline, IntPtr.Zero, IntPtr.Zero, false, 0x08000000u | CREATE_SUSPENDED | BELOW_NORMAL, IntPtr.Zero, cwd, ref si, out pi))
                 throw new Win32Exception();
+            IntPtr job = LowJob();
+            if (job != IntPtr.Zero) AssignProcessToJobObject(job, pi.hProcess);
+            ResumeThread(pi.hThread);
             uint w = WaitForSingleObject(pi.hProcess, timeoutMs);
             if (w != 0) { TerminateProcess(pi.hProcess, 124); WaitForSingleObject(pi.hProcess, 5000); }
             uint code; GetExitCodeProcess(pi.hProcess, out code);
             CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            if (job != IntPtr.Zero) CloseHandle(job);
             return (int)code;
         } finally { CloseDesktop(d); }
     }
@@ -71,7 +115,7 @@ function Invoke-Hidden([string]$exe, [string[]]$argList, [int]$TimeoutSec = 300)
     $all = @('--log-file', $log) + @($argList)   # before any '--' user args
     $cmd = ((@($exe) + $all) | ForEach-Object { ConvertTo-CmdArg $_ }) -join ' '
     Write-Host ">> [hidden] $([IO.Path]::GetFileName($exe)) $($argList -join ' ')" -ForegroundColor DarkGray
-    $code = [RLHiddenDesktop]::Run('ReflexLaneHarness', $cmd, $Root, [uint32]($TimeoutSec * 1000))
+    $code = [RLHiddenDesktop2]::Run('ReflexLaneHarness', $cmd, $Root, [uint32]($TimeoutSec * 1000))
     if (Test-Path $log) { Get-Content $log | Out-Host; Remove-Item $log -ErrorAction SilentlyContinue }
     if ($code -eq 124) { Write-Host "TIMEOUT after $TimeoutSec s" -ForegroundColor Red }
     return $code
@@ -107,6 +151,9 @@ function New-OutDir([string]$sub) {
 # Runs a native exe, streams output, returns exit code.
 function Invoke-Tool([string]$exe, [string[]]$argList) {
     Write-Host ">> $([IO.Path]::GetFileName($exe)) $($argList -join ' ')" -ForegroundColor DarkGray
-    & $exe @argList | Out-Host
-    return $LASTEXITCODE
+    # D-123: below-normal priority job (see RLHiddenDesktop2.RunLow); output goes straight to
+    # this console.
+    $cmd = ((@($exe) + @($argList)) | ForEach-Object { ConvertTo-CmdArg $_ }) -join ' '
+    [Console]::Out.Flush()
+    return [RLHiddenDesktop2]::RunLow($cmd, (Get-Location).Path)
 }
