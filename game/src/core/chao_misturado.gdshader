@@ -84,24 +84,24 @@ void fragment() {
 		ALBEDO = to_linear(max(c, vec3(0.0)));
 		ROUGHNESS = rr / max(rsum, 0.0001);
 		METALLIC = 0.0;
-		return;
-	}
-	vec3 col = vec3(0.0);
-	float rough = 0.0;
-	float sum = 0.0;
-	for (int i = 0; i < 8; i++) {
-		if (i >= type_count) {
-			break;
+	} else {
+		vec3 col = vec3(0.0);
+		float rough = 0.0;
+		float sum = 0.0;
+		for (int i = 0; i < 8; i++) {
+			if (i >= type_count) {
+				break;
+			}
+			float k = pow(max(w[i], 0.0), edge_sharpness);
+			col += to_linear(type_colors[i].rgb) * k;
+			rough += type_roughness[i] * k;
+			sum += k;
 		}
-		float k = pow(max(w[i], 0.0), edge_sharpness);
-		col += to_linear(type_colors[i].rgb) * k;
-		rough += type_roughness[i] * k;
-		sum += k;
+		col /= max(sum, 0.0001);
+		rough /= max(sum, 0.0001);
+		float d = texture(edge_noise, p * detail_noise_scale + vec2(0.13, 0.29)).r - 0.5;
+		ALBEDO = col * (1.0 + d * 2.0 * detail_strength);
+		ROUGHNESS = rough;
+		METALLIC = 0.0;
 	}
-	col /= max(sum, 0.0001);
-	rough /= max(sum, 0.0001);
-	float d = texture(edge_noise, p * detail_noise_scale + vec2(0.13, 0.29)).r - 0.5;
-	ALBEDO = col * (1.0 + d * 2.0 * detail_strength);
-	ROUGHNESS = rough;
-	METALLIC = 0.0;
 }

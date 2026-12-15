@@ -44,6 +44,8 @@ const SLOPE_FD: float = 0.25
 const PICK_STEP: float = 0.25
 const PICK_MAX_STEPS: int = 600
 const PICK_REFINE: int = 8
+## Within this of the split line of a cell, the slope is the mean of its two triangles.
+const DIAGONAL_EPS: float = 0.0001
 ## Floats per bridge deck (see _deck_p).
 const DECK_FIELDS: int = 6
 const KIND_BLOCKED: int = 0
@@ -76,7 +78,7 @@ var _node_step: float = NODE_STEP
 var _sight: PackedByteArray = PackedByteArray()
 ## Every floor cell is flat at y = 0 (no cliff edges to look for).
 var _flat: bool = false
-## D-117 relief of a grid map: corner heights ((nx + 1) x (nz + 1), row-major over `bounds`),
+## D-117 relief of a grid map (two triangles per cell, split along (0, 0)-(1, 1)): corner heights ((nx + 1) x (nz + 1), row-major over `bounds`),
 ## the water surface per cell (nx x nz, -INF where dry) and the height span.
 var _hc: PackedFloat32Array = PackedFloat32Array()
 var _wl: PackedFloat32Array = PackedFloat32Array()
@@ -154,7 +156,7 @@ func is_cell_blocked(i: int, j: int) -> bool:
 
 
 ## Top of the walkable ground at (x, z) (0 off the grid or on a blocked cell). D-117: on a map
-## with relief, the ground everywhere (rock, river bed, bridge deck), bilinear in the cell.
+## with relief, the ground everywhere (rock, river bed, bridge deck), on the cell's triangles.
 func get_ground_height(x: float, z: float) -> float:
 	if _gnx > 0:
 		var gx: float = clampf((x - bounds.position.x) / _cs, 0.0, float(_gnx) - 0.0001)
@@ -169,16 +171,17 @@ func get_ground_height(x: float, z: float) -> float:
 		var fz: float = gz - float(j)
 		var row: int = _gnx + 1
 		var k: int = j * row + i
-		var a: float = _hc[k] + (_hc[k + 1] - _hc[k]) * fx
-		var b: float = _hc[k + row] + (_hc[k + row + 1] - _hc[k + row]) * fx
-		return a + (b - a) * fz
+		# Two triangles split along (0, 0)-(1, 1), as the ground mesh is drawn.
+		if fx >= fz:
+			return _hc[k] + (_hc[k + 1] - _hc[k]) * fx + (_hc[k + row + 1] - _hc[k + 1]) * fz
+		return _hc[k] + (_hc[k + row] - _hc[k]) * fz + (_hc[k + row + 1] - _hc[k + row]) * fx
 	var c: int = _cell_at(x, z)
 	if c < 0:
 		return 0.0
 	return _cell_height(c, x, z)
 
 
-## D-117: slope (degrees) of the ground at (x, z) (exact gradient of the bilinear ground).
+## D-117: slope (degrees) of the ground at (x, z) (exact gradient of its triangle).
 func get_slope_deg(x: float, z: float) -> float:
 	if _gnx <= 0:
 		var gx0: float = (get_ground_height(x + SLOPE_FD, z) - get_ground_height(x - SLOPE_FD, z)) / (2.0 * SLOPE_FD)
@@ -203,8 +206,15 @@ func get_slope_deg(x: float, z: float) -> float:
 	var h10: float = _hc[k + 1]
 	var h01: float = _hc[k + row]
 	var h11: float = _hc[k + row + 1]
-	var dx: float = ((h10 - h00) * (1.0 - fz) + (h11 - h01) * fz) / _cs
-	var dz: float = ((h01 - h00) * (1.0 - fx) + (h11 - h10) * fx) / _cs
+	var dx: float = (h10 - h00) / _cs
+	var dz: float = (h11 - h10) / _cs
+	if fz > fx + DIAGONAL_EPS:
+		dx = (h11 - h01) / _cs
+		dz = (h01 - h00) / _cs
+	elif fz > fx - DIAGONAL_EPS:
+		# On the split line: the mean of both triangles (what a centered difference sees).
+		dx = (h10 - h00 + h11 - h01) * 0.5 / _cs
+		dz = (h11 - h10 + h01 - h00) * 0.5 / _cs
 	return rad_to_deg(atan(sqrt(dx * dx + dz * dz)))
 
 

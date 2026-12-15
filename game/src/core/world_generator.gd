@@ -113,13 +113,15 @@ const CACHE_MAX: int = 12
 ## Base noise sampled every NOISE_STEP m (bilinear to the corners), FBM gain, ridged noise
 ## (crests) weight and frequency factor.
 const NOISE_STEP: float = 2.0
-const NOISE_GAIN: float = 0.45
+const NOISE_GAIN: float = 0.4
 const RIDGE_WEIGHT: float = 0.5
 const RIDGE_FREQ: float = 0.7
 ## Crests: amplitude (m), frequency (1/m) and octaves of the sharp ridged layer.
-const CREST_AMP: float = 2.6
-const CREST_FREQUENCY: float = 0.04
+const CREST_AMP: float = 3.0
+const CREST_FREQUENCY: float = 0.05
 const CREST_OCTAVES: int = 2
+## Crests grow from nothing at CREST_START.x m from the start to full at .y (gentle surroundings).
+const CREST_START: Vector2 = Vector2(30.0, 75.0)
 ## Noise span before the walkable range is measured, and the robust percentiles used to scale.
 const SPAN_FIRST: float = 0.8
 const SPAN_LOW: float = 0.02
@@ -132,10 +134,11 @@ const VALLEY_DEPTH: float = 2.0
 const VALLEY_SIGMA: float = 26.0
 ## Start clearing: its level (percentile of the terrain), the bias radius bringing it there,
 ## the relief kept inside it (fraction) and the distance past start_clear_radius to full relief.
-const START_LEVEL: float = 0.42
+const START_LEVEL: float = 0.62
 const START_BIAS_SIGMA: float = 55.0
 const START_KEEP: float = 0.08
-const START_BLEND: float = 12.0
+const START_DATUM: float = 1.5
+const START_BLEND: float = 20.0
 ## Escarpments (cliffs): count, length (taper included), step height, the taper at each end
 ## (the natural ramp), the peak slope (tan) of the cliff and the plateau falloff behind it;
 ## room kept to the start, rivers, crossings, border and between two of them.
@@ -192,7 +195,7 @@ const BANK_SLACK: float = 0.5
 const CLUSTER_FREQUENCY: float = 0.07
 const CLUSTER_TRIES: float = 3.0
 ## Density noise band: below .x no clump, above .y a full one.
-const CLUMP_EDGE: Vector2 = Vector2(0.05, 0.35)
+const CLUMP_EDGE: Vector2 = Vector2(0.2, 0.45)
 const RULE_SLOPE_MARGIN: float = 1.0
 const FIT_FD: float = 0.25
 const RULE_HEIGHT_MARGIN: float = 0.01
@@ -832,10 +835,8 @@ func _build_relief() -> void:
 		var got1: float = _walk_span()
 		if absf(got1 - target) > RELIEF_TOL and absf(got1 - got0) > 0.05:
 			_shape(maxf(span1 + (target - got1) * (span1 - span0) / (got1 - got0), SPAN_MIN))
-	# Datum: the lowest ground at 0 (nothing assumes the start at 0, D-117).
-	var lo: float = INF
-	for h: float in _hc:
-		lo = minf(lo, h)
+	# Datum: the start clearing at START_DATUM m (nothing assumes the ground at 0, D-117).
+	var lo: float = _at(_hc, Vector2.ZERO) - START_DATUM
 	for c: int in _hc.size():
 		_hc[c] -= lo
 	for k: int in _n:
@@ -960,9 +961,7 @@ func _raw_noise() -> void:
 			var a0: int = mini(int(fx), gn - 2)
 			var tx: float = fx - float(a0)
 			var k: int = b0 * gn + a0
-			var top: float = lerpf(coarse[k], coarse[k + 1], tx)
-			var bottom: float = lerpf(coarse[k + gn], coarse[k + gn + 1], tx)
-			_raw[_ci(i, j)] = lerpf(top, bottom, tz)
+			_raw[_ci(i, j)] = _tri_lerp(coarse, k, gn, tx, tz)
 	var sample: PackedFloat32Array = PackedFloat32Array()
 	for c: int in range(0, nc, 7):
 		sample.append(_raw[c])
@@ -987,6 +986,35 @@ func _raw_noise() -> void:
 		var b0: int = mini(int(f), EQ_BINS - 1)
 		var eq: float = lerpf(cdf[b0], cdf[b0 + 1], f - float(b0))
 		_raw[c] = lerpf(u, eq + (u - clampf(u, 0.0, 1.0)), EQUALIZE)
+
+
+## Odd corners of `t` on the 2 m triangles of the even ones (split along (0, 0)-(2, 2)).
+func _even_triangles(t: PackedFloat32Array) -> void:
+	for j: int in _nz + 1:
+		for i: int in _cnx:
+			if i % 2 == 0 and j % 2 == 0:
+				continue
+			var i0: int = mini(i - i % 2, _nx - 2)
+			var j0: int = mini(j - j % 2, _nz - 2)
+			var tx: float = float(i - i0) * 0.5
+			var tz: float = float(j - j0) * 0.5
+			var k: int = _ci(i0, j0)
+			var h00: float = t[k]
+			var h20: float = t[k + 2]
+			var h02: float = t[k + 2 * _cnx]
+			var h22: float = t[k + 2 * _cnx + 2]
+			if tx >= tz:
+				t[_ci(i, j)] = h00 + (h20 - h00) * tx + (h22 - h20) * tz
+			else:
+				t[_ci(i, j)] = h00 + (h02 - h00) * tz + (h22 - h02) * tx
+
+
+## Coarse grid value at (tx, tz) of the quad at k: two triangles split along (0, 0)-(1, 1), the
+## split of the ground mesh (BlendedGround), so the drawn ground follows the logical one.
+static func _tri_lerp(g: PackedFloat32Array, k: int, gn: int, tx: float, tz: float) -> float:
+	if tx >= tz:
+		return g[k] + (g[k + 1] - g[k]) * tx + (g[k + gn + 1] - g[k + 1]) * tz
+	return g[k] + (g[k + gn] - g[k]) * tz + (g[k + gn + 1] - g[k + gn]) * tx
 
 
 ## Per corner: distance to the rivers (m, from the edge of the water), nearest axis point,
@@ -1184,9 +1212,9 @@ func _crests() -> void:
 			var a0: int = mini(int(fx), gn - 2)
 			var k: int = b0 * gn + a0
 			var tx: float = fx - float(a0)
-			var v: float = lerpf(lerpf(coarse[k], coarse[k + 1], tx), lerpf(coarse[k + gn], coarse[k + gn + 1], tx), tz)
+			var v: float = _tri_lerp(coarse, k, gn, tx, tz)
 			var c: int = _ci(i, j)
-			_c_crest[c] = CREST_AMP * (0.5 + 0.5 * v) * (1.0 - _c_valley[c] / VALLEY_DEPTH)
+			_c_crest[c] = CREST_AMP * (0.5 + 0.5 * v) * (1.0 - _c_valley[c] / VALLEY_DEPTH) 					* smoothstep(CREST_START.x, CREST_START.y, _c_start[c])
 
 
 ## Heights for a noise span (m): terrain (noise, valleys, start, escarpments), then the rivers,
@@ -1207,7 +1235,12 @@ func _shape(span: float) -> void:
 	var bias: float = level - t[oc]
 	var mid: float = t[oc] + bias
 	for c: int in nc:
-		t[c] = mid + (t[c] + bias * _c_bias[c] + _c_crest[c] - mid) * _c_keep[c] + _c_cliff[c]
+		t[c] = mid + (t[c] + bias * _c_bias[c] + _c_crest[c] - mid) * _c_keep[c]
+	# The broad terrain lies on the 2 m triangles of the drawn ground (odd corners from the even
+	# ones); the 1 m detail (cliffs, river banks) comes on top.
+	_even_triangles(t)
+	for c: int in nc:
+		t[c] += _c_cliff[c]
 	_river_levels(t)
 	_hc.resize(nc)
 	for c: int in nc:
@@ -1314,7 +1347,7 @@ func _river_levels(t: PackedFloat32Array) -> void:
 			_ax_level[first + i] = minf(_ax_level[first + i], cap)
 
 
-## Bilinear value of corner array `t` at (x, z) (clamped to the world).
+## Value of corner array `t` at (x, z) on the cell triangles (clamped to the world).
 func _at(t: PackedFloat32Array, p: Vector2) -> float:
 	var gx: float = clampf((p.x - _rect.position.x) / CELL, 0.0, float(_nx) - 0.0001)
 	var gz: float = clampf((p.y - _rect.position.y) / CELL, 0.0, float(_nz) - 0.0001)
@@ -1322,10 +1355,7 @@ func _at(t: PackedFloat32Array, p: Vector2) -> float:
 	var j: int = int(gz)
 	var fx: float = gx - float(i)
 	var fz: float = gz - float(j)
-	var k: int = _ci(i, j)
-	var a: float = lerpf(t[k], t[k + 1], fx)
-	var b: float = lerpf(t[k + _cnx], t[k + _cnx + 1], fx)
-	return lerpf(a, b, fz)
+	return _tri_lerp(t, _ci(i, j), _cnx, fx, fz)
 
 
 ## Dry corner `c` (terrain `tc`) near a river of level `w`: the bank rises from the lip with a
@@ -1461,7 +1491,7 @@ func _cell_grade(k: int) -> float:
 ## Height of the center of cell k.
 func _cell_h(k: int) -> float:
 	var c: int = _ci(k % _nx, k / _nx)
-	return (_hc[c] + _hc[c + 1] + _hc[c + _cnx] + _hc[c + _cnx + 1]) * 0.25
+	return (_hc[c] + _hc[c + _cnx + 1]) * 0.5
 
 
 ## Height span of the cells that would stay walkable (every other cell each way).

@@ -46,7 +46,9 @@ const MOVE_EPS: float = 0.02
 const WINDOW_MARGIN: float = 6.0
 const META_BLOCKED: StringName = &"fog_blocked"
 ## D-117: relief samples (m apart) along each ray for the texture.
-const RELIEF_STEP: float = 1.0
+const RELIEF_STEP: float = 1.25
+## Relief marched on every RELIEF_RAY_STRIDE-th ray (the texture interpolates between them).
+const RELIEF_RAY_STRIDE: int = 2
 const SHADER: Shader = preload("res://src/core/fog_of_war.gdshader")
 
 ## Sight radius (m), EloParams.vision_radius of the match.
@@ -279,7 +281,7 @@ func _cast_rays() -> void:
 	# D-117: horizon along each ray: a sample is hidden when the ground before it rises above
 	# the line from her eye to it.
 	var eye: float = _map.get_ground_height(_hero.x, _hero.y) + _look.eye_height
-	for k: int in RAYS:
+	for k: int in range(0, RAYS, RELIEF_RAY_STRIDE):
 		var d: Vector2 = _ray_dir[k]
 		var horizon: float = -INF
 		var base: int = k * _relief_n
@@ -325,7 +327,10 @@ func _fill_density() -> void:
 				dens = maxf(dens, smoothstep(block + SHADOW_REACH, block + SHADOW_REACH + SHADOW_SOFT, d))
 				if _map != null:
 					var si: int = mini(int(d / RELIEF_STEP + 0.5), _relief_n - 1)
-					dens = maxf(dens, lerpf(float(_hidden[k0 * _relief_n + si]), float(_hidden[k1 * _relief_n + si]), t))
+					var r0: int = k0 - k0 % RELIEF_RAY_STRIDE
+					var r1: int = (r0 + RELIEF_RAY_STRIDE) % RAYS
+					var rt: float = (float(k0 - r0) + t) / float(RELIEF_RAY_STRIDE)
+					dens = maxf(dens, lerpf(float(_hidden[r0 * _relief_n + si]), float(_hidden[r1 * _relief_n + si]), rt))
 			_buffer[row + i] = int(dens * 255.0 + 0.5)
 
 

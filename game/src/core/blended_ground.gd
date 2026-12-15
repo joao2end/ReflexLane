@@ -124,9 +124,12 @@ static func _relief_mesh(world: Dictionary) -> ArrayMesh:
 					for a: int in range(maxi(ci - 1, 0), mini(ci, cnx - 1) + 1):
 						d = minf(d, wet[b * cnx + a])
 				d += WET_BIAS
-			colors[k] = Color(clampf((h - rel.x) / span, 0.0, 1.0),
-				clampf(map.get_slope_deg(x, z) / RELIEF_SLOPE_FULL, 0.0, 1.0),
-				clampf(1.0 - d / wet_d, 0.0, 1.0), 1.0)
+			# Masks (data, not a palette color): R height, G slope, B wetness.
+			var mask: Color = Color.WHITE
+			mask.r = clampf((h - rel.x) / span, 0.0, 1.0)
+			mask.g = clampf(map.get_slope_deg(x, z) / RELIEF_SLOPE_FULL, 0.0, 1.0)
+			mask.b = clampf(1.0 - d / wet_d, 0.0, 1.0)
+			colors[k] = mask
 	var idx: PackedInt32Array = PackedInt32Array()
 	idx.resize(nx * nz * 6)
 	var n: int = 0
@@ -270,7 +273,11 @@ static func ground_color(world: Dictionary, x: float, z: float) -> Color:
 	var n: float = (noise_at(x * RELIEF_NOISE_SCALE.x, z * RELIEF_NOISE_SCALE.x) - 0.5) * 1.2 \
 		+ (noise_at(x * RELIEF_NOISE_SCALE.y, z * RELIEF_NOISE_SCALE.y) - 0.5) * 0.8
 	c *= 1.0 + calm * RELIEF_NOISE * n
-	return Color(maxf(c.x, 0.0), maxf(c.y, 0.0), maxf(c.z, 0.0), 1.0)
+	var out: Color = Color.BLACK
+	out.r = maxf(c.x, 0.0)
+	out.g = maxf(c.y, 0.0)
+	out.b = maxf(c.z, 0.0)
+	return out
 
 
 ## Floor cells of `layout`: {Vector2i: [y, rise, high_dir (Vector2)]}.
