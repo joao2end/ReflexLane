@@ -131,8 +131,9 @@ var _world_params: KitingWorldParams
 var _phase_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## D-075: fog of war (built once, survives phase restarts).
 var _fog: FogOfWar
-## D-080: beat grid of the soundtrack (enemy attacks start on it, match time).
-var _beat: BeatClock = BeatClock.from_params(MusicDirector.get_params())
+## D-080/D-124: beat grid of the track playing (the MusicDirector's one clock, reconfigured
+## on each track change; enemy attacks start on it, in the track time).
+var _beat: BeatClock = MusicDirector.get_beat_clock()
 ## D-086: the camera controller.
 var _camera: CameraFollow
 ## D-093: collectibles on the map (null when scenario_setup "pickups" is false).
@@ -232,6 +233,7 @@ func _ready() -> void:
 		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
 				_pickup_respawn_override, _map_seed)
 	Log.event("kiting", "started", {"elo": _elo, "phase": _run.phase, "submode": _submode})
+	MusicDirector.play_playlist()  # D-124: once per match (not on phase restarts)
 	if _run.is_survivor():
 		_custom_enemy_positions.clear()
 		_custom_enemy_types.clear()
@@ -391,7 +393,7 @@ func get_survivor_level() -> Dictionary:
 	return get_survivor_params().at(_run.clock.elapsed)
 
 
-## D-080: the attack grid (musica.tres bpm, attack_subdivision).
+## D-080/D-124: the attack grid (the track playing, or musica.tres without a playlist).
 func get_beat_clock() -> BeatClock:
 	return _beat
 
@@ -762,8 +764,9 @@ func _on_shooter_fired(from: Vector3, aim: Vector3, shooter: KitingShooter) -> v
 	_projectiles.append(pr)
 	Log.event("combat", "projectile_fired", {"by": pr.source})
 	Sfx.play("enemy_shot", from)
-	# D-080: the shot is a beat of the track (the grid point it lands on).
-	MusicDirector.enemy_hit(MusicDirector.enemy_voice(0), _beat.next_grid_time(_run.clock.elapsed))
+	# D-080/D-124: the shot is a beat of the track (the grid point it lands on, in match time).
+	var gt: float = MusicDirector.get_grid_time()
+	MusicDirector.enemy_hit(MusicDirector.enemy_voice(0), _run.clock.elapsed + _beat.next_grid_time(gt) - gt)
 
 
 ## Moves the projectiles; a fire hit restarts the phase (D-023), which clears them all; a

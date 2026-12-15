@@ -36,8 +36,8 @@ var active: bool = true
 var passive: bool = false
 ## D-074: walkable map of the mode (null = open flat ground: straight chase).
 var terrain: TerrainMap = null
-## D-080: attacks start on the beat grid of the soundtrack, counted on the match clock
-## (both null = start at once).
+## D-080/D-124: attacks start on the beat grid of the track playing, in the track time
+## (MusicDirector.get_grid_time) while the match clock runs (both null = start at once).
 var beat: BeatClock = null
 var match_clock: MatchClock = null
 
@@ -124,9 +124,9 @@ func _unit_physics(delta: float) -> void:
 			_log_attack_start()
 
 
-## D-080: this physics step reaches a point of the attack grid (or there is no grid).
+## D-080: this physics step is the one nearest a point of the attack grid (or there is no grid).
 func _on_beat(delta: float) -> bool:
-	return beat == null or match_clock == null or beat.crossed_grid(match_clock.elapsed, delta)
+	return beat == null or match_clock == null or beat.crossed_grid(MusicDirector.get_grid_time() + delta * 0.5, delta)
 
 
 func _log_attack_start() -> void:

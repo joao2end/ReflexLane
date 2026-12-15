@@ -10,8 +10,25 @@ extends Node
 ## the director keeps the beat heard at the speakers on that clock (resync on drift).
 ## Intensity (0..1, set by the modes from the threats on the field) brings layers in
 ## by their thresholds, with a short fade.
+##
+## D-124: the music of the game is a playlist of tracks (res://data/playlist.tres) played
+## shuffled (PlaylistOrder) on two streaming players with a crossfade; the synthesizer is
+## the fallback when the playlist is empty. The beat clock follows the track playing
+## (its bpm, first beat and bar), read from the player position plus the mix latency.
+## Contract: tests/CONTRATO_playlist_d124.md.
 
 const DATA: MusicParams = preload("res://data/musica.tres")
+## D-124: the playlist data (track paths only: the OGGs are streamed on demand).
+const PLAYLIST_DATA: Playlist = preload("res://data/playlist.tres")
+const TRACK_PLAYERS: int = 2
+## Fade gains never go below this (linear): -80 dB.
+const MIN_FADE_GAIN: float = 1e-4
+## The crossfade swaps the grid to the incoming track at this progress.
+const FLIP_PROGRESS: float = 0.5
+## The next track starts loading (in a thread) this long before its crossfade.
+const PREFETCH_SECONDS: float = 15.0
+## The attack grid time follows the match clock and resyncs to the audio past this drift (s).
+const GRID_RESYNC_SECONDS: float = 0.03
 const BUS: StringName = &"Music"
 const MAX_BLOCK_FRAMES: int = 1024
 ## Voices mixed at once (oldest stolen when full) and pending enemy hits.
@@ -146,6 +163,34 @@ var _enemy_hits: int = 0
 var _match_time: float = 0.0
 var _follow_frame: int = -1000
 
+## D-124 playlist state. `_track` owns the grid (it becomes the incoming one halfway
+## through a crossfade); `_cur` is the index of its player.
+var _playlist: Playlist = PLAYLIST_DATA
+var _order: PlaylistOrder
+var _shuffle_seed: int = 0
+var _shuffling: bool = false
+var _track_players: Array[AudioStreamPlayer] = []
+var _cur: int = 0
+var _track: PlaylistTrack = null
+var _length: float = 0.0
+var _next_idx: int = -1
+var _prefetch_path: String = ""
+var _fading: bool = false
+var _flipped: bool = false
+var _fade_t: float = 0.0
+var _fade_in: int = 1
+var _outgoing: PlaylistTrack = null
+var _incoming: PlaylistTrack = null
+var _duck: float = 0.0
+var _time_provider: Callable = Callable()
+## The one beat clock of the game (modes and enemies keep a reference), reconfigured in place.
+var _clock: BeatClock = BeatClock.new()
+## Attack grid time: track time carried by the match clock (see follow_match_time).
+var _grid_time: float = 0.0
+var _grid_anchor_track: float = 0.0
+var _grid_anchor_match: float = 0.0
+var _grid_owner: PlaylistTrack = null
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -164,6 +209,16 @@ func _ready() -> void:
 	gen.buffer_length = _params.buffer_seconds
 	_player.stream = gen
 	add_child(_player)
+	for i: int in TRACK_PLAYERS:
+		var tp: AudioStreamPlayer = AudioStreamPlayer.new()
+		tp.name = "TrackPlayer%d" % i
+		tp.bus = BUS
+		tp.finished.connect(_on_track_finished.bind(i))
+		add_child(tp)
+		_track_players.append(tp)
+	_shuffle_seed = randi()
+	_order = PlaylistOrder.new(_playlist.tracks.size(), _shuffle_seed)
+	_configure_clock()
 	AudioSettings.shared().apply()
 	_player.play()
 	_playback = _player.get_stream_playback() as AudioStreamGeneratorPlayback
@@ -242,10 +297,327 @@ func get_enemy_hit_count() -> int:
 func follow_match_time(t: float) -> void:
 	_match_time = t
 	_follow_frame = Engine.get_physics_frames()
+	if _time_provider.is_valid():
+		advance(get_physics_process_delta_time())
+	_update_grid_time()
 
 
 func get_match_time() -> float:
 	return _match_time
+
+
+# --- D-124 playlist ----------------------------------------------------------------
+
+func get_playlist() -> Playlist:
+	return _playlist
+
+
+## Swaps the playlist (an empty one leaves the synthesizer as the music) and stops it.
+func set_playlist(p: Playlist) -> void:
+	stop_playlist()
+	_playlist = p if p != null else Playlist.new()
+	_order = PlaylistOrder.new(_playlist.tracks.size(), _shuffle_seed)
+
+
+func set_shuffle_seed(seed: int) -> void:
+	_shuffle_seed = seed
+	_order.reset(seed)
+	if _track != null and not _fading:
+		_order.avoid(_playlist.index_of(_track.id))
+		_next_idx = _order.next()
+
+
+## Plays the playlist shuffled: the first pick when stopped, a crossfade to it from the
+## menu track; nothing to play (empty playlist) leaves the synthesizer.
+func play_playlist() -> void:
+	if _playlist.tracks.is_empty():
+		stop_playlist()
+		return
+	if _track == null:
+		_play_now(_order.next())
+	elif not _shuffling:
+		_start_crossfade(_next_idx)
+	_shuffling = true
+
+
+## The menu track (crossfade when another one plays); it counts as the last pick.
+func play_menu_track() -> void:
+	var idx: int = _playlist.index_of(_playlist.menu_track_id)
+	if idx < 0:
+		return
+	_shuffling = false
+	var menu: PlaylistTrack = _playlist.tracks[idx]
+	if _track == null:
+		_play_now(idx)
+	elif (_fading and _incoming != menu) or (not _fading and _track != menu):
+		_start_crossfade(idx)
+		_order.avoid(idx)
+
+
+## Plays track `id` at once (no crossfade); unknown ids change nothing.
+func play_track(id: String) -> void:
+	var idx: int = _playlist.index_of(id)
+	if idx >= 0:
+		_play_now(idx)
+
+
+func stop_playlist() -> void:
+	for tp: AudioStreamPlayer in _track_players:
+		tp.stop()
+		tp.stream = null
+	_track = null
+	_outgoing = null
+	_incoming = null
+	_fading = false
+	_shuffling = false
+	_next_idx = -1
+	_length = 0.0
+	_prefetch_path = ""
+	_configure_clock()
+	_apply_volumes()
+	if _player != null:
+		_player.stream_paused = false
+
+
+func is_playlist_active() -> bool:
+	return _track != null
+
+
+func is_synth_audible() -> bool:
+	return _track == null
+
+
+func get_current_track() -> PlaylistTrack:
+	return _track
+
+
+func get_current_track_id() -> String:
+	return _track.id if _track != null else ""
+
+
+func get_incoming_track_id() -> String:
+	return _incoming.id if _fading and _incoming != null else ""
+
+
+func get_playlist_players() -> Array[AudioStreamPlayer]:
+	return _track_players
+
+
+func get_current_player() -> AudioStreamPlayer:
+	return _track_players[_cur] if not _track_players.is_empty() else null
+
+
+func get_track_length() -> float:
+	return _length
+
+
+func is_crossfading() -> bool:
+	return _fading
+
+
+func get_crossfade_progress() -> float:
+	return clampf(_fade_t / maxf(_playlist.crossfade_seconds, 0.001), 0.0, 1.0)
+
+
+## Ducks every music player by `db` (D-102 pause); 0 undoes it.
+func set_duck_db(db: float) -> void:
+	_duck = db
+	_apply_volumes()
+
+
+func get_duck_db() -> float:
+	return _duck
+
+
+## Injects the track clock (func() -> float, time of the current track) for tests;
+## an empty Callable goes back to the player position.
+func set_track_time_provider(c: Callable) -> void:
+	_time_provider = c
+
+
+## Attack grid time (track time carried by the match clock, resynced to the audio).
+func get_grid_time() -> float:
+	return _grid_time
+
+
+## One step of the playlist: starts the crossfade near the end of the track, moves the
+## fade (volume only), swaps the grid halfway and stops the outgoing track at the end.
+func advance(delta: float) -> void:
+	if _track == null:
+		return
+	var cf: float = _playlist.crossfade_seconds
+	if not _fading:
+		var t: float = get_track_time()
+		if _prefetch_path == "" and t >= _length - cf - PREFETCH_SECONDS:
+			_prefetch_next()
+		if t >= _length - cf:
+			_start_crossfade(_next_idx)
+		return
+	_fade_t = minf(_fade_t + delta, cf)
+	if not _flipped and get_crossfade_progress() >= FLIP_PROGRESS:
+		_flip()
+	if _fade_t >= cf:
+		_end_fade()
+	else:
+		_apply_volumes()
+
+
+## Seconds inside the current track: player position plus the time since the last mix,
+## minus the output latency (the synthesizer fallback runs on the match time).
+func get_track_time() -> float:
+	if _track == null:
+		return _match_time
+	if _time_provider.is_valid():
+		return float(_time_provider.call())
+	var p: AudioStreamPlayer = _track_players[_cur]
+	return maxf(p.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency(), 0.0)
+
+
+## The attack grid: the current track's (or musica.tres without a playlist).
+func get_beat_clock() -> BeatClock:
+	return _clock
+
+
+## Level (dB, before the bus) of the music heard, with the duck.
+func get_music_db() -> float:
+	if _track == null:
+		return _params.volume_db - _duck
+	return _playlist.volume_db + _track.gain_db - _duck
+
+
+## Plays track `idx` on the current player at once (cancels a crossfade).
+func _play_now(idx: int) -> void:
+	if idx < 0 or idx >= _playlist.tracks.size():
+		return
+	_cancel_fade()
+	_track = _playlist.tracks[idx]
+	_start_on(_cur, _track)
+	var s: AudioStream = _track_players[_cur].stream
+	_length = s.get_length() if s != null else 0.0
+	_configure_clock()
+	_order.avoid(idx)
+	_next_idx = _order.next()
+	_prefetch_path = ""
+	_player.stream_paused = true
+	_apply_volumes()
+
+
+func _start_crossfade(idx: int) -> void:
+	if idx < 0 or idx >= _playlist.tracks.size():
+		return
+	if _fading:
+		if not _flipped:
+			_flip()
+		_end_fade()
+	_outgoing = _track
+	_incoming = _playlist.tracks[idx]
+	_fade_in = 1 - _cur
+	_start_on(_fade_in, _incoming)
+	_fading = true
+	_flipped = false
+	_fade_t = 0.0
+	_apply_volumes()
+
+
+## Halfway: the incoming track owns the grid (and picks the one after it).
+func _flip() -> void:
+	_flipped = true
+	_track = _incoming
+	_cur = _fade_in
+	var s: AudioStream = _track_players[_cur].stream
+	_length = s.get_length() if s != null else 0.0
+	_configure_clock()
+	_next_idx = _order.next()
+	_prefetch_path = ""
+
+
+func _end_fade() -> void:
+	_fading = false
+	var out: AudioStreamPlayer = _track_players[1 - _cur]
+	out.stop()
+	out.stream = null
+	_outgoing = null
+	_incoming = null
+	_apply_volumes()
+
+
+func _cancel_fade() -> void:
+	_fading = false
+	_outgoing = null
+	_incoming = null
+	var other: AudioStreamPlayer = _track_players[1 - _cur]
+	other.stop()
+	other.stream = null
+
+
+func _start_on(pi: int, t: PlaylistTrack) -> void:
+	var p: AudioStreamPlayer = _track_players[pi]
+	p.stop()
+	p.stream = _stream_for(t.file)
+	p.play()
+
+
+## The stream of `path`: the prefetched one when loaded in a thread, else loaded now.
+func _stream_for(path: String) -> AudioStream:
+	var s: AudioStream = null
+	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		s = ResourceLoader.load_threaded_get(path) as AudioStream
+	if s == null:
+		s = load(path) as AudioStream
+	return s
+
+
+## Starts loading the next track in a thread (once per track).
+func _prefetch_next() -> void:
+	if _next_idx < 0 or _next_idx >= _playlist.tracks.size():
+		_prefetch_path = "-"
+		return
+	_prefetch_path = _playlist.tracks[_next_idx].file
+	if ResourceLoader.load_threaded_get_status(_prefetch_path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(_prefetch_path)
+
+
+func _configure_clock() -> void:
+	if _track != null:
+		_clock.configure(_track.bpm, _params.attack_subdivision, _track.first_beat_offset, _track.beats_per_bar)
+	else:
+		_clock.configure(_params.bpm, _params.attack_subdivision, 0.0, 4)
+
+
+func _apply_volumes() -> void:
+	if _player != null:
+		_player.volume_db = _params.volume_db - _duck
+	if _track_players.is_empty():
+		return
+	if _fading:
+		var a: float = get_crossfade_progress() * PI * 0.5
+		_track_players[1 - _fade_in].volume_db = _level_db(_outgoing) + linear_to_db(maxf(cos(a), MIN_FADE_GAIN))
+		_track_players[_fade_in].volume_db = _level_db(_incoming) + linear_to_db(maxf(sin(a), MIN_FADE_GAIN))
+	elif _track != null:
+		_track_players[_cur].volume_db = _level_db(_track)
+
+
+func _level_db(t: PlaylistTrack) -> float:
+	return _playlist.volume_db + (t.gain_db if t != null else 0.0) - _duck
+
+
+## The grid time follows the match clock (smooth, one value per physics step) and snaps
+## back to the track time on a new track or when they drift apart (pause, audio jitter).
+func _update_grid_time() -> void:
+	var raw: float = get_track_time()
+	var carried: float = _grid_anchor_track + (_match_time - _grid_anchor_match)
+	if _grid_owner != _track or absf(raw - carried) > GRID_RESYNC_SECONDS:
+		_grid_owner = _track
+		_grid_anchor_track = raw
+		_grid_anchor_match = _match_time
+		carried = raw
+	_grid_time = carried
+
+
+## A track that ends without its crossfade goes straight to the next pick.
+func _on_track_finished(i: int) -> void:
+	if i == _cur and _track != null and not _fading and _shuffling:
+		_play_now(_next_idx)
 
 
 ## Semitones above the key root of the chord playing now (root, third, fifth).
@@ -271,8 +643,12 @@ func render_block(frames: int) -> PackedVector2Array:
 	return _out
 
 
-func _process(_delta: float) -> void:
-	if _playback == null:
+func _process(delta: float) -> void:
+	# An injected track clock (tests) belongs to the mode following it: then the playlist
+	# advances from follow_match_time instead (never after that mode is gone).
+	if not _time_provider.is_valid():
+		advance(delta)
+	if _playback == null or _track != null:
 		return
 	var avail: int = _playback.get_frames_available()
 	_buffer_frames = maxi(_buffer_frames, avail)

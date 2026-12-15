@@ -45,6 +45,7 @@ var _play_button: Button
 
 func _ready() -> void:
 	KeyBindings.new().apply()  # M6: saved controls apply from the main scene on
+	MusicDirector.play_menu_track()  # D-124: the menu theme (crossfade from the match)
 	UiStyle.full_rect(self)
 	var store: ProgressStore = ProgressStore.new()
 	_duration = store.kiting_minutes()

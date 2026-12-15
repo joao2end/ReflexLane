@@ -73,6 +73,16 @@ Todas as teclas podem ser trocadas em **Controles**, no menu.
 
 Feito em [Godot Engine](https://godotengine.org). Personagens e arena modelados por script no Blender. Elementos de natureza do pacote *Ultimate Nature* da [Quaternius](https://quaternius.com) e sons a partir dos pacotes da [Kenney](https://kenney.nl), ambos CC0.
 
+### Música
+
+Playlist de faixas do [OpenGameArt.org](https://opengameart.org) (lista completa em [`game/assets/musica/CREDITOS.md`](game/assets/musica/CREDITOS.md)). Faixas com licença CC-BY:
+
+- "Epic Journey", de tcarisland — https://opengameart.org/content/epic-journey — licença CC-BY 4.0
+- "Classic Modern", de Snabisch — https://opengameart.org/content/classic-modern — licença CC-BY 3.0
+- "Menu Theme 2", de Type 42 — https://opengameart.org/content/menu-themes-orchestralelectronic-mix — licença CC-BY 4.0
+
+Faixas CC0 (crédito não exigido): "Cyberpunk Moonlight Sonata" (Joth), "Subspace", "Inevitable" e "The Final Frontier" (Vitalezzz) e "Cruise" (SpringySpringo).
+
 Reflex Lane é um projeto independente. Os controles são inspirados nos MOBAs, mas personagens, arte e sons são originais.
 
 ---
