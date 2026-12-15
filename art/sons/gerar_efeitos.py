@@ -109,7 +109,7 @@ SOUNDS = {
     ], eq="highshelf=f=5000:g=-3", comp=HIT_COMP),
     # D-126: one shot per weapon = the hero_flame base (same two LEGIT recordings) + an own
     # Kenney layer that says what the weapon is. Same length cap and level as hero_flame.
-    "hero_shot_jato_agua.wav": dict(cat="heroina", max_s=0.30, desc="Jato d'Agua: chama + gota d'agua", layers=[
+    "hero_shot_jato_agua.wav": dict(cat="heroina", max_s=0.30, peak=-3.0, desc="Jato d'Agua: chama + gota d'agua", layers=[
         L(FIRE, "fire_staff_11.ogg", -2, dur=0.26, fade_out=0.2, fade_in=0.006, filt="highpass=f=350,lowpass=f=4800"),
         L(FIRE, "fire_staff_03.ogg", -10, dur=0.24, fade_out=0.2, fade_in=0.02, delay_ms=8, filt="highpass=f=250,lowpass=f=3200"),
         L(UI, "drop_002.ogg", -3, dur=0.2, fade_out=0.08, filt="highpass=f=300,lowpass=f=6000"),
@@ -126,7 +126,7 @@ SOUNDS = {
         L(RPG, "metalClick.ogg", -1, dur=0.1, filt="highpass=f=700"),
         L(RPG, "drawKnife3.ogg", -9, dur=0.15, fade_out=0.08, delay_ms=10, filt="highpass=f=1500"),
     ], eq="equalizer=f=3500:t=q:w=1:g=1", comp=HIT_COMP),
-    "hero_shot_canhao_mare.wav": dict(cat="heroina", max_s=0.30, desc="Canhao da Mare: chama grave + baque", layers=[
+    "hero_shot_canhao_mare.wav": dict(cat="heroina", max_s=0.30, peak=-3.0, desc="Canhao da Mare: chama grave + baque", layers=[
         L(FIRE, "fire_staff_11.ogg", -6, dur=0.22, fade_out=0.18, fade_in=0.006, filt="highpass=f=150,lowpass=f=3000"),
         L(FIRE, "fire_staff_03.ogg", -9, dur=0.2, fade_out=0.16, fade_in=0.02, delay_ms=8, pitch=0.85, filt="highpass=f=120,lowpass=f=2500"),
         L(IMP, "impactPunch_heavy_001.ogg", -2, dur=0.14, fade_out=0.1, filt="highpass=f=120,lowpass=f=3000"),
@@ -138,13 +138,13 @@ SOUNDS = {
         L(RPG, "knifeSlice2.ogg", -3, dur=0.2, fade_out=0.1, filt="highpass=f=1200"),
         L(SCI, "engineCircular_001.ogg", -10, dur=0.24, fade_out=0.15, fade_in=0.01, filt="highpass=f=300,lowpass=f=5000"),
     ], eq="equalizer=f=3000:t=q:w=1:g=1", comp=HIT_COMP),
-    "hero_shot_orbe_ricochete.wav": dict(cat="heroina", max_s=0.30, desc="Orbe Ricochete: chama + cristal vibrando", layers=[
+    "hero_shot_orbe_ricochete.wav": dict(cat="heroina", max_s=0.30, peak=-3.0, desc="Orbe Ricochete: chama + cristal vibrando", layers=[
         L(FIRE, "fire_staff_11.ogg", -5, dur=0.24, fade_out=0.2, fade_in=0.006, filt="highpass=f=350,lowpass=f=4800"),
         L(FIRE, "fire_staff_03.ogg", -12, dur=0.22, fade_out=0.18, fade_in=0.02, delay_ms=8, filt="highpass=f=250,lowpass=f=3200"),
         L(UI, "glass_004.ogg", -4, dur=0.24, fade_out=0.12, filt="highpass=f=900"),
         L(SCI, "forceField_001.ogg", -10, dur=0.22, fade_out=0.15, filt="highpass=f=400,lowpass=f=6000"),
     ], eq="lowpass=f=10000", comp=HIT_COMP),
-    "hero_shot_lanca_geada.wav": dict(cat="heroina", max_s=0.30, desc="Lanca de Geada: chama + gelo estalando", layers=[
+    "hero_shot_lanca_geada.wav": dict(cat="heroina", max_s=0.30, peak=-3.0, desc="Lanca de Geada: chama + gelo estalando", layers=[
         L(FIRE, "fire_staff_11.ogg", -5, dur=0.24, fade_out=0.2, fade_in=0.006, pitch=1.05, filt="highpass=f=500,lowpass=f=5200"),
         L(FIRE, "fire_staff_03.ogg", -12, dur=0.22, fade_out=0.18, fade_in=0.02, delay_ms=8, filt="highpass=f=300,lowpass=f=3200"),
         L(IMP, "impactGlass_light_002.ogg", -3, dur=0.2, fade_out=0.1, filt="highpass=f=1200"),
@@ -582,6 +582,11 @@ def build(names, report):
                     over = pre[n]["act"] + pre[n]["gain"] - (med + LEVEL_TOL_DB)
                     if over > 0:
                         pre[n]["gain"] = max(pre[n]["gain"] - over, peak_lo - pre[n]["peak"])
+    # D-126: a sound can pin its own peak (dBFS) so its active level does not pull the
+    # category median up (the weapon shots that are denser than hero_flame).
+    for name in names:
+        if "peak" in SOUNDS[name]:
+            pre[name]["gain"] = SOUNDS[name]["peak"] - pre[name]["peak"]
     for name in names:
         out = os.path.join(OUT, name)
         finalize(pre[name]["tmp"], out, pre[name]["gain"])
