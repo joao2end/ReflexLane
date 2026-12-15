@@ -5,6 +5,9 @@ extends RefCounted
 ## (tests/CONTRATO_balanceamento.md). Tool code: never runs in the normal game.
 ## The modes read their own numbers (Difficulty.params via scenario_setup "elo");
 ## this runner never touches game/data/elos.tres.
+## D-115: each match is played in the open world of map_seed = the match seed (the world of
+## a seed is generated once and cached by the generator, so the suite keeps its time); the
+## result carries "map_seed" and "kills" (the Survivor runs here too).
 
 const KITING_SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const MS_PER_SECOND: float = 1000.0
@@ -42,7 +45,7 @@ var _saved_path: String = ""
 ## never knows the elo nor the submode.
 func run_kiting(parent: Node, elo: String, reaction_ms: float, accuracy: float, seed: int,
 		submode: String = "misto") -> Dictionary:
-	var mode: Node = _start(KITING_SCENE, parent, elo, submode)
+	var mode: Node = _start(KITING_SCENE, parent, elo, submode, seed)
 	var bot: KitingBot = KitingBot.new(reaction_ms, accuracy, seed)
 	bot.attach(mode)
 	var run: KitingRun = mode.call(&"get_run") as KitingRun
@@ -61,6 +64,8 @@ func run_kiting(parent: Node, elo: String, reaction_ms: float, accuracy: float, 
 		"seconds": run.clock.elapsed,
 		"steps": steps,
 		"submode": str(mode.call(&"get_submode")),
+		"map_seed": int(mode.call(&"get_map_seed")),
+		"kills": int(mode.call(&"get_kills")),
 	}
 	_finish(mode, parent)
 	return out
@@ -97,13 +102,13 @@ func _rate(parent: Node, elo: String, reaction_ms: float, accuracy: float, seeds
 
 # --- stepping ------------------------------------------------------------------
 
-func _start(scene_path: String, parent: Node, elo: String, submode: String = "misto") -> Node:
+func _start(scene_path: String, parent: Node, elo: String, submode: String = "misto", map_seed: int = 0) -> Node:
 	_saved_path = ProgressStore.get_default_path()
 	ProgressStore.set_default_path(SIM_SAVE_PATH)
 	var packed: PackedScene = load(scene_path) as PackedScene
 	var mode: Node = packed.instantiate()
 	# D-093: the validated balance table is played without the map collectibles.
-	mode.call(&"scenario_setup", {"elo": elo, "submode": submode, "pickups": false})
+	mode.call(&"scenario_setup", {"elo": elo, "submode": submode, "pickups": false, "map_seed": map_seed})
 	mode.set(&"auto_navigate", false)
 	# The runner drives the physics step; the engine must not run it again.
 	mode.process_mode = Node.PROCESS_MODE_DISABLED

@@ -12,10 +12,10 @@ uniform sampler2D type_mask_b : filter_linear, repeat_disable;
 // x0, z0, width, depth (m) covered by the masks.
 uniform vec4 mask_rect;
 // sRGB colors of the types, in the data order.
-uniform vec4 type_colors[6];
-uniform int type_count = 6;
+uniform vec4 type_colors[8];
+uniform int type_count = 8;
 // Roughness per type (water is the only glossy one).
-uniform float type_roughness[6];
+uniform float type_roughness[8];
 // Edge noise: a tiling noise image, its scale (1/m) and how far (m) it warps the edges.
 uniform sampler2D edge_noise : filter_linear_mipmap, repeat_enable;
 uniform float noise_scale = 0.09;
@@ -46,7 +46,7 @@ void fragment() {
 	vec3 col = vec3(0.0);
 	float rough = 0.0;
 	float sum = 0.0;
-	for (int i = 0; i < 6; i++) {
+	for (int i = 0; i < 8; i++) {
 		if (i >= type_count) {
 			break;
 		}

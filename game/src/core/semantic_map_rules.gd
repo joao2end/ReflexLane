@@ -73,6 +73,72 @@ const KITING_PATH: String = "res://data/terreno/semantico/kiting.tres"
 @export var rock_cut: float = 0.5
 
 
+@export_group("Mundo")
+## D-115: the open world (SemanticMapGenerator.generate_world): size (m, x and z, centered on
+## the origin), chunk side (m, divides the size) and the camera distance (m) that keeps a
+## chunk active (built in the tree).
+@export var world_size: Vector2 = Vector2(256.0, 256.0)
+@export var chunk_size: float = 16.0
+@export var chunk_active_radius: float = 60.0
+## Band (m) along the world edge with no walkable point (cliff, deep water, thick forest).
+@export var border_width: float = 6.0
+## Navigation guarantees (m, in the space of unit centers): narrowest corridor, neck width
+## that may close a small pocket, smallest pocket area (m2), radius of an "open point"
+## (room to dodge every way) and how far (walking) every point is from one.
+@export var min_corridor_width: float = 3.0
+@export var pocket_neck_width: float = 4.0
+@export var min_pocket_area: float = 150.0
+@export var escape_radius: float = 2.5
+@export var escape_reach: float = 10.0
+## Free disc (m) around the start (the origin): contains the old |x|, |z| <= 15 square.
+@export var start_clear_radius: float = 24.0
+## Budgets (ms, headless): generate_world and one find_path across the world.
+@export var max_world_generation_ms: float = 3000.0
+@export var max_path_ms: float = 12.0
+## Shape of the world (m unless noted). Natural border: extra depth past border_width
+## (irregular, noise along the edge) and the number of border arcs (rock, water, forest).
+@export var border_jitter: float = 12.0
+@export var border_arcs: Vector2i = Vector2i(4, 6)
+## Rivers: how many, distance of the course from the origin, half width, meander amplitude
+## and wavelength, crossings (fords and bridges) per river and their width.
+@export var river_count: Vector2i = Vector2i(1, 2)
+@export var world_river_offset: Vector2 = Vector2(62.0, 92.0)
+@export var river_half_width_world: Vector2 = Vector2(2.6, 4.0)
+@export var river_meander: float = 9.0
+@export var river_wavelength: float = 70.0
+@export var crossings_per_river: Vector2i = Vector2i(2, 4)
+@export var crossing_width: float = 6.0
+## Obstacles (outcrops, ruins, groves): how many, radius per kind, the free gap kept between
+## them. The ring around the start clearing: planted beds along arcs (low, they stop units but
+## not the sight), how many arcs, the passage between two arcs, the ring (m from the origin,
+## inner and outer edge of the beds) and the real obstacles just past it (count, radius).
+@export var obstacle_count: Vector2i = Vector2i(55, 70)
+@export var rock_radius: Vector2 = Vector2(2.0, 4.5)
+@export var world_ruin_radius: Vector2 = Vector2(2.5, 4.0)
+@export var grove_radius: Vector2 = Vector2(3.0, 6.0)
+@export var obstacle_gap: float = 7.0
+@export var start_ring_slots: Vector2i = Vector2i(7, 9)
+@export var start_ring_gap: float = 5.8
+@export var start_ring: Vector2 = Vector2(28.4, 31.0)
+@export var start_ring_obstacles: Vector2i = Vector2i(3, 4)
+@export var start_ring_obstacle_radius: Vector2 = Vector2(1.8, 2.2)
+## Walkable patches: clearings and slab (ruin floor) patches, trails toward the crossings.
+@export var world_clearings: Vector2i = Vector2i(5, 8)
+@export var world_clearing_radius: Vector2 = Vector2(6.0, 11.0)
+@export var slab_cut: float = 0.35
+@export var world_trail_half_width: float = 1.3
+## Decoration of the world (items on non-walkable ground, rules below) and its ceiling.
+@export var world_rules: Array[PlacementRule] = []
+@export var world_max_instances: int = 9000
+## Blockers (Arena3D): models per region kind (rocha, ruina, bosque, borda_rocha,
+## borda_floresta) as "id" lists, and the depth (m) of border covered from the walkable edge.
+@export var blocker_models: Dictionary = {}
+@export var blocker_border_depth: float = 4.0
+## Bridge and ford models (tag ponte: they lie on the walkable crossing).
+@export var bridge_model: String = ""
+@export var ford_model: String = ""
+
+
 ## The Kiting data (cached shared object).
 static func kiting() -> SemanticMapRules:
 	return load(KITING_PATH) as SemanticMapRules

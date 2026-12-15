@@ -3,7 +3,7 @@ extends RefCounted
 ## D-029/D-055: honest Kiting bot (tests/CONTRATO_balanceamento.md). Plays only through
 ## the Player's public commands (command_move / command_attack) and public reads.
 ## Same strategy for any reaction: stutter step (fire when the attack is ready and an
-## enemy is in range, then keep moving), keep away from chasers, stay in the arena and
+## enemy is in range, then keep moving), keep away from chasers, stay on the walkable ground and
 ## step out of the line of projectiles and telegraphs it saw.
 ## Reaction: it sees the enemies and projectiles as they were r ms ago (r drawn per
 ## command, normal around reaction_ms); its own position and attack timer are current.
@@ -45,9 +45,15 @@ const LONG_STEP: float = 0.45
 const LONG_STEPS: int = 4
 const LONG_CAP: float = 1.5
 const LONG_WEIGHT: float = 0.7
-## The bot keeps within this radius of the arena center (m).
-const ARENA_RADIUS: float = 12.0
-const ARENA_WEIGHT: float = 2.0
+## D-115 (open world, no arena circle): the ground the bot reads is the mode's TerrainMap
+## (is_walkable); a move is marched in MARCH_STEPS and stops at the last walkable point, and
+## the run it would lose against a wall costs WALL_WEIGHT per meter.
+const MARCH_STEPS: int = 3
+const WALL_WEIGHT: float = 2.0
+## The bot fights where the fight starts: it keeps within FIGHT_RADIUS (m) of where it stood
+## when it first saw the enemies of a phase (circling, not running off across the world);
+## leaving that circle costs WALL_WEIGHT per meter like a wall.
+const FIGHT_RADIUS: float = 12.0
 ## Projectile avoidance: own body radius, extra margin, look-ahead (s), penalty.
 const BODY_RADIUS: float = 0.4
 const DODGE_MARGIN: float = 0.3
@@ -79,6 +85,8 @@ var seed: int = 0
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _mode: Node
+## D-115: the walkable ground of the match (null: everything is walkable).
+var _map: TerrainMap
 var _player: Player
 var _run: KitingRun
 ## The mode's own lists (mutated in place by the mode, never reassigned).
@@ -114,6 +122,9 @@ var _last_fire: float = -INF
 var _last_attack_cmd: float = -INF
 var _next_move: float = 0.0
 var _dir: Vector3 = Vector3.ZERO
+## Where the current fight started (set when enemies show up, cleared when none are seen).
+var _anchor: Vector2 = Vector2.ZERO
+var _anchored: bool = false
 var _restarts: int = 0
 var _last_threats: int = 0
 # Scratch (reused, no allocation per step).
@@ -165,6 +176,8 @@ func _init(reaction_ms: float, accuracy: float, seed: int) -> void:
 ## Binds the bot to a Kiting mode (its player, enemies and projectiles).
 func attach(mode: Node) -> void:
 	_mode = mode
+	if mode.has_method(&"get_terrain_map"):
+		_map = mode.call(&"get_terrain_map") as TerrainMap
 	_player = mode.call(&"get_player") as Player
 	_run = mode.call(&"get_run") as KitingRun
 	_enemies = mode.call(&"get_enemies")
@@ -386,9 +399,11 @@ func _target_in_range(vs: int, pos: Vector3) -> Object:
 func _decide_move(vs: int, pos: Vector3, ready: bool) -> void:
 	var n: int = _e_count[vs]
 	if n == 0:
-		if _ground(pos) > ARENA_RADIUS * 0.5:
-			_move(pos, -pos.normalized())
+		_anchored = false
 		return
+	if not _anchored:
+		_anchored = true
+		_anchor = Vector2(pos.x, pos.z)
 	_prepare(vs, pos)
 	# Attack ready: walk toward the nearest enemy while that looks safe right now.
 	if ready:
@@ -470,10 +485,14 @@ func _score(d: Vector2) -> float:
 ## Smallest room (m) left to any seen enemy after HORIZON s of moving along `d`
 ## while every enemy walks toward the bot at its seen speed; capped at CLEARANCE_CAP.
 func _short(d: Vector2, shooters: bool) -> float:
-	var q: Vector2 = _c_me + d * (_c_speed_me * HORIZON)
-	var out: float = q.length() - ARENA_RADIUS
-	if out > 0.0:
-		q -= q.normalized() * out
+	var want: Vector2 = d * (_c_speed_me * HORIZON)
+	var q: Vector2 = _march(_c_me, want)
+	var out: float = want.length() - q.distance_to(_c_me)
+	var rel: Vector2 = q - _anchor
+	var over: float = rel.length() - FIGHT_RADIUS
+	if over > 0.0:
+		q -= rel.normalized() * over
+		out += over
 	var clearance: float = CLEARANCE_CAP
 	for i: int in _c_n:
 		var ranged: bool = _c_ranged[i] != 0
@@ -482,11 +501,11 @@ func _short(d: Vector2, shooters: bool) -> float:
 		var dist: float = q.distance_to(_c_pos[i])
 		var after: float = dist - minf(_view_speed[i] * HORIZON, maxf(dist - 0.01, 0.0))
 		clearance = minf(clearance, after - (SHOOTER_DANGER if ranged else MELEE_DANGER))
-	return clearance - ARENA_WEIGHT * maxf(out, 0.0)
+	return clearance - WALL_WEIGHT * maxf(out, 0.0)
 
 
 ## Room (m) to the seen enemies while running along `d` for LONG_STEPS x LONG_STEP s (sliding
-## on the arena edge) with the chasers following: the smallest room at each moment
+## on the walls of the ground) with the chasers following: the smallest room at each moment
 ## (capped at LONG_CAP), averaged over the run, so breaking out of a closing ring
 ## scores better than waiting inside it.
 func _escape(d: Vector2) -> float:
@@ -496,10 +515,10 @@ func _escape(d: Vector2) -> float:
 	var step: Vector2 = d * (_c_speed_me * LONG_STEP)
 	var total: float = 0.0
 	for s: int in LONG_STEPS:
-		p += step
-		var r: float = p.length()
-		if r > ARENA_RADIUS:
-			p *= ARENA_RADIUS / r
+		p = _march(p, step)
+		var rel: Vector2 = p - _anchor
+		if rel.length() > FIGHT_RADIUS:
+			p = _anchor + rel * (FIGHT_RADIUS / rel.length())
 		var worst: float = LONG_CAP
 		for i: int in _c_n:
 			var to: Vector2 = p - _sim_e[i]
@@ -558,6 +577,21 @@ func _move(pos: Vector3, d: Vector3) -> void:
 
 
 # --- helpers ---------------------------------------------------------------------
+
+## Where a move of `delta` from `from` ends on the ground: marched in MARCH_STEPS, it stops
+## at the last walkable point (is_walkable of the match's TerrainMap).
+func _march(from: Vector2, delta: Vector2) -> Vector2:
+	if _map == null:
+		return from + delta
+	var p: Vector2 = from
+	var part: Vector2 = delta / float(MARCH_STEPS)
+	for i: int in MARCH_STEPS:
+		var q: Vector2 = p + part
+		if not _map.is_walkable(q.x, q.y):
+			return p
+		p = q
+	return p
+
 
 ## A command attempt: draws the next reaction and whether the click went through.
 func _send() -> bool:

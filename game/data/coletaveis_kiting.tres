@@ -88,55 +88,34 @@ buff_mult = 1.3
 script = ExtResource("1_set")
 items = Array[ExtResource("2_item")]([SubResource("arco_longo"), SubResource("besta_rapida"), SubResource("canhao_mare"), SubResource("velocidade"), SubResource("recarga"), SubResource("ataque")])
 spawns = Array[Dictionary]([{
-"item": "arco_longo",
-"x": -20.0,
-"z": -14.0
+"item": "arco_longo"
 }, {
-"item": "velocidade",
-"x": 26.0,
-"z": 0.0
+"item": "velocidade"
 }, {
-"item": "besta_rapida",
-"x": 18.0,
-"z": -10.0
+"item": "besta_rapida"
 }, {
-"item": "recarga",
-"x": -10.0,
-"z": -20.0
+"item": "recarga"
 }, {
-"item": "canhao_mare",
-"x": 0.0,
-"z": 22.0
+"item": "canhao_mare"
 }, {
-"item": "ataque",
-"x": -26.0,
-"z": -16.0
+"item": "ataque"
 }, {
-"item": "arco_longo",
-"x": 25.0,
-"z": 14.0
+"item": "arco_longo"
 }, {
-"item": "velocidade",
-"x": -26.0,
-"z": 0.0
+"item": "velocidade"
 }, {
-"item": "besta_rapida",
-"x": -20.0,
-"z": 14.0
+"item": "besta_rapida"
 }, {
-"item": "recarga",
-"x": 12.0,
-"z": 24.0
+"item": "recarga"
 }, {
-"item": "canhao_mare",
-"x": 0.0,
-"z": -26.0
+"item": "canhao_mare"
 }, {
-"item": "ataque",
-"x": 16.0,
-"z": 28.0
+"item": "ataque"
 }])
 respawn_seconds = 30.0
+scatter_distance = Vector2(6, 22)
+scatter_spacing = 6.0
+recall_distance = 48.0
 pickup_radius = 1.2
 buff_seconds = 20.0
 default_weapon_name = "Jato d'Água"
