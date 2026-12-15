@@ -19,3 +19,9 @@ game/harness/tools/lint_parse.gd.uid
 art/vendor/legit_audio_fire_staff/*.zip
 art/vendor/legit_audio_fire_staff/LEGIT*/
 art/vendor/legit_audio_fire_staff/sayhello.txt
+
+# D-120: pacotes Quaternius brutos (zip e extracao); so os .glb convertidos em game/assets/armas|itens
+art/vendor/quaternius/medieval_weapons/*.zip
+art/vendor/quaternius/medieval_weapons/pacote/
+art/vendor/quaternius/fantasy_props_megakit/*.zip
+art/vendor/quaternius/fantasy_props_megakit/pacote/
