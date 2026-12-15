@@ -29,6 +29,9 @@ var _cs_pending: int = -1
 var _cs_n: int = 0
 var _reorder: bool = false
 var _fight: bool = false
+var _movshot: bool = false
+var _ms_wait: int = -1
+var _ms_n: int = 0
 var _kill: bool = false
 var _next_kill: float = 4.0
 
@@ -48,6 +51,7 @@ func _ready() -> void:
 			"--chunkshot": _chunkshot = v == "1"
 			"--reorder": _reorder = v == "1"
 			"--fight": _fight = v == "1"
+			"--movshot": _movshot = v == "1"
 			"--kill": _kill = v == "1"
 	_mode = (load(KITING) as PackedScene).instantiate()
 	_mode.call(&"scenario_setup", cfg)
@@ -105,6 +109,17 @@ func _process(delta: float) -> void:
 			player.call(&"stop")
 			get_viewport().get_texture().get_image().save_png(_shots.path_join("chunk_%02d_a_troca.png" % _cs_n))
 			_cs_pending = 90
+	if _movshot and _shots != "" and _t > 3.0 and _ms_n < 6:
+		if _ms_wait > 0:
+			_ms_wait -= 1
+			if "chunks" in tags:
+				_ms_wait = 12
+			elif _ms_wait == 0:
+				get_viewport().get_texture().get_image().save_png(_shots.path_join("mov_%02d_b_normal.png" % _ms_n))
+		elif "chunks" in tags:
+			_ms_n += 1
+			get_viewport().get_texture().get_image().save_png(_shots.path_join("mov_%02d_a_troca.png" % _ms_n))
+			_ms_wait = 12
 	_last_chunk_sig = sig
 	_last_enemies = enemies
 	if _frame > WARMUP_FRAMES:
@@ -162,6 +177,14 @@ var _rf: int = 0
 func _reorder_step() -> void:
 	_rf += 1
 	var ch: Node = _mode.get_node(^"Blocos")
+	if _rf == 100:
+		var drv: Node = _mode.find_child("MotionBlurDriver", true, false)
+		if drv != null:
+			drv.call(&"set_active", false)
+			var eff: Object = drv.get("_effect")
+			if eff != null:
+				eff.set("intensity", 0.9)
+				print("BLUR forced 0.9")
 	if _rf == 120:
 		ch.set_process(false)
 		get_viewport().get_texture().get_image().save_png(_shots.path_join("reorder_0_antes.png"))
