@@ -841,7 +841,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário ("devem existir armas que são conquistadas com base em missões alcançadas, como no megabonk... sistema de melhorias baseando-se nos jogos antigos do mega-man, onde vc conquista armadura que alteram suas habilidades. O kit vai ser armadura + armas liberadas").
 
 ### D-118 · Projéteis com som de fogo e passos reais no Kiting
-- Status: Aceita (o download do pacote de fogo aguarda o ok do usuário)
+- Status: Aceita (download do pacote de fogo aprovado pelo usuário em 2026-12-15)
 - Data: 2026-12-15
 - Área: som
 - Decisão: Refina a D-081/D-087. O projétil da heroína soa como uma chama sendo lançada (suave, afinada à trilha) e os projéteis dos inimigos (atirador, gosma, atordoador) também soam como fogo, mais ásperos e distintos do dela; os disparos continuam no tempo da música (D-080) e discretos. Os passos da heroína viram passos reais (gravações Kenney Impact Sounds já no repositório, CC0), com variações sem repetir e conforme o tipo de chão (pedra/laje ou grama/terra). Sons de fogo de um pacote CC0 (proposto: "Fire Staff Sound Effects", LEGIT Audio, OpenGameArt), com origem e licença em `game/assets/sons/CREDITOS.md`; sem o download, o fogo é gerado por síntese em `art/sons/gerar_efeitos.py`.
