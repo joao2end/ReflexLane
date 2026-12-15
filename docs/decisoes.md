@@ -918,3 +918,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: processo
 - Decisão: Além dos testes automáticos, toda funcionalidade só é dada como pronta depois de abrir o jogo e testá-la visualmente, jogando de verdade (no desktop oculto, com capturas de tela): conferir artefatos, legibilidade, posição de itens e armas, iluminação e o comportamento pedido. As capturas acompanham o aviso de entrega.
 - Porquê: pedido do usuário ("depois de finalizar cada funcionalidade, abra o jogo e teste visualmente").
+
+### D-129 · Pedaços do mapa sem travada ao andar
+- Status: Aceita
+- Data: 2026-12-15
+- Área: render
+- Decisão: Refina a D-115/D-122/D-123. A travada relatada vem da ativação de blocos novos do mapa enquanto a heroína anda. Os blocos (chão, obstáculos, decoração, instâncias) passam a ser montados por inteiro na tela de carregamento; ao andar, ativar ou desativar um bloco só troca visibilidade/lista ativa, sem criar nós, sem enviar buffers grandes e sem compilar materiais (pré-aquecidos no carregamento). Nenhum quadro acima do orçamento ao cruzar blocos em qualquer direção, medido no jogo real, e no máximo uma pequena fração de trabalho por quadro se algo precisar ser espalhado.
+- Porquê: relato do usuário ("o problema do travamento é o carregamento de novas partes do mapa").
