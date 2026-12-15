@@ -218,6 +218,7 @@ func _ready() -> void:
 	_model.face(_facing)
 	_ghost_materials = _model.build_ghost_materials(STEALTH_ALPHA)
 	_fx = HeroFx.new(self)
+	_sync_fx_weapon()
 	_footsteps = Footsteps.new(load(FootstepParams.PATH) as FootstepParams)
 	_attach_fx_fallback.call_deferred()
 	_build_prewarm()
@@ -408,6 +409,7 @@ func equip_weapon(item: Resource) -> void:
 	_weapon = w
 	if _held != null:
 		_held.show_weapon(get_weapon_id())
+	_sync_fx_weapon()
 	_weapon_range_mult = w.range_mult if w != null else 1.0
 	_weapon_speed_mult = maxf(w.attack_speed_mult, 0.01) if w != null else 1.0
 	_weapon_damage_mult = w.damage_mult if w != null else 1.0
@@ -415,6 +417,14 @@ func equip_weapon(item: Resource) -> void:
 	_weapon_aoe = w.aoe_radius if w != null else 0.0
 	_resize_range_rings()
 	Log.event(PICKUP_LOG, "weapon_change", {"from": from, "to": get_weapon_id()})
+
+
+## D-126: the shot of the equipped weapon (style, sound) leaves from its "Boca".
+func _sync_fx_weapon() -> void:
+	if _fx == null:
+		return
+	var id: String = get_weapon_id()
+	_fx.set_weapon(id, _held.muzzle_of(id) if _held != null else null)
 
 
 ## D-093: starts (or renews to `seconds`, never stacking) the buff `item`.

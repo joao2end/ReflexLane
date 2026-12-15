@@ -7,50 +7,66 @@ script = ExtResource("1_models")
 hand_bone = "hand_r"
 weapons = {
 "arco_longo": {
+"muzzle": Vector3(-0.13, 0, 0),
 "offset": Vector3(0, -0.1, 0),
+"projectile": "flecha",
 "rotation_deg": Vector3(180, 0, 0),
 "scale": 1.0,
 "scene": "res://assets/armas/bow_wooden.glb"
 },
 "besta_rapida": {
+"muzzle": Vector3(-0.11, 0, 0),
 "offset": Vector3(0, -0.1, 0),
+"projectile": "virote",
 "rotation_deg": Vector3(180, 0, 0),
 "scale": 1.0,
 "scene": "res://assets/armas/bow_golden.glb"
 },
 "canhao_mare": {
+"muzzle": Vector3(0, 0.01, 0.3),
 "offset": Vector3(0, 0, 0),
+"projectile": "bola",
 "rotation_deg": Vector3(180, 0, 0),
 "scale": 0.8,
 "scene": "res://assets/armas/cannon.glb"
 },
 "disco_bumerangue": {
+"muzzle": Vector3(0, 0, 0.1),
 "offset": Vector3(0, 0, 0),
+"projectile": "disco",
 "rotation_deg": Vector3(180, 0, 0),
 "scale": 1.0,
 "scene": "res://assets/armas/shield_round.glb"
 },
 "jato_agua": {
+"muzzle": Vector3(0, 0.78, 0),
 "offset": Vector3(0, -0.3, 0),
-"rotation_deg": Vector3(180, 0, 0),
+"projectile": "jato",
+"rotation_deg": Vector3(100, 0, 0),
 "scale": 1.0,
 "scene": "res://assets/armas/cajado_mare.glb"
 },
 "lanca_geada": {
+"muzzle": Vector3(0, 0.98, 0),
 "offset": Vector3(0, -0.35, 0),
+"projectile": "gelo",
 "rotation_deg": Vector3(180, 0, 0),
 "scale": 1.0,
 "scene": "res://assets/armas/spear_frost.glb"
 },
 "orbe_ricochete": {
+"muzzle": Vector3(0, 0.12, 0),
 "offset": Vector3(0, 0, 0),
+"projectile": "orbe",
 "rotation_deg": Vector3(180, 0, 0),
 "scale": 1.0,
 "scene": "res://assets/armas/orb_crystal.glb"
 },
 "padrao": {
+"muzzle": Vector3(0, 0.78, 0),
 "offset": Vector3(0, -0.3, 0),
-"rotation_deg": Vector3(180, 0, 0),
+"projectile": "jato",
+"rotation_deg": Vector3(100, 0, 0),
 "scale": 1.0,
 "scene": "res://assets/armas/cajado_mare.glb"
 }

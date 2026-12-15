@@ -19,8 +19,12 @@ const KIND_ATTACK: int = 0
 ## Attack shots kept ready (more are added only if this many fly at once).
 const ATTACK_POOL: int = 3
 const FLIGHT_HEIGHT: float = 1.0
-## Shots start this far in front of her (m, on the ground).
+## Without a held weapon (test doubles): shots start this far in front of her (m, on the ground).
 const MUZZLE_OFFSET: float = 0.35
+## D-126: weapon whose shot/sound is used before any set_weapon(), and the sound event prefix.
+const DEFAULT_WEAPON: String = "jato_agua"
+const SHOT_EVENT_PREFIX: String = "hero_shot_"
+const BASE_SHOT_EVENT: String = "hero_shot"
 ## Size of the shot visual (x the ProjectileVfx base size); impacts are a bit bigger.
 const SHOT_VFX_SIZE: float = 0.6
 const IMPACT_SIZE_FACTOR: float = 0.9
@@ -130,6 +134,14 @@ var effects_root: Node3D
 
 var _player: Player
 var _shots: Array[Shot] = []
+## D-126: the equipped weapon's projectile style, sound event and muzzle ("Boca" node).
+var _weapon_style: int = ProjectileVfx.STYLE_W_JATO
+var _shot_event: String = SHOT_EVENT_PREFIX + DEFAULT_WEAPON
+var _muzzle: Node3D = null
+## The hand bone holding the weapon: a shot launched this frame follows the muzzle until the
+## pose of that frame is applied (the attack clip starts on the launch frame).
+var _hand: BoneAttachment3D = null
+var _skel: Skeleton3D = null
 var _r_fx: Node3D
 var _flash_from: Node3D
 var _flash_to: Node3D
@@ -195,6 +207,9 @@ class Shot extends RefCounted:
 	var speed: float = 0.0
 	var damage: float = 0.0
 	var proc: bool = false
+	var empowered: bool = false
+	## Physics frame of the launch: in that frame the shot stays on the muzzle (D-126).
+	var launched_at: int = -1
 	var active: bool = false
 
 
@@ -243,13 +258,69 @@ func free_unattached() -> void:
 # --- projectiles -----------------------------------------------------------------
 
 func fire_attack(target: Unit, damage: float, proc: bool, empowered: bool, speed: float) -> void:
-	var s: Shot = _idle_shot(KIND_ATTACK)
+	var s: Shot = _idle_shot(KIND_ATTACK, _weapon_style)
 	s.damage = damage
 	s.proc = proc
+	s.empowered = empowered
 	s.node.scale = Vector3.ONE * (EMPOWERED_SCALE if empowered else 1.0)
-	s.style = ProjectileVfx.STYLE_HERO_STRONG if empowered else ProjectileVfx.STYLE_HERO
+	s.style = _weapon_style
 	_launch(s, target, speed)
-	Sfx.play("hero_shot", _player.global_position)  # D-058: one per launched basic-attack projectile
+	# D-058/D-126: one per launched basic-attack projectile, the equipped weapon's own sound.
+	Sfx.play(_shot_event, _player.global_position)
+
+
+## D-126: the shot of weapon `id` (style and sound from the data; "padrao" = jato_agua) leaves
+## from `muzzle` (the "Boca" of the model in her hand; null = in front of her body).
+func set_weapon(id: String, muzzle: Node3D) -> void:
+	var key: String = DEFAULT_WEAPON if id == "padrao" or id == "" else id
+	var models: ItemModels = ItemModels.load_default()
+	var entry: Dictionary = models.get_weapon(key) if models != null else {}
+	_weapon_style = ProjectileVfx.style_from_id(str(entry.get(ItemModels.KEY_PROJECTILE, "")))
+	_shot_event = SHOT_EVENT_PREFIX + key
+	if not Sfx.has_event(_shot_event):
+		_shot_event = BASE_SHOT_EVENT
+	_muzzle = muzzle
+	_bind_hand(muzzle)
+
+
+## Listens to the skeleton that carries `muzzle` (through its BoneAttachment3D).
+func _bind_hand(muzzle: Node3D) -> void:
+	var att: BoneAttachment3D = null
+	var n: Node = muzzle
+	while n != null and att == null:
+		att = n as BoneAttachment3D
+		n = n.get_parent()
+	var skel: Skeleton3D = att.get_parent() as Skeleton3D if att != null else null
+	if skel != _skel:
+		if _skel != null and is_instance_valid(_skel) and _skel.skeleton_updated.is_connected(_on_pose):
+			_skel.skeleton_updated.disconnect(_on_pose)
+		if skel != null:
+			skel.skeleton_updated.connect(_on_pose)
+	_skel = skel
+	_hand = att if skel != null else null
+
+
+## The skeleton applied a new pose: shots launched this frame stay on the muzzle (D-126).
+func _on_pose() -> void:
+	for s: Shot in _shots:
+		if s.active and s.launched_at == Engine.get_physics_frames():
+			s.node.position = _muzzle_now()
+
+
+## World position of the muzzle with the skeleton's current pose (the BoneAttachment3D
+## itself only follows on the skeleton's update).
+func _muzzle_now() -> Vector3:
+	if _hand == null or not is_instance_valid(_skel) or not _hand.is_inside_tree():
+		return _muzzle.global_position
+	var bone: int = _hand.get_bone_idx()
+	if bone < 0:
+		return _muzzle.global_position
+	var hand: Transform3D = _skel.global_transform * _skel.get_bone_global_pose(bone)
+	return hand * (_hand.global_transform.affine_inverse() * _muzzle.global_position)
+
+
+func get_weapon_style() -> int:
+	return _weapon_style
 
 
 ## Hides every projectile and effect (phase restart, D-037).
@@ -319,7 +390,7 @@ func splash(at: Vector3, radius: float) -> void:
 	_splash_fx.scale = Vector3.ONE * (_splash_radius * SPLASH_START_SCALE)
 	_splash_fx.visible = true
 	_splash_fx.reset_physics_interpolation()
-	_impacts.spawn(at, ProjectileVfx.STYLE_HERO_STRONG, SPLASH_IMPACT_SIZE)
+	_impacts.spawn(at, _weapon_style, SPLASH_IMPACT_SIZE)
 
 
 func heal() -> void:
@@ -531,6 +602,9 @@ func build_prewarm() -> Node3D:
 # --- internals -------------------------------------------------------------------
 
 func _advance(s: Shot, delta: float) -> void:
+	# D-126: the launch frame shows the shot at the tip of the weapon; it flies from the next.
+	if s.launched_at == Engine.get_physics_frames():
+		return
 	var t: Unit = s.target
 	if not is_instance_valid(t) or t.is_dead() or not t.is_inside_tree():
 		_finish(s)
@@ -542,7 +616,8 @@ func _advance(s: Shot, delta: float) -> void:
 	if dist <= step:
 		s.node.position = goal
 		if _player.can_process():
-			_impacts.spawn(t.global_position, s.style, _vfx_size(s) * IMPACT_SIZE_FACTOR)
+			_impacts.spawn(t.global_position, s.style,
+				_vfx_size(s) * IMPACT_SIZE_FACTOR * ProjectileVfx.impact_size_of(s.style))
 		_finish(s)
 		_player._shot_arrived(s.kind, t, s.damage, s.proc)
 		return
@@ -550,13 +625,8 @@ func _advance(s: Shot, delta: float) -> void:
 
 
 func _launch(s: Shot, target: Unit, speed: float) -> void:
-	var from: Vector3 = _player.global_position
-	var dir: Vector3 = target.global_position - from
-	dir.y = 0.0
-	if dir.length_squared() > 0.0001:
-		dir = dir.normalized()
-	from += dir * MUZZLE_OFFSET
-	s.node.position = Vector3(from.x, FLIGHT_HEIGHT, from.z)
+	s.node.position = _muzzle_point(target)
+	s.launched_at = Engine.get_physics_frames()
 	s.target = target
 	s.speed = maxf(speed, 0.1)
 	s.active = true
@@ -564,24 +634,47 @@ func _launch(s: Shot, target: Unit, speed: float) -> void:
 	s.node.reset_physics_interpolation()
 	if _player.can_process():
 		s.vfx.launch(s.node, s.style, _vfx_size(s), s.node.position)
+		s.vfx.aim(target.global_position + Vector3(0.0, FLIGHT_HEIGHT, 0.0) - s.node.position)
+
+
+## D-126: where the basic attack leaves: the tip of the weapon in her hand ("Boca"); without
+## one (no skeleton, test doubles) a point in front of her body.
+func _muzzle_point(target: Unit) -> Vector3:
+	if _muzzle != null and _muzzle.is_inside_tree():
+		return _muzzle_now()
+	var from: Vector3 = _player.global_position
+	var dir: Vector3 = target.global_position - from
+	dir.y = 0.0
+	if dir.length_squared() > 0.0001:
+		dir = dir.normalized()
+	from += dir * MUZZLE_OFFSET
+	return Vector3(from.x, FLIGHT_HEIGHT, from.z)
 
 
 func _finish(s: Shot) -> void:
 	s.active = false
+	s.launched_at = -1
 	s.target = null
 	s.node.visible = false
 	s.vfx.stop()
 
 
 static func _vfx_size(s: Shot) -> float:
-	return SHOT_VFX_SIZE * (EMPOWERED_SCALE if s.style == ProjectileVfx.STYLE_HERO_STRONG else 1.0)
+	var strong: bool = s.empowered or s.style == ProjectileVfx.STYLE_HERO_STRONG
+	return SHOT_VFX_SIZE * ProjectileVfx.size_of(s.style) * (EMPOWERED_SCALE if strong else 1.0)
 
 
-func _idle_shot(kind: int) -> Shot:
+## An idle shot of `kind`, preferring one that last flew with `style` (its visual already wears
+## that style's shared materials: pool per style, D-126); a new one only when all are busy.
+func _idle_shot(kind: int, style: int = -1) -> Shot:
+	var any: Shot = null
 	for s: Shot in _shots:
 		if not s.active and s.kind == kind:
-			return s
-	return _new_shot(kind)
+			if s.style == style:
+				return s
+			if any == null:
+				any = s
+	return any if any != null else _new_shot(kind)
 
 
 func _new_shot(kind: int) -> Shot:

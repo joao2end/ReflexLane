@@ -20,6 +20,7 @@ var _flash: MeshInstance3D
 var _burst: GPUParticles3D
 var _left: float = 0.0
 var _size: float = 1.0
+var _style: int = ProjectileVfx.STYLE_FLAME
 
 
 func _init() -> void:
@@ -52,7 +53,8 @@ func _init() -> void:
 ## Shows the impact of `style` at the ground point `at` (`size` x the base size).
 func play(at: Vector3, style: int, size: float) -> void:
 	_size = maxf(size, 0.3)
-	_flash.material_override = ProjectileVfx.core_material(style)
+	_style = style
+	_flash.material_override = ProjectileVfx.impact_material(style)
 	_burst.process_material = ProjectileVfx.burst_process(style)
 	_burst.draw_pass_1 = ProjectileVfx.spark_quad(style)
 	position = Vector3(at.x, HEIGHT, at.z)
@@ -65,6 +67,15 @@ func play(at: Vector3, style: int, size: float) -> void:
 	_burst.emitting = true
 	_burst.restart()
 	set_physics_process(true)
+
+
+## D-126: style of the projectile that hit ("" for non-weapon styles) and the impact kind.
+func get_style_id() -> String:
+	return ProjectileVfx.style_id_of(_style)
+
+
+func get_impact_id() -> String:
+	return ProjectileVfx.impact_id_of(_style)
 
 
 func is_playing() -> bool:
