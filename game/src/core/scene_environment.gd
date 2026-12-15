@@ -61,6 +61,11 @@ func get_environment() -> Environment:
 	return _env
 
 
+## D-125: the sky material (kept while the sky option is off), for the day and night cycle.
+func get_sky_material() -> ProceduralSkyMaterial:
+	return _sky.sky_material as ProceduralSkyMaterial if _sky != null else null
+
+
 func get_motion_blur_driver() -> MotionBlurDriver:
 	return _blur_driver
 
