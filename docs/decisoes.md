@@ -881,3 +881,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: render
 - Decisão: Investigar e corrigir os travamentos momentâneos e os artefatos de imagem relatados no mundo aberto (provável origem na geração/ativação de blocos, na janela da névoa que acompanha a heroína ou no chão misturado). Reproduzir com medição quadro a quadro no jogo real (incluindo a primeira vez em cada bloco e a troca da janela da névoa), escrever testes que falhem e corrigir: nenhum quadro acima do orçamento ao andar pelo mundo e sem artefatos visíveis (emendas, piscadas, faixas).
 - Porquê: relato do usuário ("o jogo está travando em alguns momentos, a imagem apresenta alguns artefatos, creio que possa ser alguma coisa relacionada à geração do mapa").
+
+### D-124 · Playlist de músicas eletrônica com erudito
+- Status: Aceita (downloads das músicas aprovados antecipadamente pelo usuário em 2026-12-15)
+- Data: 2026-12-15
+- Área: som
+- Decisão: Refina a D-080. Durante o jogo toca uma playlist de faixas no estilo eletrônica misturada com música erudita (ex.: releituras eletrônicas de peças clássicas em domínio público), em sequência embaralhada sem repetir a anterior, com transição suave entre faixas e volume nas Opções. Só faixas com licença livre (preferência CC0; CC-BY aceito com atribuição; sem NC/ND; CC-BY-SA só se não impuser nada ao jogo além da atribuição), com origem, autor, link e licença em `game/assets/musica/CREDITOS.md`. Cada faixa tem BPM e início do compasso em dados; o grid de ataques dos inimigos (D-080) passa a seguir a batida da faixa que está tocando, mantendo os tiros no tempo. Se faltar faixa livre que sirva, completa-se com faixas geradas pelo nosso sintetizador no mesmo estilo (cordas/piano sobre batida eletrônica). Tamanho total contido (OGG), dentro do orçamento do jogo.
+- Porquê: pedido do usuário ("criar um conjunto de músicas, uma playlist para ficar tocando durante o jogo... estilo eletrônica misturada com o estilo erudito"; "já pode deixar aprovadas as músicas que vão ser baixadas").
