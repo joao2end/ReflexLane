@@ -1,0 +1,123 @@
+[gd_resource type="Resource" script_class="Playlist" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/core/playlist.gd" id="1_playlist"]
+[ext_resource type="Script" path="res://src/core/playlist_track.gd" id="2_track"]
+
+[sub_resource type="Resource" id="t0"]
+script = ExtResource("2_track")
+id = "cyberpunk-moonlight-sonata"
+file = "res://assets/musica/playlist/cyberpunk-moonlight-sonata.ogg"
+title = "Cyberpunk Moonlight Sonata"
+author = "Joth"
+source_url = "https://opengameart.org/content/cyberpunk-moonlight-sonata"
+license = "CC0"
+bpm = 108.0
+first_beat_offset = 0.0
+beats_per_bar = 3
+gain_db = 0.0
+attribution = ""
+
+[sub_resource type="Resource" id="t1"]
+script = ExtResource("2_track")
+id = "subspace"
+file = "res://assets/musica/playlist/subspace.ogg"
+title = "Subspace"
+author = "Vitalezzz"
+source_url = "https://opengameart.org/content/subspace"
+license = "CC0"
+bpm = 90.0
+first_beat_offset = 0.01
+beats_per_bar = 4
+gain_db = 0.0
+attribution = ""
+
+[sub_resource type="Resource" id="t2"]
+script = ExtResource("2_track")
+id = "inevitable"
+file = "res://assets/musica/playlist/inevitable.ogg"
+title = "Inevitable"
+author = "Vitalezzz"
+source_url = "https://opengameart.org/content/inevitable"
+license = "CC0"
+bpm = 130.0
+first_beat_offset = 0.01
+beats_per_bar = 4
+gain_db = 0.0
+attribution = ""
+
+[sub_resource type="Resource" id="t3"]
+script = ExtResource("2_track")
+id = "the-final-frontier"
+file = "res://assets/musica/playlist/the-final-frontier.ogg"
+title = "The Final Frontier"
+author = "Vitalezzz"
+source_url = "https://opengameart.org/content/the-final-frontier"
+license = "CC0"
+bpm = 130.0
+first_beat_offset = 0.01
+beats_per_bar = 4
+gain_db = 0.0
+attribution = ""
+
+[sub_resource type="Resource" id="t4"]
+script = ExtResource("2_track")
+id = "cruise"
+file = "res://assets/musica/playlist/cruise.ogg"
+title = "Cruise"
+author = "SpringySpringo"
+source_url = "https://opengameart.org/content/cruise-0"
+license = "CC0"
+bpm = 92.0
+first_beat_offset = 0.02
+beats_per_bar = 4
+gain_db = 0.0
+attribution = ""
+
+[sub_resource type="Resource" id="t5"]
+script = ExtResource("2_track")
+id = "epic-journey"
+file = "res://assets/musica/playlist/epic-journey.ogg"
+title = "Epic Journey"
+author = "tcarisland"
+source_url = "https://opengameart.org/content/epic-journey"
+license = "CC-BY"
+bpm = 100.0
+first_beat_offset = 0.01
+beats_per_bar = 4
+gain_db = 0.0
+attribution = "\"Epic Journey\" by tcarisland, https://opengameart.org/content/epic-journey, licensed CC-BY 4.0."
+
+[sub_resource type="Resource" id="t6"]
+script = ExtResource("2_track")
+id = "classic-modern"
+file = "res://assets/musica/playlist/classic-modern.ogg"
+title = "Classic Modern"
+author = "Snabisch"
+source_url = "https://opengameart.org/content/classic-modern"
+license = "CC-BY"
+bpm = 140.0
+first_beat_offset = 0.16
+beats_per_bar = 4
+gain_db = 0.0
+attribution = "\"Classic Modern\" by Snabisch, https://opengameart.org/content/classic-modern, licensed CC-BY 3.0."
+
+[sub_resource type="Resource" id="t7"]
+script = ExtResource("2_track")
+id = "menu-theme-2"
+file = "res://assets/musica/playlist/menu-theme-2.ogg"
+title = "Menu Theme 2"
+author = "Type 42"
+source_url = "https://opengameart.org/content/menu-themes-orchestralelectronic-mix"
+license = "CC-BY"
+bpm = 120.0
+first_beat_offset = 0.03
+beats_per_bar = 4
+gain_db = 0.0
+attribution = "\"Menu Theme 2\" by Type 42, https://opengameart.org/content/menu-themes-orchestralelectronic-mix, licensed CC-BY 4.0."
+
+[resource]
+script = ExtResource("1_playlist")
+tracks = Array[ExtResource("2_track")]([SubResource("t0"), SubResource("t1"), SubResource("t2"), SubResource("t3"), SubResource("t4"), SubResource("t5"), SubResource("t6"), SubResource("t7")])
+crossfade_seconds = 2.0
+volume_db = -8.0
+menu_track_id = "menu-theme-2"
