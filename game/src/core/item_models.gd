@@ -38,6 +38,19 @@ func get_item(id: String) -> Dictionary:
 	return items.get(id, {}) as Dictionary
 
 
+## Every distinct model scene of `entries` (weapons or items), loaded (mode prewarm lists).
+static func scenes_of(entries: Dictionary) -> Array:
+	var out: Array = []
+	for id: Variant in entries:
+		var path: String = str((entries[id] as Dictionary).get(KEY_SCENE, ""))
+		if path.is_empty() or not ResourceLoader.exists(path):
+			continue
+		var ps: PackedScene = load(path) as PackedScene
+		if ps != null and not out.has(ps):
+			out.append(ps)
+	return out
+
+
 ## Instances `entry`'s scene with its scale/offset/rotation applied (null when it has none).
 static func instance(entry: Dictionary) -> Node3D:
 	var path: String = str(entry.get(KEY_SCENE, ""))
