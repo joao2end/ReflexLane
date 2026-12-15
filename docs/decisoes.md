@@ -867,3 +867,17 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: ui
 - Decisão: Cada espaço da barra de habilidades (Q, W, E, R, D, F) ganha um ícone que representa a habilidade, além da tecla e do nome: Deslize (rastro d'água em arco), Correnteza (onda com setas de velocidade), Escudo da Maré (bolha/escudo d'água), Hora da Cheia (lua cheia sobre ondas), Flash (raio/salto curto), Curar (gota com cruz). Ícones originais, desenhados por código ou em SVG próprio do projeto (sem baixar nada), na paleta do estilo B, legíveis em 64 px, com o escurecimento da recarga por cima do ícone. As armaduras da D-116 trazem seus próprios ícones pelo mesmo sistema (ícone por id de habilidade, em dados).
 - Porquê: pedido do usuário (comentário na barra de habilidades: "adicione representação das habilidades").
+
+### D-122 · Tela de carregamento, menu inicial com cena ao fundo e botão de sair
+- Status: Aceita
+- Data: 2026-12-15
+- Área: ui
+- Decisão: (1) Tela de carregamento entre o menu e a partida (e ao jogar de novo), no estilo B, com barra de progresso real da geração do mundo e dos recursos (sem travar a janela: a geração roda em etapas ou em thread) e uma dica curta do jogo. (2) O menu inicial ganha fundo vivo: uma cena 3D do mundo aberto ao luar (ruínas, natureza, vaga-lumes, a heroína parada ou caminhando devagar, câmera lenta em órbita), leve e dentro do orçamento de performance, com o título e os botões por cima. (3) Botão "Sair" no menu que fecha o jogo (com confirmação curta), e o mesmo "Sair do jogo" na pausa (D-102).
+- Porquê: pedido do usuário ("adicione uma tela de carregamento e melhore a interface inicial do jogo, trazendo algum fundo que remeta ao jogo ou alguma gravação... um botão para fechar o jogo").
+
+### D-123 · Travamentos e artefatos no mundo aberto
+- Status: Aceita
+- Data: 2026-12-15
+- Área: render
+- Decisão: Investigar e corrigir os travamentos momentâneos e os artefatos de imagem relatados no mundo aberto (provável origem na geração/ativação de blocos, na janela da névoa que acompanha a heroína ou no chão misturado). Reproduzir com medição quadro a quadro no jogo real (incluindo a primeira vez em cada bloco e a troca da janela da névoa), escrever testes que falhem e corrigir: nenhum quadro acima do orçamento ao andar pelo mundo e sem artefatos visíveis (emendas, piscadas, faixas).
+- Porquê: relato do usuário ("o jogo está travando em alguns momentos, a imagem apresenta alguns artefatos, creio que possa ser alguma coisa relacionada à geração do mapa").
