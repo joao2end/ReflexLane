@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-121 icones",
-    "locked_at":  "2026-12-15T13:26:18",
+    "item":  "D-121 ajuste",
+    "locked_at":  "2026-12-15T13:35:39",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "F33A77DD897B03C338ADE4C487CC81CFE647654E01A120DF05A4B4418B6C3F7E",
                   "game/tests/_support/arsenal.gd":  "0E77DE7C76D2C39D582F7B7390FC198534F66473FC33E0DA465A4D20DE646EA2",
@@ -90,7 +90,7 @@
                   "game/tests/guardrails/test_remocao_d077.gd":  "6BEF3F4EE159D9B378C9E3A0E2035625EF052EB514D61702966E0C49584E3883",
                   "game/tests/hud/test_barras_de_vida.gd":  "59AA7E680E244BDF1946530F9BF9D555A5C96F190F9C2CF9778E4F18AB5D50F6",
                   "game/tests/hud/test_hud_habilidades.gd":  "878C442E44B78C37910A790FA1453192A1BBDCCB803CA370852C73F9F9822949",
-                  "game/tests/hud/test_icones_barra.gd":  "A2A2BA50790F430087C5F4126F309CA6050F231219C2F72DEF052177499B83AE",
+                  "game/tests/hud/test_icones_barra.gd":  "0EB787FBA343C3DB853026AD77475632057394AE34EDF421D2A4B067D4BF72F0",
                   "game/tests/hud/test_icones_dados.gd":  "4EEEA20BA36782C283E56BFBDAD3424BB91ED736FC9D443D8195993242C1D8E0",
                   "game/tests/hud/test_indicador_attack_move.gd":  "31F5D0B8DD45A5AE8D0D9E2AF6B8B0650F2F9444EC7E5028F8EFB383A4E6A758",
                   "game/tests/kit/test_escudo_e.gd":  "B805946F1D338352D915D1F48F0E8150C66DB2727C70B174A7F17FE52D8C6CA0",
