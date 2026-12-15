@@ -30,6 +30,7 @@ const RELIEF_SLOPE_FULL: float = 45.0
 const WET_BIAS: float = 0.2
 const BIG_DISTANCE: float = 1.0e6
 const META_MESH: String = "_ground_mesh"
+const META_ARRAYS: String = "_ground_arrays"
 ## D-117 ground color on the relief (the shader uniforms of the same name).
 const ROCK_SLOPE: Vector2 = Vector2(14.0, 34.0)
 const ROCK_CALM: float = 0.7
@@ -42,6 +43,7 @@ const RELIEF_NOISE: float = 0.1
 ## D-123 masks: texel size (m) after the low-pass filter; edge warp (shader noise_scale,
 ## noise_warp and the uv offset of its second channel).
 const MASK_STEP: float = 2.0
+const MASK_BLOCK: int = 4
 const META_MASKS: String = "_ground_masks"
 const NOISE_SCALE: float = 0.03
 const NOISE_WARP: float = 0.0
@@ -92,7 +94,16 @@ static func build_world(parent: Node3D, world: Dictionary, rules: SemanticMapRul
 	mi.mesh = world[META_MESH] as ArrayMesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not field.has_meta(META_MATERIAL):
-		var mat: ShaderMaterial = _material_from(world_masks(world), field, rules)
+		# The GPU gets each MASK_STEP texel as a block of MASK_BLOCK x MASK_BLOCK texels (nearest,
+		# MASK_TEXELS_PER_M or finer) and samples the B-spline on the blocks' centers: the same
+		# weights as blend_weights on the coarse images.
+		var fine: Array[Image] = []
+		for img: Image in world_masks(world):
+			var big: Image = img.duplicate() as Image
+			big.resize(img.get_width() * MASK_BLOCK, img.get_height() * MASK_BLOCK, Image.INTERPOLATE_NEAREST)
+			fine.append(big)
+		var mat: ShaderMaterial = _material_from(fine, field, rules)
+		mat.set_shader_parameter(&"mask_block", float(MASK_BLOCK))
 		var look: Dictionary = world.get("ground_look", {})
 		mat.set_shader_parameter(&"relief_masks", true)
 		mat.set_shader_parameter(&"rock_color", world.get("rock_color", Color.GRAY))
@@ -109,6 +120,18 @@ static func build_world(parent: Node3D, world: Dictionary, rules: SemanticMapRul
 ## D-117: the relief mesh of `world`: a grid of WORLD_STEP m over the map, vertices on the ground,
 ## smooth normals and the masks in COLOR (see build_world).
 static func _relief_mesh(world: Dictionary) -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, prepare_world(world))
+	return mesh
+
+
+## D-122/D-117: the CPU part of the ground of `world` (mesh arrays and the filtered type masks),
+## cached in it; safe on a worker thread (no RenderingServer), so the loading screen only
+## uploads them on the main thread.
+static func prepare_world(world: Dictionary) -> Array:
+	world_masks(world)
+	if world.has(META_ARRAYS):
+		return world[META_ARRAYS]
 	var map: TerrainMap = world["map"]
 	var r: Rect2 = map.bounds
 	var nx: int = maxi(roundi(r.size.x / WORLD_STEP), 1)
@@ -170,9 +193,8 @@ static func _relief_mesh(world: Dictionary) -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = idx
-	var mesh: ArrayMesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	world[META_ARRAYS] = arrays
+	return arrays
 
 
 ## D-123: the type masks of a generate_world world (cached in it): one-hot weights of the 1 m
@@ -246,10 +268,12 @@ static func _sample_bspline(img: Image, u: float, v: float) -> Color:
 	var iy: int = floori(sy)
 	var wx: Vector4 = _bspline_weights(sx - float(ix))
 	var wy: Vector4 = _bspline_weights(sy - float(iy))
-	var out: Color = Color.TRANSPARENT
+	var out: Color = Color.BLACK
+	out.a = 0.0
 	for b: int in 4:
 		var yy: int = clampi(iy - 1 + b, 0, h - 1)
-		var row: Color = Color.TRANSPARENT
+		var row: Color = Color.BLACK
+		row.a = 0.0
 		for a: int in 4:
 			row += img.get_pixel(clampi(ix - 1 + a, 0, w - 1), yy) * wx[a]
 		out += row * wy[b]

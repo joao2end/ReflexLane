@@ -54,24 +54,27 @@ uniform float luma_cap = 1.0;
 varying vec3 world_pos;
 varying vec3 world_nrm;
 
-// D-123: cubic B-spline sample (4 linear taps): smooth borders between types, no kinks.
+// D-123: cubic B-spline sample on a grid of mask_block x mask_block texel blocks (each block one
+// value): 16 taps at the block centers, the same weights as BlendedGround.blend_weights.
+uniform float mask_block = 1.0;
+
 vec4 bspline(sampler2D tex, vec2 uv) {
-	vec2 size = vec2(textureSize(tex, 0));
+	vec2 size = vec2(textureSize(tex, 0)) / mask_block;
 	vec2 st = uv * size - 0.5;
 	vec2 i = floor(st);
 	vec2 f = st - i;
 	vec2 f2 = f * f;
 	vec2 f3 = f2 * f;
-	vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
-	vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
-	vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
-	vec2 w3 = f3 / 6.0;
-	vec2 g0 = w0 + w1;
-	vec2 g1 = w2 + w3;
-	vec2 p0 = (i - w0 / g0 + 0.5) / size;
-	vec2 p1 = (i + 1.0 + w3 / g1 + 0.5) / size;
-	return g0.y * (g0.x * textureLod(tex, vec2(p0.x, p0.y), 0.0) + g1.x * textureLod(tex, vec2(p1.x, p0.y), 0.0))
-		+ g1.y * (g0.x * textureLod(tex, vec2(p0.x, p1.y), 0.0) + g1.x * textureLod(tex, vec2(p1.x, p1.y), 0.0));
+	vec2 w[4] = vec2[4]((1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0,
+		(1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0, f3 / 6.0);
+	vec4 sum = vec4(0.0);
+	for (int b = 0; b < 4; b++) {
+		for (int a = 0; a < 4; a++) {
+			vec2 c = clamp(i + vec2(float(a - 1), float(b - 1)), vec2(0.0), size - 1.0);
+			sum += textureLod(tex, (c + 0.5) / size, 0.0) * (w[a].x * w[b].y);
+		}
+	}
+	return sum;
 }
 
 vec3 to_linear(vec3 c) {

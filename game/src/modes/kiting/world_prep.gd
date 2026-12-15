@@ -271,6 +271,8 @@ func _load_task() -> void:
 
 func _generate_task() -> void:
 	_task_world = _generate()
+	# D-117: the ground mesh arrays and masks too (CPU only), off the main thread.
+	BlendedGround.prepare_world(_task_world)
 
 
 ## Resolves the seed and runs the generator (models already baked: no RenderingServer reads).

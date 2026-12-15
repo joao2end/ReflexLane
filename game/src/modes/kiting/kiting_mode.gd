@@ -474,7 +474,8 @@ func _take_prep() -> void:
 		_map = _world["map"] as TerrainMap
 		_terrain_field = _world["field"] as TerrainField
 	_chunks = _prep.chunks
-	_chunks.follow = _player
+	if _chunks != null and _player != null:
+		_chunks.follow = _player
 
 
 func _on_ground(p: Vector3) -> Vector3:
