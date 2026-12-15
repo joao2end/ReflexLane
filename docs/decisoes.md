@@ -860,3 +860,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: arte
 - Decisão: A heroína segura na mão o modelo 3D da arma equipada (troca junto com a arma, inclusive pelas teclas 1 e 2 da D-116), e a tela de montagem mostra o mesmo modelo de cada arma. As melhorias temporárias no mapa deixam de ser losangos brilhantes e viram objetos que representam o efeito (velocidade, recarga, fúria), mantendo o brilho e o anel para serem vistas. Modelos CC0: Quaternius "Medieval Weapons" e "Fantasy Props MegaKit" (Standard, gratuito), mais os modelos do Kenney já baixados. Proposta de mapeamento: Jato d'Água = cajado, Arco Longo = arco, Besta Rápida = arco curto, Canhão da Maré = canhão pequeno (Kenney), Disco Bumerangue = escudo redondo, Orbe Ricochete = esfera/gema, Lança de Geada = lança; velocidade = poção azul, recarga = ampulheta ou pergaminho, fúria = poção vermelha. Sem custo de performance perceptível (um modelo por arma, reaproveitado).
 - Porquê: pedido do usuário ("as armas e melhorias deveriam ter assets que representassem a arma melhor"; "o personagem deveria segurar a arma que ele pegou, pesquise assets para as armas").
+
+### D-121 · Ícones das habilidades na barra
+- Status: Aceita
+- Data: 2026-12-15
+- Área: ui
+- Decisão: Cada espaço da barra de habilidades (Q, W, E, R, D, F) ganha um ícone que representa a habilidade, além da tecla e do nome: Deslize (rastro d'água em arco), Correnteza (onda com setas de velocidade), Escudo da Maré (bolha/escudo d'água), Hora da Cheia (lua cheia sobre ondas), Flash (raio/salto curto), Curar (gota com cruz). Ícones originais, desenhados por código ou em SVG próprio do projeto (sem baixar nada), na paleta do estilo B, legíveis em 64 px, com o escurecimento da recarga por cima do ícone. As armaduras da D-116 trazem seus próprios ícones pelo mesmo sistema (ícone por id de habilidade, em dados).
+- Porquê: pedido do usuário (comentário na barra de habilidades: "adicione representação das habilidades").
