@@ -13,6 +13,12 @@ extends "res://tests/_support/contract_test.gd"
 ## material misturado por tipos de terreno), fora do Arena3D; as regras de piso, teto, bloqueio
 ## visivel e visibilidade medem o terreno visivel = Arena3D + Chao3D. O Arena3D continua sendo
 ## exatamente o layout (TerrainBuilder). As partidas fixam a semente do mapa ("map_seed").
+## D-115 (tests/CONTRATO_mundo_aberto.md): o Kiting vira um mundo aberto (~250 x 250 m) gerado por
+## semente e montado por blocos ativos perto da camera. Sem layout fixo, sem plataformas/rampas, sem
+## muro de borda (borda natural) e sem colisao obrigatoria (o E virou escudo, D-105). As regras de
+## piso, teto, bloqueio visivel, visibilidade, legibilidade e camera medem a janela |x|, |z| <= 40 m
+## em volta do inicio (toda ativa com a heroina no inicio). A clareira de inicio contem o quadrado
+## antigo de 30 x 30 m. Os testes do layout, da plataforma, da colisao e da borda reta sairam.
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const MODE_SCRIPT: String = "res://src/modes/kiting/kiting_mode.gd"
@@ -33,9 +39,11 @@ const WALL_LAYER: int = 2
 const MODE_API: PackedStringArray = ["get_map_bounds", "get_ground_height", "is_walkable",
 	"get_player", "get_enemies"]
 
-## Tamanho do mapa (D-074): cada lado >= 56 m (a arena antiga tinha 30), <= 128 m (perf).
-const MIN_MAP_SIDE: float = 56.0
-const MAX_MAP_SIDE: float = 128.0
+## Tamanho do mapa (D-115: mundo aberto ~250 x 250 m; antes D-074: 56..128 m).
+const MIN_MAP_SIDE: float = 230.0
+const MAX_MAP_SIDE: float = 270.0
+## D-115: janela de amostragem (meio-lado, m) em volta do inicio; ativa com a heroina no inicio.
+const GEO_HALF: float = 40.0
 ## Clareira central: o quadrado antigo (|x|, |z| <= 15) continua plano, livre e em y = 0.
 const OLD_HALF: float = 15.0
 ## Amostragem do mapa: um ponto por metro, no meio do metro (longe das emendas da grade).
@@ -162,6 +170,10 @@ func _ensure_geo() -> bool:
 	if b.size.x <= 0.0 or b.size.y <= 0.0:
 		fail_test("contrato: get_map_bounds() vazio")
 		return false
+	# D-115: a janela em volta do inicio, nao o mundo inteiro (blocos ativos).
+	b = b.intersection(Rect2(-GEO_HALF, -GEO_HALF, GEO_HALF * 2.0, GEO_HALF * 2.0))
+	var water: Dictionary = {}
+	var field: Object = m.call(&"get_terrain_field") as Object if m.has_method(&"get_terrain_field") else null
 	var pts: Array[Dictionary] = []
 	var nx: int = int(floor(b.size.x / GRID_STEP))
 	var nz: int = int(floor(b.size.y / GRID_STEP))
@@ -172,10 +184,12 @@ func _ensure_geo() -> bool:
 			var w: bool = _walk(m, x, z)
 			var h: float = _h(m, x, z) if w else 0.0
 			pts.append({"p": Vector3(x, h, z), "w": w, "h": h})
+			if not w and field != null and str(field.call(&"type_at", x, z)) == "agua":
+				water[Vector2(x, z)] = true
 	var arena_tris: Array[Dictionary] = _triangles(arena)
 	var tris: Array[Dictionary] = arena_tris.duplicate()
 	tris.append_array(_triangles(_ground(m)))
-	_geo = {"ok": true, "bounds": b, "pts": pts, "tris": tris, "arena_tris": arena_tris, "bins": _bins(tris)}
+	_geo = {"ok": true, "bounds": b, "pts": pts, "water": water, "tris": tris, "arena_tris": arena_tris, "bins": _bins(tris)}
 	return true
 
 
@@ -458,6 +472,8 @@ func _obstacle_crossings(m: Node) -> Array[Dictionary]:
 		var o: Vector3 = d["p"]
 		if not inner.has_point(Vector2(o.x, o.z)):
 			continue
+		if (_geo["water"] as Dictionary).has(Vector2(o.x, o.z)):
+			continue  # D-115: rio se cruza por vau/ponte, nao e obstaculo de contornar
 		var key: Vector2i = Vector2i(floori(o.x / 2.0), floori(o.z / 2.0))
 		if tried.has(key):
 			continue
@@ -486,44 +502,6 @@ func _obstacle_crossings(m: Node) -> Array[Dictionary]:
 	return out
 
 
-## Par (chao G em y = 0, plataforma P) separado por um penhasco: {g, p} ou {}.
-func _cliff_pair(m: Node) -> Dictionary:
-	var best: Dictionary = {}
-	var bd: float = INF
-	var plats: Array[Vector3] = []
-	var grounds: Array[Vector3] = []
-	for d: Dictionary in _geo["pts"]:
-		if not bool(d["w"]):
-			continue
-		if float(d["h"]) >= PLATFORM_MIN_H:
-			plats.append(d["p"])
-		elif absf(float(d["h"])) <= FLOOR_TOL:
-			grounds.append(d["p"])
-	for p: Vector3 in plats:
-		for g: Vector3 in grounds:
-			var dd: float = Vector2(p.x - g.x, p.z - g.z).length()
-			if dd > 3.0 or dd >= bd:
-				continue
-			# Penhasco no caminho reto: degrau grande ou trecho nao andavel.
-			var cliff: bool = false
-			var n: int = int(ceil(dd / SEG_STEP))
-			var prev: float = _h(m, g.x, g.z)
-			for s: int in range(1, n + 1):
-				var q: Vector3 = g.lerp(p, float(s) / float(n))
-				if not _walk(m, q.x, q.z):
-					cliff = true
-					break
-				var hq: float = _h(m, q.x, q.z)
-				if absf(hq - prev) > CLIFF_JUMP:
-					cliff = true
-					break
-				prev = hq
-			if cliff:
-				bd = dd
-				best = {"g": Vector3(g.x, 0.0, g.z), "p": p}
-	return best
-
-
 ## Segue a heroina ate `target` checando, a cada frame, que ela esta num ponto andavel, na
 ## altura do chao, sem saltos de altura. Devolve "" ou a descricao do problema.
 func _follow_trip(m: Node, player: Node3D, target: Vector3, seconds: float) -> String:
@@ -546,31 +524,6 @@ func _follow_trip(m: Node, player: Node3D, target: Vector3, seconds: float) -> S
 
 
 # === dados: layout e biblioteca ================================================================
-
-func test_layout_do_kiting_existe_e_e_valido() -> void:
-	var layout: Dictionary = _layout()
-	var lib: Resource = _library()
-	if layout.is_empty() or lib == null:
-		return
-	assert_eq(str(layout.get("id", "")), LAYOUT_ID, "campo id do layout")
-	assert_eq(str(layout.get("style", "")), LAYOUT_STYLE, "estilo futurista (D-070)")
-	var cells: Array = layout.get("cells", [])
-	assert_gt(cells.size(), 0, "layout sem celulas")
-	var raised: int = 0
-	var ramps: int = 0
-	for v: Variant in cells:
-		var c: Dictionary = v
-		var m: Resource = lib.call(&"get_module", str(c.get("m", ""))) as Resource
-		assert_not_null(m, "modulo desconhecido %s" % c.get("m"))
-		assert_has(ROTATIONS, int(c.get("rot", -1)), "rotacao %s" % c.get("rot"))
-		var y: float = float(c.get("y", 0.0))
-		assert_gte(y, 0.0, "y da celula >= 0")
-		if y >= PLATFORM_MIN_H and m != null and bool(m.get("walkable")):
-			raised += 1
-		if m != null and (m.get("tags") as PackedStringArray).has(TAG_RAMP):
-			ramps += 1
-	assert_gt(raised, 0, "contrato: nenhuma celula andavel elevada (campo y >= %.1f) - plataformas (D-074)" % PLATFORM_MIN_H)
-	assert_gt(ramps, 0, "contrato: nenhuma celula de rampa (modulo com a tag '%s') no layout (D-074)" % TAG_RAMP)
 
 
 func test_biblioteca_tem_modulo_de_rampa_andavel() -> void:
@@ -602,26 +555,6 @@ func test_builder_respeita_a_altura_da_celula() -> void:
 	for t: Dictionary in _triangles(root):
 		top = maxf(top, _max_y(t))
 	assert_almost_eq(top, 1.5, OVERHEAD, "celula com y = 1,5: topo do piso em 1,5")
-
-
-func test_decoracao_fica_fora_do_mapa_jogavel() -> void:
-	var layout: Dictionary = _layout()
-	var lib: Resource = _library()
-	if layout.is_empty() or lib == null or not await _ensure_geo():
-		return
-	var b: Rect2 = _geo["bounds"]
-	var outside: int = 0
-	for v: Variant in layout.get("cells", []):
-		var c: Dictionary = v
-		var m: Resource = lib.call(&"get_module", str(c.get("m", ""))) as Resource
-		if m == null:
-			continue
-		var tags: PackedStringArray = m.get("tags")
-		var decor: bool = (tags.has("decoracao") or tags.has("luz")) and not tags.has("piso") and not tags.has(TAG_RAMP)
-		if decor and not _cell_rect(c, lib).intersects(b):
-			outside += 1
-	assert_gte(outside, MIN_DECOR_OUTSIDE,
-		"contrato: >= %d celulas de decoracao/luz inteiras fora do mapa jogavel %s (D-070)" % [MIN_DECOR_OUTSIDE, b])
 
 
 # === tamanho do mapa e chao ======================================================================
@@ -693,6 +626,8 @@ func test_nada_por_cima_de_ponto_andavel() -> void:
 
 func test_bloqueio_visivel_onde_nao_se_anda() -> void:
 	# Nada invisivel bloqueia: todo ponto nao andavel do mapa tem obstaculo/penhasco por perto.
+	# D-115: o rio (tipo agua) aparece no chao misturado; a exigencia de ter obstaculo foi para
+	# test_mundo_aberto (obstaculos perto do inicio).
 	if not await _ensure_geo():
 		return
 	var tris: Array[Dictionary] = _geo["tris"]
@@ -704,6 +639,8 @@ func test_bloqueio_visivel_onde_nao_se_anda() -> void:
 			continue
 		blocked += 1
 		var p: Vector3 = d["p"]
+		if (_geo["water"] as Dictionary).has(Vector2(p.x, p.z)):
+			continue
 		var seen: bool = false
 		for i: Variant in _near(Vector2(p.x - NEAR_TALL, p.z - NEAR_TALL), Vector2(p.x + NEAR_TALL, p.z + NEAR_TALL)):
 			var t: Dictionary = tris[int(i)]
@@ -714,46 +651,10 @@ func test_bloqueio_visivel_onde_nao_se_anda() -> void:
 			bad += 1
 			if example == "":
 				example = str(p)
-	assert_gt(blocked, 0, "contrato: o mapa nao tem nenhum obstaculo (D-074)")
 	assert_eq(bad, 0, "%d pontos nao andaveis sem nada visivel que bloqueie (ex.: %s)" % [bad, example])
 
 
 # === plataformas, rampas e obstaculos ============================================================
-
-func test_tem_plataforma_elevada() -> void:
-	if not await _ensure_geo():
-		return
-	var n: int = 0
-	for d: Dictionary in _walkable_pts():
-		if float(d["h"]) >= PLATFORM_MIN_H:
-			n += 1
-	assert_gte(n, MIN_PLATFORM_POINTS, "contrato: plataforma elevada andavel (>= %d m2 com y >= %.1f, D-074)" % [MIN_PLATFORM_POINTS, PLATFORM_MIN_H])
-
-
-func test_heroina_sobe_a_plataforma_pela_rampa_e_nao_pelo_penhasco() -> void:
-	if not await _ensure_geo():
-		return
-	var probe: Node = await _mode({})
-	if probe == null:
-		return
-	var pair: Dictionary = _cliff_pair(probe)
-	if pair.is_empty():
-		fail_test("contrato: nenhuma plataforma elevada com penhasco ao lado de chao em y = 0 (D-074)")
-		return
-	var g: Vector3 = pair["g"]
-	var p: Vector3 = pair["p"]
-	var m: Node = await _mode({"player_pos": [g.x, 0, g.z]})
-	if m == null:
-		return
-	var player: Node3D = m.call(&"get_player") as Node3D
-	if player == null or not need_method(player, "command_move") or not need_method(player, "current_move_speed"):
-		return
-	player.call(&"grant_invulnerability", 999.0)
-	var b: Rect2 = _geo["bounds"]
-	var seconds: float = (b.size.x + b.size.y) / maxf(float(player.call(&"current_move_speed")), 0.1) + 3.0
-	var problem: String = await _follow_trip(m, player, p, seconds)
-	assert_eq(problem, "", "chao %s -> plataforma %s: %s" % [g, p, problem])
-	assert_almost_eq(player.global_position.y, float(p.y), Y_TOL, "em cima da plataforma, na altura dela")
 
 
 func test_heroina_contorna_obstaculo() -> void:
@@ -832,36 +733,6 @@ func test_inimigo_contorna_obstaculo_e_alcanca_a_heroina() -> void:
 
 # === paredes do terreno e o E (D-031) ============================================================
 
-func test_obstaculos_tem_colisao_de_parede() -> void:
-	# Todo modulo nao andavel dentro do mapa e um obstaculo de verdade (camada 2): o E
-	# atordoa nele e nada puramente decorativo bloqueia o caminho.
-	var layout: Dictionary = _layout()
-	var lib: Resource = _library()
-	if layout.is_empty() or lib == null:
-		return
-	var m: Node = await _mode({})
-	if m == null:
-		return
-	var b: Rect2 = _bounds_of(m)
-	var space: PhysicsDirectSpaceState3D = (m as Node3D).get_world_3d().direct_space_state
-	var q: PhysicsPointQueryParameters3D = PhysicsPointQueryParameters3D.new()
-	q.collision_mask = WALL_LAYER
-	var checked: int = 0
-	for v: Variant in layout.get("cells", []):
-		var c: Dictionary = v
-		var mod: Resource = lib.call(&"get_module", str(c.get("m", ""))) as Resource
-		if mod == null or bool(mod.get("walkable")):
-			continue
-		var r: Rect2 = _cell_rect(c, lib)
-		var center: Vector2 = r.get_center()
-		if not b.has_point(center):
-			continue
-		checked += 1
-		q.position = Vector3(center.x, float(c.get("y", 0.0)) + WALL_RAY_H, center.y)
-		assert_gt(space.intersect_point(q).size(), 0,
-			"obstaculo %s em %s sem colisao na camada %d" % [c.get("m"), center, WALL_LAYER])
-	assert_gt(checked, 0, "contrato: nenhum obstaculo (modulo nao walkable) dentro do mapa (D-074)")
-
 
 func test_paredes_nao_invadem_o_chao_andavel() -> void:
 	if not await _ensure_geo():
@@ -882,60 +753,6 @@ func test_paredes_nao_invadem_o_chao_andavel() -> void:
 			if example == "":
 				example = str(p)
 	assert_eq(bad, 0, "%d pontos andaveis dentro de colisao de parede (ex.: %s)" % [bad, example])
-
-
-## Ponto andavel plano perto da borda `n` do mapa, com espaco para a heroina atras: {w, n} ou {}.
-func _border_spot(m: Node, n: Vector3) -> Dictionary:
-	var b: Rect2 = _geo["bounds"]
-	var c: Vector2 = b.get_center()
-	var half: Vector2 = b.size * 0.5
-	var tangent: Vector3 = Vector3(-n.z, 0.0, n.x)
-	var reach: float = absf(n.x) * half.x + absf(n.z) * half.y
-	var span: float = absf(tangent.x) * half.x + absf(tangent.z) * half.y
-	var off: float = 0.0
-	while off < span - 4.0:
-		for sgn: float in [1.0, -1.0]:
-			var edge: Vector3 = Vector3(c.x, 0.0, c.y) + n * reach + tangent * off * sgn
-			var inward: float = 0.5
-			while inward <= 3.0:
-				var w: Vector3 = edge - n * inward
-				if _walk(m, w.x, w.z) and absf(_h(m, w.x, w.z)) <= FLOOR_TOL:
-					var pp: Vector3 = w - n * 2.5
-					var mid: Vector3 = w - n * 1.25
-					if _walk(m, pp.x, pp.z) and _walk(m, mid.x, mid.z) and absf(_h(m, pp.x, pp.z)) <= FLOOR_TOL:
-						return {"w": w, "n": n}
-					break
-				inward += 0.5
-		off += 2.0
-	return {}
-
-
-func test_borda_do_mapa_tem_parede_visivel_onde_esta_a_colisao() -> void:
-	if not await _ensure_geo():
-		return
-	var m: Node = await _mode({})
-	if m == null:
-		return
-	var space: PhysicsDirectSpaceState3D = (m as Node3D).get_world_3d().direct_space_state
-	for n: Vector3 in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
-		var spot: Dictionary = _border_spot(m, n)
-		if spot.is_empty():
-			fail_test("contrato: borda %s sem chao andavel encostado na parede" % n)
-			continue
-		var from: Vector3 = (spot["w"] as Vector3) + Vector3.UP * WALL_RAY_H
-		var rq: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + n * WALL_PROBE, WALL_LAYER)
-		var hit: Dictionary = space.intersect_ray(rq)
-		assert_false(hit.is_empty(), "borda %s: sem colisao de parede (camada %d) ate %.1f m de %s" % [n, WALL_LAYER, WALL_PROBE, spot["w"]])
-		if hit.is_empty():
-			continue
-		var dc: float = from.distance_to(hit["position"])
-		var dv: float = _visual_hit(from, n, WALL_PROBE)
-		assert_lt(absf(dv - dc), WALL_VIS_TOL,
-			"borda %s em %s: parede visivel a %.2f m, colisao a %.2f m (tem que coincidir)" % [n, spot["w"], dv, dc])
-
-
-## D-105: o E do Kiting virou escudo; sairam test_e_atordoa_contra_a_parede_da_borda e
-## test_e_atordoa_contra_obstaculo_do_mapa (as paredes continuam colidindo, testes acima).
 
 
 # === camera ======================================================================================
@@ -988,28 +805,6 @@ func test_camera_segue_a_heroina_pelo_mapa() -> void:
 		var f: Vector3 = _focus(cam, pp.y)
 		assert_lt(Vector2(f.x - pp.x, f.z - pp.z).length(), CAM_FOLLOW_TOL,
 			"camera deveria seguir a heroina em %s (foco em %s, D-074)" % [pp, f])
-
-
-func test_camera_nao_sai_do_mapa() -> void:
-	if not await _ensure_geo():
-		return
-	var b: Rect2 = _geo["bounds"]
-	var m: Node = await _mode({})
-	if m == null:
-		return
-	var player: Node3D = m.call(&"get_player") as Node3D
-	var cam: Camera3D = _camera(m)
-	if cam == null:
-		return
-	player.call(&"grant_invulnerability", 999.0)
-	for corner: Vector2 in [b.position, b.end, Vector2(b.position.x, b.end.y), Vector2(b.end.x, b.position.y)]:
-		var q: Variant = _nearest_flat(Vector3(corner.x, 0.0, corner.y))
-		if q == null:
-			continue
-		player.call(&"reset_to", q)
-		await wait_seconds(CAM_SETTLE_SECONDS)
-		var f: Vector3 = _focus(cam, player.global_position.y)
-		assert_true(b.has_point(Vector2(f.x, f.z)), "heroina no canto %s: foco da camera %s fora do mapa %s" % [q, f, b])
 
 
 func test_unidades_visiveis_da_camera_no_mapa() -> void:
@@ -1106,19 +901,6 @@ func test_chao_legivel_contra_unidades_e_avisos() -> void:
 
 # === construido uma vez, a partir dos dados (D-002) ==============================================
 
-func test_arena_vem_do_layout_pelo_terrain_builder() -> void:
-	var layout: Dictionary = _layout()
-	var lib: Resource = _library()
-	var b: GDScript = need_script(BUILDER)
-	if layout.is_empty() or lib == null or b == null or not await _ensure_geo():
-		return
-	var parent: Node3D = Node3D.new()
-	add_child_autofree(parent)
-	var ref: Array[Dictionary] = _triangles(b.call(&"build", parent, layout, lib) as Node3D)
-	var mine: Array[Dictionary] = _geo["arena_tris"]
-	assert_eq(mine.size(), ref.size(), "Arena3D deveria ter exatamente a geometria do layout %s" % LAYOUT)
-	assert_almost_eq(_sum(mine).distance_to(_sum(ref)), 0.0, 1.0, "mesma geometria do layout (posicoes)")
-
 
 func test_mapa_deterministico() -> void:
 	if not await _ensure_geo():
@@ -1198,5 +980,3 @@ func test_cenario_de_perf_do_mapa_existe() -> void:
 	#   .\scripts\perf.ps1 -Name kiting_mapa -Scene res://tests/perf/perf_kiting_mapa.tscn -Seconds 15
 	# (5 inimigos perseguindo, heroina atravessando o mapa com a camera seguindo).
 	assert_true(ResourceLoader.exists("res://tests/perf/perf_kiting_mapa.tscn"), "falta o cenario de perf do mapa")
-	assert_true(FileAccess.get_file_as_string(MODE_SCRIPT).contains("kiting_futurista"),
-		"contrato: o modo Kiting nao referencia o layout kiting_futurista")

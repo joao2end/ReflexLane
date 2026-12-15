@@ -17,6 +17,9 @@ extends "res://tests/_support/contract_test.gd"
 ## - Rim na cor do time (heroina azul, inimigos vermelhos); cores de time/alcance/dano iguais.
 ## - Orcamento estrutural (draws/tris/luzes) mantido; perf_kiting_mapa = passo manual do gerente.
 ## Contrato: tests/CONTRATO_estilo_b.md.
+## D-115 (tests/CONTRATO_mundo_aberto.md): mundo aberto sem layout fixo. Sairam os testes dos muros e das
+## ilhas do layout (test_muros_sao_blocos..., test_obstaculos_internos..., test_cada_ilha...); o resto
+## mede a janela de 40 m em volta do inicio (blocos ativos).
 ## D-107 (tests/CONTRATO_mapa_semantico.md): o chao andavel e o Chao3D, um material misturado por
 ## tipos de terreno; o chao e medido pela cor de cada tipo x a fracao do chao andavel que ele cobre
 ## (get_terrain_field), alem de qualquer tampo que sobrar no Arena3D. A laje continua ~ pedra_chao;
@@ -28,6 +31,8 @@ const Estilo = preload("res://tests/_support/estilo_d104.gd")
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const LIBRARY: String = "res://data/terreno/modulos.tres"
 const LAYOUT: String = "res://data/terreno/layouts/kiting_futurista.json"
+## D-115: meio-lado (m) da janela em volta do inicio medida no mundo aberto.
+const WORLD_WINDOW: float = 40.0
 const BUILDER: String = "res://src/core/terrain_builder.gd"
 const PARAMS: String = "res://src/core/graphics_params.gd"
 const PARAMS_DATA: String = "res://data/graficos.tres"
@@ -180,8 +185,7 @@ func _ensure() -> bool:
 		return bool(_c.get("ok", false))
 	_c["ok"] = false
 	var lib: Resource = _library()
-	var layout: Dictionary = _layout()
-	if lib == null or layout.is_empty():
+	if lib == null:
 		return false
 	var m: Node = await _mode()
 	if m == null:
@@ -191,7 +195,8 @@ func _ensure() -> bool:
 	if arena == null or deco == null:
 		fail_test("contrato: o modo Kiting precisa dos filhos %s e %s" % [ARENA_NODE, DECO_NODE])
 		return false
-	var b: Rect2 = m.call(&"get_map_bounds")
+	# D-115: janela de 40 m em volta do inicio (blocos ativos), nao o mundo inteiro.
+	var b: Rect2 = (m.call(&"get_map_bounds") as Rect2).intersection(Rect2(-WORLD_WINDOW, -WORLD_WINDOW, WORLD_WINDOW * 2.0, WORLD_WINDOW * 2.0))
 	var walk: Dictionary = {}
 	var nx: int = int(b.size.x * 2.0)
 	var nz: int = int(b.size.y * 2.0)
@@ -201,40 +206,8 @@ func _ensure() -> bool:
 			var z: float = b.position.y + (float(j) + 0.5) * 0.5
 			if bool(m.call(&"is_walkable", x, z)):
 				walk[_wkey(x, z)] = float(m.call(&"get_ground_height", x, z))
-	# Celulas nao andaveis: muros (encostados nos limites, por fora) e ilhas (dentro).
-	var border_ids: Dictionary = {}
-	var inner: Dictionary = {}
-	var inner_ids: Dictionary = {}
+	# D-115: sem layout fixo; muros e ilhas do layout sairam (borda natural, obstaculos gerados).
 	var cs: float = float(lib.get("cell_size"))
-	for v: Variant in layout.get("cells", []):
-		var c: Dictionary = v
-		var mod: Resource = lib.call(&"get_module", str(c.get("m", ""))) as Resource
-		if mod == null or bool(mod.get("walkable")):
-			continue
-		var r: Rect2 = _cell_rect(c, lib)
-		if b.has_point(r.get_center()):
-			inner[Vector2i(int(c.get("x", 0)), int(c.get("z", 0)))] = r
-			inner_ids[str(c.get("m"))] = true
-		elif b.grow(BORDER_TOUCH).intersects(r):
-			border_ids[str(c.get("m"))] = true
-	# Ilhas = componentes 4-conectados das celulas nao andaveis de dentro.
-	var islands: Array = []
-	var seen: Dictionary = {}
-	for k: Vector2i in inner:
-		if seen.has(k):
-			continue
-		var comp: Array[Rect2] = []
-		var stack: Array[Vector2i] = [k]
-		seen[k] = true
-		while not stack.is_empty():
-			var q: Vector2i = stack.pop_back()
-			comp.append(inner[q])
-			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var n: Vector2i = q + d
-				if inner.has(n) and not seen.has(n):
-					seen[n] = true
-					stack.append(n)
-		islands.append(comp)
 	var nature_names: Dictionary = Deco.nature_models()
 	var nature: Array[Dictionary] = []
 	for inst: Dictionary in Deco.instances(deco):
@@ -271,7 +244,7 @@ func _ensure() -> bool:
 				elif mat is BaseMaterial3D and Estilo.emission_level(mat) > FLOOR_MAX_EMISSION:
 					ground_emits = true
 	_c = {"ok": true, "bounds": b, "walk": walk, "tris": tris, "arena_tris": arena_tris, "nature": nature,
-		"islands": islands, "border_ids": border_ids.keys(), "island_ids": inner_ids.keys(), "cell_size": cs,
+		"islands": [], "border_ids": [], "island_ids": [], "cell_size": cs,
 		"walk_types": walk_types, "type_colors": type_colors, "ground_emits": ground_emits}
 	return true
 
@@ -402,100 +375,6 @@ func _stone_problems(id: String, s: Dictionary) -> PackedStringArray:
 	return out
 
 
-func test_muros_sao_blocos_de_pedra_chanfrados_com_runa_ciano() -> void:
-	if not await _ensure():
-		return
-	var ids: Array = _c["border_ids"]
-	assert_gt(ids.size(), 0, "contrato: o layout do Kiting tem muros encostados nos limites do mapa")
-	var threshold: float = _glow_threshold()
-	var problems: PackedStringArray = []
-	for v: Variant in ids:
-		var id: String = str(v)
-		var s: Dictionary = _stone_stats(_module_tris(id))
-		if float(s["total"]) <= 0.0:
-			problems.append("%s: sem geometria" % id)
-			continue
-		problems.append_array(_stone_problems(id, s))
-		var em: float = float(s["emissive"]) / float(s["total"])
-		if em <= 0.0:
-			problems.append("%s: muro sem runa/cristal ciano emissivo no topo (D-104)" % id)
-		else:
-			if em > RUNE_MAX_AREA:
-				problems.append("%s: muro emissivo demais (%.0f%% da area > %.0f%%): so a runa do topo brilha" % [id, em * 100.0, RUNE_MAX_AREA * 100.0])
-			var lo: float = float(s["top"]) * RUNE_MIN_HEIGHT_FRAC
-			if float(s["rune_min_y"]) < lo:
-				problems.append("%s: emissao em y = %.2f, abaixo do topo (>= %.2f): a runa fica no topo do bloco" % [id, s["rune_min_y"], lo])
-			for k: String in s["rune_colors"]:
-				var c: Color = (s["rune_colors"] as Dictionary)[k]
-				if not Estilo.same_family(c, Palette.AGUA_BASE):
-					problems.append("%s: runa ciano agua_base #2fd6c8, emissao veio %s" % [id, k])
-			if float(s["rune_best"]) <= threshold:
-				problems.append("%s: runa acima do limiar do glow (%.2f), veio %.2f" % [id, threshold, s["rune_best"]])
-		var ch: float = float(s["chamfer"]) / float(s["total"])
-		if ch < CHAMFER_MIN_FRAC:
-			problems.append("%s: bloco chanfrado (faces inclinadas >= %.0f%% da area), veio %.1f%%" % [id, CHAMFER_MIN_FRAC * 100.0, ch * 100.0])
-	assert_eq(problems.size(), 0, "\n".join(problems))
-
-
-func test_obstaculos_internos_sao_ilhas_de_pedra_baixas() -> void:
-	if not await _ensure():
-		return
-	var ids: Array = _c["island_ids"]
-	assert_gt(ids.size(), 0, "contrato: o mapa do Kiting tem obstaculos internos (ilhas)")
-	var problems: PackedStringArray = []
-	for v: Variant in ids:
-		var id: String = str(v)
-		if (_c["border_ids"] as Array).has(id):
-			problems.append("%s: o mesmo modulo serve de muro alto com runa e de ilha baixa; separe em dois modulos (D-104)" % id)
-		var s: Dictionary = _stone_stats(_module_tris(id))
-		problems.append_array(_stone_problems(id, s))
-		var h: float = float(s["stone_max_y"])
-		if h < ISLAND_MIN_H or h > ISLAND_MAX_H:
-			problems.append("%s: ilha de pedra baixa, topo da pedra em [%.2f, %.2f] m (veio %.2f)" % [id, ISLAND_MIN_H, ISLAND_MAX_H, h])
-	assert_eq(problems.size(), 0, "\n".join(problems))
-
-
-func test_cada_ilha_tem_plantas_cristal_violeta_e_flores_ciano() -> void:
-	if not await _ensure():
-		return
-	var islands: Array = _c["islands"]
-	assert_gt(islands.size(), 0, "contrato: nenhuma ilha (obstaculo interno) no mapa")
-	var plants: Dictionary = {}
-	for inst: Dictionary in _c["nature"]:
-		var o: Vector3 = (inst["xf"] as Transform3D).origin
-		var i: int = _island_at(Vector2(o.x, o.z), ON_ISLAND_GROW)
-		if i >= 0:
-			plants[i] = true
-	var crystals: Dictionary = {}
-	var flowers: Dictionary = {}
-	for t: Dictionary in _c["tris"]:
-		var mat: BaseMaterial3D = t["mat"] as BaseMaterial3D
-		if mat == null or Estilo.emission_level(mat) <= Estilo.EMIT_EPS:
-			continue
-		var p: Vector3 = Deco.center(t)
-		# Em cima da ilha (dentro da pegada, acima do chao): rampas e bordas vizinhas nao contam.
-		var i: int = _island_at(Vector2(p.x, p.z), 0.0)
-		if i < 0 or p.y < CRYSTAL_MIN_Y:
-			continue
-		if Estilo.same_family(mat.emission, Palette.CRISTAL_ACENTO):
-			crystals[i] = true
-		elif Estilo.same_family(mat.emission, Palette.AGUA_BASE):
-			flowers[i] = true
-	var problems: PackedStringArray = []
-	for i: int in islands.size():
-		var r: Rect2 = (islands[i] as Array)[0]
-		var miss: PackedStringArray = []
-		if not plants.has(i):
-			miss.append("plantas (natureza)")
-		if not crystals.has(i):
-			miss.append("cristal violeta emissivo (cristal_acento)")
-		if not flowers.has(i):
-			miss.append("flores emissivas ciano (agua_base)")
-		if not miss.is_empty():
-			problems.append("ilha em %s: falta %s" % [r.position, ", ".join(miss)])
-	assert_eq(problems.size(), 0, "%d de %d ilhas incompletas (D-104):\n%s" % [problems.size(), islands.size(), "\n".join(problems)])
-
-
 # === chao ======================================================================================
 
 ## {cores: {chave: {c, area, emission, tipo}}, area} do chao andavel: tampos do Arena3D (faces para
@@ -621,8 +500,9 @@ func test_emissao_so_em_runas_cristais_e_flores() -> void:
 			var h: Variant = _walk_h(p.x, p.z)
 			if h != null and p.y <= float(h) + FLOOR_Y_TOL:
 				problems["chao " + key] = "emissao %s no chao andavel em %s (sem neon no chao)" % [key, p]
-			if violet and _island_at(Vector2(p.x, p.z), 1.0) < 0:
-				problems["violeta " + key] = "violeta %s fora das ilhas em %s: dentro do mapa o violeta e so dos cristais" % [key, p]
+			# D-115: sem ilhas do layout; o violeta (cristais) fica fora do chao andavel.
+			if violet and h != null:
+				problems["violeta " + key] = "violeta %s sobre o chao andavel em %s: o violeta e so dos cristais (em obstaculos/ruinas)" % [key, p]
 	var frac: float = emissive / maxf(total, 0.0001)
 	assert_lte(frac, MAX_EMISSIVE_AREA_FRAC, "cenario nao e neon: area emissiva %.1f%% > %.0f%% (so runas/cristais/flores)" % [frac * 100.0, MAX_EMISSIVE_AREA_FRAC * 100.0])
 	assert_eq(problems.size(), 0, "\n".join(PackedStringArray(problems.values())))

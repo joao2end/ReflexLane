@@ -119,3 +119,7 @@ Causa medida: quadro a quadro de fisica o foco e liso (ease exponencial; so inve
 ## D-105
 
 O "E na parede" saiu (o E do Kiting virou escudo): `test_e_atordoa_contra_a_parede_da_borda` e `test_e_atordoa_contra_obstaculo_do_mapa` foram removidos. As paredes continuam com colisao (camada `Player.WALL_LAYER`) e os demais testes do mapa nao mudam.
+
+## D-115 (mundo aberto)
+
+O Kiting virou um mundo aberto gerado por semente e montado por blocos ativos. O que mudou neste contrato e nos testes dele esta em `tests/CONTRATO_mundo_aberto.md` (secao "Testes travados ajustados").

@@ -124,3 +124,7 @@ Comportamento real (medido em frames de fisica): ataca de `get_attack_range()` s
 - `attack_speed` e multiplicador de velocidade de ataque: intervalo = base / produto dos multiplicadores (+50% => intervalo / 1,5).
 - O aprimoramento de recarga multiplica com as cartas (`cooldown_mult`) e com a recarga base; nao muda recargas ja em andamento.
 - "Aparecem no minimapa da nevoa so quando visiveis": nao ha minimapa; lido como "escondidos pela nevoa fora da visao".
+
+## D-115 (mundo aberto)
+
+O Kiting virou um mundo aberto gerado por semente e montado por blocos ativos. O que mudou neste contrato e nos testes dele esta em `tests/CONTRATO_mundo_aberto.md` (secao "Testes travados ajustados").

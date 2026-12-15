@@ -91,3 +91,7 @@ Um ponto `P` (x, z) e visivel se `distancia_xz(heroina, P) <= vision_radius` **e
 - **Avisos por cima da nevoa** (propriedade testada): as partes de aviso visiveis de cada perigo durante o aviso — nos chamados `AreaLine`, `FillLine`, `EdgeLeft`, `EdgeRight`, `AreaDisc`, `FillDisc`, `Ring`, `WaveEdge`, `ConeArea`, `ConeFill`, `ConeEdge`, e `Area`/`Fill`/`Core` do leque — tem material (`material_override` ou da superficie) **transparente** (`BaseMaterial3D.transparency != TRANSPARENCY_DISABLED`, ou `ShaderMaterial`) com **`render_priority` maior que o `render_priority` do material da nevoa**. Assim eles sao desenhados depois da nevoa e nao sao escurecidos por ela. Cada tipo de `ReflexoSkill.TYPES` mostra pelo menos uma dessas partes logo depois do `fire_skill`.
   - Consequencia: a nevoa nao pode mais usar `RENDER_PRIORITY_MAX`; sugestao: nevoa com prioridade baixa-media (ex.: 100) e materiais de aviso compartilhados com uma prioridade acima (ex.: 110). Vale nos dois modos (os materiais sao os mesmos).
 - Os corpos dos perigos (`Projectile`, `Charge`, `Bubble`, `Orb`, `OrbCore`, `Dart`, `Blade`, `Wave`, efeitos `Vfx*`) podem ficar na penumbra (nao testado).
+
+## D-115 (mundo aberto)
+
+O Kiting virou um mundo aberto gerado por semente e montado por blocos ativos. O que mudou neste contrato e nos testes dele esta em `tests/CONTRATO_mundo_aberto.md` (secao "Testes travados ajustados").

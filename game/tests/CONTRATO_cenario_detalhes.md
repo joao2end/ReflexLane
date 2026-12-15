@@ -104,3 +104,7 @@ Os dois precisam dar **PERF OK** com os limites de `scripts/perf-budget.json` (s
 ## Fora do escopo
 - Reflexo sem estrada (arenas D-061): nada muda.
 - Vento/animacao das folhas, LOD por distancia por instancia: opcionais, desde que caibam nos orcamentos acima (shader proprio na natureza tira o material da regra de legibilidade, que exige `BaseMaterial3D`; nao use).
+
+## D-115 (mundo aberto)
+
+O Kiting virou um mundo aberto gerado por semente e montado por blocos ativos. O que mudou neste contrato e nos testes dele esta em `tests/CONTRATO_mundo_aberto.md` (secao "Testes travados ajustados").

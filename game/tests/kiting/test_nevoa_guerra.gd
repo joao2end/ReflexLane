@@ -8,6 +8,9 @@ extends "res://tests/_support/contract_test.gd"
 ## texel <= 1 m) desenhada num unico MeshInstance3D, atualizada a no maximo
 ## FogOfWar.UPDATE_HZ (10..20 Hz), sem alocar por frame e com custo limitado (D-002).
 ## Contrato completo: tests/CONTRATO_nevoa_guerra.md.
+## D-115 (tests/CONTRATO_mundo_aberto.md): no mundo aberto (~250 m) a textura da nevoa cobre uma janela
+## que segue a heroina (get_fog_window(), texel <= 1 m dela); o desenho continua cobrindo o mundo. Os
+## casos de linha de visao usam as celulas do TerrainMap da partida que tapam a visao (rio nao tapa).
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const FOG_SCRIPT: String = "res://src/core/fog_of_war.gd"
@@ -181,9 +184,13 @@ func _cell_size() -> float:
 
 ## Casos de linha de visao: [H (heroina), C (centro da celula bloqueada), P (alvo)], com H e P
 ## andaveis e planos, C nao andavel, H-C-P na mesma reta, |HC| = |CP| = LOS_ARM.
+## D-115: C e uma celula do TerrainMap da partida que tapa a visao (is_cell_blocked); rio nao tapa.
 func _los_cases(m: Node) -> Array:
 	var b: Rect2 = m.call(&"get_map_bounds")
-	var cs: float = _cell_size()
+	if not need_method(m, "get_terrain_map"):
+		return []
+	var map: Object = m.call(&"get_terrain_map") as Object
+	var cs: float = float(map.call(&"get_cell_size"))
 	var out: Array = []
 	var dirs: Array[Vector2] = [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1),
 		Vector2(1, 1).normalized(), Vector2(-1, 1).normalized(), Vector2(1, -1).normalized(),
@@ -197,7 +204,7 @@ func _los_cases(m: Node) -> Array:
 			if out.size() >= LOS_MAX_CASES:
 				return out
 			var c: Vector2 = Vector2((float(i) + 0.5) * cs, (float(j) + 0.5) * cs)
-			if _walk(m, c.x, c.y):
+			if _walk(m, c.x, c.y) or not bool(map.call(&"is_cell_blocked", i, j)):
 				continue
 			var far_enough: bool = true
 			for prev: Array in out:
@@ -348,9 +355,13 @@ func test_overlay_e_um_desenho_com_textura_pequena_cobrindo_o_mapa() -> void:
 	var b: Rect2 = m.call(&"get_map_bounds")
 	assert_true(t.get_width() <= MAX_TEX and t.get_height() <= MAX_TEX,
 		"textura da nevoa <= %d x %d (veio %d x %d)" % [MAX_TEX, MAX_TEX, t.get_width(), t.get_height()])
-	assert_true(b.size.x / float(maxi(t.get_width(), 1)) <= MAX_TEXEL_M + 0.001
-		and b.size.y / float(maxi(t.get_height(), 1)) <= MAX_TEXEL_M + 0.001,
-		"cada texel cobre <= %.1f m do mapa (mapa %s, textura %d x %d)" % [MAX_TEXEL_M, b.size, t.get_width(), t.get_height()])
+	# D-115: no mundo aberto a textura cobre uma janela em volta da heroina (get_fog_window()).
+	if not need_method(fog, "get_fog_window"):
+		return
+	var win: Rect2 = fog.call(&"get_fog_window")
+	assert_true(win.size.x / float(maxi(t.get_width(), 1)) <= MAX_TEXEL_M + 0.001
+		and win.size.y / float(maxi(t.get_height(), 1)) <= MAX_TEXEL_M + 0.001,
+		"cada texel cobre <= %.1f m da janela da nevoa (janela %s, textura %d x %d)" % [MAX_TEXEL_M, win.size, t.get_width(), t.get_height()])
 	var mat: Material = mi.material_override
 	if mat == null:
 		mat = mi.get_active_material(0)

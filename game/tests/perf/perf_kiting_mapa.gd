@@ -8,9 +8,9 @@ extends Node
 
 const MODE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const SETUP: Dictionary = {"elo": "bronze", "phase": 5, "player_pos": [0, 0, 0]}
-## Fracao do meio-lado do mapa onde ficam os pontos da rota.
-const ROUTE_FRACTION: float = 0.7
-const LEG_SECONDS: float = 3.0
+## D-115 (mundo aberto ~250 m, blocos ativos): pernas de ~37 m (cruzam blocos) e 12 s cada.
+const ROUTE_FRACTION: float = 0.3
+const LEG_SECONDS: float = 12.0
 const SEARCH_STEP: float = 1.0
 const SEARCH_RADIUS: int = 8
 

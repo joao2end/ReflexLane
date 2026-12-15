@@ -6,6 +6,9 @@ extends "res://tests/_support/contract_test.gd"
 ## renova (sem acumular). Itens na nevoa so aparecem dentro da visao (D-075/D-078). O
 ## BalanceRunner joga sem itens (bots nao coletam).
 ## Contrato completo: tests/CONTRATO_coletaveis_kiting.md.
+## D-115 (tests/CONTRATO_mundo_aberto.md): sem pontos fixos; os itens ficam espalhados perto da heroina
+## no mundo aberto (regras em test_mundo_aberto_jogo). Saiu test_pontos_fixos_andaveis_fora_da_clareira_e_espalhados;
+## as partidas fixam map_seed.
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const DATA: String = "res://data/coletaveis_kiting.tres"
@@ -59,6 +62,8 @@ const EPS: float = 0.001
 ## Pontos: fora da clareira central (|x|, |z| <= 15, CONTRATO_mapa_kiting.md), dentro do
 ## mapa com folga, andaveis com folga em volta, afastados entre si e espalhados.
 const CLEARING: float = 15.0
+## D-115: semente fixa do mundo das partidas deste teste.
+const MAP_SEED: int = 1001
 const BOUNDS_MARGIN: float = 1.0
 const CLEARANCE: float = 0.5
 const CLEARANCE_DIRS: int = 8
@@ -152,8 +157,9 @@ func _item(d: Resource, id: String) -> Resource:
 
 
 func _mode(cfg: Dictionary = {}) -> Node:
+	# D-115: semente de mapa fixa (sem ela cada partida e outro mundo e outros pontos).
 	var full: Dictionary = {"elo": "bronze", "player_pos": [0, 0, 0], "enemies": [[-12, 0, -12]],
-		"enemies_passive": true}
+		"enemies_passive": true, "map_seed": MAP_SEED}
 	full.merge(cfg, true)
 	var m: Node = spawn_mode(SCENE, full)
 	if m == null:
@@ -473,44 +479,6 @@ func test_cada_item_tem_nome_icone_cor_e_som() -> void:
 		assert_false(buff_sounds.has(snd), "armas e aprimoramentos soam diferente ('%s' nos dois)" % snd)
 
 
-func test_pontos_fixos_andaveis_fora_da_clareira_e_espalhados() -> void:
-	var d: Resource = _data()
-	if d == null:
-		return
-	var m: Node = await _mode({"pickups": false})
-	if m == null:
-		return
-	var b: Rect2 = m.call(&"get_map_bounds")
-	var radius: float = float(d.get("pickup_radius"))
-	var list: Array = _spawns(d)
-	assert_between(list.size(), WEAPON_IDS.size() + BUFF_IDS.size(), MAX_SPAWNS, "numero de pontos")
-	var seen: Dictionary = {}
-	var quadrants: Dictionary = {}
-	var pts: Array[Vector2] = []
-	for v: Variant in list:
-		var s: Dictionary = v as Dictionary
-		assert_true(s.has("item") and s.has("x") and s.has("z"), "ponto {item, x, z}: %s" % s)
-		var id: String = str(s.get("item", ""))
-		var x: float = float(s.get("x", 0.0))
-		var z: float = float(s.get("z", 0.0))
-		assert_true((WEAPON_IDS + BUFF_IDS).has(id), "ponto com item desconhecido '%s'" % id)
-		seen[id] = true
-		assert_true(maxf(absf(x), absf(z)) >= CLEARING + radius, "(%s, %s) fora da clareira central" % [x, z])
-		assert_true(b.grow(-BOUNDS_MARGIN).has_point(Vector2(x, z)), "(%s, %s) dentro do mapa com folga" % [x, z])
-		assert_true(bool(m.call(&"is_walkable", x, z)), "(%s, %s) andavel" % [x, z])
-		for k: int in CLEARANCE_DIRS:
-			var a: float = TAU * float(k) / float(CLEARANCE_DIRS)
-			assert_true(bool(m.call(&"is_walkable", x + cos(a) * CLEARANCE, z + sin(a) * CLEARANCE)),
-					"(%s, %s) nao encosta em obstaculo (folga %s m)" % [x, z, CLEARANCE])
-		for q: Vector2 in pts:
-			assert_true(q.distance_to(Vector2(x, z)) >= MIN_SPACING, "pontos (%s) e (%s, %s) muito perto" % [q, x, z])
-		pts.append(Vector2(x, z))
-		quadrants[Vector2i(int(signf(x)), int(signf(z)))] = true
-	for id: String in WEAPON_IDS + BUFF_IDS:
-		assert_true(seen.has(id), "algum ponto tem o item '%s'" % id)
-	assert_gte(quadrants.size(), MIN_QUADRANTS, "itens espalhados pelo mapa (quadrantes)")
-
-
 func test_modo_monta_os_itens_dos_dados() -> void:
 	need_script(PICKUPS_SCRIPT)
 	var d: Resource = _data()
@@ -526,8 +494,7 @@ func test_modo_monta_os_itens_dos_dados() -> void:
 		var s: Dictionary = list[i] as Dictionary
 		assert_eq(str(pk.call(&"get_item_id", i)), str(s.get("item", "")), "item do ponto %d" % i)
 		var q: Vector3 = _point(pk, i)
-		assert_almost_eq(_ground_dist(q, Vector3(float(s.get("x", 0.0)), 0.0, float(s.get("z", 0.0)))), 0.0, 0.01,
-				"ponto %d na posicao dos dados" % i)
+		# D-115: sem pontos fixos; onde ele fica e regra de test_mundo_aberto_jogo.
 		assert_almost_eq(q.y, float(m.call(&"get_ground_height", q.x, q.z)), 0.05, "ponto %d no chao" % i)
 		assert_true(bool(pk.call(&"is_available", i)), "item %d disponivel no inicio" % i)
 		var vis: Node3D = pk.call(&"get_visual", i) as Node3D

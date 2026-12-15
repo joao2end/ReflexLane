@@ -77,3 +77,7 @@ Mais `shot.ps1` antes/depois (D-104 pede capturas de antes e depois).
 ## Testes travados ajustados (D-104)
 - `tests/guardrails/test_palette.gd`: `arena_chao` sai das cores obrigatórias e entram `pedra_chao`/`pedra_bloco`; o contraste dos personagens é medido contra `pedra_chao` (o chão novo). Nada afrouxado: a regra de cores distintas fica igual.
 - `tests/visual/test_iluminacao_cinematica.gd` (`check_rim`): além do `BaseMaterial3D.rim`, aceita como rim um `ShaderMaterial` em `material_overlay` com `rim_color` e `rim_strength > 0` (o rim na cor do time da D-104 não é possível com `BaseMaterial3D.rim`, que só pinta de branco/albedo). `check_neon` continua: as runas precisam brilhar acima do limiar do glow nos dois modos.
+
+## D-115 (mundo aberto)
+
+O Kiting virou um mundo aberto gerado por semente e montado por blocos ativos. O que mudou neste contrato e nos testes dele esta em `tests/CONTRATO_mundo_aberto.md` (secao "Testes travados ajustados").

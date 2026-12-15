@@ -193,9 +193,11 @@ func test_empilhados_no_canto_nao_saem_da_arena() -> void:
 	})
 	if m == null or not _invuln(m):
 		return
-	var all: Dictionary = await _measure(_frames(0.5), _kiting_groups(m), [], KITING_HALF)
+	# D-115: sem a caixa de 30 x 30 m; o limite e o do mundo aberto.
+	var half: float = (m.call(&"get_map_bounds") as Rect2).size.x * 0.5 if m.has_method(&"get_map_bounds") else KITING_HALF
+	var all: Dictionary = await _measure(_frames(0.5), _kiting_groups(m), [], half)
 	assert_eq(str(all["bounds_out"]), "", "a separacao nao empurra inimigo para fora da arena")
-	var res: Dictionary = await _measure(_frames(2.0), _kiting_groups(m), [["enemies", "enemies"]], KITING_HALF)
+	var res: Dictionary = await _measure(_frames(2.0), _kiting_groups(m), [["enemies", "enemies"]], half)
 	_assert_no_overlap(res, "canto, depois de 0.5 s")
 	assert_eq(str(res["bounds_out"]), "", "a separacao nao empurra inimigo para fora da arena")
 

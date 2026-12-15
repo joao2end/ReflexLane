@@ -12,7 +12,10 @@ extends "res://tests/_support/contract_test.gd"
 ## - Proibicoes: nada em ponto andavel, arvore alta longe da rota, nada alto do lado da camera.
 ## - Partida: semente nova por partida (opcao nos dados e no scenario_setup para fixar), montada uma
 ##   vez, MultiMesh, dentro do tempo de geracao e do teto de instancias. A lista fixa offline sai.
-## A geometria de jogo nao muda (guarda: test_mapa_semantico_guardas.gd).
+## D-115 (tests/CONTRATO_mundo_aberto.md): a geometria de jogo agora tambem e gerada (mundo aberto,
+## generate_world); os testes de dados/regras deste arquivo usam o layout kiting_futurista.json como
+## exemplo da API generate(layout, ...). Saiu test_decoracao_e_campo_da_partida_vem_do_gerador (ver
+## test_mundo_aberto_jogo); o chao cobrindo o andavel mede a janela de 40 m em volta do inicio.
 ## Contrato: tests/CONTRATO_mapa_semantico.md.
 
 const Deco = preload("res://tests/_support/decoracao.gd")
@@ -38,6 +41,8 @@ const ARENA_NODE: String = "Arena3D"
 const DECO_NODE: String = "Decoracao3D"
 const GROUND_NODE: String = "Chao3D"
 const MODE_API: PackedStringArray = ["get_map_bounds", "is_walkable", "get_ground_height", "get_player"]
+## D-115: meio-lado (m) da janela em volta do inicio medida no mundo aberto.
+const WORLD_WINDOW: float = 40.0
 
 const TYPE_IDS: PackedStringArray = ["laje", "grama", "trilha", "agua", "rocha", "clareira"]
 const ASSET_TAGS: PackedStringArray = ["arvore", "arbusto", "pedra", "grama", "flor", "junco", "cristal",
@@ -1099,40 +1104,6 @@ func test_semente_nova_por_partida_e_semente_fixa() -> void:
 	assert_eq(got, DATA_SEED, "map_seed dos dados (%s) fixa a semente da partida" % RULES_DATA)
 
 
-func test_decoracao_e_campo_da_partida_vem_do_gerador() -> void:
-	var m: Node = await _mode({"map_seed": MODE_SEED})
-	if m == null or not need_method(m, "get_map_seed") or not need_method(m, "get_terrain_field"):
-		return
-	var deco: Node3D = _child3d(m, DECO_NODE)
-	var arena: Node = m.get_node_or_null(ARENA_NODE)
-	var g: Dictionary = _generate(MODE_SEED)
-	var b: GDScript = need_script(DECO_BUILDER)
-	var lib: Resource = _library()
-	if deco == null or g.is_empty() or b == null or lib == null:
-		return
-	if arena != null:
-		assert_false(arena.is_ancestor_of(deco), "%s fica fora de %s" % [DECO_NODE, ARENA_NODE])
-	var parent: Node3D = Node3D.new()
-	add_child_autofree(parent)
-	var ref: Array[Dictionary] = Deco.triangles(b.call(&"build", parent, g, lib) as Node3D)
-	var mine: Array[Dictionary] = Deco.triangles(deco)
-	assert_eq(mine.size(), ref.size(), "%s = DecorationBuilder.build(SemanticMapGenerator.generate(..., %d))" % [DECO_NODE, MODE_SEED])
-	assert_almost_eq(Deco.sum(mine).distance_to(Deco.sum(ref)), 0.0, 1.0, "mesmas posicoes")
-	var f: Object = m.call(&"get_terrain_field") as Object
-	if not need_method(f, "type_at"):
-		return
-	var gf: Object = g["field"]
-	var r: Rect2 = gf.call(&"get_rect")
-	var diff: int = 0
-	for i: int in 20:
-		for j: int in 20:
-			var x: float = r.position.x + r.size.x * (float(i) + 0.37) / 20.0
-			var z: float = r.position.y + r.size.y * (float(j) + 0.61) / 20.0
-			if _type(f, x, z) != _type(gf, x, z):
-				diff += 1
-	assert_eq(diff, 0, "get_terrain_field() = o campo do gerador com a semente da partida")
-
-
 func test_chao_misturado_num_unico_material() -> void:
 	var m: Node = await _mode({"map_seed": MODE_SEED})
 	var ground: Node3D = _child3d(m, GROUND_NODE)
@@ -1210,7 +1181,8 @@ func test_chao_cobre_o_andavel_sem_ladrilhos() -> void:
 	var arena: Node3D = _child3d(m, ARENA_NODE)
 	if ground == null or arena == null:
 		return
-	var b: Rect2 = m.call(&"get_map_bounds")
+	# D-115: mede a janela de 40 m em volta do inicio (blocos ativos), nao o mundo inteiro.
+	var b: Rect2 = (m.call(&"get_map_bounds") as Rect2).intersection(Rect2(-WORLD_WINDOW, -WORLD_WINDOW, WORLD_WINDOW * 2.0, WORLD_WINDOW * 2.0))
 	var gt: Array[Dictionary] = Deco.triangles(ground)
 	var bins: Dictionary = Deco.bins(gt, BIN)
 	var missing: int = 0

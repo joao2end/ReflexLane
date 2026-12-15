@@ -14,6 +14,11 @@ extends "res://tests/_support/contract_test.gd"
 ## natureza, dentro dos muros, caem no quadro da camera e com a nevoa clara (dentro/perto da
 ## visao). Ilhas e canteiros nao andaveis dentro do mapa valem (obstaculos, cantos, beiradas).
 ## Contrato: tests/CONTRATO_cenario_detalhes.md (+ tests/CONTRATO_mapa_semantico.md, D-107).
+## D-115 (tests/CONTRATO_mundo_aberto.md): mundo aberto montado por blocos ativos. O mapa andavel de
+## referencia e o do modo (get_terrain_map()), a amostragem e a janela de 40 m em volta do inicio,
+## itens com etiqueta "ponte" podem ficar sobre o andavel (caminho sobre o rio) e os pontos de vista
+## da D-103 (mesmas coordenadas, a ate ~28 m do inicio) perderam os nomes do layout (rotas/plataformas). test_decoracao_vem_dos_dados_pelo_builder saiu (ver
+## test_mundo_aberto_jogo: decoracao = itens do generate_world nos blocos ativos).
 
 const Deco = preload("res://tests/_support/decoracao.gd")
 
@@ -77,13 +82,16 @@ const MAX_EMISSION: float = 1.5
 ## D-103: visivel na camera do jogo. Posicoes tipicas da heroina (mundo, no chao andavel).
 const VIEW_SPOTS: Dictionary = {
 	"canto da clareira": Vector3(-13, 0, 13),
-	"meio da rota leste": Vector3(24, 0, 0),
-	"meio da rota oeste": Vector3(-24, 0, 0),
-	"meio da rota sul (+Z)": Vector3(0, 0, 24),
-	"meio da rota norte (-Z)": Vector3(0, 0, -24),
-	"perto da plataforma P1": Vector3(15, 0, -23),
-	"perto da plataforma P2": Vector3(-15, 0, 21),
+	"leste do inicio": Vector3(24, 0, 0),
+	"oeste do inicio": Vector3(-24, 0, 0),
+	"sul do inicio (+Z)": Vector3(0, 0, 24),
+	"norte do inicio (-Z)": Vector3(0, 0, -24),
+	"nordeste do inicio": Vector3(15, 0, -23),
+	"sudoeste do inicio": Vector3(-15, 0, 21),
 }
+## D-115: meio-lado (m) da janela em volta do inicio; etiqueta dos itens de ponte.
+const WORLD_WINDOW: float = 40.0
+const TAG_BRIDGE: String = "ponte"
 ## Por posicao: instancias de natureza distintas no quadro, tipos distintos, arvores.
 const MIN_VIEW_NATURE: int = 8
 const MIN_VIEW_KINDS: int = 3
@@ -146,13 +154,11 @@ func _prop_ids() -> Dictionary:
 	return out
 
 
-## Mapa andavel do layout (o mesmo TerrainMap do modo, em cache por layout).
-func _map() -> RefCounted:
-	var tm: GDScript = need_script(MAP_SCRIPT)
-	var tb: GDScript = need_script(LAYOUT_BUILDER)
-	if tm == null or tb == null:
+## D-115: mapa andavel da partida (TerrainMap do mundo, get_terrain_map()).
+func _map(m: Node) -> RefCounted:
+	if m == null or not need_method(m, "get_terrain_map"):
 		return null
-	return tm.call(&"for_layout", tb.call(&"load_layout", LAYOUT), _library()) as RefCounted
+	return m.call(&"get_terrain_map") as RefCounted
 
 
 ## Dados de uma partida montada (so dados, sem nos: o modo e liberado no fim de cada teste):
@@ -165,7 +171,7 @@ func _geo() -> Dictionary:
 	_cache = {"ok": false}
 	var m: Node = await _mode()
 	var d: Node3D = _deco(m)
-	var map: RefCounted = _map()
+	var map: RefCounted = _map(m)
 	if d == null or map == null:
 		return _cache
 	var b: Variant = m.call(&"get_map_bounds")
@@ -173,7 +179,7 @@ func _geo() -> Dictionary:
 		fail_test("contrato: get_map_bounds() deveria devolver Rect2")
 		return _cache
 	var walk: Dictionary = {}
-	var rect: Rect2 = b
+	var rect: Rect2 = (b as Rect2).intersection(Rect2(-WORLD_WINDOW, -WORLD_WINDOW, WORLD_WINDOW * 2.0, WORLD_WINDOW * 2.0))
 	for i: int in int(rect.size.x / GRID):
 		for j: int in int(rect.size.y / GRID):
 			var x: float = rect.position.x + (float(i) + 0.5) * GRID
@@ -183,6 +189,20 @@ func _geo() -> Dictionary:
 	_cache = {"ok": true, "bounds": rect, "walk": walk, "map": map,
 		"inst": Deco.instances(d), "tris": tris, "bins": Deco.bins(tris, BIN)}
 	return _cache
+
+
+## D-115: ids de AssetModule com a etiqueta ponte (caminho sobre o rio).
+func _bridge_ids() -> Dictionary:
+	var out: Dictionary = {}
+	if not ResourceLoader.exists(RULES_DATA):
+		return out
+	var r: Resource = load(RULES_DATA)
+	if r == null or not ("assets" in r):
+		return out
+	for a: Resource in r.get("assets"):
+		if a != null and (a.get("tags") as PackedStringArray).has(TAG_BRIDGE):
+			out[str(a.get("id"))] = true
+	return out
 
 
 func _nature(insts: Array) -> Array[Dictionary]:
@@ -198,35 +218,6 @@ func _nature(insts: Array) -> Array[Dictionary]:
 
 ## D-107: a lista fixa (data/terreno/decoracao/kiting_futurista.json, gerada offline) saiu; os
 ## dados agora sao as regras semanticas (test_mapa_semantico.gd testa dados, regras e sementes).
-
-func test_decoracao_vem_dos_dados_pelo_builder() -> void:
-	var g: Dictionary = await _geo()
-	if not bool(g["ok"]):
-		return
-	var b: GDScript = need_script(BUILDER)
-	var gen: GDScript = need_script(GENERATOR)
-	var lib: Resource = _library()
-	if b == null or gen == null or lib == null or not need_method(b, "build") or not need_method(gen, "generate"):
-		return
-	if not ResourceLoader.exists(RULES_DATA):
-		fail_test("contrato: falta %s (D-107)" % RULES_DATA)
-		return
-	var tb: GDScript = need_script(LAYOUT_BUILDER)
-	var data: Dictionary = gen.call(&"generate", tb.call(&"load_layout", LAYOUT), lib, load(RULES_DATA), MAP_SEED)
-	var parent: Node3D = Node3D.new()
-	add_child_autofree(parent)
-	var ref: Node3D = b.call(&"build", parent, data, lib) as Node3D
-	var ref_tris: Array[Dictionary] = Deco.triangles(ref)
-	var mine: Array[Dictionary] = g["tris"]
-	assert_eq(mine.size(), ref_tris.size(), "%s tem exatamente a geometria de DecorationBuilder.build(SemanticMapGenerator.generate(..., %d))" % [NODE, MAP_SEED])
-	assert_almost_eq(Deco.sum(mine).distance_to(Deco.sum(ref_tris)), 0.0, 1.0, "mesmas posicoes")
-	# O terreno (Arena3D) continua sendo so o layout: a decoracao fica fora dele.
-	var m: Node = await _mode()
-	var deco: Node3D = _deco(m)
-	var arena: Node = m.get_node_or_null(ARENA_NODE) if m != null else null
-	assert_not_null(arena, "Arena3D continua existindo")
-	if arena != null and deco != null:
-		assert_false(arena.is_ancestor_of(deco), "%s nao fica dentro de Arena3D" % NODE)
 
 
 func test_quantidade_e_variedade_da_natureza_e_dos_props() -> void:
@@ -297,9 +288,10 @@ func test_nada_em_ponto_andavel() -> void:
 	var b: Rect2 = g["bounds"]
 	var bad: PackedStringArray = []
 	var n: int = 0
+	var bridges: Dictionary = _bridge_ids()
 	for i: Dictionary in g["inst"]:
 		var r: Rect2 = Deco.xz_rect(Deco.corners(i))
-		if not r.intersects(b):
+		if not r.intersects(b) or bridges.has(str(i["m"])):
 			continue
 		n += 1
 		var hit: bool = false
