@@ -7,6 +7,8 @@ extends "res://tests/_support/contract_test.gd"
 const SONS_DATA: String = "res://data/sons.tres"
 const SONS_DIR: String = "res://assets/sons/"
 const CREDITOS: String = "res://assets/sons/CREDITOS.md"
+## D-118: origem dos sons de fogo (pacote CC0 da LEGIT Audio).
+const LEGIT_MARK: String = "LEGIT Audio — Fire Staff Sound Effects (OpenGameArt)"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
 const MENU: String = "res://src/ui/menu.tscn"
 const RESULT: String = "res://src/ui/resultado.tscn"
@@ -169,6 +171,11 @@ func test_creditos_citam_kenney_e_cc0_para_cada_arquivo() -> void:
 				break
 		if line == "":
 			fail_test("CREDITOS.md nao cita o arquivo %s (evento '%s')" % [file, ev])
+			continue
+		if line.contains(LEGIT_MARK):
+			# D-118: sons de fogo vem do pacote CC0 da LEGIT Audio (detalhes em test_fogo_d118.gd).
+			assert_true(line.contains("CC0"), "D-118: a linha de %s nos creditos deveria dizer CC0: %s" % [file, line])
+			assert_false(line.to_lower().contains("gerado"), "D-058: %s nao pode ser som gerado: %s" % [file, line])
 			continue
 		assert_true(line.contains("Kenney"), "D-058: a linha de %s nos creditos deveria citar o pacote Kenney: %s" % [file, line])
 		assert_true(line.contains("CC0"), "D-058: a linha de %s nos creditos deveria dizer CC0: %s" % [file, line])

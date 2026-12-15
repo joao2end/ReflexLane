@@ -133,3 +133,37 @@ Testes: `tests/som/test_efeitos_naturais.gd` (medidas em `tests/_support/audio_w
 - Cada evento da heroina tem som proprio (nao reaproveita arquivo de evento do jogo) e dura 0,05..1,0 s.
 - Continua valendo `test_som_habilidades_audivel.gd` (pico >= -25 dBFS no SFX): com o pico do arquivo em -6..-1 dBFS, a variacao de -1,5 dB e o reverb no SFX, deixe margem.
 - Continua valendo `test_heroina_afinada.gd` (heroina <= musica - 6 dB e <= `enemy_shot` - 3 dB no banco).
+
+
+---
+
+# D-118: projeteis com som de fogo e passos reais (Kiting)
+
+Escrito pelo testador antes do codigo (D-018). Testes novos: `tests/som/test_fogo_d118.gd` (fogo) e `tests/som/test_passos_d118.gd` (passos). Escopo: so o Kiting. A pausa e a do modo (D-102).
+
+## 1. Fogo: origem e licenca
+- O pacote CC0 **"Fire Staff Sound Effects" (LEGIT Audio, OpenGameArt)** entra em `art/vendor/legit_audio_fire_staff/` (originais `.wav/.ogg/.flac/.mp3`, em subpastas se vier assim) com uma nota `LICENSE*`/`README*` na raiz da pasta que cita `CC0`, `LEGIT` e `OpenGameArt`.
+- `art/sons/gerar_efeitos.py` continua montando os arquivos (FFmpeg, mesmo tratamento da D-087) a partir dessas gravacoes; o texto do script cita cada gravacao usada.
+- `CREDITOS.md`: a linha de cada arquivo de fogo contem `art/sons/gerar_efeitos.py`, o texto exato `LEGIT Audio — Fire Staff Sound Effects (OpenGameArt)` (travessao), `CC0`, e o nome de pelo menos uma gravacao de origem que existe na pasta do pacote. Essas linhas ficam fora da regra "cita Kenney" (D-058/D-087); todos os outros arquivos seguem como antes.
+
+## 2. Fogo: eventos e mixagem
+- Eventos: `hero_shot` (lancamento do projetil do ataque basico, `HeroFx.fire_attack`; continua afinado na trilha, D-080), `enemy_shot` (atirador), `goo_throw` (gosma), `stun_shot` (atordoador). Quatro arquivos de conteudo diferente (MD5), nenhum deles o antigo `hero_hat.wav`. `player_attack` (chegada) continua com som proprio. Os eventos de acerto (`goo_splat`, `e_shield_block`, `player_hit`) nao mudam. `enemy_shot` continua sem variacao de tom (elemento ritmico).
+- **Duracao em dados:** `SfxBank.max_seconds: Dictionary[String, float]` (evento -> segundos) com os quatro eventos de fogo; cada valor fica entre 0,12 s e uma batida da trilha (`60 / musica.bpm`, D-080) e o arquivo dura de 0,05 s ate esse valor.
+- **A heroina e mais suave:** para cada projetil inimigo, `volume do banco(hero_shot) <= volume do banco(inimigo) - 3 dB`; `nivel ativo do arquivo + banco` de `hero_shot` fica >= 3 dB abaixo do do inimigo; o pico (arquivo + banco) tambem fica abaixo. Os inimigos soam mais asperos que ela. Os limites antigos (D-080 e D-087: pico -6..-1 dBFS por arquivo, nivel ativo na categoria, envelope, residuo espectral >= -35 dB da heroina) valem para os arquivos novos.
+- Orcamento de vozes, latencia (som no quadro do comando), pool fixo e sincronia com a batida: sem mudanca.
+
+## 3. Passos
+- **Dados:** `res://data/passos.tres` (`FootstepParams`, `res://src/core/footstep_params.gd`): `stride_length: float` (m por passo, 1,2..3,0); `ground_groups: Dictionary[String, String]` (id de terreno -> `"stone"` ou `"grass"`: `laje` -> `stone`, `grama` e `trilha` -> `grass`; os outros ids conhecidos caem num dos dois); `variants: Dictionary[String, PackedStringArray]` (grupo -> eventos). Cada grupo tem **3 ou mais** eventos `step_<grupo>_<n>`, todos mapeados em `sons.tres`, cada um com arquivo proprio.
+- **Arquivos:** montados pelo `gerar_efeitos.py` a partir das gravacoes Kenney Impact Sounds ja no repositorio: `stone` de `footstep_concrete_*.ogg`, `grass` de `footstep_grass_*.ogg`. A linha de cada um em `CREDITOS.md` cita `Kenney Impact Sounds`, a gravacao `footstep_...ogg` e `CC0`. Valem as regras da D-087 para qualquer arquivo mapeado (categoria `jogo`).
+- **Baixos e curtos:** volume efetivo no banco (`volume_db` + `volumes`) de cada passo entre -20 e -18 dB; arquivo de 0,05 a 0,30 s; nivel ativo + banco >= 2 dB abaixo do de `hero_shot`. Vozes ocupadas por passos (passos/s no dobro da velocidade base x maior duracao) <= 2; o pool do `Sfx` nao cresce.
+- **Unidade `Footsteps`** (`res://src/core/footsteps.gd`, `class_name Footsteps extends RefCounted`):
+  - `_init(params: FootstepParams)`; `reset()`.
+  - `tick(delta: float, speed: float, terrain_id: String) -> String`: devolve o evento de passo a tocar agora (`""` se nenhum). Acumula distancia `speed * delta`; a cada `stride_length` metros devolve um passo. `speed <= 0` nao toca nada. A cadencia (passos/s) = `speed / stride_length`, entao W, Heal e lentidao mudam o ritmo sozinhos.
+  - Escolhe o grupo por `ground_groups[terrain_id]` (id desconhecido cai em um dos dois grupos, nunca em silencio) e a variacao **sem repetir a anterior** (tambem ao trocar de chao e ao parar e recomecar), usando todas as variacoes do grupo ao longo do tempo.
+  - **Sem alocacao por quadro (D-002):** as funcoes de `footsteps.gd` fora de `_init`/`reset` nao usam `.new(`, `.duplicate(`, `.instantiate(`, `load(`, `Array(`, `.append(`, `.push_back(`, `.push_front(`, `.insert(`, `.resize(`, `= []`, `= {}`; 20 s de `tick` nao mudam `Performance.OBJECT_COUNT`.
+- **Chao pelo campo de terreno (D-107):** a heroina toca `Sfx.play(evento, posicao)` com o evento devolvido por `tick`, usando `terrain_id = mode.get_terrain_field().type_at(x, z)` na posicao dela (consulta publica que o modo ja tem; nao depende do layout fixo da D-115). Nenhuma consulta nova e exigida.
+- **Quando toca / nao toca (no modo):** andando, um `sfx/step_*` por `stride_length` percorrido (em trecho reto de laje e de grama a contagem acompanha `distancia / stride_length` +-1,5, tambem com o W ligado). **Sem som:** parada; Flash (teletransporte: a distancia dele nao gera passos); avanco do Q; atordoada (`apply_stun`); congelada (`set_frozen(true)`); partida pausada (`pause()`). Andar 60 quadros com passos nao cria objetos nem aumenta o pool.
+
+## 4. Mudancas em testes travados (coerentes com a D-118)
+- `tests/som/test_efeitos_naturais.gd::test_creditos_citam_gerador_e_gravacoes_kenney_de_cada_arquivo`: uma linha com `LEGIT Audio — Fire Staff Sound Effects (OpenGameArt)` e verificada contra `art/vendor/legit_audio_fire_staff/` (a gravacao citada existe la e aparece no script) em vez de `art/vendor/kenney/`; as outras linhas seguem Kenney. Motivo: a D-118 traz os sons de fogo de outro pacote CC0.
+- `tests/som/test_sfx_cobertura.gd::test_creditos_citam_kenney_e_cc0_para_cada_arquivo`: linhas com o mesmo texto da LEGIT exigem `CC0` e nao `Kenney`. Motivo igual.

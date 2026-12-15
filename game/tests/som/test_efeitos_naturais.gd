@@ -17,6 +17,9 @@ const LAYOUT: String = "res://default_bus_layout.tres"
 const GENERATOR: String = "art/sons/gerar_efeitos.py"
 const OLD_SYNTH: String = "bateria_heroina.py"
 const KENNEY_DIR: String = "art/vendor/kenney"
+## D-118: origem dos sons de fogo (pacote CC0 da LEGIT Audio, fora da regra Kenney).
+const LEGIT_DIR: String = "art/vendor/legit_audio_fire_staff"
+const LEGIT_MARK: String = "LEGIT Audio — Fire Staff Sound Effects (OpenGameArt)"
 
 ## Categorias de nivel (a heroina = Sfx.tuned_events(); o resto e "jogo").
 const UI_EVENTS: PackedStringArray = ["ui_click", "phase_start", "phase_cleared", "match_end"]
@@ -175,12 +178,41 @@ func test_creditos_citam_gerador_e_gravacoes_kenney_de_cada_arquivo() -> void:
 			continue
 		assert_true(line.contains(GENERATOR), "D-087: a linha de %s cita o gerador %s: %s" % [file, GENERATOR, line])
 		assert_false(line.contains(OLD_SYNTH), "D-087: %s nao vem mais do sintetizador %s: %s" % [file, OLD_SYNTH, line])
+		if line.contains(LEGIT_MARK):
+			# D-118: som de fogo do pacote CC0 da LEGIT Audio (art/vendor/legit_audio_fire_staff/);
+			# as origens citadas existem la (a regra Kenney acima vale para os outros arquivos).
+			_check_legit_sources(line, file, gen_src)
+			continue
 		var srcs: PackedStringArray = _ogg_names(line.replace("`%s`" % file, "").replace(file, ""))
 		assert_gt(srcs.size(), 0, "D-087: a linha de %s cita a(s) gravacao(oes) Kenney de origem (.ogg): %s" % [file, line])
 		for o: String in srcs:
 			assert_ne(_kenney_file(o), "", "D-087: %s (origem de %s) existe em %s/<pacote>/Audio/" % [o, file, KENNEY_DIR])
 			if gen_src != "":
 				assert_true(gen_src.contains(o), "D-087: %s usa %s (origem citada de %s)" % [GENERATOR, o, file])
+
+
+## D-118: as gravacoes de origem de um som de fogo (.wav/.ogg/.flac/.mp3) existem na pasta do
+## pacote e aparecem no script gerador.
+func _check_legit_sources(line: String, file: String, gen_src: String) -> void:
+	var names: Array[String] = []
+	var re: RegEx = RegEx.create_from_string("([A-Za-z0-9_\\-\\. ]+\\.(?:wav|ogg|flac|mp3))")
+	for m: RegExMatch in re.search_all(line.replace(file, "")):
+		names.append(m.get_string(1).strip_edges().get_file())
+	assert_gt(names.size(), 0, "D-118: a linha de %s cita a gravacao de origem da LEGIT Audio: %s" % [file, line])
+	var found: Dictionary = {}
+	var stack: Array[String] = []
+	if DirAccess.dir_exists_absolute(_repo(LEGIT_DIR)):
+		stack.append(_repo(LEGIT_DIR))
+	while not stack.is_empty():
+		var d: String = stack.pop_back()
+		for sub: String in DirAccess.get_directories_at(d):
+			stack.append(d.path_join(sub))
+		for f: String in DirAccess.get_files_at(d):
+			found[f] = true
+	for n: String in names:
+		assert_true(found.has(n), "D-118: %s (origem de %s) existe em %s" % [n, file, LEGIT_DIR])
+		if gen_src != "":
+			assert_true(gen_src.contains(n), "D-118: %s usa %s (origem citada de %s)" % [GENERATOR, n, file])
 
 
 func test_todo_arquivo_mapeado_e_wav_pcm_16() -> void:
