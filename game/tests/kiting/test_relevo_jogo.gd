@@ -4,7 +4,8 @@ extends "res://tests/_support/contract_test.gd"
 ##   aparece assentada no chao.
 ## - Heroina, inimigos e coletaveis ficam no chao em qualquer altura; a heroina sobe e desce uma
 ##   encosta andando, sem saltos; projeteis seguem o chao; a camera acompanha a altura.
-## - Colinas nao tapam a visao (nevoa); penhascos tapam.
+## - O relevo tapa a visao (nevoa) pela linha de visao 3D: crista acima da linha esconde; encosta
+##   aberta e vale visto de cima continuam visiveis.
 ## Construido em cima da D-115; com a D-115 pronta e plana falha pelo motivo da D-117 (nenhum
 ## ponto andavel fora do chao 0, chao sem relevo...).
 ## Contrato: tests/CONTRATO_relevo.md.
@@ -45,8 +46,10 @@ const PROJ_RANGE_FRAC: float = 0.8
 const PROJ_CLEAR_DEV: float = 0.35
 const PROJ_MIN_CLEAR: float = 0.05
 const PROJ_MIN_SAMPLES: int = 5
-const EYE: float = 1.5
+const FOG_DATA: String = "res://data/nevoa.tres"
 const HILL_RISE: float = 0.3
+const VALLEY_DROP: float = 2.0
+const FOG_MAX_CASES: int = 6
 const VIS_MARGIN: float = 2.0
 const FOG_HEROES: int = 60
 const FOG_DIRS: int = 16
@@ -120,10 +123,12 @@ func _roomy(m: Node, x: float, z: float) -> bool:
 	return _walk(m, x, z) and _walk(m, x + 0.6, z) and _walk(m, x - 0.6, z) and _walk(m, x, z + 0.6) and _walk(m, x, z - 0.6)
 
 
-## Pontos andaveis (grade de SEARCH_STEP m, do inicio para fora) com |altura| >= min_abs e declive
+## Pontos andaveis (grade de SEARCH_STEP m, do inicio para fora) a >= min_abs m acima ou abaixo do
+## chao do inicio (D-117: o inicio nao e y = 0) e declive
 ## <= SPOT_MAX_SLOPE; ate `count`.
 func _high_spots(m: Node, min_abs: float, count: int) -> Array[Vector3]:
 	var out: Array[Vector3] = []
+	var h0: float = _h(m, 0.0, 0.0)
 	var r: float = SEARCH_STEP
 	while r <= SEARCH_MAX and out.size() < count:
 		var n: int = int(ceil(TAU * r / SEARCH_STEP))
@@ -134,7 +139,7 @@ func _high_spots(m: Node, min_abs: float, count: int) -> Array[Vector3]:
 			if not _roomy(m, x, z):
 				continue
 			var hh: float = _h(m, x, z)
-			if absf(hh) >= min_abs and _slope(m, x, z) <= SPOT_MAX_SLOPE:
+			if absf(hh - h0) >= min_abs and _slope(m, x, z) <= SPOT_MAX_SLOPE:
 				out.append(Vector3(x, hh, z))
 				if out.size() >= count:
 					break
@@ -320,12 +325,12 @@ func test_decoracao_assentada_no_chao_do_relevo() -> void:
 	for inst: Dictionary in Deco.instances(deco):
 		var o: Vector3 = (inst["xf"] as Transform3D).origin
 		var gh: float = _h(m, o.x, o.z)
-		if absf(gh) >= 1.0:
+		if absf(gh - _h(m, 0.0, 0.0)) >= 1.0:
 			high += 1
 		if (o.y < gh - DECO_Y_SINK or o.y > gh + DECO_Y_FLOAT) and bad.size() < 5 and str(inst["m"]).find("ponte") < 0:
 			bad.append("'%s' em %s, chao %.2f" % [inst["m"], o, gh])
 	assert_eq(bad.size(), 0, "D-117: decoracao assentada no chao:\n%s" % "\n".join(bad))
-	assert_gt(high, 0, "D-117: ha decoracao em chao com altura != 0 nos blocos ativos")
+	assert_gt(high, 0, "D-117: ha decoracao em chao >= 1 m acima/abaixo do inicio nos blocos ativos")
 
 
 # === unidades e coletaveis no chao ===============================================================
@@ -405,10 +410,10 @@ func test_inimigos_ficam_no_chao_do_relevo() -> void:
 			var gh: float = _h(m, q.x, q.z)
 			if absf(q.y - gh) > ENEMY_Y_TOL and bad == "":
 				bad = "%s (chao %.2f)" % [q, gh]
-			if absf(q.y) >= 0.5:
+			if absf(q.y - _h(m, 0.0, 0.0)) >= 0.5:
 				off_zero += 1
 	assert_eq(bad, "", "D-117: inimigos andando ficam no chao: %s" % bad)
-	assert_gt(off_zero, 0, "D-117: inimigos em alturas diferentes de 0")
+	assert_gt(off_zero, 0, "D-117: inimigos em alturas diferentes da do inicio")
 
 
 func test_coletaveis_ficam_no_chao_longe_da_origem() -> void:
@@ -436,10 +441,10 @@ func test_coletaveis_ficam_no_chao_longe_da_origem() -> void:
 		var q: Vector3 = pk.call(&"get_point", i)
 		if absf(q.y - _h(m, q.x, q.z)) > PICK_Y_TOL and bad == "":
 			bad = "%s (chao %.2f)" % [q, _h(m, q.x, q.z)]
-		if absf(q.y) >= 0.5:
+		if absf(q.y - _h(m, 0.0, 0.0)) >= 0.5:
 			off_zero += 1
 	assert_eq(bad, "", "D-117: coletaveis no chao do relevo: %s" % bad)
-	assert_gt(off_zero, 0, "D-117: coletaveis em alturas diferentes de 0 perto dela (%s)" % spots[0])
+	assert_gt(off_zero, 0, "D-117: coletaveis em alturas diferentes da do inicio perto dela (%s)" % spots[0])
 
 
 # === projeteis ===================================================================================
@@ -526,96 +531,121 @@ func test_camera_acompanha_a_altura() -> void:
 	assert_lt(f.distance_to(Vector2(s.x, s.z)), CAM_TOL, "D-117: foco na heroina em %s (foco %s)" % [s, f])
 
 
-# === nevoa =======================================================================================
+# === nevoa: linha de visao 3D sobre o relevo (D-117) ==============================================
 
-func test_colina_nao_tapa_a_visao() -> void:
-	var m: Node = await _mode()
-	if m == null:
-		return
+func _sight_heights() -> Vector2:
+	if not ResourceLoader.exists(FOG_DATA):
+		fail_test("falta %s" % FOG_DATA)
+		return Vector2(1.5, 0.5)
+	var f: Resource = load(FOG_DATA)
+	for k: String in ["eye_height", "target_height"]:
+		if not (k in f):
+			fail_test("contrato D-117: %s sem %s" % [FOG_DATA, k])
+			return Vector2(1.5, 0.5)
+	return Vector2(float(f.get("eye_height")), float(f.get("target_height")))
+
+
+## Casos de visao em volta de pontos andaveis: {crest: [[heroi, alvo]], open: [...], valley: [...]}.
+## crest = o chao sobe >= LOS_MARGIN acima da linha olho -> alvo; open = a linha passa >= LOS_MARGIN
+## acima do chao e sem celula que tape; valley = open com o alvo >= VALLEY_DROP abaixo dela.
+func _sight_cases(m: Node, want: String) -> Array:
+	var out: Array = []
 	var fog: Object = m.call(&"get_fog") as Object
 	var map: Object = _map(m)
 	var cs: float = float(map.call(&"get_cell_size"))
 	var r: float = float(fog.get("vision_radius"))
-	var p: Node3D = _player(m)
-	p.call(&"grant_invulnerability", 999.0)
-	var cases: int = 0
-	var bad: String = ""
-	for hero: Vector3 in _high_spots(m, 0.5, FOG_HEROES):
-		var hits: Array[Vector3] = []
+	var sh: Vector2 = _sight_heights()
+	for hero: Vector3 in _spread_spots(m, FOG_HEROES):
 		for k: int in FOG_DIRS:
-			var a: float = TAU * float(k) / float(FOG_DIRS)
-			var t: Vector3 = hero + Vector3(cos(a), 0.0, sin(a)) * (r - VIS_MARGIN)
-			if not _walk(m, t.x, t.z):
-				continue
-			t.y = _h(m, t.x, t.z)
-			# Reta sem celula que tape e so com chao andavel, mas o relevo sobe acima da linha do olhar.
-			var n: int = int(ceil((r - VIS_MARGIN) / 0.25))
-			var open: bool = true
-			var rise: float = -INF
-			for sidx: int in range(1, n):
-				var u: float = float(sidx) / float(n)
-				var q: Vector3 = hero.lerp(t, u)
-				if not _walk(m, q.x, q.z) or bool(map.call(&"is_cell_blocked", floori(q.x / cs), floori(q.z / cs))):
-					open = false
+			for frac: float in [0.5, 0.75, 1.0]:
+				var a: float = TAU * float(k) / float(FOG_DIRS)
+				var dist: float = (r - VIS_MARGIN) * frac
+				var t: Vector3 = hero + Vector3(cos(a), 0.0, sin(a)) * dist
+				if not _walk(m, t.x, t.z):
+					continue
+				t.y = _h(m, t.x, t.z)
+				var eye: Vector3 = Vector3(hero.x, hero.y + sh.x, hero.z)
+				var tgt: Vector3 = Vector3(t.x, t.y + sh.y, t.z)
+				var n: int = int(ceil(dist / 0.25))
+				var rise: float = -INF
+				var cells_open: bool = true
+				for sidx: int in range(1, n):
+					var q: Vector3 = eye.lerp(tgt, float(sidx) / float(n))
+					rise = maxf(rise, _h(m, q.x, q.z) - q.y)
+					if bool(map.call(&"is_cell_blocked", floori(q.x / cs), floori(q.z / cs))):
+						cells_open = false
+				var kind: String = ""
+				if rise >= HILL_RISE:
+					kind = "crest"
+				elif rise <= -HILL_RISE and cells_open:
+					kind = "valley" if hero.y - t.y >= VALLEY_DROP else "open"
+				if kind == want:
+					out.append([hero, t])
+					if out.size() >= FOG_MAX_CASES:
+						return out
+	return out
+
+
+## Pontos andaveis (com folga) espalhados em aneis de 12 m a partir de 24 m da origem, ate `count`.
+func _spread_spots(m: Node, count: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var r: float = 24.0
+	while r <= SEARCH_MAX and out.size() < count:
+		for k: int in 12:
+			var a: float = TAU * (float(k) + 0.5 * fmod(r / 12.0, 2.0)) / 12.0
+			var x: float = cos(a) * r
+			var z: float = sin(a) * r
+			if _roomy(m, x, z):
+				out.append(Vector3(x, _h(m, x, z), z))
+				if out.size() >= count:
 					break
-				var sight: float = lerpf(hero.y + EYE, t.y, u)
-				rise = maxf(rise, _h(m, q.x, q.z) - sight)
-			if open and rise >= HILL_RISE:
-				hits.append(t)
-		if hits.is_empty():
-			continue
+		r += 12.0
+	return out
+
+
+## Poe a heroina em cada caso e confere fog.is_point_visible(alvo) == `visible`. "" ou o problema.
+func _check_sight(m: Node, cases: Array, visible: bool) -> String:
+	var fog: Object = m.call(&"get_fog") as Object
+	var p: Node3D = _player(m)
+	for c: Array in cases:
+		var hero: Vector3 = c[0]
+		var t: Vector3 = c[1]
 		p.call(&"reset_to", Vector3(hero.x, 0.0, hero.z))
 		await wait_physics_frames(2)
 		fog.call(&"refresh")
-		for t: Vector3 in hits:
-			cases += 1
-			if not bool(fog.call(&"is_point_visible", t.x, t.z)) and bad == "":
-				bad = "de %s nao ve %s atras da colina" % [hero, t]
-		if cases >= 6:
-			break
-	assert_gt(cases, 0, "D-117: achou colina entre a heroina e um ponto dentro do raio de visao")
-	assert_eq(bad, "", "D-117: colina nao tapa a visao (nevoa): %s" % bad)
+		if bool(fog.call(&"is_point_visible", t.x, t.z)) != visible:
+			return "de %s %s %s" % [hero, "nao ve" if visible else "ve", t]
+	return ""
 
 
-func test_penhasco_tapa_a_visao() -> void:
+func test_crista_mais_alta_que_a_linha_de_visao_esconde_o_que_esta_atras() -> void:
 	var m: Node = await _mode()
 	if m == null:
 		return
-	var fog: Object = m.call(&"get_fog") as Object
-	var field: Object = m.call(&"get_terrain_field") as Object
-	var r: float = float(fog.get("vision_radius"))
-	var max_s: float = _num("max_walk_slope_deg", 28.0)
-	var p: Node3D = _player(m)
-	p.call(&"grant_invulnerability", 999.0)
-	var cases: int = 0
-	var bad: String = ""
-	for hero: Vector3 in _high_spots(m, 0.0, FOG_HEROES):
-		var hits: Array[Vector3] = []
-		for k: int in FOG_DIRS:
-			var a: float = TAU * float(k) / float(FOG_DIRS)
-			var t: Vector3 = hero + Vector3(cos(a), 0.0, sin(a)) * (r - VIS_MARGIN)
-			if not _walk(m, t.x, t.z):
-				continue
-			var n: int = int(ceil((r - VIS_MARGIN) / 0.25))
-			var cliff: bool = false
-			for sidx: int in range(1, n):
-				var q: Vector3 = hero.lerp(t, float(sidx) / float(n))
-				if not _walk(m, q.x, q.z) and str(field.call(&"type_at", q.x, q.z)) != "agua" \
-						and _slope(m, q.x, q.z) >= max_s + CLIFF_EXTRA:
-					cliff = true
-					break
-			if cliff:
-				hits.append(t)
-		if hits.is_empty():
-			continue
-		p.call(&"reset_to", Vector3(hero.x, 0.0, hero.z))
-		await wait_physics_frames(2)
-		fog.call(&"refresh")
-		for t: Vector3 in hits:
-			cases += 1
-			if bool(fog.call(&"is_point_visible", t.x, t.z)) and bad == "":
-				bad = "de %s ve %s atras do penhasco" % [hero, t]
-		if cases >= 6:
-			break
-	assert_gt(cases, 0, "D-117: achou penhasco entre a heroina e um ponto dentro do raio de visao")
-	assert_eq(bad, "", "D-117: penhasco tapa a visao (nevoa): %s" % bad)
+	_player(m).call(&"grant_invulnerability", 999.0)
+	var cases: Array = _sight_cases(m, "crest")
+	assert_gt(cases.size(), 0, "D-117: achou topo/crista/penhasco acima da linha de visao dentro do raio")
+	var bad: String = await _check_sight(m, cases, false)
+	assert_eq(bad, "", "D-117: o relevo acima da linha de visao esconde o ponto (nevoa): %s" % bad)
+
+
+func test_ponto_em_encosta_aberta_continua_visivel() -> void:
+	var m: Node = await _mode()
+	if m == null:
+		return
+	_player(m).call(&"grant_invulnerability", 999.0)
+	var cases: Array = _sight_cases(m, "open")
+	assert_gt(cases.size(), 0, "achou linha de visao livre sobre o relevo")
+	var bad: String = await _check_sight(m, cases, true)
+	assert_eq(bad, "", "D-117: com a linha de visao livre o ponto e visivel: %s" % bad)
+
+
+func test_vale_visto_de_cima_continua_visivel() -> void:
+	var m: Node = await _mode()
+	if m == null:
+		return
+	_player(m).call(&"grant_invulnerability", 999.0)
+	var cases: Array = _sight_cases(m, "valley")
+	assert_gt(cases.size(), 0, "D-117: achou ponto >= %.0f m abaixo da heroina com a linha de visao livre" % VALLEY_DROP)
+	var bad: String = await _check_sight(m, cases, true)
+	assert_eq(bad, "", "D-117: o vale visto de cima continua visivel: %s" % bad)

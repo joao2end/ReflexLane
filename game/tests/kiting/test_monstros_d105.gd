@@ -338,7 +338,9 @@ func test_gosma_mostra_a_marca_voa_em_arco_e_cai_no_tempo() -> void:
 	assert_eq(_sfx("goo_throw"), 1, "som goo_throw na soltura")
 	var total: int = _frames(flight)
 	await _step(total / 2)
-	assert_gte(t.global_position.y, 0.5, "no meio do voo a gosma esta no alto (arco)")
+	# D-117: altura sobre o chao no ponto (o chao tem relevo), nao y absoluto.
+	var above: float = t.global_position.y - float(m.call(&"get_ground_height", t.global_position.x, t.global_position.z))
+	assert_gte(above, 0.5, "no meio do voo a gosma esta no alto (arco), %.2f m acima do chao" % above)
 	assert_lt(_g(t.global_position, (from + to) * 0.5), 1.0, "no meio do voo a gosma esta perto do ponto medio")
 	assert_true(t.is_visible_in_tree() and _has_visible_geometry(t), "a gosma e visivel no voo")
 	await _step(total - total / 2 - 2)

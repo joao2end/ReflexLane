@@ -7,7 +7,7 @@ Decisoes: **D-115** (mundo aberto continuo, ~250 x 250 m, gerado a cada partida 
 **Leituras do testador** (o gerente/usuario pode mudar; ver "Perguntas"):
 - O rio da D-115 e o tipo de terreno `agua` que ja existe (D-107). Entra o tipo novo `floresta`.
 - A heroina comeca na origem (0, 0), no meio de uma clareira de inicio livre (raio em dados) que contem o quadrado antigo `|x|, |z| <= 15`: os cenarios e testes antigos (inimigos em +-10/12,5) continuam valendo.
-- O mundo e plano para o jogo: todo ponto andavel tem altura de chao 0 (+-0,05). As plataformas e rampas da D-074 saem. **Substituida pela D-117** (relevo): so a clareira de inicio fica em y = 0; ver `CONTRATO_relevo.md`.
+- O mundo e plano para o jogo: todo ponto andavel tem altura de chao 0 (+-0,05). As plataformas e rampas da D-074 saem. **Substituida pela D-117** (relevo): nenhum ponto assume y = 0, nem o inicio (clareira suave); ver `CONTRATO_relevo.md`.
 - Rio nao tapa a visao (nevoa): so rocha, ruina, bosque, penhasco e mata fechada tapam.
 - As paredes deixam de ter colisao obrigatoria (o E virou escudo na D-105); o caminho continua sendo so o `TerrainMap`.
 - Item coletavel disponivel que fica longe demais da heroina e recolocado perto dela.
@@ -83,7 +83,7 @@ Chaves:
 - **Rios**: agua em >= 1 % do mundo; nenhuma amostra de agua (1 m) andavel, exceto a ate `width/2 + 1` m do segmento `a-b` de uma travessia. >= 2 travessias; cada uma com `a`, `b` e o meio andaveis, `is_clear(a, b)`, o meio sobre `agua`, e `kind` em {vau, ponte}. Nas 6 sementes aparecem os dois tipos.
 - **Obstaculos**: >= 15 por semente, >= 1 de cada tipo; o centro de cada um nao e andavel e a celula dele tapa a visao. **Perto do inicio**: >= 3 obstaculos com centro entre `start_clear_radius` e 40 m da origem (o treino comeca com onde kitar em volta).
 - **Bordas naturais**: nenhum ponto andavel (grade de 1 m) a menos de `border_width` da borda; na faixa, o tipo e `rocha` (penhasco), `agua` (agua funda) ou `floresta` (mata fechada); por semente >= 2 desses com >= 10 % da faixa cada; nas 6 sementes, os 3. **Sem muro quadrado**: em cada lado, a distancia da borda ate o primeiro ponto andavel (linhas a cada 2 m, ate 60 m para dentro) tem desvio padrao >= 1,5 m e amplitude >= 6 m.
-- **Inicio livre**: todo ponto a ate `start_clear_radius` da origem e andavel, com chao 0; nenhum obstaculo nem pegada de item/bloqueio la dentro.
+- **Inicio livre**: todo ponto a ate `start_clear_radius` da origem e andavel, com declive <= `start_max_slope_deg` (D-117; era chao 0); nenhum obstaculo nem pegada de item/bloqueio la dentro.
 - ~~**Plano**: todo ponto andavel com chao 0 (+-0,05).~~ Saiu com a D-117 (relevo, `CONTRATO_relevo.md`).
 - **Deterministico**: mesma semente, mesmo mapa (andavel em 2 m), mesmos itens/bloqueios/obstaculos/travessias; sementes diferentes, >= 10 % das amostras andaveis de 2 m diferentes e obstaculos diferentes (sem layout fixo).
 - **Tempo**: mediana de 3 sementes (depois de um aquecimento) <= `max_world_generation_ms`.

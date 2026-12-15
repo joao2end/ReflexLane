@@ -764,6 +764,15 @@ func test_nevoa_cobre_o_mundo_inteiro() -> void:
 			"o desenho da nevoa cobre o mundo (mundo %s, nevoa %s)" % [b, box])
 
 
+## D-117: [eye_height, target_height] de res://data/nevoa.tres.
+func _sight() -> Vector2:
+	var f: Resource = load("res://data/nevoa.tres") if ResourceLoader.exists("res://data/nevoa.tres") else null
+	if f == null or not ("eye_height" in f) or not ("target_height" in f):
+		fail_test("contrato D-117: nevoa.tres sem eye_height/target_height")
+		return Vector2(1.5, 0.5)
+	return Vector2(float(f.get("eye_height")), float(f.get("target_height")))
+
+
 func test_rio_nao_tapa_a_visao() -> void:
 	var m: Node = await _mode()
 	var w: Dictionary = _world(MAP_SEED)
@@ -786,14 +795,22 @@ func test_rio_nao_tapa_a_visao() -> void:
 			var t: Vector3 = mid + side * (off + float(c.get("width", 0.0)) * 0.5 * signf(off))
 			if str(field.call(&"type_at", t.x, t.z)) != "agua" or _ground(a, t) > r - 2.0:
 				continue
-			# Nada na reta a -> t tapa a visao (celulas do TerrainMap).
+			# Nada na reta a -> t tapa a visao (celulas do TerrainMap) e, D-117, o relevo fica
+			# >= 0,3 m abaixo da linha olho -> alvo (eye_height/target_height de nevoa.tres).
 			var blocked: bool = false
 			var n: int = int(ceil(_ground(a, t) / 0.25))
+			var eye: Vector3 = Vector3(a.x, float(map.call(&"get_ground_height", a.x, a.z)) + _sight().x, a.z)
+			var tgt: Vector3 = Vector3(t.x, float(map.call(&"get_ground_height", t.x, t.z)) + _sight().y, t.z)
 			for s: int in n + 1:
 				var p: Vector3 = a.lerp(t, float(s) / float(n))
 				if bool(map.call(&"is_cell_blocked", floori(p.x / cs), floori(p.z / cs))):
 					blocked = true
 					break
+				if s > 0 and s < n:
+					var q: Vector3 = eye.lerp(tgt, float(s) / float(n))
+					if float(map.call(&"get_ground_height", q.x, q.z)) > q.y - 0.3:
+						blocked = true
+						break
 			if blocked:
 				continue
 			_put(m, a)

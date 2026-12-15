@@ -256,7 +256,9 @@ func test_flash_teleporta_ate_a_distancia_maxima() -> void:
 	var start: Vector3 = p.global_position
 	p.call(&"cast_flash", start + Vector3(0, 0, 20))
 	await wait_physics_frames(1)
-	assert_almost_eq(p.global_position.distance_to(start + Vector3(0, 0, _k("flash_distance"))), 0.0, 0.1, "Flash e instantaneo e limitado")
+	# D-117: distancia no plano (o destino fica no chao, que pode ter declive).
+	var want: Vector3 = start + Vector3(0, 0, _k("flash_distance"))
+	assert_almost_eq(Vector2(p.global_position.x - want.x, p.global_position.z - want.z).length(), 0.0, 0.1, "Flash e instantaneo e limitado")
 	assert_gt(_cd(p, "d"), 0.0, "Flash entra em recarga")
 
 
@@ -271,7 +273,7 @@ func test_flash_perto_vai_ate_o_ponto() -> void:
 	var target: Vector3 = p.global_position + Vector3(1, 0, 0)
 	p.call(&"cast_flash", target)
 	await wait_physics_frames(1)
-	assert_almost_eq(p.global_position.distance_to(target), 0.0, 0.1)
+	assert_almost_eq(Vector2(p.global_position.x - target.x, p.global_position.z - target.z).length(), 0.0, 0.1, "D-117: Flash curto chega ao ponto (no plano; o chao pode ter declive)")
 
 
 func test_curar_recupera_vida_e_acelera() -> void:

@@ -25,12 +25,12 @@ Um cenário é um roteiro em JSON: monta uma situação no jogo, injeta inputs e
 | --- | --- | --- |
 | `press` / `release` | `action` | Segura/solta uma ação do Input Map. |
 | `tap` | `action` | Aperta por um frame. |
-| `click` | `button` (`right`/`left`), `world` [x,y,z] ou `screen` [x,y] | Clique do mouse; `world` é convertido pela câmera ativa. |
+| `click` | `button` (`right`/`left`), `ground` [x,z], `world` [x,y,z] ou `screen` [x,y] | Clique do mouse; `world` é convertido pela câmera ativa. `ground` (D-117) é o ponto do chão em (x, z): o runner usa `y = get_ground_height(x, z)` da raiz da cena. No Kiting use `ground` (o chão tem relevo; nunca `world` com y = 0). |
 | `call` | `node`, `method`, `args` | Chama um método (para preparar estado). |
 | `set` | `node`, `prop`, `value` | Altera uma propriedade (aceita caminho `position:x`). |
 | `log` | `ev`, `data` | Escreve um marcador no log. |
 | `shot` | `name` | Salva screenshot (só em janela, com `-Watch`). |
-| `expect` | `node`, `prop` ou `call` (+`args`), `op`, `value`, `tol`, `msg` | Verifica estado. `op`: `== != < <= > >= approx`. Arrays de 2/3 números viram Vector2/Vector3. |
+| `expect` | `node`, `prop` ou `call` (+`args`), `op`, `value`, `tol`, `msg` | Verifica estado. `op`: `== != < <= > >= approx approx_xz`. Arrays de 2/3 números viram Vector2/Vector3. `approx_xz` (D-117) compara só x e z de um Vector3 (posições no chão com relevo); no Kiting, posição usa `approx_xz`. |
 | `expect_log` | `cat`, `ev`, `op`, `count` | Verifica quantas vezes um evento apareceu no log desde o início. |
 
 `node` é relativo à raiz da cena (`.` = a própria raiz).

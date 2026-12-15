@@ -24,7 +24,7 @@ const RULE_SCRIPT: String = "res://src/core/placement_rule.gd"
 const SEEDS: Array[int] = [7001, 7002, 7003, 7004, 7005, 7006]
 const WORLD_KEYS: PackedStringArray = ["seed", "start", "map", "field", "items", "blockers", "obstacles", "crossings", "rivers", "relief"]
 const MAP_METHODS: PackedStringArray = ["is_walkable", "get_ground_height", "is_clear", "find_path", "is_cell_blocked",
-	"get_cell_size", "get_slope_deg", "get_water_level"]
+	"get_cell_size", "get_slope_deg", "get_water_level", "is_visible_from"]
 
 # --- dados (faixas) -------------------------------------------------------------------------
 const RELIEF_LO: Vector2 = Vector2(7.0, 9.0)
@@ -38,6 +38,9 @@ const RIVER_DROP: Vector2 = Vector2(0.5, 6.0)
 const RELIEF_FREQ: Vector2 = Vector2(0.004, 0.03)
 const OCTAVES: Vector2i = Vector2i(3, 6)
 const TILT_CAP: float = 10.0
+const START_SLOPE: Vector2 = Vector2(2.0, 8.0)
+const EYE_H: Vector2 = Vector2(1.2, 2.0)
+const TARGET_H: Vector2 = Vector2(0.2, 1.0)
 ## Regras por etiqueta de asset (D-117 item 4).
 const REED_MAX_WATER: float = 4.0
 const STONE_MIN_SLOPE: float = 15.0
@@ -71,7 +74,18 @@ const SLOPE_REAL: float = 10.0
 const MIN_SLOPE_SHARE: float = 0.03
 const CLIFF_EXTRA: float = 10.0
 const MIN_CLIFF_SHARE: float = 0.001
-const CLIFF_BLOCK_SHARE: float = 0.9
+## Linha de visao 3D (D-117): pares a LOS_DIST m; margem acima/abaixo da linha para nao ficar no
+## limite; queda minima do "vale visto de cima".
+const FOG_DATA: String = "res://data/nevoa.tres"
+const SCENARIOS_DIR: String = "res://tests/scenarios/kiting"
+const LOS_STEP: float = 0.25
+const LOS_DIST: Vector2 = Vector2(5.0, 12.0)
+const LOS_MARGIN: float = 0.3
+const LOS_VALLEY_DROP: float = 2.0
+const LOS_TRIES: int = 6000
+const LOS_MIN_CREST: int = 5
+const LOS_MIN_OPEN: int = 20
+const LOS_MIN_VALLEY: int = 3
 const HILL_OPEN_SHARE: float = 0.99
 const CLIFF_STEP_MIN: float = 1.5
 const CLIFF_PAIRS_PER_SEED: int = 3
@@ -123,8 +137,9 @@ const COLOR_LUMA_SLACK: float = 0.08
 const DET_POINTS: int = 400
 const DET_DIFF_SHARE: float = 0.5
 const QUERY_CALLS: int = 4000
+const CLEAR_SEG: float = 6.0
 const QUERY_MAX_MS: float = 150.0
-const QUERY_FUNCS: PackedStringArray = ["get_slope_deg", "get_water_level"]
+const QUERY_FUNCS: PackedStringArray = ["get_slope_deg", "get_water_level", "is_visible_from"]
 const FORBIDDEN: String = "\\.new\\(|\\bArray\\(|Packed\\w+Array\\(|\\.append\\(|\\.push_back\\(|\\.duplicate\\(|\\.resize\\(|=\\s*\\[\\s*\\]|=\\s*\\{\\s*\\}"
 
 static var _worlds: Dictionary = {}
@@ -370,6 +385,12 @@ func test_dados_do_relevo_nas_regras() -> void:
 	assert_between(_num("wet_distance", 0.0), WET_DIST.x, WET_DIST.y, "wet_distance (m): umidade perto da agua")
 	assert_between(_num("river_min_drop", 0.0), RIVER_DROP.x, RIVER_DROP.y, "river_min_drop (m): o rio desce ao longo do curso")
 	assert_between(_num("relief_frequency", 0.0), RELIEF_FREQ.x, RELIEF_FREQ.y, "relief_frequency (1/m): formas de dezenas de metros")
+	var sms: float = _num("start_max_slope_deg", 0.0)
+	assert_between(sms, START_SLOPE.x, START_SLOPE.y, "start_max_slope_deg: clareira de inicio suave (D-117)")
+	assert_lt(sms, _num("max_walk_slope_deg", 0.0), "inicio mais suave que o limite andavel")
+	var sh: Vector2 = _sight_heights()
+	assert_between(sh.x, EYE_H.x, EYE_H.y, "nevoa.tres eye_height (m): altura do olho na linha de visao (D-117)")
+	assert_between(sh.y, TARGET_H.x, TARGET_H.y, "nevoa.tres target_height (m): altura do alvo acima do chao (D-117)")
 	if "relief_octaves" in r:
 		assert_between(int(r.get("relief_octaves")), OCTAVES.x, OCTAVES.y, "relief_octaves: ruido em varias escalas")
 	else:
@@ -537,7 +558,7 @@ func test_relevo_nao_e_grade_nem_patamares() -> void:
 				continue
 			var p: Vector2 = Grid.pos(g, k)
 			if p.length() <= start_r + 2.0:
-				continue  # a clareira de inicio e plana de proposito
+				continue  # a clareira de inicio e suave de proposito (pode ser quase plana)
 			n += 1
 			var key: int = floori(h[k] / TERRACE_BIN)
 			bins[key] = int(bins.get(key, 0)) + 1
@@ -644,7 +665,9 @@ func test_declive_decide_onde_se_anda() -> void:
 			"D-117: semente %d: %d m2 de penhasco (declive >= %.0f graus) dentro do mundo" % [seed, cliffs, max_s + CLIFF_EXTRA])
 
 
-func test_penhasco_tapa_a_visao_e_colina_nao_no_mapa() -> void:
+func test_encosta_nao_vira_celula_que_tapa() -> void:
+	# D-117: o relevo tapa a visao pela linha de visao 3D (is_visible_from), nao por celulas:
+	# encosta andavel nao vira celula bloqueada (senao o vale visto de cima sumiria).
 	var max_s: float = _num("max_walk_slope_deg", 28.0)
 	var bw: float = _num("border_width", 12.0)
 	for seed: int in SEEDS.slice(0, 3):
@@ -656,44 +679,119 @@ func test_penhasco_tapa_a_visao_e_colina_nao_no_mapa() -> void:
 		var cs: float = float(map.call(&"get_cell_size"))
 		var walk: PackedByteArray = g["walk"]
 		var s: PackedFloat32Array = g["s"]
-		var gs: PackedFloat32Array = g["gs"]
-		var wet: PackedByteArray = g["wet"]
 		var inner: Rect2 = (g["rect"] as Rect2).grow(-(bw + 2.0))
-		var cliff_n: int = 0
-		var cliff_blocked: int = 0
 		var hill_n: int = 0
 		var hill_open: int = 0
 		var ex: String = ""
 		for k: int in walk.size():
 			var p: Vector2 = Grid.pos(g, k)
-			if not inner.has_point(p):
+			if not inner.has_point(p) or walk[k] == 0 or s[k] < SLOPE_REAL or s[k] > max_s - SLOPE_TOL:
 				continue
-			var cell_blocked: bool = bool(map.call(&"is_cell_blocked", floori(p.x / cs), floori(p.y / cs)))
-			if walk[k] == 0 and wet[k] == 0 and gs[k] >= max_s + CLIFF_EXTRA:
-				cliff_n += 1
-				if cell_blocked:
-					cliff_blocked += 1
-			elif walk[k] == 1 and s[k] >= SLOPE_REAL and s[k] <= max_s - SLOPE_TOL:
-				# Encosta andavel com a celula inteira andavel: relevo sozinho nao tapa.
-				var cx: float = (floorf(p.x / cs) + 0.5) * cs
-				var cz: float = (floorf(p.y / cs) + 0.5) * cs
-				var whole: bool = true
-				for o: Vector2 in [Vector2.ZERO, Vector2(-0.45, -0.45), Vector2(0.45, -0.45), Vector2(-0.45, 0.45), Vector2(0.45, 0.45)]:
-					if not bool(map.call(&"is_walkable", cx + o.x * cs, cz + o.y * cs)):
-						whole = false
-						break
-				if whole:
-					hill_n += 1
-					if not cell_blocked:
-						hill_open += 1
-					elif ex == "":
-						ex = str(p)
-		assert_gt(cliff_n, 0, "D-117: semente %d: tem penhasco" % seed)
-		assert_gte(float(cliff_blocked) / float(maxi(cliff_n, 1)), CLIFF_BLOCK_SHARE,
-			"D-117: semente %d: penhasco tapa a visao (celula bloqueada) em %d de %d amostras" % [seed, cliff_blocked, cliff_n])
+			var cx: float = (floorf(p.x / cs) + 0.5) * cs
+			var cz: float = (floorf(p.y / cs) + 0.5) * cs
+			var whole: bool = true
+			for o: Vector2 in [Vector2.ZERO, Vector2(-0.45, -0.45), Vector2(0.45, -0.45), Vector2(-0.45, 0.45), Vector2(0.45, 0.45)]:
+				if not bool(map.call(&"is_walkable", cx + o.x * cs, cz + o.y * cs)):
+					whole = false
+					break
+			if not whole:
+				continue
+			hill_n += 1
+			if not bool(map.call(&"is_cell_blocked", floori(p.x / cs), floori(p.y / cs))):
+				hill_open += 1
+			elif ex == "":
+				ex = str(p)
 		assert_gt(hill_n, 0, "D-117: semente %d: tem encosta andavel" % seed)
 		assert_gte(float(hill_open) / float(maxi(hill_n, 1)), HILL_OPEN_SHARE,
-			"D-117: semente %d: colina nao tapa a visao; %d de %d celulas de encosta andavel bloqueadas (ex.: %s)" % [seed, hill_n - hill_open, hill_n, ex])
+			"D-117: semente %d: %d de %d celulas de encosta andavel marcadas como bloqueio (ex.: %s)" % [seed, hill_n - hill_open, hill_n, ex])
+
+
+## Dados da visao (FogParams, res://data/nevoa.tres): [eye_height, target_height].
+func _sight_heights() -> Vector2:
+	if not ResourceLoader.exists(FOG_DATA):
+		fail_test("falta %s" % FOG_DATA)
+		return Vector2(1.5, 0.5)
+	var f: Resource = load(FOG_DATA)
+	for k: String in ["eye_height", "target_height"]:
+		if not (k in f):
+			fail_test("contrato D-117: %s sem %s" % [FOG_DATA, k])
+			return Vector2(1.5, 0.5)
+	return Vector2(float(f.get("eye_height")), float(f.get("target_height")))
+
+
+## Quanto o chao sobe acima da linha olho -> alvo (max de chao - linha nos pontos internos, a cada
+## 0,25 m). Positivo = relevo no meio do caminho; negativo = linha livre por cima do chao.
+static func _rise(map: Object, eye: Vector3, tgt: Vector3) -> float:
+	var flat: float = Vector2(tgt.x - eye.x, tgt.z - eye.z).length()
+	var n: int = maxi(int(ceil(flat / LOS_STEP)), 2)
+	var rise: float = -INF
+	for i: int in range(1, n):
+		var u: float = float(i) / float(n)
+		var q: Vector3 = eye.lerp(tgt, u)
+		rise = maxf(rise, _h(map, q.x, q.z) - q.y)
+	return rise
+
+
+## Nenhuma celula que tapa (obstaculo) no caminho a -> b.
+static func _cells_open(map: Object, a: Vector3, b: Vector3) -> bool:
+	var cs: float = float(map.call(&"get_cell_size"))
+	var flat: float = Vector2(b.x - a.x, b.z - a.z).length()
+	var n: int = maxi(int(ceil(flat / LOS_STEP)), 1)
+	for i: int in n + 1:
+		var q: Vector3 = a.lerp(b, float(i) / float(n))
+		if bool(map.call(&"is_cell_blocked", floori(q.x / cs), floori(q.z / cs))):
+			return false
+	return true
+
+
+func test_relevo_tapa_a_linha_de_visao() -> void:
+	# D-117: topos, cristas e penhascos entre o olho e o ponto escondem o que esta atras; encosta
+	# aberta e vale visto de cima continuam visiveis. TerrainMap.is_visible_from(olho, alvo).
+	var sh: Vector2 = _sight_heights()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 1171
+	for seed: int in SEEDS.slice(0, 3):
+		var g: Dictionary = _sample(seed)
+		var w: Dictionary = _world(seed)
+		if g.is_empty() or w.is_empty():
+			return
+		var map: Object = w["map"]
+		var walk: PackedByteArray = g["walk"]
+		var cells: PackedInt32Array = PackedInt32Array()
+		for k: int in walk.size():
+			if walk[k] == 1:
+				cells.append(k)
+		var crest: int = 0
+		var open: int = 0
+		var valley: int = 0
+		var bad: PackedStringArray = []
+		var tries: int = 0
+		while tries < LOS_TRIES and cells.size() > 0:
+			tries += 1
+			var a2: Vector2 = Grid.pos(g, cells[rng.randi() % cells.size()])
+			var ang: float = rng.randf() * TAU
+			var dist: float = rng.randf_range(LOS_DIST.x, LOS_DIST.y)
+			var b2: Vector2 = a2 + Vector2(cos(ang), sin(ang)) * dist
+			if not bool(map.call(&"is_walkable", b2.x, b2.y)):
+				continue
+			var eye: Vector3 = Vector3(a2.x, _h(map, a2.x, a2.y) + sh.x, a2.y)
+			var tgt: Vector3 = Vector3(b2.x, _h(map, b2.x, b2.y) + sh.y, b2.y)
+			var rise: float = _rise(map, eye, tgt)
+			var vis: bool = bool(map.call(&"is_visible_from", eye, tgt))
+			if rise >= LOS_MARGIN:
+				crest += 1
+				if vis and bad.size() < 4:
+					bad.append("crista: de %s ve %s (chao %.2f m acima da linha)" % [eye, tgt, rise])
+			elif rise <= -LOS_MARGIN and _cells_open(map, eye, tgt):
+				open += 1
+				if not vis and bad.size() < 4:
+					bad.append("encosta aberta: de %s nao ve %s (linha %.2f m acima do chao)" % [eye, tgt, -rise])
+				if eye.y - sh.x - (tgt.y - sh.y) >= LOS_VALLEY_DROP:
+					valley += 1
+		assert_eq(bad.size(), 0, "D-117: semente %d: linha de visao 3D sobre o relevo:\n%s" % [seed, "\n".join(bad)])
+		assert_gte(crest, LOS_MIN_CREST, "D-117: semente %d: casos com relevo acima da linha de visao (%d)" % [seed, crest])
+		assert_gte(open, LOS_MIN_OPEN, "semente %d: casos de linha livre (%d)" % [seed, open])
+		assert_gte(valley, LOS_MIN_VALLEY, "D-117: semente %d: casos de vale visto de cima (%d)" % [seed, valley])
 
 
 # === navegacao sobre o relevo ====================================================================
@@ -1007,7 +1105,7 @@ func test_itens_assentados_no_chao_com_leve_inclinacao() -> void:
 				var gh: float = _h(map, x, z)
 				if str(it.get("t", "")) != "ponte" and (y < gh - ITEM_SINK or y > gh + ITEM_FLOAT) and bad.size() < 5:
 					bad.append("%s '%s' em (%.1f, %.1f): y %.2f, chao %.2f" % [key, it.get("m"), x, z, y, gh])
-				if absf(gh) >= 1.0:
+				if absf(gh - _h(map, 0.0, 0.0)) >= 1.0:
 					high += 1
 				if key == "items":
 					if not it.has("tilt"):
@@ -1021,7 +1119,7 @@ func test_itens_assentados_no_chao_com_leve_inclinacao() -> void:
 					if tl > 0.5:
 						tilted += 1
 		assert_eq(bad.size(), 0, "D-117: semente %d: itens assentados no chao (y - chao em [-%.2f; %.2f]):\n%s" % [seed, ITEM_SINK, ITEM_FLOAT, "\n".join(bad)])
-		assert_gt(high, 0, "D-117: semente %d: ha itens em chao com altura != 0 (relevo)" % seed)
+		assert_gt(high, 0, "D-117: semente %d: ha itens em chao >= 1 m acima/abaixo do inicio (relevo)" % seed)
 		assert_gte(tilted, MIN_TILTED, "D-117: semente %d: itens com leve inclinacao (%d)" % [seed, tilted])
 
 
@@ -1332,10 +1430,11 @@ func test_consultas_novas_sem_alocacao() -> void:
 	map.call(&"get_slope_deg", 0.0, 0.0)
 	var before: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	var t0: int = Time.get_ticks_usec()
-	for i: int in QUERY_CALLS / 2:
+	for i: int in QUERY_CALLS / 3:
 		var p: Vector2 = pts[i & 255]
 		map.call(&"get_slope_deg", p.x, p.y)
 		map.call(&"get_water_level", p.x, p.y)
+		map.call(&"is_visible_from", Vector3(p.x, 2.0, p.y), Vector3(p.x + CLEAR_SEG, 0.5, p.y))
 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	var after: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	assert_eq(after, before, "consultas novas do TerrainMap criaram %d objetos" % (after - before))
@@ -1357,3 +1456,29 @@ func test_consultas_novas_sem_alocacao() -> void:
 		for hit: RegExMatch in bad.search_all(body):
 			fail_test("TerrainMap.%s() aloca: '%s'" % [fname, hit.get_string()])
 	assert_eq(found, QUERY_FUNCS.size(), "TerrainMap define %s" % QUERY_FUNCS)
+
+
+func test_cenarios_do_kiting_nao_assumem_chao_em_y_zero() -> void:
+	# Guarda (D-117): cenario do Kiting clica no chao com "ground" [x, z] e compara posicao com
+	# "approx_xz"; nunca "world" com y fixo nem "approx" de Vector3 (o chao tem relevo).
+	var dir: DirAccess = DirAccess.open(SCENARIOS_DIR)
+	if dir == null:
+		fail_test("sem %s" % SCENARIOS_DIR)
+		return
+	var bad: PackedStringArray = []
+	for f: String in dir.get_files():
+		if not f.ends_with(".json"):
+			continue
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SCENARIOS_DIR.path_join(f)))
+		if not (data is Dictionary):
+			bad.append("%s: JSON invalido" % f)
+			continue
+		for st: Variant in (data as Dictionary).get("steps", []):
+			var step: Dictionary = st as Dictionary
+			if step.has("world"):
+				bad.append("%s: click com world (use ground [x, z])" % f)
+			var e: Dictionary = step.get("expect", {}) as Dictionary
+			var v: Variant = e.get("value")
+			if str(e.get("op", "")) == "approx" and v is Array and (v as Array).size() == 3:
+				bad.append("%s: approx em posicao 3D (use approx_xz)" % f)
+	assert_eq(bad.size(), 0, "D-117: cenarios do Kiting com chao em y = 0:\n%s" % "\n".join(bad))

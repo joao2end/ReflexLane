@@ -7,12 +7,12 @@ Decisoes: **D-117** (relevo continuo e liso com desnivel de ~8-12 m; declive ate
 **Construido em cima da D-115.** Este branch fica em cima dos testes da D-115, ainda sem implementacao (`generate_world` nao existe). Hoje todos os testes daqui ficam vermelhos tambem por isso. Cada teste foi escrito para que, com a D-115 pronta e o mundo plano, ele falhe pelo motivo da D-117 (ex.: "desnivel andavel de 0,00 m < 7,5 m", "PlacementRule sem slope_range", "generate_world sem a chave 'rivers'", "o chao (Chao3D) tem relevo").
 
 **Leituras do testador** (o gerente/usuario pode mudar; ver "Perguntas"):
-- A clareira de inicio continua **plana em y = 0** (todo o disco de `start_clear_radius`), como no contrato da D-115. "Quase plana" foi lida como plana, para os cenarios e testes antigos (inimigos em +-10/12,5, `|x|, |z| <= 15` em y = 0) continuarem valendo. Fora dela o relevo comeca com declive dentro do limite.
+- **Nenhum teste nem cenario assume chao em y = 0** (D-117, rodada 2), nem no inicio. A clareira de inicio (disco de `start_clear_radius`) e livre, andavel e suave: declive <= `start_max_slope_deg` (dados), em qualquer altura. Toda medida de altura e relativa ao chao no ponto (`get_ground_height`), distancias de posicao sao no plano XZ e "longe do inicio em altura" e relativo ao chao da origem.
 - `get_ground_height(x, z)` vale em todo o mundo: chao no andavel, rocha no penhasco, **leito** no rio, **tabuleiro** na ponte, fundo raso no vau. A superficie da agua e `get_water_level`.
 - `is_clear` e `find_path` seguem no plano XZ (o `y` dos pontos de entrada e ignorado); os pontos devolvidos por `find_path` tem `y` = altura do chao.
-- `reset_to`, `player_pos` e `enemies` do cenario ignoram o `y` e poem a unidade no chao.
+- `reset_to`, `player_pos` e `enemies` do cenario ignoram o `y` e poem a unidade no chao. Comandos com ponto (`command_move`, `command_attack_move`, `cast_q`, `cast_flash`, ...) usam so x e z do ponto.
 - O chao visual e geometria de verdade (vertices na altura do chao), nao deslocamento no shader, e leva as mascaras por vertice (abaixo). Assim o teste le o relevo e as mascaras na CPU.
-- "Colina nao tapa": a regra da nevoa continua no plano (celulas do `TerrainMap`); encosta andavel nao vira celula que tapa. Penhasco (declive >= limite + 10 graus, fora da agua) e celula que tapa.
+- **O relevo tapa a visao** (D-117, rodada 2): linha de visao 3D do olho dela (chao + `eye_height`) ao alvo (chao + `target_height`); se o chao (topo, crista, penhasco) passa acima da linha, o alvo fica escondido. Obstaculos (rocha, ruina, bosque, mata) continuam como celulas que tapam (`is_cell_blocked`); encosta andavel nao vira celula que tapa (senao o vale visto de cima sumiria). Rio nao tapa.
 
 ## Testes
 
@@ -38,6 +38,14 @@ Rodar: `.\scripts\test.ps1 -Filter relevo`. As sementes sao as da D-115 (7001..7
 | `river_min_drop` | `float` | [0,5; 6] m: queda minima da nascente a foz |
 | `relief_frequency` | `float` | [0,004; 0,03] 1/m: escala maior do ruido (formas de dezenas de metros) |
 | `relief_octaves` | `int` | [3; 6]: escalas do ruido |
+| `start_max_slope_deg` | `float` | [2; 8] graus e < `max_walk_slope_deg`: declive maximo da clareira de inicio (substitui "chao 0") |
+
+### `res://data/nevoa.tres` (`FogParams`), propriedades novas
+
+| Propriedade | Tipo | Regra |
+| --- | --- | --- |
+| `eye_height` | `float` | [1,2; 2,0] m: altura do olho dela acima do chao na linha de visao |
+| `target_height` | `float` | [0,2; 1,0] m: altura do ponto-alvo acima do chao |
 
 ### `PlacementRule` (`res://src/core/placement_rule.gd`), propriedades novas (todas as regras do `kiting.tres`)
 
@@ -61,6 +69,8 @@ Por etiqueta de asset (D-117 item 4): toda regra com `junco` tem `water_distance
 
 `static func ground_color(world: Dictionary, x: float, z: float) -> Color`: cor final do chao (albedo, antes da luz) que o shader do chao reproduz.
 
+`TerrainMap`: `is_visible_from(eye: Vector3, target: Vector3) -> bool` (linha de visao 3D: falso se o chao passa acima do segmento ou se o segmento cruza celula que tapa; sem alocacao, entra na checagem de consultas). `FogOfWar.is_point_visible(x, z)` = dentro do raio **e** `map.is_visible_from(heroina + eye_height acima do chao dela, (x, chao(x, z) + target_height, z))`.
+
 `TerrainMap`: `get_slope_deg(x, z) -> float` (declive do chao em graus; +-2,5 do medido por diferencas de 0,25 m em >= 98 % dos pontos andaveis) e `get_water_level(x, z) -> float` (superficie da agua; nos pontos do eixo do rio = `y` do eixo; fora da agua pode devolver `-INF`). As duas sem alocacao (mesma regra das consultas da D-115: `OBJECT_COUNT` parado, <= 150 ms em 4.000 chamadas, sem `.new(`, `Array(`, `.append(` etc. no corpo).
 
 ## 3. Regras medidas (`test_relevo.gd`)
@@ -72,7 +82,8 @@ Amostras de 1 m no mundo. Declive medido = diferencas centrais de 0,25 m; "decli
 - **Sem grade/patamares** (fora do disco de inicio + 2 m): nenhuma faixa de 0,1 m de altura tem > 4 % do chao andavel; dos pontos andaveis com declive pela grade >= 5 graus, <= 2 % tem declive local < 0,5 grau (celula plana num degrau).
 - **Colinas e vales**: grade de 4 m longe da borda; maximo local com destaque >= 1 m sobre a media do anel de 16 m: >= 4 colinas; minimo local analogo: >= 3 vales.
 - **Declive**: todo ponto andavel (fora de vau/ponte) com declive <= max + 2; >= 3 % do chao andavel com declive >= 10 graus; penhasco (nao andavel, fora da agua, declive pela grade >= max + 10) em >= 0,1 % do interior do mundo.
-- **Visao no mapa**: >= 90 % das amostras de penhasco caem em celula que tapa (`is_cell_blocked`); >= 99 % das celulas de encosta andavel (10 graus <= declive <= max - 2, celula toda andavel) nao tapam.
+- **Encosta nao e celula que tapa**: >= 99 % das celulas de encosta andavel (10 graus <= declive <= max - 2, celula toda andavel) com `is_cell_blocked` falso.
+- **Linha de visao 3D** (`test_relevo_tapa_a_linha_de_visao`, sementes 7001-7003, pares andaveis a 5-12 m): chao >= 0,3 m acima da linha olho -> alvo: `is_visible_from` falso (>= 5 casos por semente); linha >= 0,3 m acima do chao e sem celula que tapa: verdadeiro (>= 20 casos), incluindo >= 3 casos de vale visto de cima (alvo >= 2 m abaixo).
 - **Caminhos sobre o relevo** (sementes 7001, 7002; 8 pares a >= 60 m com desnivel >= `relief_range.x / 2`): `find_path` chega (<= 0,5 m), pontos com `y` = chao (+-0,1), cada trecho amostrado a cada 0,5 m e andavel e nao sobe/desce mais que tan(max + 2) por metro (sem penhasco), comprimento <= 2,5 x reta + 10 m.
 - **Rampa perto do penhasco** (3 penhascos por semente, 3 sementes): pe e topo andaveis a 2-6 m do penhasco, desnivel >= 1,5 m: `find_path` do pe ao topo <= reta + `max_cliff_detour`.
 - **Rios encaixados**: `rivers` nao vazio; eixo sobre agua (+-1,5 m); `get_water_level` no eixo = `y`; `y` nunca sobe mais de 0,02 m de um ponto ao seguinte; queda total >= `river_min_drop`; leito (`get_ground_height`) >= 0,2 m abaixo da agua fora das travessias; toda amostra andavel a <= 6 m do eixo (fora das travessias) com chao >= agua + 0,1; nivel mediano dos rios abaixo do percentil 35 das alturas andaveis (fundo dos vales).
@@ -94,9 +105,25 @@ Amostras de 1 m no mundo. Declive medido = diferencas centrais de 0,25 m; "decli
 - **Coletaveis**: com ela num ponto alto (>= 3 m), em 1,2 s os itens disponiveis ficam no chao (+-0,05) e algum em |y| >= 0,5.
 - **Projeteis**: atirador a 0,8 x `ranged_attack_range`, desnivel >= 1 m, reta livre: a altura de cada projetil sobre o chao fica a +-0,35 m da altura com que saiu e nunca abaixo de 0,05; ela leva o acerto.
 - **Camera**: num ponto a >= 3 m de altura, (y da camera - y dela) igual ao do inicio (+-0,5) e o foco (raio central no plano da altura dela) a < 1,5 m dela.
-- **Nevoa**: (colina) reta da heroina a um ponto a raio - 2 m, toda andavel e sem celula que tape, onde o chao sobe >= 0,3 m acima da linha do olhar (1,5 m acima dela): o ponto e visivel; (penhasco) reta que cruza penhasco: o ponto nao e visivel. Precisa achar >= 1 caso de cada.
+- **Nevoa sobre o relevo** (heroina em pontos andaveis espalhados de 24 a 110 m da origem, alvos a 0,5/0,75/1 x (raio - 2 m) em 16 direcoes, alturas de `nevoa.tres`): crista/topo/penhasco >= 0,3 m acima da linha -> `is_point_visible` falso; linha livre (>= 0,3 m acima do chao, sem celula que tapa) -> verdadeiro; vale visto de cima (alvo >= 2 m abaixo, linha livre) -> verdadeiro. Precisa achar >= 1 caso de cada.
 
 ## Testes travados ajustados (D-117)
+
+### Rodada 2 (declive em todo lugar e relevo tapando a visao)
+
+- `test_mundo_aberto.gd`: `test_inicio_livre_e_plano` vira `test_inicio_livre_e_suave`: livre, andavel e declive <= `start_max_slope_deg` + 1 grau de folga de medida (antes: chao 0 +-0,05).
+- `test_mundo_aberto_jogo.gd`: `test_rio_nao_tapa_a_visao` so usa pontos com o relevo >= 0,3 m abaixo da linha de visao (alturas de `nevoa.tres`).
+- `test_mapa_kiting.gd`: `test_clareira_central_plana_e_livre` (agora `test_clareira_central_suave_e_livre`): o quadrado `|x|, |z| <= 15` continua livre e andavel, com declive <= `start_max_slope_deg` + 1 (antes y = 0).
+- `test_camera_kiting.gd`: focos da camera livre no plano do chao da heroina (`_floor_y`), nao em y = 0; `_entry` so exige caminho andavel; pontas na altura do chao.
+- `test_nevoa_guerra.gd`: inimigos e projetil postos no chao (`_on_ground`), nao em y = 0.
+- `test_monstros_d105.gd`: "gosma no alto no meio do voo" mede altura sobre o chao.
+- `test_kit_jogavel.gd`: Flash compara a posicao no plano XZ (o destino fica no chao inclinado).
+- `test_animacoes_fx.gd`: altura maxima dos efeitos medida sobre o chao.
+- `test_iluminacao_cinematica.gd` / `test_iluminacao_efeitos.gd`: o "chao" da camera (nevoa volumetrica, DoF) e o plano na altura dela, e os pontos da area de jogo ficam na altura do chao.
+- `test_relevo.gd` / `test_relevo_jogo.gd`: "colina nao tapa" e "penhasco e celula que tapa" saem; entram a linha de visao 3D (mapa e nevoa) e "encosta nao e celula que tapa"; alturas "diferentes de 0" viram "diferentes da altura do chao do inicio".
+- Cenarios `tests/scenarios/kiting/*.json`: cliques com `"ground": [x, z]` (em vez de `world` com y = 0) e posicoes com `op: "approx_xz"`. **Exige do runner** (`harness/scenario/scenario_runner.gd`): `click` com `ground` = ponto `(x, get_ground_height(x, z), z)` da raiz da cena; operador `approx_xz` = distancia em x/z de dois Vector3 <= `tol`. `tests/scenarios/README.md` documenta os dois.
+
+### Rodada 1
 
 - `tests/kiting/test_mundo_aberto.gd`: `test_inicio_livre_e_mundo_plano` vira `test_inicio_livre_e_plano`; sai o bloco "Mundo plano: todo ponto andavel tem chao 0" (contradiz a D-117). A clareira de inicio continua andavel e em y = 0 (+-0,05).
 - `tests/kiting/test_mundo_aberto_jogo.gd`: o foco da camera (`_focus`) e medido no plano da altura da heroina, nao em y = 0 (a camera acompanha a altura). Vale para blocos ativos e camera longe/nos cantos.
@@ -107,7 +134,7 @@ Amostras de 1 m no mundo. Declive medido = diferencas centrais de 0,25 m; "decli
 
 ## Perguntas para o usuario/gerente
 
-1. Clareira de inicio plana em y = 0 (leitura acima) ou "quase plana" com leve declive? Se puder ter declive, os testes antigos que usam y = 0 perto do inicio precisam mudar.
+1. (Respondida: inicio suave, com declive leve; nada assume y = 0.) Faixa proposta de `start_max_slope_deg`: [2; 8] graus.
 2. Os numeros propostos (desnivel 7-13 m, declive 25-30 graus, 3 % do chao em encosta >= 10 graus, 0,1 % de penhasco, 4 colinas e 3 vales, rampa a <= `max_cliff_detour`) sao proposta do testador sobre a proposta do gerente na D-117.
 3. Chao como malha com vertices na altura e mascaras em `COLOR` (CPU) em vez de deslocamento no shader: confirma? A outra opcao nao e testavel na CPU sem uma API de leitura.
-4. Colinas nao tapam a visao mesmo quando o relevo fica entre ela e o ponto (regra no plano). Se a ideia for "topos altos tapam", e outra regra.
+4. (Respondida: o relevo tapa.) Alturas propostas: olho em [1,2; 2,0] m, alvo em [0,2; 1,0] m acima do chao.

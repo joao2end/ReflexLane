@@ -45,13 +45,17 @@ const MIN_MAP_SIDE: float = 230.0
 const MAX_MAP_SIDE: float = 270.0
 ## D-115: janela de amostragem (meio-lado, m) em volta do inicio; ativa com a heroina no inicio.
 const GEO_HALF: float = 40.0
-## Clareira central: o quadrado antigo (|x|, |z| <= 15) continua plano, livre e em y = 0.
+## Clareira central: o quadrado antigo (|x|, |z| <= 15) continua livre, andavel e suave
+## (D-117: pode ter declive leve, ate start_max_slope_deg; antes era plano em y = 0).
 const OLD_HALF: float = 15.0
 ## Amostragem do mapa: um ponto por metro, no meio do metro (longe das emendas da grade).
 const GRID_STEP: float = 1.0
 const FLOOR_TOL: float = 0.1
 ## D-117: pontas de uma travessia de obstaculo na mesma altura (m).
 const SAME_LEVEL_TOL: float = 0.5
+## D-117: folga da medida do declive por diferencas finitas (graus).
+const SLOPE_MEASURE_TOL: float = 1.0
+const RULES_DATA: String = "res://data/terreno/semantico/kiting.tres"
 ## Nada acima disto (m) sobre o chao de um ponto andavel (sem teto, arco ou marquise).
 const OVERHEAD: float = 0.2
 ## Plataforma elevada: chao andavel com altura >= isto.
@@ -185,7 +189,13 @@ func _ensure_geo() -> bool:
 			var z: float = b.position.y + (float(j) + 0.5) * GRID_STEP
 			var w: bool = _walk(m, x, z)
 			var h: float = _h(m, x, z) if w else 0.0
-			pts.append({"p": Vector3(x, h, z), "w": w, "h": h})
+			# D-117: declive (graus, diferencas de 0,25 m) na clareira central.
+			var sl: float = 0.0
+			if w and absf(x) <= OLD_HALF + 1.0 and absf(z) <= OLD_HALF + 1.0:
+				var gx: float = (_h(m, x + 0.25, z) - _h(m, x - 0.25, z)) / 0.5
+				var gz: float = (_h(m, x, z + 0.25) - _h(m, x, z - 0.25)) / 0.5
+				sl = rad_to_deg(atan(sqrt(gx * gx + gz * gz)))
+			pts.append({"p": Vector3(x, h, z), "w": w, "h": h, "s": sl})
 			if not w and field != null and str(field.call(&"type_at", x, z)) == "agua":
 				water[Vector2(x, z)] = true
 	var arena_tris: Array[Dictionary] = _triangles(arena)
@@ -208,8 +218,26 @@ func _walkable_pts() -> Array[Dictionary]:
 	return out
 
 
+## D-117: clareira central andavel e suave (declive <= start_max_slope_deg dos dados + folga de
+## medida); antes era andavel e em y = 0.
 func _flat(d: Dictionary) -> bool:
-	return bool(d["w"]) and absf(float(d["h"])) <= FLOOR_TOL
+	return bool(d["w"]) and float(d.get("s", 0.0)) <= _start_max_slope() + SLOPE_MEASURE_TOL
+
+
+## Lido uma vez por teste (falta nos dados = uma falha so, nao uma por ponto).
+var _sms: float = NAN
+
+
+func _start_max_slope() -> float:
+	if not is_nan(_sms):
+		return _sms
+	var r: Resource = load(RULES_DATA) if ResourceLoader.exists(RULES_DATA) else null
+	if r == null or not ("start_max_slope_deg" in r):
+		fail_test("contrato D-117: %s sem start_max_slope_deg" % RULES_DATA)
+		_sms = 0.0
+		return _sms
+	_sms = float(r.get("start_max_slope_deg"))
+	return _sms
 
 
 ## Ponto andavel mais perto de `q` (XZ), ou null. D-117: o chao tem relevo; a exigencia de
@@ -583,7 +611,7 @@ func test_mapa_e_maior_que_a_arena_antiga() -> void:
 		"o mapa %s deveria conter a clareira central antiga (30 x 30 m)" % b)
 
 
-func test_clareira_central_plana_e_livre() -> void:
+func test_clareira_central_suave_e_livre() -> void:
 	# Compatibilidade: os testes/cenarios antigos do Kiting usam |x|, |z| <= 15.
 	if not await _ensure_geo():
 		return
@@ -597,7 +625,7 @@ func test_clareira_central_plana_e_livre() -> void:
 			bad += 1
 			if example == "":
 				example = str(p)
-	assert_eq(bad, 0, "%d pontos da clareira central nao andaveis ou fora de y = 0 (ex.: %s)" % [bad, example])
+	assert_eq(bad, 0, "%d pontos da clareira central nao andaveis ou com declive acima do suave (D-117; ex.: %s)" % [bad, example])
 
 
 func test_piso_visual_cobre_todo_ponto_andavel_na_altura_certa() -> void:
