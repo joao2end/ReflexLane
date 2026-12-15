@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AbilityIcons" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_icons.gd" id="1_icons"]
+
+[resource]
+script = ExtResource("1_icons")
+icons = {
+"correnteza": "res://assets/ui/icones/correnteza.svg",
+"curar": "res://assets/ui/icones/curar.svg",
+"deslize": "res://assets/ui/icones/deslize.svg",
+"escudo_mare": "res://assets/ui/icones/escudo_mare.svg",
+"flash": "res://assets/ui/icones/flash.svg",
+"hora_cheia": "res://assets/ui/icones/hora_cheia.svg"
+}
+fallback = "res://assets/ui/icones/generico.svg"

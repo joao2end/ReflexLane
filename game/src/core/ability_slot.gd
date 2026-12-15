@@ -21,7 +21,18 @@ const DURATION_MARGIN: Vector2 = Vector2(6.0, 4.0)
 const DURATION_DECIMAL_LIMIT: float = 10.0
 const DURATION_EPSILON: float = 0.0001
 
+## D-121: icon box (inside the slot, clear of the key, name and duration labels).
+const ICON_SIZE: float = 58.0
+const ICON_TOP: float = 4.0
+const ICON_NODE: String = "Icone"
+const OVERLAY_NODE: String = "Recarga"
+const ICONS_DATA: String = "res://data/icones_habilidades.tres"
+
+static var _default_icons: AbilityIcons
+
 var slot_id: String = ""
+var _ability_id: String = ""
+var _icon: TextureRect
 var _player: Player
 var _key_text: String = ""
 var _shown_second: int = 0
@@ -34,8 +45,9 @@ var _shown_duration: float = -1.0
 
 
 ## Builds the slot for `slot` of `player`; `action` names its Input Map action, `title` the ability.
-static func create(player: Player, slot: String, action: StringName, title: String) -> AbilitySlot:
+static func create(player: Player, slot: String, action: StringName, title: String, ability_id: String = "") -> AbilitySlot:
 	var s: AbilitySlot = AbilitySlot.new()
+	s._ability_id = ability_id
 	s.name = "Slot_" + slot
 	s.slot_id = slot
 	s._player = player
@@ -54,7 +66,20 @@ static func create(player: Player, slot: String, action: StringName, title: Stri
 	s._name_label.offset_top = -NAME_FONT_SIZE - NAME_MARGIN * 2.0
 	s._name_label.offset_bottom = -NAME_MARGIN
 	s.add_child(s._name_label)
+	s._icon = TextureRect.new()
+	s._icon.name = ICON_NODE
+	s._icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s._icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	s._icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	s._icon.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	s._icon.offset_left = -ICON_SIZE * 0.5
+	s._icon.offset_right = ICON_SIZE * 0.5
+	s._icon.offset_top = ICON_TOP
+	s._icon.offset_bottom = ICON_TOP + ICON_SIZE
+	s.add_child(s._icon)
+	s._apply_icon(null)
 	s._overlay = ColorRect.new()
+	s._overlay.name = OVERLAY_NODE
 	s._overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var dark: Color = Palette.NEUTRO_ESCURO
 	dark.a = OVERLAY_ALPHA
@@ -111,6 +136,30 @@ static func key_text(action: StringName, fallback: String) -> String:
 func set_title(title: String) -> void:
 	if _name_label != null:
 		_name_label.text = title
+
+
+## D-121: changes the ability under the key: id, name and icon. `icons` (optional) replaces
+## the shared data for this slot only (armors, D-116). Unknown or empty id -> generic icon.
+func set_ability(id: String, title: String, icons: AbilityIcons = null) -> void:
+	_ability_id = id
+	set_title(title)
+	_apply_icon(icons)
+
+
+func get_ability_id() -> String:
+	return _ability_id
+
+
+func _apply_icon(icons: AbilityIcons) -> void:
+	if _icon == null:
+		return
+	var src: AbilityIcons = icons
+	if src == null:
+		if _default_icons == null:
+			_default_icons = load(ICONS_DATA) as AbilityIcons
+		src = _default_icons
+	if src != null:
+		_icon.texture = src.get_texture(_ability_id)
 
 
 func get_key_label() -> String:
