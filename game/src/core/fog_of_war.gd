@@ -46,9 +46,9 @@ const MOVE_EPS: float = 0.02
 const WINDOW_MARGIN: float = 6.0
 const META_BLOCKED: StringName = &"fog_blocked"
 ## D-117: relief samples (m apart) along each ray for the texture.
-const RELIEF_STEP: float = 1.25
+const RELIEF_STEP: float = 1.5
 ## Relief marched on every RELIEF_RAY_STRIDE-th ray (the texture interpolates between them).
-const RELIEF_RAY_STRIDE: int = 2
+const RELIEF_RAY_STRIDE: int = 4
 const SHADER: Shader = preload("res://src/core/fog_of_war.gdshader")
 
 ## Sight radius (m), EloParams.vision_radius of the match.
