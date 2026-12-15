@@ -902,3 +902,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: kit
 - Decisão: Refina a D-093/D-116/D-118/D-120. O ataque básico da heroína sai da ponta da arma que ela segura (ponto "boca" definido por arma em dados, seguindo a mão e a animação de ataque), não do centro do corpo; o alvo e o tempo de ataque não mudam. Cada arma tem projétil, rastro, impacto e som próprios: Jato d'Água = jato/gota d'água; Arco Longo = flecha; Besta Rápida = virote curto e rápido; Canhão da Maré = bola pesada com respingo em área; Disco Bumerangue = disco girando; Orbe Ricochete = esfera violeta que salta; Lança de Geada = lasca de gelo com rastro frio. Os sons partem da chama suave da D-118 como base, com uma camada própria por arma, continuam no tempo da música e abaixo dos sons dos inimigos (regra dos 3 dB). Legibilidade: os projéteis da heroína continuam com a cor do time dela e distintos dos inimigos. Pool por tipo, sem custo por quadro (D-002). As armas novas da D-116 entram já nesse sistema.
 - Porquê: pedido do usuário ("os projéteis não saem da arma e são o mesmo para todos os tipos de arma").
+
+### D-127 · Menos itens no mapa e arma no chão com o mesmo modelo da mão
+- Status: Aceita
+- Data: 2026-12-15
+- Área: kiting
+- Decisão: Refina a D-093/D-116/D-120. (1) Menos itens: no mapa ficam no máximo metade dos itens de antes ao mesmo tempo, e o reaparecimento passa de 30 s para 60 s (valores em dados). (2) A arma no chão usa exatamente o mesmo modelo 3D que a heroína segura na mão (D-120), em vez de uma forma genérica, para ela reconhecer o que vai pegar. (3) Leitura do gerente que concilia com a D-116: as armas continuam podendo cair no mapa, mas só as já liberadas pelas missões; a tela de montagem escolhe as 2 armas iniciais e pegar uma arma no mapa troca a arma da mão. Corrigível pelo usuário.
+- Porquê: pedido do usuário ("diminua a frequência dos drops de armas e melhorias. O asset utilizado como arma deve ser a arma que o personagem usa").
