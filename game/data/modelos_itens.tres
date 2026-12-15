@@ -1,0 +1,77 @@
+[gd_resource type="Resource" script_class="ItemModels" format=3]
+
+[ext_resource type="Script" path="res://src/core/item_models.gd" id="1_models"]
+
+[resource]
+script = ExtResource("1_models")
+hand_bone = "hand_r"
+weapons = {
+"arco_longo": {
+"offset": Vector3(0, -0.1, 0),
+"rotation_deg": Vector3(180, 0, 0),
+"scale": 1.0,
+"scene": "res://assets/armas/bow_wooden.glb"
+},
+"besta_rapida": {
+"offset": Vector3(0, -0.1, 0),
+"rotation_deg": Vector3(180, 0, 0),
+"scale": 1.0,
+"scene": "res://assets/armas/bow_golden.glb"
+},
+"canhao_mare": {
+"offset": Vector3(0, 0, 0),
+"rotation_deg": Vector3(180, 0, 0),
+"scale": 0.8,
+"scene": "res://assets/armas/cannon.glb"
+},
+"disco_bumerangue": {
+"offset": Vector3(0, 0, 0),
+"rotation_deg": Vector3(180, 0, 0),
+"scale": 1.0,
+"scene": "res://assets/armas/shield_round.glb"
+},
+"jato_agua": {
+"offset": Vector3(0, -0.3, 0),
+"rotation_deg": Vector3(180, 0, 0),
+"scale": 1.0,
+"scene": "res://assets/armas/cajado_mare.glb"
+},
+"lanca_geada": {
+"offset": Vector3(0, -0.35, 0),
+"rotation_deg": Vector3(180, 0, 0),
+"scale": 1.0,
+"scene": "res://assets/armas/spear_frost.glb"
+},
+"orbe_ricochete": {
+"offset": Vector3(0, 0, 0),
+"rotation_deg": Vector3(180, 0, 0),
+"scale": 1.0,
+"scene": "res://assets/armas/orb_crystal.glb"
+},
+"padrao": {
+"offset": Vector3(0, -0.3, 0),
+"rotation_deg": Vector3(180, 0, 0),
+"scale": 1.0,
+"scene": "res://assets/armas/cajado_mare.glb"
+}
+}
+items = {
+"ataque": {
+"offset": Vector3(0, 0, 0),
+"rotation_deg": Vector3(0, 0, 0),
+"scale": 1.0,
+"scene": "res://assets/itens/potion_furia.glb"
+},
+"recarga": {
+"offset": Vector3(0, 0, 0),
+"rotation_deg": Vector3(0, 0, 0),
+"scale": 1.0,
+"scene": "res://assets/itens/scroll_recarga.glb"
+},
+"velocidade": {
+"offset": Vector3(0, 0, 0),
+"rotation_deg": Vector3(0, 0, 0),
+"scale": 1.0,
+"scene": "res://assets/itens/potion_velocidade.glb"
+}
+}

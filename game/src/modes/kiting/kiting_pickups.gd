@@ -8,8 +8,10 @@ extends Node3D
 ## Same map seed and same actions, same places (seeded RNG). Walking over one
 ## (ground distance <= pickup_radius) applies it to the heroine (weapon: one at a time;
 ## buff: buff_seconds, renewed when picked again), hides it and starts its respawn timer;
-## it comes back after respawn_seconds. Each item is a glowing piece (shape and colour per
-## item) floating and spinning over a ring on the floor, drawn only inside the heroine's
+## it comes back after respawn_seconds. Each item is a piece (D-120: the augments show their
+## CC0 model from res://data/modelos_itens.tres, node with meta "modelo"; the rest a glowing
+## primitive, shape and colour per item) with a glow halo, floating and spinning over a ring
+## on the floor, drawn only inside the heroine's
 ## sight (fog of war, D-075/D-078). Also owns the pickup HUD (weapon name/icon, buff
 ## timers). Contract: tests/CONTRATO_coletaveis_kiting.md.
 ## D-002: every node, mesh and material is built once (pool); collecting/respawning only
@@ -34,6 +36,8 @@ const PIECE_SCALE: float = 1.5
 const HALO_RADIUS: float = 0.5
 const HALO_ALPHA: float = 0.3
 const HALO_ENERGY: float = 1.5
+## D-120: meta of the node holding an augment's CC0 model (value: its res:// scene path).
+const META_MODEL: StringName = &"modelo"
 ## A respawn timer at or under this is done (float steps of 1/60 s never land on 0 exactly).
 const RESPAWN_EPS: float = 0.0001
 ## D-115: scatter RNG seed (mixed with the map seed), tries per item, room (m) kept from the
@@ -325,6 +329,7 @@ func _ground(x: float, z: float) -> float:
 # --- build (once) ------------------------------------------------------------------
 
 func _build(map: TerrainMap) -> void:
+	var models: ItemModels = ItemModels.load_default()
 	for v: Variant in _set.spawns:
 		var s: Dictionary = v as Dictionary
 		var it: PickupItem = _set.get_item(str(s.get("item", "")))
@@ -342,13 +347,16 @@ func _build(map: TerrainMap) -> void:
 		var root: Node3D = Node3D.new()
 		root.name = "Item%d" % i
 		root.position = Vector3(x, y, z)
-		var piece: MeshInstance3D = MeshInstance3D.new()
+		var piece: Node3D = _model_piece(models, it)
+		if piece == null:
+			var prim: MeshInstance3D = MeshInstance3D.new()
+			prim.mesh = _mesh(it.shape)
+			prim.material_override = _material(it)
+			prim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			prim.scale = Vector3.ONE * PIECE_SCALE
+			piece = prim
 		piece.name = "Piece"
-		piece.mesh = _mesh(it.shape)
-		piece.material_override = _material(it)
-		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		piece.position = Vector3(0.0, HOVER_HEIGHT, 0.0)
-		piece.scale = Vector3.ONE * PIECE_SCALE
 		root.add_child(piece)
 		var halo: MeshInstance3D = MeshInstance3D.new()
 		halo.name = "Halo"
@@ -368,8 +376,28 @@ func _build(map: TerrainMap) -> void:
 		add_child(root)
 		_visuals.append(root)
 		_pieces.append(piece)
-		_tilts.append(TILT if it.shape in [PickupItem.SHAPE_CAPSULE, PickupItem.SHAPE_BOX] else
-				(PI * 0.5 if it.shape == PickupItem.SHAPE_TORUS else 0.0))
+		if piece.has_meta(META_MODEL):
+			_tilts.append(0.0)
+		else:
+			_tilts.append(TILT if it.shape in [PickupItem.SHAPE_CAPSULE, PickupItem.SHAPE_BOX] else
+					(PI * 0.5 if it.shape == PickupItem.SHAPE_TORUS else 0.0))
+
+
+## D-120: the CC0 model of `it` (res://data/modelos_itens.tres) inside a node with meta
+## "modelo" = its scene path, or null when the item has no model (it keeps its primitive).
+static func _model_piece(models: ItemModels, it: PickupItem) -> Node3D:
+	if models == null:
+		return null
+	var entry: Dictionary = models.get_item(it.id)
+	var model: Node3D = ItemModels.instance(entry)
+	if model == null:
+		return null
+	for g: Node in model.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var holder: Node3D = Node3D.new()
+	holder.set_meta(META_MODEL, str(entry.get(ItemModels.KEY_SCENE, "")))
+	holder.add_child(model)
+	return holder
 
 
 static func _material(it: PickupItem) -> StandardMaterial3D:

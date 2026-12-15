@@ -315,6 +315,15 @@ static func _is_locomotion(anim: StringName) -> bool:
 	return anim == ANIM_IDLE or anim == ANIM_WALK or anim == ANIM_RUN
 
 
+## Adds the GeometryInstance3D under `root` (attached to the model after attach(), e.g. the
+## D-120 weapon in the hand) to the meshes the stealth variants cover. Call before
+## build_ghost_materials(); they go last, so apply_ghost_to() on a bare model copy still
+## lines up.
+func add_meshes(root: Node) -> void:
+	for n: Node in root.find_children("*", "GeometryInstance3D", true, false):
+		_meshes.append(n as GeometryInstance3D)
+
+
 ## Builds the see-through variants of every surface material (alpha `alpha`) once,
 ## so stealth only swaps surface overrides (no GeometryInstance3D.transparency, which
 ## changes the render pipeline and compiles shaders on first use). Returns them.
