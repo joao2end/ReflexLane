@@ -46,13 +46,13 @@ const W_IMPACT_IDS: PackedStringArray = ["respingo", "cravada", "faisca", "area"
 const W_HUE: PackedFloat32Array = [175.0, 183.0, 168.0, 188.0, 179.0, 191.0, 186.0]
 const W_SAT: PackedFloat32Array = [0.78, 0.62, 0.8, 0.86, 0.6, 0.72, 0.42]
 const W_VAL: PackedFloat32Array = [0.84, 0.95, 0.9, 0.72, 0.92, 0.86, 1.0]
-const W_ENERGY: PackedFloat32Array = [3.2, 3.6, 4.0, 2.8, 3.4, 3.0, 3.8]
-const W_CORE_WHITE: PackedFloat32Array = [0.7, 0.85, 0.9, 0.45, 0.6, 0.55, 0.8]
+const W_ENERGY: PackedFloat32Array = [3.0, 3.4, 3.4, 2.4, 3.2, 3.0, 3.4]
+const W_CORE_WHITE: PackedFloat32Array = [0.5, 0.6, 0.55, 0.35, 0.5, 0.5, 0.6]
 ## Core quad (m at size 1): length along the flight x width.
 const W_CORE_SIZE: PackedVector2Array = [Vector2(1.6, 1.0), Vector2(2.1, 0.6), Vector2(1.25, 0.6),
-	Vector2(1.7, 1.7), Vector2(1.5, 1.5), Vector2(1.5, 1.5), Vector2(1.9, 0.75)]
+	Vector2(1.25, 1.25), Vector2(1.5, 1.5), Vector2(1.5, 1.5), Vector2(1.9, 0.75)]
 ## Whole shot size (x the HeroFx shot size).
-const W_SIZE: PackedFloat32Array = [1.0, 0.95, 0.85, 1.35, 1.0, 1.05, 1.0]
+const W_SIZE: PackedFloat32Array = [1.0, 0.95, 0.85, 1.1, 1.0, 1.05, 1.0]
 ## In-plane spin of the core (rad/s): the Disco turns in flight.
 const W_SPIN: PackedFloat32Array = [0.0, 0.0, 0.0, 0.0, 16.0, 0.0, 0.0]
 const W_ACCENT_MIX: PackedFloat32Array = [0.15, 0.35, 0.2, 0.25, 0.3, 0.55, 0.45]
