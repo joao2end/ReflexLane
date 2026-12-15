@@ -54,6 +54,15 @@ func _count(ev: String) -> int:
 	return Log.find("sfx", ev).size()
 
 
+## D-126: o disparo da heroina toca hero_shot_<arma> (a padrao, hero_shot_jato_agua), nunca o hero_shot puro.
+func _count_shots() -> int:
+	var n: int = 0
+	for r: Dictionary in Log.find("sfx"):
+		if str(r["ev"]).begins_with("hero_shot"):
+			n += 1
+	return n
+
+
 func _mapped() -> Dictionary:
 	var s: Node = _sfx()
 	if s == null:
@@ -250,8 +259,8 @@ func test_disparo_do_heroi_toca_hero_shot_um_por_projetil() -> void:
 	e.set("hp", 1.0e6)
 	Log.clear_buffer()
 	p.call(&"command_attack", e)
-	await wait_until(func() -> bool: return _count("hero_shot") >= 1, 3.0)
-	assert_gte(_count("hero_shot"), 1, "D-058: lancar o ataque basico toca hero_shot")
+	await wait_until(func() -> bool: return _count_shots() >= 1, 3.0)
+	assert_gte(_count_shots(), 1, "D-058: lancar o ataque basico toca o hero_shot da arma (D-126)")
 	await wait_until(func() -> bool: return Log.find("combat", "player_attack_landed").size() >= 1, 3.0)
 	assert_gte(Log.find("combat", "player_attack_landed").size(), 1, "pre-condicao: o ataque acertou")
 	p.call(&"stop")
@@ -259,7 +268,7 @@ func test_disparo_do_heroi_toca_hero_shot_um_por_projetil() -> void:
 	await wait_until(func() -> bool: return int(fx.call(&"active_shots")) == 0, 3.0)
 	await wait_physics_frames(1)
 	var landed: int = Log.find("combat", "player_attack_landed").size()
-	assert_eq(_count("hero_shot"), landed, "D-058: um hero_shot por projetil lancado (todos chegaram)")
+	assert_eq(_count_shots(), landed, "D-058: um hero_shot por projetil lancado (todos chegaram)")
 	assert_eq(_count("player_attack"), landed, "player_attack continua tocando na chegada")
 
 
@@ -274,7 +283,7 @@ func test_e_nao_toca_hero_shot() -> void:
 	p.call(&"cast_e", e)
 	await wait_physics_frames(2)
 	assert_eq(_count("ability_e"), 1, "pre-condicao: E lancado")
-	assert_eq(_count("hero_shot"), 0, "D-058: o projetil do E nao toca hero_shot")
+	assert_eq(_count_shots(), 0, "D-058: o projetil do E nao toca o hero_shot da arma (D-126)")
 
 
 func test_q_toca_q_dash_e_ability_q() -> void:

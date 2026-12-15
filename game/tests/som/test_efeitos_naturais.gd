@@ -209,10 +209,14 @@ func _check_legit_sources(line: String, file: String, gen_src: String) -> void:
 			stack.append(d.path_join(sub))
 		for f: String in DirAccess.get_files_at(d):
 			found[f] = true
+	var has_legit: bool = false
 	for n: String in names:
-		assert_true(found.has(n), "D-118: %s (origem de %s) existe em %s" % [n, file, LEGIT_DIR])
+		has_legit = has_legit or found.has(n)
+		# D-126: o som de cada arma soma uma camada propria (gravacao Kenney) a chama da LEGIT.
+		assert_true(found.has(n) or _kenney_file(n) != "", "D-118/D-126: %s (origem de %s) existe em %s ou no Kenney" % [n, file, LEGIT_DIR])
 		if gen_src != "":
 			assert_true(gen_src.contains(n), "D-118: %s usa %s (origem citada de %s)" % [GENERATOR, n, file])
+	assert_true(has_legit, "D-118: a linha de %s cita pelo menos uma gravacao da LEGIT Audio" % file)
 
 
 func test_todo_arquivo_mapeado_e_wav_pcm_16() -> void:
