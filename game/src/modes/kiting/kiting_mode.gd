@@ -406,8 +406,14 @@ func _build_prewarm(at: Vector3) -> void:
 	Prewarm.add_all(list, TerrainPiece.shared_materials())
 	ProjectileVfx.add_prewarm(list, KitingProjectile.VFX_STYLES)
 	ProjectileVfx.add_prewarm(list, GOO_VFX_STYLES)
+	# D-120: the weapon models in the heroine's hand and the item models on the floor.
+	var models: ItemModels = ItemModels.load_default()
+	if models != null:
+		Prewarm.add_all(list, ItemModels.scenes_of(models.weapons))
 	if _pickups_enabled:
 		Prewarm.add_all(list, KitingPickups.shared_materials(PickupSet.get_default()))
+		if models != null:
+			Prewarm.add_all(list, ItemModels.scenes_of(models.items))
 	_prewarm_list = list
 	var warm: Prewarm = Prewarm.attach(self, list, at)
 	ProjectileVfx.add_prewarm_copies(warm, KitingProjectile.VFX_STYLES)
