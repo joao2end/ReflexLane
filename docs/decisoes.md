@@ -946,3 +946,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: arte
 - Decisão: O rastro de "nuvens" da corrida da heroína sai. No lugar, poucas partículas pequenas e discretas (poeira/faíscas finas no tom do chão) que nascem nos passos e se esvanecem em fração de segundo (fade de opacidade e tamanho), sem formas de nuvem arredondadas. Performático: um único sistema de partículas por heroína (GPU ou CPU com pool), quantidade e tempo de vida limitados em dados, sem criar nós por passo e sem custo por quadro além do sistema.
 - Porquê: pedido do usuário ("a animação da corrida está deixando um rastro de nuvens, creio que é muito infantilizado, preciso que sejam partículas que se esvanecem, mas que seja de forma performática").
+
+### D-133 · Itens e aprimoramentos caem dos inimigos destruídos
+- Status: Aceita
+- Data: 2026-12-16
+- Área: kiting
+- Decisão: Substitui o surgimento espalhado pelo mapa (D-093/D-115) e o reaparecimento por tempo (D-127). Armas e aprimoramentos passam a cair no lugar onde um inimigo é destruído, com chance por inimigo em dados (baixa, mantendo a frequência reduzida pedida na D-127), no máximo N itens no chão ao mesmo tempo (D-127, ≤ 6) e sumindo sozinhos depois de um tempo (ex.: 20 s, piscando antes). Armas só caem se já estiverem liberadas (D-127/D-116) e usam o mesmo modelo da mão (D-127). Nada surge sozinho pelo mapa. Um pequeno impulso visual ao cair (sem atrapalhar a leitura) e o item sempre fica num ponto andável e alcançável.
+- Porquê: pedido do usuário ("os itens e aprimoramentos devem ser dropados ao destruir os inimigos").
