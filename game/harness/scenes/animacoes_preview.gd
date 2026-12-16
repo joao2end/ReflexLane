@@ -3,7 +3,7 @@ extends Node
 ##   .\scripts\shot.ps1 -Name anim_attack -Scene res://harness/scenes/animacoes_preview.tscn -Frames 50 -ExtraArgs '--case=attack'
 ## Cases (--case=): attack (heroine recoil after her shot + Imp windup), hit (damage
 ## reaction on a chasing Imp and on the heroine), death (Imp body mid-death, bars hidden),
-## dust (heroine running with W: footstep dust + ability glow). --far keeps the mode camera.
+## dust (heroine running with W: ability glow), rastro (D-132: running trail only). --far keeps the mode camera.
 
 const PROGRESS_FILE: String = "user://preview_progresso.json"
 const CAMERA_OFFSET: Vector3 = Vector3(3.2, 2.6, 4.2)
@@ -29,10 +29,10 @@ func _ready() -> void:
 			enemies = [[5.0, 0, 1.5], [1.4, 0, -0.6]]
 		"death":
 			enemies = [[1.8, 0, 0.8], [-6.0, 0, -6.0]]
-		"dust":
+		"dust", "rastro":
 			enemies = [[-12.0, 0, -12.0]]
 	_mode = Flow.build_mode("kiting", "ouro", {
-		"player_pos": [0, 0, 0], "enemies": enemies, "enemies_passive": _case == "death" or _case == "dust",
+		"player_pos": [0, 0, 0], "enemies": enemies, "enemies_passive": _case == "death" or _case == "dust" or _case == "rastro",
 	})
 	_mode.set(&"auto_navigate", false)
 	add_child(_mode)
@@ -67,10 +67,11 @@ func _process(delta: float) -> void:
 			if _step == 0 and _t > 0.6 and not enemies.is_empty():
 				(enemies[0] as Node).call(&"take_damage", 1.0e9, true)
 				_step = 1
-		"dust":
+		"dust", "rastro":
 			if _step == 0 and _t > 0.4:
 				p.call(&"command_move", Vector3(14.0, 0.0, 6.0))
-				p.call(&"cast_w")
+				if _case == "dust":
+					p.call(&"cast_w")
 				_step = 1
 	if _cam != null:
 		var at: Vector3 = p.global_position + Vector3(0.0, 0.9, 0.0)
