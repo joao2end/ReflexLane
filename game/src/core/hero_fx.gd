@@ -1,4 +1,4 @@
-class_name HeroFx
+﻿class_name HeroFx
 extends RefCounted
 ## Projectiles and ability effects of the heroine (D-031, D-013: discreet, readable,
 ## ally/water palette). Shared by every mode that uses the Player:
@@ -756,6 +756,7 @@ func _build_trail() -> void:
 	_trail_mat.vertex_color_use_as_albedo = true
 	_trail_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	_trail_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_trail_mat.albedo_texture = _dot_texture()
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2(prm.size, prm.size)
 	quad.material = _trail_mat
@@ -789,6 +790,21 @@ func _build_trail() -> void:
 	_trail.initial_velocity_max = prm.speed_max
 	_trail.gravity = Vector3(0.0, TRAIL_GRAVITY, 0.0)
 	effects_root.add_child(_trail)
+
+
+## Soft round dot: white center fading to transparent at the edge (alpha shapes the round fleck).
+static func _dot_texture() -> GradientTexture2D:
+	var g: Gradient = Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	g.colors = PackedColorArray([Color.WHITE, Color.WHITE.lerp(Color.TRANSPARENT, 0.4), Color.TRANSPARENT])
+	var t: GradientTexture2D = GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 32
+	t.height = 32
+	return t
 
 
 static func _glow_material(color: Color) -> StandardMaterial3D:

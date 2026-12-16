@@ -11,6 +11,7 @@ const CAMERA_OFFSET: Vector3 = Vector3(3.2, 2.6, 4.2)
 var _mode: Node
 var _case: String = "attack"
 var _far: bool = false
+var _start: float = 0.0
 var _t: float = 0.0
 var _step: int = 0
 var _cam: Camera3D
@@ -20,6 +21,8 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--case="):
 			_case = a.trim_prefix("--case=")
+		elif a.begins_with("--start="):
+			_start = float(a.trim_prefix("--start="))
 		elif a == "--far":
 			_far = true
 	ProgressStore.set_default_path(PROGRESS_FILE)
@@ -33,6 +36,7 @@ func _ready() -> void:
 			enemies = [[-12.0, 0, -12.0]]
 	_mode = Flow.build_mode("kiting", "ouro", {
 		"player_pos": [0, 0, 0], "enemies": enemies, "enemies_passive": _case == "death" or _case == "dust" or _case == "rastro",
+		"day_night_start": _start,
 	})
 	_mode.set(&"auto_navigate", false)
 	add_child(_mode)
