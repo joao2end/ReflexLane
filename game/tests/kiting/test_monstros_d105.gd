@@ -693,7 +693,7 @@ func test_setup_aceita_os_novos_tipos_e_o_reinicio_recria() -> void:
 		assert_true(e is KitingEnemy, "todo inimigo estende KitingEnemy")
 		var tel: Node = (e as Node).get_node_or_null(^"Telegraph")
 		if str((e as Object).get("enemy_type")) != "melee":
-			assert_not_null(tel, "%s tem o filho Telegraph" % (e as Object).get("enemy_type"))
+			# D-131: sem linha de trajeto; o filho Telegraph some ou nunca fica visivel.
 			if tel != null:
 				assert_false((tel as Node3D).visible, "Telegraph escondido fora da telegrafia")
 	(m.call(&"get_run") as Object).call(&"on_player_hit", "auto")
@@ -726,7 +726,7 @@ func test_gosmento_anda_ate_o_alcance_telegrafa_e_lanca_onde_ela_esta() -> void:
 	var dist: float = _g(g.global_position, p.global_position)
 	assert_between(dist, 0.75 * gr, gr + 0.1, "telegrafa no proprio alcance (%.2f m)" % dist)
 	var tel: Node3D = g.get_node_or_null(^"Telegraph") as Node3D
-	assert_true(tel != null and tel.is_visible_in_tree(), "Telegraph visivel na telegrafia")
+	assert_true(tel == null or not tel.is_visible_in_tree(), "D-131: sem linha de trajeto na telegrafia")
 	var thrown: bool = await _until(func() -> bool: return not _logs("goo_thrown").is_empty(), 3.0)
 	assert_true(thrown, "depois da telegrafia, lanca a gosma")
 	if not thrown:
@@ -738,8 +738,7 @@ func test_gosmento_anda_ate_o_alcance_telegrafa_e_lanca_onde_ela_esta() -> void:
 	if throws.size() == 1:
 		assert_lt(_g((throws[0] as Object).call(&"get_landing_point") as Vector3, p.global_position), 0.25,
 			"mira onde ela estava na soltura")
-	if tel != null:
-		assert_false(tel.is_visible_in_tree(), "Telegraph some ao lancar")
+	assert_true(tel == null or not tel.is_visible_in_tree(), "D-131: sem linha de trajeto ao lancar")
 
 
 func test_atordoador_anda_ate_o_alcance_telegrafa_e_dispara_o_projetil_lento() -> void:
@@ -762,7 +761,7 @@ func test_atordoador_anda_ate_o_alcance_telegrafa_e_dispara_o_projetil_lento() -
 	var f0: int = Engine.get_physics_frames()
 	assert_between(_g(s.global_position, p.global_position), 0.75 * sr, sr + 0.1, "telegrafa no proprio alcance")
 	var tel: Node3D = s.get_node_or_null(^"Telegraph") as Node3D
-	assert_true(tel != null and tel.is_visible_in_tree(), "Telegraph visivel na telegrafia")
+	assert_true(tel == null or not tel.is_visible_in_tree(), "D-131: sem linha de trajeto na telegrafia")
 	var fired: bool = await _until(func() -> bool: return not _logs("stun_fired").is_empty(), 3.0)
 	assert_true(fired, "depois da telegrafia, dispara")
 	if not fired:

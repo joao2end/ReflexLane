@@ -114,7 +114,9 @@ func test_matar_inimigos_da_fase_avanca_para_2_inimigos() -> void:
 	assert_eq(_enemies(m).size(), 2)
 
 
-func test_d011_marcador_de_alcance_visivel_em_bronze() -> void:
+## D-131 (substitui "visivel em bronze"): o circulo de alcance fica escondido por padrao em todo
+## elo e so aparece com o A armado (tests/hud/test_alcance_so_com_a_d131.gd cobre o ciclo todo).
+func test_d131_marcador_de_alcance_escondido_por_padrao_em_bronze() -> void:
 	var m: Node = _mode("bronze")
 	if m == null:
 		return
@@ -122,7 +124,7 @@ func test_d011_marcador_de_alcance_visivel_em_bronze() -> void:
 	var mk: Node3D = _player(m).get_node_or_null("RangeMarker") as Node3D
 	assert_not_null(mk, "contrato: falta Player/RangeMarker")
 	if mk != null:
-		assert_true(mk.is_visible_in_tree())
+		assert_false(mk.is_visible_in_tree(), "D-131: sem o A, o alcance nao aparece (nem em bronze)")
 
 
 func test_d011_marcador_de_alcance_escondido_em_desafiante() -> void:

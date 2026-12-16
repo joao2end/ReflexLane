@@ -308,10 +308,9 @@ func test_telegrafa_antes_de_disparar() -> void:
 	var s: Node3D = _shooter(m)
 	if s == null:
 		return
+	# D-131: sem linha de trajeto no chao. O filho Telegraph some (ou nunca fica visivel); a
+	# telegrafia continua sendo is_winding_up() + a animacao de ataque no proprio atirador.
 	var tele: Node3D = s.get_node_or_null("Telegraph") as Node3D
-	assert_not_null(tele, "contrato: o atirador precisa do filho Telegraph (Node3D)")
-	if tele == null:
-		return
 	var start_frame: int = -1
 	var fire_frame: int = -1
 	var limit: int = int((windup + 6.0) * _tps())
@@ -325,9 +324,9 @@ func test_telegrafa_antes_de_disparar() -> void:
 		if winding:
 			if start_frame < 0:
 				start_frame = now
-				assert_true(tele.is_visible_in_tree(), "Telegraph visivel durante a telegrafia")
+				assert_true(tele == null or not tele.is_visible_in_tree(), "D-131: sem linha de trajeto durante a telegrafia")
 		else:
-			assert_false(tele.is_visible_in_tree(), "Telegraph escondido fora da telegrafia")
+			assert_true(tele == null or not tele.is_visible_in_tree(), "D-131: sem linha de trajeto fora da telegrafia")
 			if start_frame >= 0:
 				fail_test("a telegrafia terminou sem disparar")
 				return
@@ -339,7 +338,7 @@ func test_telegrafa_antes_de_disparar() -> void:
 	assert_almost_eq(measured, windup, 3.0 / _tps() + 0.02, "telegrafia dura ranged_windup")
 	await wait_physics_frames(2)
 	assert_false(bool(s.call(&"is_winding_up")), "depois do disparo nao esta mais telegrafando")
-	assert_false(tele.is_visible_in_tree(), "Telegraph some depois do disparo")
+	assert_true(tele == null or not tele.is_visible_in_tree(), "D-131: sem linha de trajeto depois do disparo")
 
 
 func test_projetil_e_visivel_e_viaja_com_o_tempo() -> void:
