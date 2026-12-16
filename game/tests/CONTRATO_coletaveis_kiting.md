@@ -168,3 +168,85 @@ Para cada item de arma no mapa, `get_visual(i)` tem um no com meta **`modelo`** 
 2. `max_items` e o teto de itens vivos (`get_count()`), nao um numero de pontos exigido: com o save novo podem ser so os 3 aprimoramentos (ou mais pontos deles, ate o teto).
 3. Pegar arma do mapa troca "a arma da mao" (nao o slot): a relacao com o slot 1/2 da montagem fica para a implementacao da D-116 (teste so confere `get_weapon_id()` e o modelo da mao).
 4. `unlocked_weapons` e o nome da chave de teste (a D-116 pode ligar o save pelo `ProgressStore`; o padrao sem chave le o save).
+
+
+## D-133 (itens caem dos inimigos destruidos)
+
+Escrito pelo testador antes do codigo (D-018). Decisao: **D-133** (substitui o espalhamento da D-093/D-115 e o reaparecimento por tempo da D-127; mantem da D-127 o teto <= 6, "so armas liberadas" e "modelo no chao = modelo da mao"). Testes: `tests/kiting/test_drops_d133.gd` (novo); ajustados `test_coletaveis_kiting.gd`, `test_coletaveis_d127.gd`, `test_mundo_aberto_jogo.gd`, `test_mundo_aberto.gd`, `tests/arsenal/test_troca_de_arma.gd` (tabela no fim). Rodar: `.\scripts\test.ps1 -Filter test_drops_d133`.
+
+**O que as secoes acima dizem sobre pontos fixos (`spawns`), espalhamento, `respawn_seconds`, `get_respawn_left`, `respawned`, recall e `scatter_*` esta SUBSTITUIDO por esta secao.**
+
+### 1. Nada surge sozinho
+Nenhum item no chao no inicio, nenhum espalhado, nenhum reaparecimento por tempo, nenhum recall ao andar. `get_pickups()` continua existindo com `pickups = true` (o no `Pickups` fica vazio); com `pickups = false` nada e montado (o `BalanceRunner` continua passando `"pickups": false`: os bots nunca veem itens e o balanceamento nao muda).
+
+### 2. Dados (`coletaveis_kiting.tres`, `PickupSet`)
+| Campo | Regra |
+| --- | --- |
+| `max_items` | int em `[4, 6]` (D-127: teto de itens no chao ao mesmo tempo) |
+| `drop_chance` | float em `[0.05, 0.35]` (baixa) |
+| `drop_chance_by_type` | `Dictionary` tipo-de-inimigo -> chance em `[0, 0.5]`; chaves entre `melee`, `ranged`, `goo`, `stunner`; pode ser vazio; tipo ausente usa `drop_chance` |
+| `lifetime_seconds` | float em `[15, 30]` |
+| `blink_seconds` | float em `[2, 4]`, menor que `lifetime_seconds` |
+| `items` | os 3 aprimoramentos **e** as 6 armas que nao sao a padrao (`arco_longo`, `besta_rapida`, `canhao_mare`, `disco_bumerangue`, `orbe_ricochete`, `lanca_geada`), para qualquer arma liberada poder cair |
+| `spawns` | existe e fica **vazio** |
+| removidos | `respawn_seconds`, `scatter_distance`, `scatter_spacing`, `recall_distance` nao existem mais |
+
+`pickup_radius` e `buff_seconds` seguem como estavam.
+
+### 3. Queda (`KitingPickups`, chamada pelo modo na morte do inimigo)
+- Quando um inimigo morre **pela heroina** (`died(by_player = true)`), sorteia-se com a chance do tipo dele (`drop_chance_by_type[tipo]`, senao `drop_chance`). Morte que nao e da heroina nao solta (leitura do testador).
+- O item aparece onde o inimigo morreu, **ajustado** a um ponto andavel com folga de 0,4 m em 8 direcoes, dentro do mapa, alcancavel a pe (`TerrainMap.find_path` chega no ponto). Inimigo sobre ponto nao andavel: o item cai no ponto andavel mais proximo (ate 4 m). Num ponto andavel com folga o item fica a no maximo 1,5 m de onde morreu.
+- Tipo do item: sorteado entre os 3 aprimoramentos e as armas **liberadas** (D-127/D-116) que nao sao a padrao (o teste tambem aceita a padrao). Com o save novo so caem aprimoramentos. Armas travadas nunca caem.
+- Deterministico: mesma semente de mapa, mesmas mortes na mesma ordem = mesmos ids nos mesmos pontos (RNG proprio, semeado com a semente do mapa).
+- Coleta, aplicacao, som, logs `collected`/`weapon_change`/`buff_start`/`buff_end` e HUD: como nas secoes anteriores. Pegar a arma do chao troca a arma da mao (D-127).
+
+### 4. Teto e vida
+- No maximo `max_items` itens disponiveis ao mesmo tempo; com o chao cheio, a morte nao solta nada (nenhum `dropped`). Coletar ou expirar libera a vaga e o proximo drop volta.
+- Cada item some sozinho depois de `lifetime_seconds` (+2 quadros): `is_available(i)` falso, visual escondido, log `pickup/expired`. Nada reaparece.
+- **Pisca** nos ultimos `blink_seconds`: antes disso o visual (a vista da heroina) nunca some; depois, alterna visivel/escondido com pelo menos 2 ciclos, escondido em 20-70% dos quadros e nunca mais de 20 quadros seguidos (leitura mantida). Piscando ainda e coletavel.
+
+### 5. API de teste e de inspecao (`KitingPickups`, `scenario_setup`)
+- `get_count()` = tamanho do pool = `max_items`; `is_available(i)` = a vaga i tem item no chao; `get_active_count()` = quantas vagas ocupadas; `get_item_id(i)`, `get_point(i)`, `get_visual(i)` (descendente de `Pickups`, escondido com a vaga vazia), `get_lifetime_left(i)` (s; 0 vaga livre). `get_respawn_left` sai.
+- `drop_item(item_id: String, x: float, z: float) -> int`: solta esse item no ponto (com o mesmo ajuste andavel), sem sorteio de chance; devolve a vaga ou **-1** se o id e desconhecido, a arma nao esta liberada ou o chao esta cheio. Mesmo caminho do drop real (loga `dropped`). Serve a testes e cenarios.
+- `scenario_setup`: `pickup_drop_chance` (float >= 0, so testes: substitui `drop_chance` e `drop_chance_by_type`), `pickup_lifetime_seconds` (float, so testes: substitui `lifetime_seconds`), `unlocked_weapons` (como na D-127). `pickup_respawn_seconds` sai.
+
+### 6. Log (categoria `pickup`)
+| Evento | Dados |
+| --- | --- |
+| `dropped` | `id`, `kind`, `index`, `x`, `z` (o ponto ja ajustado) |
+| `expired` | `id`, `index` |
+| `collected`, `weapon_change`, `buff_start`, `buff_end` | como antes |
+| `respawned`, `recalled` | **nao existem mais** |
+
+### 7. Impulso ao cair
+Ao cair, a peca (`Piece`, filho do visual) da um pequeno pulo: nos primeiros 40 quadros sua altura sobre o chao passa de 1,35 m (acima do flutuar normal 1,1 +- 0,15) e nao de 2,2 m; o visual **nao** sai do ponto (so vertical, desvio <= 0,05 m); apos ~1 s o flutuar volta a ficar entre 0,85 e 1,35 m. O pulo nao muda `get_point`.
+
+### 8. Pool (D-002)
+O pool (`max_items` vagas, cada uma com o modelo/forma de cada item que pode ocupa-la, como o implementador preferir) e montado uma vez. Cair, coletar e expirar nao criam nem apagam nos sob `Pickups` (o mesmo conjunto de `instance_id`), nem objetos novos por drop. As funcoes `drop*`, `_drop*`, `on_enemy*`, `_on_enemy*`, `_expire*` e `_snap*` de `kiting_pickups.gd` nao usam `.new(`, `.instantiate(`, `.duplicate(`, `load(`, `add_child(`, `queue_free(` (o teste exige ao menos 2 funcoes com esses prefixos). A regra de nao alocar por frame (D-093) continua. O codigo de `kiting_pickups.gd` nao menciona mais reaparecimento, recall nem espalhamento (fora de comentarios).
+
+### 9. Balanceamento e bots
+`BalanceRunner._start` segue com `"pickups": false` (teste existente `test_balance_runner_desliga_os_itens`); matar inimigo com `pickups = false` nao cria no nem evento `pickup` (teste novo). O `KitingBot` continua sem conhecer itens.
+
+### Testes travados alterados (por que)
+| Arquivo / teste | O que mudou | Por que |
+| --- | --- | --- |
+| `test_coletaveis_kiting.gd` `_mode` | nova chave so de teste `seed_items` solta os 3 aprimoramentos com `drop_item` e vida longa; `_data()` nao exige mais `respawn_seconds`/`spawns` | nada existe no mapa no inicio (D-133); os testes de coleta/visual/HUD continuam, agora com itens soltos de proposito |
+| `test_dados_existem_com_raio_respawn_e_duracao` -> `..._raio_e_duracao` | sai a faixa de `respawn_seconds` | campo removido |
+| `test_modo_monta_os_itens_dos_dados` -> `test_modo_monta_o_pool_e_comeca_vazio` | pool de `max_items` vagas, todas vazias | sem pontos fixos |
+| `test_item_coletado_some_e_reaparece_depois_do_tempo` -> `..._some_e_nao_reaparece` | espera 70 s e confere que nada volta | sem respawn por tempo |
+| `test_respawn_padrao_usa_os_dados` -> `test_sem_reaparecimento_nos_dados_nem_no_modo` | campo e codigo de respawn/recall/scatter sumiram | D-133 |
+| `test_aprimoramento_dura_20s_e_pegar_de_novo_renova...` | "pegar de novo" = outro item igual cai (`drop_item`) em vez de reaparecer em cima da heroina | sem respawn |
+| `test_deterministico` -> `test_coleta_deterministica_do_mesmo_item` | o determinismo do reaparecimento morreu; o da queda esta em `test_drops_d133.gd` | D-133 |
+| nevoa / visual / pool / som / alcanca (`seed_items`) | usam itens soltos; a nevoa solta mais um item longe da heroina; o pool solta de novo em vez de esperar o respawn | idem |
+| `test_coletaveis_d127.gd` | saem `teto`, `save novo`, `armas liberadas`, `tudo liberado`, `60 s`, `espalhamento` (viram os testes de queda do `test_drops_d133.gd`, com o mesmo conteudo: teto, so liberadas, aprimoramentos sempre); `max_items` no maximo 6 e armas do arsenal nos `items` ficam; modelo da arma no chao, anel/brilho, pool e "pegar troca a arma" ficam, com a arma solta por `drop_item` | a regra "so liberadas / teto / modelo = mao" continua; a forma de ela aparecer mudou |
+| `test_mundo_aberto_jogo.gd` 3 testes de espalhar/reaparecer/recall -> `test_coletaveis_nao_sao_espalhados_nem_chamados_no_mundo_aberto` | nada espalhado, nada chamado ao andar longe | D-133 substitui D-115 nos coletaveis |
+| `test_mundo_aberto.gd` `test_dados_dos_coletaveis_espalhados` -> `..._sem_espalhamento` | campos `scatter_*`, `recall_distance`, `respawn_seconds` somem, `spawns` vazio | idem |
+| `tests/arsenal/test_troca_de_arma.gd` | `spawns` vazio; "passar pelos itens" solta os aprimoramentos com `drop_item` | sem pontos fixos |
+
+### Leituras do testador (a confirmar pelo gerente)
+1. So morte causada pela heroina solta item (`by_player`).
+2. A arma padrao nao precisa cair; se cair, e aceita pelos testes.
+3. `max_items` em `[4, 6]` (o minimo 4 permite os 3 aprimoramentos mais uma arma).
+4. A forma de "piscar" e esconder o visual (observavel por `is_visible_in_tree()`); outra forma (transparencia) exigiria mudar o teste.
+5. Alcancavel = `TerrainMap.find_path` chega ao ponto; nao ha prova de conectividade alem disso (o gerador ja garante area andavel conectada, D-115).
+6. Itens de `items` das armas novas (disco, orbe, lanca) precisam de entrada nos dados para poderem cair; o modelo/forma delas e do implementador (D-120 ja mapeia os modelos).

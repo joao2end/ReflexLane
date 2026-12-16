@@ -281,26 +281,15 @@ func test_dados_de_surgimento_dos_inimigos() -> void:
 		assert_between(float(s), 60.0, 180.0, "spawn_min_spread_deg")
 
 
-func test_dados_dos_coletaveis_espalhados() -> void:
+func test_dados_dos_coletaveis_sem_espalhamento() -> void:
+	# D-133 (substitui D-115): sem espalhamento, reaparecimento nem recall nos dados; os itens caem dos inimigos.
 	if not ResourceLoader.exists(PICKUPS_DATA):
 		fail_test("contrato: falta %s" % PICKUPS_DATA)
 		return
 	var d: Resource = load(PICKUPS_DATA)
-	var sd: Variant = _data(d, "scatter_distance")
-	var sp: Variant = _data(d, "scatter_spacing")
-	var rc: Variant = _data(d, "recall_distance")
-	if sd is Vector2:
-		var v: Vector2 = sd
-		assert_between(v.x, 4.0, 15.0, "scatter_distance.x")
-		assert_between(v.y, v.x + 6.0, 40.0, "scatter_distance.y")
-		if rc != null:
-			assert_between(float(rc), v.y + 10.0, 120.0, "recall_distance")
-	if sp != null:
-		assert_between(float(sp), 4.0, 12.0, "scatter_spacing")
-	for v: Variant in d.get("spawns"):
-		var s: Dictionary = v as Dictionary
-		assert_true(s.has("item"), "spawn com item")
-		assert_false(s.has("x") or s.has("z"), "D-115: pontos fixos saem dos dados (%s)" % s)
+	for f: String in ["scatter_distance", "scatter_spacing", "recall_distance", "respawn_seconds"]:
+		assert_false(f in d, "D-133: o campo '%s' saiu dos dados" % f)
+	assert_eq((d.get("spawns") as Array).size(), 0, "D-133: sem pontos fixos nem espalhados")
 
 
 # === gerador =====================================================================================

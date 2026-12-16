@@ -157,13 +157,11 @@ func test_coletaveis_do_mapa_so_tem_armas_do_arsenal_e_os_aprimoramentos() -> vo
 			assert_true(WEAPON_IDS.has(id), "D-127: a arma '%s' e do arsenal" % id)
 	for id: String in BUFF_IDS:
 		assert_true(got.has(id), "D-116: o aprimoramento %s continua no mapa" % id)
-	for v: Variant in (d.get("spawns") as Array):
-		var sid: String = str((v as Dictionary).get("item", ""))
-		assert_true(BUFF_IDS.has(sid) or WEAPON_IDS.has(sid), "ponto so de aprimoramento ou arma do arsenal: %s" % v)
+	assert_eq((d.get("spawns") as Array).size(), 0, "D-133: sem pontos fixos (os itens caem dos inimigos)")
 
 
 func test_passar_pelos_itens_nunca_troca_a_arma() -> void:
-	var m: Node = await _two({"pickups": true, "pickup_respawn_seconds": 600.0})
+	var m: Node = await _two({"pickups": true, "pickup_lifetime_seconds": 9999.0})
 	var p: Node3D = hero(m)
 	if p == null or not need_method(m, "get_pickups"):
 		return
@@ -172,7 +170,15 @@ func test_passar_pelos_itens_nunca_troca_a_arma() -> void:
 		fail_test("os aprimoramentos continuam no mapa (get_pickups)")
 		return
 	p.call(&"grant_invulnerability", 3600.0)
+	# D-133: nada cai sozinho; solta os 3 aprimoramentos (e tenta uma arma travada, que nao pode cair).
+	var k: int = 0
+	for id: String in BUFF_IDS:
+		var a: float = TAU * float(k) / 3.0
+		k += 1
+		assert_gte(int(pk.call(&"drop_item", id, cos(a) * 7.0, sin(a) * 7.0)), 0, "caiu %s" % id)
 	for i: int in int(pk.call(&"get_count")):
+		if not bool(pk.call(&"is_available", i)):
+			continue
 		assert_true(BUFF_IDS.has(str(pk.call(&"get_item_id", i))), "item %d e aprimoramento" % i)
 		var q: Vector3 = pk.call(&"get_point", i) as Vector3
 		place(p, q.x, q.z)

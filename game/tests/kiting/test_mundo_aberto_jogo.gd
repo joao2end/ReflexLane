@@ -617,109 +617,38 @@ func test_separacao_so_em_ponto_andavel() -> void:
 
 
 # === coletaveis ==================================================================================
+## D-133 (substitui D-115/D-127): nada e espalhado perto dela, nem reaparece em volta, nem volta para perto
+## dela (recall); os itens caem dos inimigos destruidos (tests/kiting/test_drops_d133.gd).
 
-func _pickup_data() -> Resource:
-	if not ResourceLoader.exists(PICKUPS_DATA):
-		fail_test("falta %s" % PICKUPS_DATA)
-		return null
-	var d: Resource = load(PICKUPS_DATA)
-	for k: String in ["scatter_distance", "scatter_spacing", "recall_distance"]:
-		if not (k in d):
-			fail_test("contrato D-115: %s sem %s" % [PICKUPS_DATA, k])
-			return null
-	return d
-
-
-## Problemas da distribuicao dos itens disponiveis em volta de `hero`.
-func _scatter_problems(m: Node, pk: Object, d: Resource, hero: Vector3, only: int = -1) -> PackedStringArray:
-	var out: PackedStringArray = []
-	var sd: Vector2 = d.get("scatter_distance")
-	var spacing: float = float(d.get("scatter_spacing"))
-	var pts: Array[Vector3] = []
-	for i: int in int(pk.call(&"get_count")):
-		if not bool(pk.call(&"is_available", i)):
-			continue
-		var q: Vector3 = pk.call(&"get_point", i)
-		pts.append(q)
-		if only >= 0 and i != only:
-			continue
-		var dist: float = _ground(q, hero)
-		if dist < sd.x - PICK_SLACK or dist > sd.y + PICK_SLACK:
-			out.append("item %d a %.1f m dela (faixa %s)" % [i, dist, sd])
-		if not _walk(m, q.x, q.z):
-			out.append("item %d em ponto nao andavel %s" % [i, q])
-		for k: int in 8:
-			var a: float = TAU * float(k) / 8.0
-			if not _walk(m, q.x + cos(a) * PICK_CLEARANCE, q.z + sin(a) * PICK_CLEARANCE):
-				out.append("item %d encostado em obstaculo %s" % [i, q])
-				break
-		if absf(q.y - float(m.call(&"get_ground_height", q.x, q.z))) > 0.05:
-			out.append("item %d fora do chao %s" % [i, q])
-	for a: int in pts.size():
-		for b: int in range(a + 1, pts.size()):
-			if (only < 0) and _ground(pts[a], pts[b]) < spacing - 0.01:
-				out.append("itens %s e %s a menos de %.1f m" % [pts[a], pts[b], spacing])
-	return out
-
-
-func test_coletaveis_espalhados_perto_dela() -> void:
-	var d: Resource = _pickup_data()
+func test_coletaveis_nao_sao_espalhados_nem_chamados_no_mundo_aberto() -> void:
+	var d: Resource = _pickup_data_d133()
 	var m: Node = await _mode()
 	if d == null or m == null or not need_method(m, "get_pickups"):
 		return
 	var pk: Object = m.call(&"get_pickups") as Object
 	if pk == null:
-		fail_test("sem coletaveis")
+		fail_test("sem Pickups (o no existe, so fica vazio)")
 		return
-	var hero: Vector3 = _player(m).global_position
-	var problems: PackedStringArray = _scatter_problems(m, pk, d, hero)
-	assert_eq(problems.size(), 0, "D-115: itens espalhados perto dela:\n%s" % "\n".join(problems))
-	var quads: Dictionary = {}
-	for i: int in int(pk.call(&"get_count")):
-		var q: Vector3 = pk.call(&"get_point", i)
-		quads[Vector2i(int(signf(q.x - hero.x)), int(signf(q.z - hero.z)))] = true
-	if int(pk.call(&"get_count")) >= 4:
-		assert_gte(quads.size(), MIN_QUADRANTS, "itens em >= %d quadrantes em volta dela" % MIN_QUADRANTS)
-
-
-func test_coletavel_reaparece_em_volta_da_posicao_atual() -> void:
-	var d: Resource = _pickup_data()
-	var m: Node = await _mode({"pickup_respawn_seconds": 1.0})
-	if d == null or m == null:
+	if not need_method(pk, "get_active_count"):
 		return
-	var pk: Object = m.call(&"get_pickups") as Object
-	var p: Node3D = _player(m)
-	p.call(&"grant_invulnerability", 999.0)
-	var q0: Vector3 = pk.call(&"get_point", 0)
-	_put(m, q0)
-	await wait_physics_frames(3)
-	assert_false(bool(pk.call(&"is_available", 0)), "coletou o item 0")
-	var far: Variant = _far_spot(m, Vector2(-1, 0.5), RESPAWN_MOVE + 10.0)
-	if far == null:
-		fail_test("sem ponto andavel longe")
-		return
-	_put(m, far)
-	await wait_seconds(1.6)
-	assert_true(bool(pk.call(&"is_available", 0)), "o item 0 reapareceu")
-	var problems: PackedStringArray = _scatter_problems(m, pk, d, _player(m).global_position, 0)
-	assert_eq(problems.size(), 0, "D-115: reaparece em volta da posicao atual dela:\n%s" % "\n".join(problems))
-
-
-func test_coletavel_longe_volta_para_perto_dela() -> void:
-	var d: Resource = _pickup_data()
-	var m: Node = await _mode()
-	if d == null or m == null:
-		return
-	var pk: Object = m.call(&"get_pickups") as Object
+	assert_eq(int(pk.call(&"get_active_count")), 0, "D-133: nenhum item espalhado perto dela no inicio")
 	_player(m).call(&"grant_invulnerability", 999.0)
-	var far: Variant = _far_spot(m, Vector2(0.3, -1), RECALL_MOVE)
-	if far == null:
-		fail_test("sem ponto andavel longe")
-		return
-	_put(m, far)
-	await wait_seconds(1.2)
-	var problems: PackedStringArray = _scatter_problems(m, pk, d, _player(m).global_position)
-	assert_eq(problems.size(), 0, "D-115: itens longe (> recall_distance) voltam para perto dela:\n%s" % "\n".join(problems))
+	for dir: Vector2 in [Vector2(-1, 0.5), Vector2(0.3, -1)]:
+		var far: Variant = _far_spot(m, dir, RECALL_MOVE)
+		if far == null:
+			fail_test("sem ponto andavel longe")
+			return
+		_put(m, far)
+		await wait_seconds(1.2)
+		assert_eq(int(pk.call(&"get_active_count")), 0, "D-133: andar pelo mundo nao traz itens (sem recall, sem reaparecer)")
+	assert_eq(Log.find("pickup").size(), 0, "nenhum evento pickup sem inimigo destruido")
+
+
+func _pickup_data_d133() -> Resource:
+	if not ResourceLoader.exists(PICKUPS_DATA):
+		fail_test("falta %s" % PICKUPS_DATA)
+		return null
+	return load(PICKUPS_DATA)
 
 
 # === camera e nevoa ==============================================================================
