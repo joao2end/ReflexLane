@@ -16,6 +16,8 @@ extends "res://tests/_support/contract_test.gd"
 ## add_child (antes do primeiro frame, portanto desenhado no frame 1), ou (materiais)
 ## em Player.get_prewarmed_materials().
 
+## D-134: a fase so termina quando o chefe cai (apoio que mata os comuns e o chefe).
+const CHEFE := preload("res://tests/_support/chefe_d134.gd")
 const RESULT_SCENE: String = "res://src/ui/resultado.tscn"
 const MODES: Dictionary = {
 	"kiting": "res://src/modes/kiting/kiting_mode.tscn",
@@ -221,9 +223,12 @@ func test_kiting_preaquece_os_atiradores_da_fase_3() -> void:
 	await _watch(5)
 	for e: Unit in _units(m.call(&"get_enemies")):
 		e.take_damage(KILL, true)
+	# D-134: limpos os comuns da fase 2 entra o chefe; ele fica um quadro (os materiais dele
+	# tambem precisam estar pre-aquecidos) e cai, e a fase 3 comeca.
 	var has_shooter: Callable = func() -> bool:
+		CHEFE.kill_boss(m)
 		for e: Unit in _units(m.call(&"get_enemies")):
-			if e.has_signal(&"fired"):
+			if e.has_signal(&"fired") and not CHEFE.is_boss(e):
 				return true
 		return false
 	var shooter: bool = await _watch_until(has_shooter, 180)
@@ -236,4 +241,35 @@ func test_kiting_preaquece_os_atiradores_da_fase_3() -> void:
 		enemies[0].stun(STUN_SECONDS)
 	await _watch(20)
 	_assert_all_prewarmed("kiting")
+
+
+## D-134 + D-002: o chefe (modelo maior, marca ChefeMarca, telegrafia, barra) aparece sem
+## material nem cena nova: tudo na lista ou visivel antes do primeiro quadro.
+func test_kiting_preaquece_o_chefe() -> void:
+	for sub: String in ["misto", "range"]:
+		var m: Node = _start("kiting", {"elo": "ouro", "submode": sub, "enemies_passive": false, "pickups": false})
+		if m == null:
+			return
+		(m.call(&"get_player") as Object).call(&"grant_invulnerability", 1.0e6)
+		await _watch(5)
+		for e: Unit in _units(m.call(&"get_enemies")):
+			e.take_damage(KILL, true)
+		var has_boss: Callable = func() -> bool:
+			for e: Unit in _units(m.call(&"get_enemies")):
+				if CHEFE.is_boss(e):
+					return true
+			return false
+		var boss: bool = await _watch_until(has_boss, 10)
+		assert_true(boss, "kiting %s: limpos os comuns, o chefe surge (D-134)" % sub)
+		if not boss:
+			return
+		# Ele anda ate a heroina (fica visivel), telegrafa e ataca.
+		await _watch(int(8.0 * Engine.physics_ticks_per_second))
+		for e: Unit in _units(m.call(&"get_enemies")):
+			if CHEFE.is_boss(e):
+				e.take_damage(e.max_hp * 0.5, true)
+		await _watch(10)
+		_assert_all_prewarmed("kiting " + sub)
+		m.queue_free()
+		await wait_physics_frames(1)
 

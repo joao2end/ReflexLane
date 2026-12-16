@@ -4,6 +4,8 @@ extends "res://tests/_support/contract_test.gd"
 
 
 ## Isolamento do save (D-054): estes testes nunca leem nem gravam o user://progresso.json real.
+## D-134: a fase so termina quando o chefe cai (apoio que mata os comuns e o chefe).
+const CHEFE := preload("res://tests/_support/chefe_d134.gd")
 const _PROGRESS_STORE: String = "res://src/core/progress_store.gd"
 const _KEY_BINDINGS: String = "res://src/core/key_bindings.gd"
 var _tmp_progress: String = ""
@@ -285,8 +287,8 @@ func test_kiting_vencido_abre_resultado() -> void:
 	assert_true((m.call(&"get_result") as Dictionary).is_empty(), "sem resultado enquanto roda")
 	assert_null(m.call(&"get_result_screen"), "sem tela enquanto roda")
 	var run: Object = m.call(&"get_run") as Object
-	for e: Variant in (m.call(&"get_enemies") as Array).duplicate():
-		(e as Node).call(&"take_damage", 1.0e6, true)
+	# D-134: a fase 5 so termina com o chefe derrubado.
+	await CHEFE.clear_phase(get_tree(), m)
 	await wait_until(func() -> bool: return str(run.get("state")) == "won", 3.0)
 	await wait_physics_frames(3)
 	var r: Dictionary = m.call(&"get_result") as Dictionary
@@ -306,8 +308,8 @@ func test_kiting_tempo_esgotado_abre_resultado() -> void:
 		return
 	await wait_physics_frames(3)
 	var run: Object = m.call(&"get_run") as Object
-	for e: Variant in (m.call(&"get_enemies") as Array).duplicate():
-		(e as Node).call(&"take_damage", 1.0e6, true)
+	# D-134: a fase 1 so termina com o chefe derrubado.
+	await CHEFE.clear_phase(get_tree(), m)
 	await wait_until(func() -> bool: return int(run.get("phase")) == 2, 3.0)
 	for i: int in 3:
 		run.call(&"on_player_hit")

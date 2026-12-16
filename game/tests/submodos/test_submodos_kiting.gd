@@ -393,9 +393,9 @@ func test_modo_melee_proxima_fase_continua_so_corpo_a_corpo() -> void:
 	if m == null:
 		return
 	await wait_physics_frames(3)
-	for e: Variant in (m.call(&"get_enemies") as Array).duplicate():
-		(e as Node).call(&"take_damage", 1.0e6, true)
 	var run: Object = m.call(&"get_run") as Object
+	# D-134: a fase 2 so termina com o chefe derrubado.
+	await CHEFE.clear_phase(get_tree(), m)
 	await wait_until(func() -> bool: return int(run.get("phase")) == 3 and (m.call(&"get_enemies") as Array).size() == 3, 4.0)
 	assert_eq(int(run.get("phase")), 3)
 	assert_eq(_enemy_types(m), ["melee", "melee", "melee"], "fase 3 do Melee sem atiradores")

@@ -94,7 +94,8 @@ func _collect_spawns(m: Node, n: int, max_frames: int, kill: bool) -> Array[Dict
 		var alive: Array = (m.call(&"get_enemies") as Array).duplicate()
 		for e: Variant in alive:
 			var o: Node3D = e as Node3D
-			if seen.has(o.get_instance_id()):
+			# D-134: o chefe (a cada 2 min) nao e um surgimento da curva; tests/submodos/test_chefe_survivor_d134.gd.
+			if seen.has(o.get_instance_id()) or CHEFE.is_boss(o):
 				continue
 			seen[o.get_instance_id()] = true
 			out.append({
@@ -378,7 +379,8 @@ func test_respeita_o_limite_de_vivos() -> void:
 	var most: int = 0
 	for i: int in frames:
 		await wait_physics_frames(1)
-		most = maxi(most, (m.call(&"get_enemies") as Array).size())
+		# D-134: o chefe surge junto do fluxo normal e nao ocupa vaga do limite.
+		most = maxi(most, CHEFE.regulars(m.call(&"get_enemies") as Array).size())
 	assert_eq(most, limit, "chega ao limite de vivos do teto (%d) e nao passa" % limit)
 
 

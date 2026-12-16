@@ -5,6 +5,8 @@ extends "res://tests/_support/contract_test.gd"
 ## Numeros (alcance, velocidade do projetil, windup...) vem de res://data/elos.tres (D-029):
 ## os testes leem os dados e so fixam relacoes. Contrato: tests/CONTRATO_inimigo_atirador.md.
 
+## D-134: a fase so termina quando o chefe cai (apoio que mata os comuns e o chefe).
+const CHEFE := preload("res://tests/_support/chefe_d134.gd")
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const DIFFICULTY: String = "res://src/core/difficulty.gd"
 const RUN: String = "res://src/modes/kiting/kiting_run.gd"
@@ -507,8 +509,11 @@ func test_atirador_morre_e_a_fase_avanca() -> void:
 	if s == null or not need_method(s, "take_damage"):
 		return
 	s.call(&"take_damage", 1.0e6, true)
+	# D-134: limpos os comuns, entra o chefe; a fase 1 so acaba com ele derrubado.
+	if int(run.get("phase")) == 1:
+		await CHEFE.clear_phase(get_tree(), m)
 	await wait_until(func() -> bool: return int(run.get("phase")) == 2, 3.0)
-	assert_eq(int(run.get("phase")), 2, "matar o atirador limpa a fase 1")
+	assert_eq(int(run.get("phase")), 2, "matar o atirador (e o chefe, D-134) limpa a fase 1")
 
 
 func test_corpo_a_corpo_continua_com_ataque_basico() -> void:

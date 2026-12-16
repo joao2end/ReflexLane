@@ -8,6 +8,8 @@ extends "res://tests/_support/contract_test.gd"
 ## - No jogo: o quadro em que a fase seguinte comeca, na pior posicao conhecida, cabe em 33 ms.
 ## Contrato: tests/CONTRATO_travadas_d123.md.
 
+## D-134: a fase so termina quando o chefe cai (apoio que mata os comuns e o chefe).
+const CHEFE := preload("res://tests/_support/chefe_d134.gd")
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const WORLD_PARAMS_DATA: String = "res://data/kiting_mundo.tres"
 
@@ -280,16 +282,25 @@ func test_quadro_da_fase_seguinte_cabe_no_orcamento() -> void:
 	# Copia: cada morte tira o inimigo da lista do modo.
 	var alive: Array = (m.call(&"get_enemies") as Array).duplicate()
 	assert_eq(alive.size(), GAME_START_PHASE, "fase %d com %d inimigos" % [GAME_START_PHASE, GAME_START_PHASE])
+	# D-134: a ultima morte chama o chefe (busca do ponto de surgimento): entra no quadro medido.
+	var t_kill: int = Time.get_ticks_usec()
 	for e: Node in alive:
 		(e as Object).call(&"take_damage", 99999.0, true)
-	assert_eq((m.call(&"get_enemies") as Array).size(), 0, "todos os inimigos da fase %d mortos" % GAME_START_PHASE)
-	var worst: float = 0.0
+	var kill_ms: float = float(Time.get_ticks_usec() - t_kill) / 1000.0
+	assert_eq(CHEFE.regulars(m.call(&"get_enemies") as Array).size(), 0, "todos os inimigos da fase %d mortos" % GAME_START_PHASE)
+	var worst: float = kill_ms
 	var started: bool = false
 	for i: int in GAME_MAX_STEPS:
 		var t: int = Time.get_ticks_usec()
 		m.call(&"_physics_process", STEP_DELTA)
 		worst = maxf(worst, float(Time.get_ticks_usec() - t) / 1000.0)
 		await get_tree().physics_frame
+		# D-134: na fase antiga so o chefe fica em campo; ele cai (o surgimento dele ja entrou
+		# no quadro medido, la em cima, dentro do take_damage) e a fase seguinte comeca.
+		if int(run.get("phase")) == phase0:
+			var t_boss: int = Time.get_ticks_usec()
+			CHEFE.kill_boss(m)
+			worst = maxf(worst, float(Time.get_ticks_usec() - t_boss) / 1000.0)
 		if int(run.get("phase")) > phase0 and not (m.call(&"get_enemies") as Array).is_empty():
 			started = true
 			break

@@ -2,6 +2,8 @@ extends "res://tests/_support/contract_test.gd"
 ## Integracao da cena do modo Kiting (D-003, D-006, D-010, D-011).
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
+## D-134: a fase so termina quando o chefe cai (apoio que mata os comuns e o chefe).
+const CHEFE := preload("res://tests/_support/chefe_d134.gd")
 
 
 func _mode(elo: String = "bronze") -> Node:
@@ -105,10 +107,8 @@ func test_matar_inimigos_da_fase_avanca_para_2_inimigos() -> void:
 		return
 	await wait_physics_frames(5)
 	var run: Object = m.call(&"get_run") as Object
-	for e: Variant in _enemies(m):
-		var n: Node = e as Node
-		if need_method(n, "take_damage"):
-			n.call(&"take_damage", 1.0e6, true)
+	# D-134: matar os comuns chama o chefe; a fase 2 so comeca com ele derrubado.
+	await CHEFE.clear_phase(get_tree(), m)
 	await wait_until(func() -> bool: return int(run.get("phase")) == 2 and _enemies(m).size() == 2, 3.0)
 	assert_eq(int(run.get("phase")), 2)
 	assert_eq(_enemies(m).size(), 2)

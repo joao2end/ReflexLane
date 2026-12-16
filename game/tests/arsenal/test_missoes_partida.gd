@@ -88,7 +88,8 @@ func test_duas_missoes_juntas_mostram_dois_toasts() -> void:
 	var m3: Resource = mission("fase_3")
 	if a == null or m1 == null or m3 == null:
 		return
-	kill_all(m)
+	# D-134: a fase 3 so e vencida com o chefe derrubado (os 3 comuns e depois o chefe).
+	await CHEFE.clear_phase(get_tree(), m)
 	var seen: Dictionary = {}
 	var frames: int = int(ceil((2.0 * float(a.get("toast_seconds")) + 2.0) * 60.0))
 	for i: int in frames:
@@ -110,7 +111,8 @@ func test_vencer_a_fase_3_em_qualquer_submodo() -> void:
 			"enemies": [{"pos": [5, 0, 0], "type": "ranged"}]})
 		if not mode_arsenal_api(m):
 			return
-		kill_all(m)
+		# D-134: vencer a fase = derrubar o chefe tambem.
+		await CHEFE.clear_phase(get_tree(), m)
 		await step(3)
 		assert_almost_eq(_stat(m, "phase_won_any"), 3.0, EPS, "%s: fase 3 vencida" % sub)
 		assert_almost_eq(_stat(m, "phase_won_" + sub), 3.0, EPS, "%s: contador do submodo" % sub)
@@ -131,7 +133,8 @@ func test_fase_sem_acerto_conta_e_com_acerto_nao() -> void:
 		return
 	p.call(&"take_hit", 1.0, "teste", "auto")
 	await step(3)
-	kill_all(m)
+	# D-134: vencer a fase = derrubar o chefe tambem.
+	await CHEFE.clear_phase(get_tree(), m)
 	await step(3)
 	assert_almost_eq(_stat(m, "phase_won_any"), 1.0, EPS, "fase 1 vencida")
 	assert_almost_eq(_stat(m, "flawless_phases"), 0.0, EPS, "levou acerto nesta fase: nao conta")
@@ -139,7 +142,7 @@ func test_fase_sem_acerto_conta_e_com_acerto_nao() -> void:
 	var run: Object = m.call(&"get_run") as Object
 	var ok: bool = await until(func() -> bool: return int(run.get("phase")) == 2 and (m.call(&"get_enemies") as Array).size() > 0, 240)
 	assert_true(ok, "fase 2 comecou")
-	kill_all(m)
+	await CHEFE.clear_phase(get_tree(), m)
 	await step(3)
 	assert_almost_eq(_stat(m, "flawless_phases"), 1.0, EPS, "fase 2 vencida sem acerto conta")
 	assert_true(_completed_logs().has("fase_sem_acerto"), "missao 6")
@@ -155,7 +158,8 @@ func test_melee_fase_5_libera_o_orbe_e_range_fase_5_a_melhoria() -> void:
 			"enemies": [{"pos": [6, 0, 0], "type": kind}, {"pos": [-6, 0, 0], "type": kind}]})
 		if not mode_arsenal_api(m):
 			return
-		kill_all(m)
+		# D-134: vencer a fase 5 = derrubar o chefe tambem.
+		await CHEFE.clear_phase(get_tree(), m)
 		await step(4)
 		m.queue_free()
 		await step(1)

@@ -3,6 +3,8 @@ extends "res://tests/_support/contract_test.gd"
 ## Nunca toca no save real: cada teste usa user://test_progresso_<aleatorio>.json,
 ## apagado no after_each, e o caminho padrao do ProgressStore e restaurado.
 
+## D-134: a fase so termina quando o chefe cai (apoio que mata os comuns e o chefe).
+const CHEFE := preload("res://tests/_support/chefe_d134.gd")
 const STORE: String = "res://src/core/progress_store.gd"
 const MATCH_RESULT: String = "res://src/core/match_result.gd"
 const MENU: String = "res://src/ui/menu.tscn"
@@ -272,8 +274,8 @@ func kiting_mode(elo: String, phase: int = 1) -> Node:
 func win_kiting(m: Node) -> void:
 	await wait_physics_frames(3)
 	var run: Object = m.call(&"get_run") as Object
-	for e: Variant in (m.call(&"get_enemies") as Array).duplicate():
-		(e as Node).call(&"take_damage", 1.0e6, true)
+	# D-134: a fase 5 so termina com o chefe derrubado.
+	await CHEFE.clear_phase(get_tree(), m)
 	await wait_until(func() -> bool: return str(run.get("state")) == "won", 3.0)
 	await wait_physics_frames(3)
 

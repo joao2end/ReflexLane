@@ -6,6 +6,8 @@ extends "res://tests/_support/contract_test.gd"
 ## O autoload Sfx e acessado pelo no /root/Sfx (nao pelo identificador global), para que a falta
 ## dele falhe o teste com "contrato:" em vez de erro de parse.
 
+## D-134: a fase so termina quando o chefe cai (apoio que mata os comuns e o chefe).
+const CHEFE := preload("res://tests/_support/chefe_d134.gd")
 const SFX_SCRIPT: String = "res://src/core/sfx.gd"
 const SONS_DATA: String = "res://data/sons.tres"
 const SONS_DIR: String = "res://assets/sons/"
@@ -213,8 +215,8 @@ func test_kiting_fase_vencida_toca_phase_cleared_e_proxima_phase_start() -> void
 	if m == null:
 		return
 	await wait_physics_frames(2)
-	for e: Variant in _enemies(m):
-		(e as Node).call(&"take_damage", 1.0e6, true)
+	# D-134: a fase acaba quando o chefe cai (os comuns e depois o chefe).
+	await CHEFE.clear_phase(get_tree(), m)
 	await wait_until(func() -> bool: return _count("phase_start") >= 2, 3.0)
 	assert_eq(_count("phase_cleared"), 1, "D-034: limpar a fase toca phase_cleared")
 	assert_eq(_count("phase_start"), 2, "D-034: a fase 2 comeca com phase_start")
@@ -225,8 +227,8 @@ func test_kiting_vencer_ultima_fase_toca_match_end() -> void:
 	if m == null:
 		return
 	await wait_physics_frames(2)
-	for e: Variant in _enemies(m):
-		(e as Node).call(&"take_damage", 1.0e6, true)
+	# D-134: a ultima fase acaba quando o chefe cai.
+	await CHEFE.clear_phase(get_tree(), m)
 	await wait_until(func() -> bool: return _count("match_end") >= 1, 2.0)
 	assert_eq(_count("match_end"), 1, "D-034: vencer a ultima fase toca match_end uma vez")
 

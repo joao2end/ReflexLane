@@ -8,6 +8,8 @@ extends "res://tests/_support/contract_test.gd"
 ## Input real: teclas fisicas e cliques do mouse convertidos pela camera ativa, como em
 ## tests/controles/test_attack_move.gd.
 
+## D-134: a fase so termina quando o chefe cai (apoio que mata os comuns e o chefe).
+const CHEFE := preload("res://tests/_support/chefe_d134.gd")
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const TPS: float = 60.0
 ## Bug 1: tempo para limpar a fase 1 em Bronze (3 ataques bastam: 60 + 60 + 60 + W 40 > 150).
@@ -90,7 +92,11 @@ func _phase(m: Node) -> int:
 	return int(run.get("phase")) if run != null else 0
 
 
+## D-134: limpos os comuns da fase 1 entra o chefe; o Bug 1 e sobre matar os comuns (clique e
+## ataque reais), entao o chefe e derrubado direto aqui e a fase 2 comeca.
 func _phase2_ready(m: Node) -> bool:
+	if _phase(m) == 1:
+		CHEFE.kill_boss(m)
 	return _phase(m) >= 2 and _enemies(m).size() == 2
 
 
@@ -268,6 +274,9 @@ func _kite_bot(m: Node, aim: Callable) -> Array:
 	var frames_start: int = Engine.get_physics_frames()
 	var i: int = 0
 	while Engine.get_physics_frames() - frames_start < deadline and _phase(m) == 1:
+		# D-134: o comum caiu e entrou o chefe: ele e derrubado direto (o Bug 1 e o kite no comum).
+		if CHEFE.kill_boss(m):
+			continue
 		var e: Node3D = _first_enemy(m)
 		if e == null:
 			await wait_physics_frames(1)
