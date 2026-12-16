@@ -932,3 +932,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: arte
 - Decisão: Corrige a D-120/D-126. A arma fica visivelmente na mão da heroína em todas as poses (parada, andando, correndo, atacando), sem parecer presa às costas: empunhadura ajustada por arma em dados (posição/rotação na mão) e conferida em capturas de várias poses. O ataque básico com o cajado (e com as armas de arremesso/mão) ganha uma animação de esticar o braço e apontar o cajado para o alvo; o projétil sai da ponta do cajado no quadro em que ele está esticado (marcador "hit" do clipe), com uma pequena recuperação depois. Usar clipe da biblioteca de animações já baixada (Quaternius) se houver um adequado; senão, sobreposição procedural no braço. Sem atraso no comando além do já previsto no ataque (D-031/D-072).
 - Porquê: pedido do usuário ("o cajado do personagem está ficando nas costas, mas deveria ficar na mão e ao disparar deveria haver a animação de esticar o cajado e lançar o projétil").
+
+### D-131 · Sem linha de trajeto dos projéteis inimigos; alcance da heroína só com A
+- Status: Aceita
+- Data: 2026-12-16
+- Área: ui
+- Decisão: (1) Os projéteis dos inimigos deixam de mostrar a linha/faixa de trajeto (aviso do caminho) no chão; o projétil em si, o rastro dele e o aviso de disparo no atirador continuam. Leitura do gerente: a marca de onde a gosma vai cair (área, não trajeto) continua, por ser área de impacto. (2) O círculo de alcance máximo da heroína fica escondido o tempo todo e só aparece enquanto o jogador segura A (attack-move armado), sumindo ao soltar ou ao confirmar o clique.
+- Porquê: pedido do usuário ("não precisa mostrar o trajeto dos projéteis dos inimigos. Para o personagem não mostrar o range máximo, somente quando ele pressionar o A").
