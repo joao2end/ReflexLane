@@ -79,8 +79,8 @@ Grupos de efeitos: `footstep_dust` e `ability_glow` (Node3D dentro da arvore do 
 
 Kiting (heroina), checado nos testes; os outros modos usam o mesmo `HeroFx`/pool.
 
-- **Pools pre-aquecidos**: 2 frames depois do `add_child` do modo ja existem nos nos grupos `footstep_dust` (1 a **12**) e `ability_glow` (1 a **6**), todos escondidos com a heroina parada.
-- **Poeira nos passos**: andando 1,2 s, pelo menos **2** aparicoes (no escondido -> visivel), cada uma nascendo a ate **0,8 m** (chao) da heroina e a ate **0,4 m** de altura, visivel por no maximo **0,8 s**. Parada (depois de a poeira assentar), nenhuma aparicao em 1 s e tudo escondido. Duas rodadas iguais de andar nao aumentam a contagem do pool. Poeira nos inimigos e opcional (mesmo pool limitado).
+- **Pools pre-aquecidos**: 2 frames depois do `add_child` do modo ja existem nos nos do grupo `ability_glow` (1 a **6**), todos escondidos com a heroina parada.
+- **Poeira nos passos**: SUBSTITUIDA pelo D-132 (nuvens sairam; ver `tests/CONTRATO_rastro_corrida_d132.md`).
 - **Brilho das habilidades**: ao lancar W, F (Curar) e Q, em ate 2 frames um no `ability_glow` visivel a ate **1,2 m** dela, com geometria emissiva (energia >= **1,5**, mesma leitura de material do D-073), escondido de novo em ate **1,0 s**. O anel do W e o buff do R continuam a parte. Duas rodadas iguais nao aumentam o pool.
 - **Pre-aquecimento**: todo material visto nesses nos (override, overlay, override de superficie, material da malha/`PrimitiveMesh`, draw pass de particulas) esta em `get_prewarm_list()`, em `Player.get_prewarmed_materials()` ou ja visivel no `add_child`. `process_material` de `GPUParticles3D` precisa estar num `GPUParticles3D` visivel no `add_child`.
 

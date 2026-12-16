@@ -52,14 +52,11 @@ const BREATH_MAX: float = 0.03
 const IDLE_CALM_SECONDS: float = 3.0
 const IDLE_VARIANT_MAX_SECONDS: float = 12.0
 ## (6) Efeitos em pool.
+## D-132: "footstep_dust" (nuvens) saiu; so serve para o teste negativo. O rastro novo e "rastro_corrida".
 const GROUP_DUST: StringName = &"footstep_dust"
+const GROUP_TRAIL: StringName = &"rastro_corrida"
 const GROUP_GLOW: StringName = &"ability_glow"
-const DUST_POOL_MAX: int = 12
 const GLOW_POOL_MAX: int = 6
-const DUST_NEAR: float = 0.8
-const DUST_MAX_HEIGHT: float = 0.4
-const DUST_MAX_SECONDS: float = 0.8
-const DUST_MIN_PUFFS: int = 2
 const GLOW_NEAR: float = 1.2
 const GLOW_MAX_SECONDS: float = 1.0
 const GLOW_MIN_ENERGY: float = 1.5

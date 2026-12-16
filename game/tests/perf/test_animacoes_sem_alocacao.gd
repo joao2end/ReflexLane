@@ -3,7 +3,7 @@ extends "res://tests/_support/animacoes.gd"
 ## orcamento renderizado fica no cenario tests/perf/perf_animacoes.tscn, pelo perf.ps1).
 ##
 ## 1) Estrutural: em unit_model.gd, hero_fx.gd, anim_fx.gd (se existir) e nos scripts dos
-##    nos dos grupos "footstep_dust"/"ability_glow", as funcoes chamadas por frame (nome
+##    nos dos grupos "rastro_corrida" (D-132)/"ability_glow", as funcoes chamadas por frame (nome
 ##    comecando com _process, _physics_process, tick, _tick, update, _update, follow,
 ##    _follow, advance, _advance, _play) nao contem .new( .duplicate( .instantiate( load(
 ##    (preload ok), construtor de Array/Packed*Array, .append( .push_back( .push_front(
@@ -47,13 +47,13 @@ func test_d072_animacoes_e_efeitos_nao_alocam_por_frame_estrutural() -> void:
 		var groups_seen: int = 0
 		for f: int in 30:
 			await tick_frames(1)
-			for g: StringName in [GROUP_DUST, GROUP_GLOW]:
+			for g: StringName in [GROUP_TRAIL, GROUP_GLOW]:
 				for n: Node3D in group_in(m, g):
 					groups_seen += 1
 					var s: GDScript = n.get_script() as GDScript
 					if s != null and not scripts.has(s):
 						scripts[s] = "%s (%s)" % [s.resource_path, g]
-		assert_gt(groups_seen, 0, "contrato D-072: nenhum no nos grupos \"%s\"/\"%s\"" % [GROUP_DUST, GROUP_GLOW])
+		assert_gt(groups_seen, 0, "contrato D-072: nenhum no nos grupos \"%s\"/\"%s\"" % [GROUP_TRAIL, GROUP_GLOW])
 	var bad: RegEx = RegEx.create_from_string(ALLOC.FORBIDDEN)
 	var problems: PackedStringArray = PackedStringArray()
 	for s: GDScript in scripts:
