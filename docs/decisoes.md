@@ -925,3 +925,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: render
 - Decisão: Refina a D-115/D-122/D-123. A travada relatada vem da ativação de blocos novos do mapa enquanto a heroína anda. Os blocos (chão, obstáculos, decoração, instâncias) passam a ser montados por inteiro na tela de carregamento; ao andar, ativar ou desativar um bloco só troca visibilidade/lista ativa, sem criar nós, sem enviar buffers grandes e sem compilar materiais (pré-aquecidos no carregamento). Nenhum quadro acima do orçamento ao cruzar blocos em qualquer direção, medido no jogo real, e no máximo uma pequena fração de trabalho por quadro se algo precisar ser espalhado.
 - Porquê: relato do usuário ("o problema do travamento é o carregamento de novas partes do mapa").
+
+### D-130 · Cajado na mão e animação de esticar o cajado ao disparar
+- Status: Aceita
+- Data: 2026-12-16
+- Área: arte
+- Decisão: Corrige a D-120/D-126. A arma fica visivelmente na mão da heroína em todas as poses (parada, andando, correndo, atacando), sem parecer presa às costas: empunhadura ajustada por arma em dados (posição/rotação na mão) e conferida em capturas de várias poses. O ataque básico com o cajado (e com as armas de arremesso/mão) ganha uma animação de esticar o braço e apontar o cajado para o alvo; o projétil sai da ponta do cajado no quadro em que ele está esticado (marcador "hit" do clipe), com uma pequena recuperação depois. Usar clipe da biblioteca de animações já baixada (Quaternius) se houver um adequado; senão, sobreposição procedural no braço. Sem atraso no comando além do já previsto no ataque (D-031/D-072).
+- Porquê: pedido do usuário ("o cajado do personagem está ficando nas costas, mas deveria ficar na mão e ao disparar deveria haver a animação de esticar o cajado e lançar o projétil").
