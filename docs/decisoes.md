@@ -939,3 +939,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: ui
 - Decisão: (1) Os projéteis dos inimigos deixam de mostrar a linha/faixa de trajeto (aviso do caminho) no chão; o projétil em si, o rastro dele e o aviso de disparo no atirador continuam. Leitura do gerente: a marca de onde a gosma vai cair (área, não trajeto) continua, por ser área de impacto. (2) O círculo de alcance máximo da heroína fica escondido o tempo todo e só aparece enquanto o jogador segura A (attack-move armado), sumindo ao soltar ou ao confirmar o clique.
 - Porquê: pedido do usuário ("não precisa mostrar o trajeto dos projéteis dos inimigos. Para o personagem não mostrar o range máximo, somente quando ele pressionar o A").
+
+### D-132 · Rastro da corrida com partículas discretas que se esvanecem
+- Status: Aceita
+- Data: 2026-12-16
+- Área: arte
+- Decisão: O rastro de "nuvens" da corrida da heroína sai. No lugar, poucas partículas pequenas e discretas (poeira/faíscas finas no tom do chão) que nascem nos passos e se esvanecem em fração de segundo (fade de opacidade e tamanho), sem formas de nuvem arredondadas. Performático: um único sistema de partículas por heroína (GPU ou CPU com pool), quantidade e tempo de vida limitados em dados, sem criar nós por passo e sem custo por quadro além do sistema.
+- Porquê: pedido do usuário ("a animação da corrida está deixando um rastro de nuvens, creio que é muito infantilizado, preciso que sejam partículas que se esvanecem, mas que seja de forma performática").
