@@ -953,3 +953,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: kiting
 - Decisão: Substitui o surgimento espalhado pelo mapa (D-093/D-115) e o reaparecimento por tempo (D-127). Armas e aprimoramentos passam a cair no lugar onde um inimigo é destruído, com chance por inimigo em dados (baixa, mantendo a frequência reduzida pedida na D-127), no máximo N itens no chão ao mesmo tempo (D-127, ≤ 6) e sumindo sozinhos depois de um tempo (ex.: 20 s, piscando antes). Armas só caem se já estiverem liberadas (D-127/D-116) e usam o mesmo modelo da mão (D-127). Nada surge sozinho pelo mapa. Um pequeno impulso visual ao cair (sem atrapalhar a leitura) e o item sempre fica num ponto andável e alcançável.
 - Porquê: pedido do usuário ("os itens e aprimoramentos devem ser dropados ao destruir os inimigos").
+
+### D-134 · Chefe no final de cada fase
+- Status: Aceita
+- Data: 2026-12-16
+- Área: kiting
+- Decisão: Em Misto, Range e Melee, depois que a fase é limpa, entra um chefe; a fase só termina quando ele é derrotado. O chefe é uma versão maior do tipo principal da fase (escala maior, marca visual própria e barra de vida grande no topo da tela com o nome), com mais vida (≈5× a do tipo base) e mais velocidade (≈1,25× de movimento e ataque um pouco mais rápido), números por elo em dados. Ele surge fora da visão como os outros inimigos e vem até a heroína, com aviso na tela ("Chefe!"). Leitura do gerente para o Survivor (sem fases): um chefe a cada 2 minutos. Levar acerto do chefe segue as regras da fase (reinicia a fase, D-105). Os testes de balanceamento por robôs continuam valendo, com reajuste dos dados se preciso, e sempre há rota de fuga (D-055).
+- Porquê: pedido do usuário ("no final de cada fase, deve existir um chefe com mais vida e mais velocidade").
