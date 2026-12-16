@@ -226,7 +226,7 @@ func _ready() -> void:
 	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marker.position = Vector3(0.0, MARKER_HEIGHT, 0.0)
 	_elo_range_marker = _marker.visible
-	_marker.visible = _elo_range_marker and show_range_indicators
+	_marker.visible = false
 	_bar = HealthBar.attach(self, BAR_HEIGHT, Palette.TIME_ALIADO)
 	_attack_move_ring = MeshInstance3D.new()
 	_attack_move_ring.name = ATTACK_MOVE_INDICATOR
@@ -268,7 +268,7 @@ func configure(p: EloParams) -> void:
 	var ring: TorusMesh = TorusMesh.new()
 	_marker.mesh = ring
 	_elo_range_marker = p.show_range_markers
-	_marker.visible = _elo_range_marker and show_range_indicators
+	_marker.visible = _attack_move_armed and show_range_indicators
 	_attack_move_ring.mesh = TorusMesh.new()
 	_resize_range_rings()
 
@@ -985,6 +985,9 @@ func _set_hp(value: float) -> void:
 
 func _set_attack_move_armed(armed: bool) -> void:
 	_attack_move_armed = armed
+	# D-131: the max-range circle shows only while A is armed (at every elo).
+	if _marker != null:
+		_marker.visible = armed and show_range_indicators
 	if _attack_move_ring != null:
 		_attack_move_ring.visible = armed and show_range_indicators
 
@@ -992,7 +995,7 @@ func _set_attack_move_armed(armed: bool) -> void:
 func _set_show_range_indicators(value: bool) -> void:
 	show_range_indicators = value
 	if _marker != null:
-		_marker.visible = _elo_range_marker and value
+		_marker.visible = _attack_move_armed and value
 	if _attack_move_ring != null:
 		_attack_move_ring.visible = _attack_move_armed and value
 
