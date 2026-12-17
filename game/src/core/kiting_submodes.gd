@@ -16,6 +16,13 @@ static var _by_key: Dictionary = {}
 ## D-105: enemy types of each phase of the Misto and the Range: submode -> 5 lists (list i =
 ## the types of phase i + 1, KitingRun.ENEMY_*). The Melee is all melee (not listed here).
 @export var phase_types: Dictionary = {}
+## D-134: boss type of each phase: submode ("misto", "range", "melee") -> 5 types (KitingRun.ENEMY_*,
+## each one of the types of that phase).
+@export var boss_types: Dictionary = {}
+## D-134: the boss model is this many times the height of a regular of its type.
+@export var boss_scale: float = 1.7
+## D-134: name on screen of each boss type (type -> name).
+@export var boss_names: Dictionary = {}
 
 
 static func get_default() -> KitingSubmodes:

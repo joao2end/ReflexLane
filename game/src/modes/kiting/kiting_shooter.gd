@@ -54,7 +54,12 @@ func _load_attack(p: EloParams) -> void:
 
 
 func _body_height() -> float:
-	return BODY_HEIGHT * _model_scale()
+	return BODY_HEIGHT * _model_scale() * size_mult
+
+
+## D-134: the telegraph of this type (windup) times `mult`.
+func _scale_windup(mult: float) -> void:
+	windup *= mult
 
 
 func _model_scale() -> float:
@@ -104,7 +109,7 @@ static func _look(type: String) -> Array:
 func _build_visuals() -> void:
 	super._build_visuals()
 	var look: Array = _look(enemy_type)
-	_model.model.scale = Vector3.ONE * _model_scale()
+	_model.model.scale = Vector3.ONE * _model_scale() * size_mult
 	for g: Node in _model.model.find_children("*", "GeometryInstance3D", true, false):
 		(g as GeometryInstance3D).material_overlay = look[0] as Material
 	var emblem: MeshInstance3D = MeshInstance3D.new()

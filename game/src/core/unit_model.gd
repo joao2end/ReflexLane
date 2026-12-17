@@ -250,6 +250,17 @@ func is_dead() -> bool:
 	return _dead
 
 
+## D-134: a pooled unit back from its death (ring shown, body up again), idle.
+func revive() -> void:
+	_dead = false
+	_death_time = 0.0
+	if _ring_node != null:
+		_ring_node.visible = true
+	if model != null:
+		model.position.y = _rest_y
+	reset()
+
+
 ## Living model back to idle (no pending attack/hit/special clip).
 func reset() -> void:
 	_attack_left = 0.0

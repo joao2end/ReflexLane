@@ -12,3 +12,5 @@ shooter_share = PackedFloat32Array(0, 0.15, 0.25, 0.35, 0.45)
 goo_share = PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2)
 stunner_share = PackedFloat32Array(0, 0, 0.08, 0.12, 0.2)
 max_alive = PackedInt32Array(3, 5, 8, 11, 14)
+boss_interval_s = 120.0
+boss_type = "melee"

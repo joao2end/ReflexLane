@@ -127,7 +127,7 @@ func _physics_process(delta: float) -> void:
 	if _dead:
 		_death_left -= delta
 		if _death_left <= 0.0:
-			queue_free()
+			_death_finished()
 		elif _model != null and can_process():
 			_model.tick(delta)
 		return
@@ -138,6 +138,21 @@ func _physics_process(delta: float) -> void:
 	# purely visual model animation.
 	if _model != null and can_process():
 		_model.tick(delta)
+
+
+## The death animation ended: the body goes away (D-134: a pooled boss leaves the tree instead).
+func _death_finished() -> void:
+	_death_left = -1.0
+	queue_free()
+
+
+## D-134: a dead pooled unit comes back alive (full hp, model up, bar shown).
+func revive() -> void:
+	_dead = false
+	_death_left = -1.0
+	if _model != null:
+		_model.revive()
+	reset_state()
 
 
 ## Per-frame behavior of the subclass (skipped while knocked back or stunned).

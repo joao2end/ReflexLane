@@ -23,6 +23,8 @@ const SUBMODES: Array[String] = [SUBMODE_MISTO, SUBMODE_RANGE, SUBMODE_MELEE, SU
 signal phase_restarted(phase: int)
 ## Emitted once, only on win or time up (Survivor: on death).
 signal ended(state: String)
+## D-134: the regulars of the phase are down; the boss of `phase` comes in.
+signal boss_called(phase: int)
 
 const STATE_RUNNING: String = "running"
 const STATE_WON: String = "won"
@@ -48,6 +50,9 @@ var hits_taken: int = 0
 var phase_restarts: int = 0
 var state: String = STATE_RUNNING
 var clock: MatchClock = MatchClock.new()
+## D-134: true while the boss of the phase is the last thing between the heroine and the
+## next phase.
+var _boss_stage: bool = false
 
 
 func _init(p_elo: String = "bronze", start_phase: int = 1, duration_s: float = Rules.MAX_MATCH_SECONDS,
@@ -92,6 +97,38 @@ static func enemy_types_for_phase(p: int, p_submode: String = SUBMODE_MISTO) -> 
 	return out
 
 
+## D-134: the boss type of phase `p` (res://data/kiting_submodos.tres, boss_types).
+static func boss_type_for_phase(p: int, p_submode: String = SUBMODE_MISTO) -> String:
+	var sub: String = p_submode if p_submode == SUBMODE_RANGE or p_submode == SUBMODE_MELEE else SUBMODE_MISTO
+	var table: Dictionary = KitingSubmodes.get_default().boss_types
+	if table.has(sub):
+		var list: Array = table[sub] as Array
+		var idx: int = clampi(p, 1, LAST_PHASE) - 1
+		if idx < list.size():
+			return str(list[idx])
+	return enemy_types_for_phase(p, sub)[0]
+
+
+func is_boss_stage() -> bool:
+	return _boss_stage
+
+
+## D-134: the regulars of the phase are down: the boss stage starts (the phase does not end).
+func on_regulars_cleared() -> void:
+	if not is_running() or is_survivor() or _boss_stage:
+		return
+	_boss_stage = true
+	boss_called.emit(phase)
+
+
+## D-134: the boss fell: the phase ends (next phase, or the win on the last one).
+func on_boss_defeated() -> void:
+	if not _boss_stage:
+		return
+	_boss_stage = false
+	on_phase_cleared()
+
+
 func enemy_count() -> int:
 	return enemies_for_phase(phase)
 
@@ -106,6 +143,8 @@ func on_player_hit(_kind: String = HIT_AUTO) -> void:
 		return
 	hits_taken += 1
 	if HIT_RESTARTS_PHASE and not is_survivor():
+		# D-134: the whole phase restarts, the boss leaves with it.
+		_boss_stage = false
 		phase_restarts += 1
 		phase_restarted.emit(phase)
 

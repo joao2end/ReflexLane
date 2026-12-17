@@ -52,3 +52,4 @@ afinados em Dó (D-080/D-081). Rode `python art/sons/gerar_efeitos.py` para refa
 | `step_grass_2.wav` | passo da heroína no Kiting, chão de grama/terra (D-118) | `art/sons/gerar_efeitos.py` + Kenney Impact Sounds / `footstep_grass_001.ogg` | CC0 |
 | `step_grass_3.wav` | passo da heroína no Kiting, chão de grama/terra (D-118) | `art/sons/gerar_efeitos.py` + Kenney Impact Sounds / `footstep_grass_002.ogg` | CC0 |
 | `step_grass_4.wav` | passo da heroína no Kiting, chão de grama/terra (D-118) | `art/sons/gerar_efeitos.py` + Kenney Impact Sounds / `footstep_grass_003.ogg` | CC0 |
+| `boss_arrive.wav` | Kiting: um chefe entra em campo (D-134), mais baixo que o tiro inimigo | `art/sons/gerar_efeitos.py` + Kenney Impact Sounds / `impactPunch_heavy_000.ogg`, `impactBell_heavy_001.ogg` + Kenney Sci-fi Sounds / `lowFrequency_explosion_000.ogg` | CC0 |

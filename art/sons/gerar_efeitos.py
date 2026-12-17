@@ -222,6 +222,12 @@ SOUNDS = {
         L(UI, "drop_003.ogg", 0, filt="highpass=f=150"),
         L(IMP, "impactGlass_medium_001.ogg", -9, dur=0.25, filt="highpass=f=1200"),
     ], eq="lowpass=f=10000"),
+    # D-134: a boss comes in (low bell + distant rumble; plays under the enemy fire, sons.tres).
+    "boss_arrive.wav": dict(cat="jogo", desc="Kiting: um chefe entra em campo", layers=[
+        L(IMP, "impactPunch_heavy_000.ogg", 0, filt="highpass=f=60"),
+        L(IMP, "impactBell_heavy_001.ogg", -4, dur=0.9, pitch=0.7, fade_out=0.3, filt="highpass=f=90"),
+        L(SCI, "lowFrequency_explosion_000.ogg", -12, dur=0.9, fade_out=0.4, filt="lowpass=f=2500"),
+    ], eq="lowpass=f=9000"),
     # D-118: footsteps of the heroine (Kenney Impact Sounds footstep recordings).
     "step_stone_1.wav": dict(cat="jogo", max_s=0.28, room=-20, desc="passo da heroina (stone)", layers=[
         L(IMP, "footstep_concrete_000.ogg", 0, dur=0.26, filt="highpass=f=90"),

@@ -11,7 +11,7 @@ player_max_hp = 785.0
 player_attack_damage = 52.0
 player_attack_range = 5.5
 player_attack_cooldown = 0.75
-player_move_speed = 5.17
+player_move_speed = 5.65
 enemy_max_hp = 200.0
 enemy_attack_damage = 16.5
 enemy_move_speed = 2.73
@@ -38,6 +38,9 @@ stun_projectile_radius = 0.35
 stun_attack_cooldown = 6.0
 stun_seconds = 1.0
 show_range_markers = true
+boss_hp_mult = 4.0
+boss_speed_mult = 1.15
+boss_windup_mult = 0.95
 
 [sub_resource type="Resource" id="Elo_bronze"]
 script = ExtResource("2_params")
@@ -47,7 +50,7 @@ player_max_hp = 750.0
 player_attack_damage = 52.0
 player_attack_range = 5.5
 player_attack_cooldown = 0.75
-player_move_speed = 5.1
+player_move_speed = 4.945
 enemy_max_hp = 200.0
 enemy_attack_damage = 20.0
 enemy_move_speed = 2.8
@@ -74,6 +77,9 @@ stun_projectile_radius = 0.35
 stun_attack_cooldown = 6.0
 stun_seconds = 1.0
 show_range_markers = true
+boss_hp_mult = 4.0
+boss_speed_mult = 1.15
+boss_windup_mult = 0.95
 
 [sub_resource type="Resource" id="Elo_prata"]
 script = ExtResource("2_params")
@@ -83,7 +89,7 @@ player_max_hp = 700.0
 player_attack_damage = 51.0
 player_attack_range = 5.2
 player_attack_cooldown = 0.75
-player_move_speed = 5.0
+player_move_speed = 4.85
 enemy_max_hp = 200.0
 enemy_attack_damage = 25.0
 enemy_move_speed = 3.0
@@ -110,6 +116,9 @@ stun_projectile_radius = 0.35
 stun_attack_cooldown = 6.0
 stun_seconds = 1.0
 show_range_markers = true
+boss_hp_mult = 4.0
+boss_speed_mult = 1.15
+boss_windup_mult = 0.95
 
 [sub_resource type="Resource" id="Elo_ouro"]
 script = ExtResource("2_params")
@@ -119,7 +128,7 @@ player_max_hp = 650.0
 player_attack_damage = 51.0
 player_attack_range = 5.0
 player_attack_cooldown = 0.75
-player_move_speed = 5.0
+player_move_speed = 5.23
 enemy_max_hp = 200.0
 enemy_attack_damage = 30.0
 enemy_move_speed = 3.15
@@ -146,6 +155,9 @@ stun_projectile_radius = 0.35
 stun_attack_cooldown = 4.5
 stun_seconds = 1.0
 show_range_markers = true
+boss_hp_mult = 4.0
+boss_speed_mult = 1.15
+boss_windup_mult = 0.95
 
 [sub_resource type="Resource" id="Elo_platina"]
 script = ExtResource("2_params")
@@ -155,7 +167,7 @@ player_max_hp = 600.0
 player_attack_damage = 50.0
 player_attack_range = 5.0
 player_attack_cooldown = 0.75
-player_move_speed = 5.0
+player_move_speed = 5.155
 enemy_max_hp = 200.0
 enemy_attack_damage = 36.0
 enemy_move_speed = 3.3
@@ -182,6 +194,9 @@ stun_projectile_radius = 0.35
 stun_attack_cooldown = 4.5
 stun_seconds = 1.0
 show_range_markers = true
+boss_hp_mult = 4.0
+boss_speed_mult = 1.15
+boss_windup_mult = 0.95
 
 [sub_resource type="Resource" id="Elo_esmeralda"]
 script = ExtResource("2_params")
@@ -191,7 +206,7 @@ player_max_hp = 600.0
 player_attack_damage = 50.0
 player_attack_range = 4.8
 player_attack_cooldown = 0.75
-player_move_speed = 5.0
+player_move_speed = 4.6
 enemy_max_hp = 200.0
 enemy_attack_damage = 42.0
 enemy_move_speed = 3.4
@@ -218,6 +233,9 @@ stun_projectile_radius = 0.35
 stun_attack_cooldown = 4.5
 stun_seconds = 1.0
 show_range_markers = true
+boss_hp_mult = 4.0
+boss_speed_mult = 1.15
+boss_windup_mult = 0.95
 
 [sub_resource type="Resource" id="Elo_diamante"]
 script = ExtResource("2_params")
@@ -227,7 +245,7 @@ player_max_hp = 592.5
 player_attack_damage = 49.0
 player_attack_range = 4.77
 player_attack_cooldown = 0.75
-player_move_speed = 5.0
+player_move_speed = 5.5
 enemy_max_hp = 200.0
 enemy_attack_damage = 49.05
 enemy_move_speed = 3.515
@@ -254,6 +272,9 @@ stun_projectile_radius = 0.35
 stun_attack_cooldown = 4.38
 stun_seconds = 1.0
 show_range_markers = true
+boss_hp_mult = 4.0
+boss_speed_mult = 1.15
+boss_windup_mult = 0.95
 
 [sub_resource type="Resource" id="Elo_mestre"]
 script = ExtResource("2_params")
@@ -263,7 +284,7 @@ player_max_hp = 565.0
 player_attack_damage = 49.0
 player_attack_range = 4.66
 player_attack_cooldown = 0.75
-player_move_speed = 5.0
+player_move_speed = 5.15
 enemy_max_hp = 200.0
 enemy_attack_damage = 52.9
 enemy_move_speed = 3.57
@@ -290,6 +311,9 @@ stun_projectile_radius = 0.35
 stun_attack_cooldown = 3.94
 stun_seconds = 1.0
 show_range_markers = false
+boss_hp_mult = 4.0
+boss_speed_mult = 1.15
+boss_windup_mult = 0.95
 
 [sub_resource type="Resource" id="Elo_grao_mestre"]
 script = ExtResource("2_params")
@@ -299,7 +323,7 @@ player_max_hp = 485.0
 player_attack_damage = 48.0
 player_attack_range = 4.5
 player_attack_cooldown = 0.75
-player_move_speed = 5.0
+player_move_speed = 5
 enemy_max_hp = 200.0
 enemy_attack_damage = 64.4
 enemy_move_speed = 3.727
@@ -326,6 +350,9 @@ stun_projectile_radius = 0.35
 stun_attack_cooldown = 3.57
 stun_seconds = 1.0
 show_range_markers = false
+boss_hp_mult = 4.0
+boss_speed_mult = 1.15
+boss_windup_mult = 0.95
 
 [sub_resource type="Resource" id="Elo_desafiante"]
 script = ExtResource("2_params")
@@ -335,7 +362,7 @@ player_max_hp = 450.0
 player_attack_damage = 48.0
 player_attack_range = 4.5
 player_attack_cooldown = 0.75
-player_move_speed = 5.0
+player_move_speed = 5.48
 enemy_max_hp = 200.0
 enemy_attack_damage = 70.0
 enemy_move_speed = 3.79
@@ -362,6 +389,9 @@ stun_projectile_radius = 0.35
 stun_attack_cooldown = 3.5
 stun_seconds = 1.0
 show_range_markers = false
+boss_hp_mult = 4.0
+boss_speed_mult = 1.15
+boss_windup_mult = 0.95
 
 [resource]
 script = ExtResource("1_table")
