@@ -176,3 +176,27 @@ Busca robusta (rodada 3): os testes que precisam de geometria (encosta, ponto al
 ### Decisao registrada pela gerencia
 
 - Canteiros com menos plantas e arvores, por custo (commit `3a1e565`): 70 -> 48 e 12 -> 8. Aceito; os orcamentos da D-115 e da D-107 nao mudam.
+
+## Rodada 6: rebase sobre o main com a D-129 e noite mais clara
+
+### D-129 + D-117 (sem contradicao)
+
+- `CONTRATO_mundo_aberto.md`: vale a regra da D-129 (todos os blocos montados no carregamento, bloco inativo escondido) **e** o foco da camera da D-117 (raio central no plano da altura da heroina). `Blocos.update_focus(f: Vector2)` recebe o foco ja no plano XZ; o modo calcula esse foco na altura da heroina.
+- Orcamentos: valem os da D-129 (draws na tela, nos por pares bloco/modelo). O `Chao3D` continua com <= 2 draws e <= 60.000 triangulos, mesmo se o relevo for dividido por bloco (D-129 item 5: sem interpolacao de fisica tambem no chao).
+- Sem custo por frame: a D-129 (troca so de visibilidade) e a base de `OBJECT_COUNT` do main valem sobre o relevo. Os testes da D-117 nao criam nada por frame.
+- `test_relevo_jogo.gd` conta so as instancias **visiveis** (`Deco.instances`, D-129 item 4) para "decoracao assentada no chao".
+- `test_animacoes_fx.gd`: o main tirou `_watch`; o ajuste de altura da D-117 nesse arquivo saiu junto, porque nao ha mais medida de altura la.
+
+### Noite mais clara (D-117, ajuste de 2026-12-17; D-125)
+
+Dados novos em `res://data/dia_noite.tres` (`DayNightParams`), todos em luminancia **linear**:
+
+| Propriedade | Faixa | Regra |
+| --- | --- | --- |
+| `night_min_ground_luma` | [0,015; 0,05] | na hora mais escura do ciclo, >= 95 % do chao andavel (quadrado de 60 m em volta do inicio, passo 2 m) com albedo(`ground_color`) x (ambiente + luar x max(0, n . l)) >= isto |
+| `night_slope_contrast` | [1,15; 1,8] | media das encostas (>= 12 graus) de frente para a lua / de costas, nessa luz |
+| `night_marker_contrast` | [3; 10] | luminancia de cada cor de leitura (ALCANCE, TIME_INIMIGO, TIME_ALIADO, DANO; materiais sem sombreamento, D-125) / p95 do chao iluminado |
+
+A hora mais escura e o menor `DN.light_index` do ciclo, em passos de 1 s. A luz vem da cena (Sol, `WorldEnvironment`) depois de `set_match_time`. A luz quente da heroina nao entra na conta (e "fora da luz da heroina").
+
+Teste: `test_relevo_jogo.gd::test_noite_mais_escura_chao_e_encostas_aparecem`. Hoje falha por faltar `night_min_ground_luma` nos dados. Com os dados, o luar atual deixaria o chao em ~0,01 (linear).

@@ -796,11 +796,20 @@ func test_marcador_de_alcance_nao_fica_enterrado_no_relevo() -> void:
 	if m == null:
 		return
 	await wait_physics_frames(3)
+	# D-131: o circulo de alcance so aparece com o A armado.
+	for pressed: bool in [true, false]:
+		var ev: InputEventKey = InputEventKey.new()
+		ev.physical_keycode = KEY_A
+		ev.keycode = KEY_A
+		ev.pressed = pressed
+		Input.parse_input_event(ev)
+		await wait_physics_frames(1)
+	await wait_physics_frames(1)
 	var mk: MeshInstance3D = _player(m).get_node_or_null("RangeMarker") as MeshInstance3D
 	if mk == null or mk.mesh == null:
 		fail_test("contrato: Player/RangeMarker (MeshInstance3D com malha)")
 		return
-	assert_true(mk.is_visible_in_tree(), "marcador visivel em bronze")
+	assert_true(mk.is_visible_in_tree(), "marcador visivel com o A armado (D-131)")
 	var on_top: bool = _no_depth(mk.material_override) or _no_depth(mk.get_active_material(0))
 	var below: int = 0
 	var above: int = 0
@@ -822,3 +831,130 @@ func test_marcador_de_alcance_nao_fica_enterrado_no_relevo() -> void:
 	var conforms: bool = below == 0 and above == 0
 	assert_true(conforms or on_top,
 		"D-117: anel de alcance em %s enterrado/solto no relevo: %d de %d pontos abaixo do chao (ex.: %s), %d acima de chao + %.2f m, e o material tem teste de profundidade" % [s, below, n, ex, above, MARKER_MAX_ABOVE])
+
+
+# === noite mais clara (D-117 ajuste 2026-12-17, D-125) ============================================
+
+const DN = preload("res://tests/_support/dia_noite.gd")
+## Amostragem do chao para a luz da noite: quadrado de NIGHT_HALF m em volta da origem, passo NIGHT_STEP.
+const NIGHT_HALF: float = 60.0
+const NIGHT_STEP: float = 2.0
+const NIGHT_TIME_STEP: float = 1.0
+const NIGHT_MIN_SHARE: float = 0.95
+const NIGHT_SLOPE_MIN: float = 12.0
+const NIGHT_ASPECT: float = 0.7
+const NIGHT_GROUND_P: float = 0.95
+## Faixas propostas para os dados novos de res://data/dia_noite.tres (luminancia linear).
+const NIGHT_LUMA_RANGE: Vector2 = Vector2(0.015, 0.05)
+const NIGHT_SLOPE_RANGE: Vector2 = Vector2(1.15, 1.8)
+const NIGHT_MARKER_RANGE: Vector2 = Vector2(3.0, 10.0)
+
+
+static func _lin_luma(c: Color) -> float:
+	var l: Color = c.srgb_to_linear()
+	return 0.2126 * l.r + 0.7152 * l.g + 0.0722 * l.b
+
+
+## Tempo da partida (s) com o menor indice de luz (sol/lua + ambiente) do ciclo: a hora mais escura.
+func _darkest_time(s: GDScript, p: Resource) -> float:
+	var best: float = 0.0
+	var lo: float = INF
+	var t: float = 0.0
+	var cyc: float = float(p.get(&"cycle_seconds"))
+	while t < cyc:
+		var i: float = DN.light_index(DN.lighting(s, p, t))
+		if i < lo:
+			lo = i
+			best = t
+		t += NIGHT_TIME_STEP
+	return best
+
+
+func test_noite_mais_escura_chao_e_encostas_aparecem() -> void:
+	# Na hora mais escura do ciclo, fora da luz da heroina, o chao andavel tem luminancia minima
+	# (luar + ambiente sobre o albedo do chao), encostas de frente e de costas para a lua se
+	# distinguem e marcadores/aneis (sem sombreamento) continuam bem mais claros que o chao.
+	var p: Resource = DN.params()
+	var s: GDScript = need_script(DN.SCRIPT_PATH)
+	if p == null or s == null:
+		fail_test("contrato D-125: falta %s / %s" % [DN.DATA_PATH, DN.SCRIPT_PATH])
+		return
+	var keys: Dictionary = {"night_min_ground_luma": NIGHT_LUMA_RANGE, "night_slope_contrast": NIGHT_SLOPE_RANGE,
+		"night_marker_contrast": NIGHT_MARKER_RANGE}
+	var vals: Dictionary = {}
+	for k: String in keys:
+		if not (k in p):
+			fail_test("contrato D-117 (noite): %s sem %s" % [DN.DATA_PATH, k])
+			return
+		vals[k] = float(p.get(k))
+		assert_between(float(vals[k]), (keys[k] as Vector2).x, (keys[k] as Vector2).y, "%s nos dados" % k)
+	var m: Node = await _mode()
+	var gen: GDScript = need_script(GENERATOR)
+	if m == null or gen == null or not m.has_method(&"get_day_night"):
+		if m != null:
+			fail_test("contrato D-125: KitingMode.get_day_night()")
+		return
+	var dn: Node = m.call(&"get_day_night") as Node
+	var t: float = _darkest_time(s, p)
+	dn.call(&"set_match_time", t)
+	await wait_physics_frames(2)
+	var sun: DirectionalLight3D = DN.sun(m)
+	var env: Environment = DN.environment(m)
+	if sun == null or env == null:
+		fail_test("contrato D-125: Sol e WorldEnvironment no modo")
+		return
+	var to_light: Vector3 = sun.global_transform.basis.z.normalized()
+	var amb: float = env.ambient_light_energy * _lin_luma(env.ambient_light_color)
+	var direct: float = sun.light_energy * _lin_luma(sun.light_color)
+	var w: Dictionary = gen.call(&"generate_world", load(RULES_DATA), load(LIBRARY), _seed)
+	var map: Object = _map(m)
+	var lits: Array[float] = []
+	var facing: Array[float] = []
+	var away: Array[float] = []
+	var dark: int = 0
+	var ex: String = ""
+	var x: float = -NIGHT_HALF
+	while x <= NIGHT_HALF:
+		var z: float = -NIGHT_HALF
+		while z <= NIGHT_HALF:
+			if _walk(m, x, z):
+				var gx: float = (_h(m, x + 0.25, z) - _h(m, x - 0.25, z)) / 0.5
+				var gz: float = (_h(m, x, z + 0.25) - _h(m, x, z - 0.25)) / 0.5
+				var n: Vector3 = Vector3(-gx, 1.0, -gz).normalized()
+				var albedo: float = _lin_luma(gen.call(&"ground_color", w, x, z))
+				var lit: float = albedo * (amb + direct * maxf(n.dot(to_light), 0.0))
+				lits.append(lit)
+				if lit < float(vals["night_min_ground_luma"]):
+					dark += 1
+					if ex == "":
+						ex = "(%.0f, %.0f) %.4f" % [x, z, lit]
+				var slope: float = rad_to_deg(acos(clampf(n.y, -1.0, 1.0)))
+				if slope >= NIGHT_SLOPE_MIN:
+					var a: float = Vector2(n.x, n.z).normalized().dot(Vector2(to_light.x, to_light.z).normalized())
+					if a >= NIGHT_ASPECT:
+						facing.append(lit)
+					elif a <= -NIGHT_ASPECT:
+						away.append(lit)
+			z += NIGHT_STEP
+		x += NIGHT_STEP
+	assert_gt(lits.size(), 100, "amostras de chao andavel")
+	assert_gte(1.0 - float(dark) / float(maxi(lits.size(), 1)), NIGHT_MIN_SHARE,
+		"D-117 (noite): na hora mais escura (t = %.0f s) o chao andavel aparece: luminancia linear >= %.3f em %.0f%% (ex.: %s; luar %.3f, ambiente %.3f)"
+		% [t, float(vals["night_min_ground_luma"]), NIGHT_MIN_SHARE * 100.0, ex, direct, amb])
+	if facing.size() > 10 and away.size() > 10:
+		var ratio: float = _mean_f(facing) / maxf(_mean_f(away), 0.000001)
+		assert_gte(ratio, float(vals["night_slope_contrast"]), "D-117 (noite): encostas de frente/costas para a lua se distinguem (%.2f)" % ratio)
+	else:
+		fail_test("D-117 (noite): poucas encostas de frente (%d) e de costas (%d) para a lua" % [facing.size(), away.size()])
+	lits.sort()
+	var ground_p: float = lits[int(float(lits.size() - 1) * NIGHT_GROUND_P)] if not lits.is_empty() else 1.0
+	for c: Color in [Palette.ALCANCE, Palette.TIME_INIMIGO, Palette.TIME_ALIADO, Palette.DANO]:
+		assert_gte(_lin_luma(c) / maxf(ground_p, 0.000001), float(vals["night_marker_contrast"]),
+			"D-117 (noite): marcador %s continua %.1fx mais claro que o chao (p%.0f %.4f)" % [c.to_html(false), float(vals["night_marker_contrast"]), NIGHT_GROUND_P * 100.0, ground_p])
+
+
+static func _mean_f(arr: Array[float]) -> float:
+	var s: float = 0.0
+	for v: float in arr:
+		s += v
+	return s / float(maxi(arr.size(), 1))
