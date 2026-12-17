@@ -145,6 +145,8 @@ var _goo_factor: float = 1.0
 var _model: UnitModel
 ## D-120: the equipped weapon's model in her right hand (pool).
 var _held: HeldWeapon
+## D-130: right-arm overlay (weapon held at her side; stretch/aim on the shot).
+var _arm: HeroArm
 var _bar: HealthBar
 var _attack_move_ring: MeshInstance3D
 ## Projectiles and ability effects (PlayerProjectiles/Effects under the mode).
@@ -214,6 +216,7 @@ func _ready() -> void:
 	_held = HeldWeapon.attach(_model.model, get_weapon_id())
 	if _held != null:
 		_model.add_meshes(_held.slot)
+		_arm = HeroArm.attach(_model)
 	UnitRim.apply(_model.model, Palette.TIME_ALIADO)  # D-104: team-colored rim overlay
 	_model.face(_facing)
 	_ghost_materials = _model.build_ghost_materials(STEALTH_ALPHA)
@@ -1081,6 +1084,8 @@ func _physics_process(delta: float) -> void:
 	_model.face(_facing)
 	_model.set_running(_w_left > 0.0)
 	_model.tick(delta)
+	if _arm != null:
+		_arm.tick(delta)
 
 
 func _player_physics(delta: float) -> void:
@@ -1184,6 +1189,9 @@ func _attack() -> void:
 	_model.face(_facing)
 	# D-072: the shot leaves this frame (D-031), so the clip starts at its release.
 	_model.play_attack(_cooldown_left, true)
+	# D-130: the arm is already stretched/aimed on this frame (the shot leaves from the tip).
+	if _arm != null:
+		_arm.release(_held.pose_of(get_weapon_id()))
 	_fx.fire_attack(target, dmg, proc, empowered, get_attack_projectile_speed())
 
 

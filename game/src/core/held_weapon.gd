@@ -17,6 +17,8 @@ var slot: Node3D
 ## Weapon id -> pooled model (ids sharing a scene share the model).
 var _by_id: Dictionary = {}
 var _shown: Node3D = null
+## D-130: weapon id -> attack pose ("esticar" / "apontar", ItemModels.POSE_*).
+var _pose_by_id: Dictionary = {}
 
 
 ## Builds the pool under the Skeleton3D found in `model` (null when there is no skeleton or
@@ -49,6 +51,9 @@ static func attach(model: Node3D, initial_id: String) -> HeldWeapon:
 			if n == null:
 				continue
 			n.name = str(id)
+			# D-130: the entry's grip lands on the palm; "offset" stays a fine adjustment.
+			var grip: Vector3 = entry.get(ItemModels.KEY_GRIP, Vector3.ZERO) as Vector3
+			n.position = data.palm - n.basis * grip + (entry.get(ItemModels.KEY_OFFSET, Vector3.ZERO) as Vector3)
 			n.set_meta(META_WEAPON, str(id))
 			n.visible = false
 			for g: Node in n.find_children("*", "GeometryInstance3D", true, false):
@@ -61,6 +66,7 @@ static func attach(model: Node3D, initial_id: String) -> HeldWeapon:
 			hw.slot.add_child(n)
 			by_scene[key] = n
 		hw._by_id[str(id)] = n
+		hw._pose_by_id[str(id)] = str(entry.get(ItemModels.KEY_ATTACK_POSE, ItemModels.POSE_AIM))
 	hw.show_weapon(initial_id)
 	return hw
 
@@ -69,6 +75,11 @@ static func attach(model: Node3D, initial_id: String) -> HeldWeapon:
 func muzzle_of(id: String) -> Node3D:
 	var n: Node3D = _by_id.get(id, null) as Node3D
 	return n.get_node_or_null(MUZZLE_NODE) as Node3D if n != null else null
+
+
+## D-130: attack pose of weapon `id` (ItemModels.POSE_STRETCH or POSE_AIM).
+func pose_of(id: String) -> String:
+	return str(_pose_by_id.get(id, ItemModels.POSE_AIM))
 
 
 ## Shows the model of weapon `id` (hides the others) and sets the slot meta.

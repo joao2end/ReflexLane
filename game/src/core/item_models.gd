@@ -9,6 +9,10 @@ extends Resource
 ## D-126 (weapons): "muzzle": Vector3, the tip the basic attack leaves from (in the model's own
 ## .glb space, before scale/offset/rotation; HeldWeapon puts a "Boca" node there), and
 ## "projectile": String, the projectile style id (ProjectileVfx.W_STYLE_IDS).
+## D-130 (weapons): "grip": Vector3, where the hand holds the model (its own .glb space, like
+## "muzzle"); HeldWeapon puts that point on the hand's palm (`palm`), so "offset" is only a fine
+## adjustment in the hand. "attack_pose": "esticar" (stretches the arm toward the target on the
+## shot: staff and hand/throwing weapons) or "apontar" (only aims: bows and cannon), see HeroArm.
 
 const PATH: String = "res://data/modelos_itens.tres"
 const KEY_SCENE: String = "scene"
@@ -17,9 +21,17 @@ const KEY_OFFSET: String = "offset"
 const KEY_ROTATION: String = "rotation_deg"
 const KEY_MUZZLE: String = "muzzle"
 const KEY_PROJECTILE: String = "projectile"
+const KEY_GRIP: String = "grip"
+const KEY_ATTACK_POSE: String = "attack_pose"
+const POSE_STRETCH: String = "esticar"
+const POSE_AIM: String = "apontar"
 
 ## Bone of the heroine's skeleton that holds the weapon.
 @export var hand_bone: String = "hand_r"
+## D-130: point of the closed fist in the hand bone's own space (Quaternius rig: +Y runs along
+## the fingers, +Z toward the thumb, +X out of the back of the hand), where every weapon's
+## "grip" lands.
+@export var palm: Vector3 = Vector3(-0.03, 0.08, 0.0)
 ## Weapon id -> entry.
 @export var weapons: Dictionary = {}
 ## Augment (buff) id -> entry.
