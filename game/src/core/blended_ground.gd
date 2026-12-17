@@ -93,6 +93,8 @@ static func build_world(parent: Node3D, world: Dictionary, rules: SemanticMapRul
 	mi.name = MESH_NAME
 	mi.mesh = world[META_MESH] as ArrayMesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# D-129: a still layer (no physics interpolation).
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if not field.has_meta(META_MATERIAL):
 		# The GPU gets each MASK_STEP texel as a block of MASK_BLOCK x MASK_BLOCK texels (nearest,
 		# MASK_TEXELS_PER_M or finer) and samples the B-spline on the blocks' centers: the same

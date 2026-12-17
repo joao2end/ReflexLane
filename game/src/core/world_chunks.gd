@@ -3,13 +3,14 @@ extends Node
 ## D-115: the open world drawn by chunks (tests/CONTRATO_mundo_aberto.md). The world is cut in
 ## chunk_size squares (chunk (i, j) covers bounds.position + (i, j) * chunk_size). Only the
 ## chunks near the focus of the active camera (rect distance <= chunk_active_radius; kept
-## until chunk_size / 2 farther, hysteresis) are drawn: the blockers (ARENA_NODE) and the
-## decoration (DECORATION_NODE) of those chunks, one MultiMeshInstance3D per model and
-## layer, its buffer the active chunks' instances (an inactive chunk has nothing in the
-## tree). The per-chunk transform buffers are built once per world (cached in it); a change
-## of the active set only concatenates them and uploads one buffer per model. The two layers
-## never process; this node only reads the camera every frame (no allocation) and rebuilds
-## when the active set changes.
+## until chunk_size / 2 farther, hysteresis) are shown: the blockers (ARENA_NODE) and the
+## decoration (DECORATION_NODE).
+## D-129 (tests/CONTRATO_blocos_d129.md): every chunk is built whole while loading (build_step,
+## a few chunks per loading step): one Node3D per chunk and layer holding one
+## MultiMeshInstance3D per model with that chunk's instances, buffer sent once. Walking only
+## shows or hides the chunk nodes (no node created or freed, no buffer sent, nothing reordered);
+## get_stats() counts it. The layers never process and are not physics-interpolated (D-123);
+## this node only reads the camera every frame (no allocation).
 
 const NODE_NAME: String = "Blocos"
 const ARENA_NODE: String = "Arena3D"
@@ -28,18 +29,27 @@ var _cs: float = 16.0
 var _radius: float = 60.0
 var _ni: int = 0
 var _nj: int = 0
-## Per layer: {model id: {chunk index: PackedFloat32Array}} and the MultiMeshes by model.
+## Per layer: {model id: {chunk index: PackedFloat32Array}}, its root, the chunk nodes (one per
+## chunk index, null where the chunk has nothing) and the chunks still to build.
 var _bufs: Array = []
-var _mms: Array[Dictionary] = []
+var _roots: Array[Node3D] = []
+var _nodes: Array = []
+var _todo: PackedInt32Array = PackedInt32Array()
+var _library: TerrainLibrary
+var _shadows: Array = []
+var _materials: Array[Material] = []
+var _stats: Dictionary = {"activations": 0, "deactivations": 0, "nodes_created": 0, "nodes_freed": 0,
+	"buffer_uploads": 0, "instances_uploaded": 0}
 var _active: Array[Vector2i] = []
 var _active_set: PackedByteArray = PackedByteArray()
 var _last_focus: Vector2 = Vector2.INF
 var _scratch: PackedByteArray = PackedByteArray()
 
 
-## Builds Arena3D and Decoracao3D under `parent` for `world` (generate_world) and this node.
+## Adds Arena3D, Decoracao3D and this node under `parent` for `world` (generate_world). The chunks
+## are built by build_step (all at once with `build_all`).
 static func attach(parent: Node3D, world: Dictionary, library: TerrainLibrary, rules: SemanticMapRules,
-		focus: Vector2) -> WorldChunks:
+		focus: Vector2, build_all: bool = true) -> WorldChunks:
 	var c: WorldChunks = WorldChunks.new()
 	c.name = NODE_NAME
 	c._bounds = (world["map"] as TerrainMap).bounds
@@ -50,21 +60,57 @@ static func attach(parent: Node3D, world: Dictionary, library: TerrainLibrary, r
 	c._active_set.resize(c._ni * c._nj)
 	c._active_set.fill(0)
 	c._scratch.resize(c._ni * c._nj)
+	c._library = library
 	if not world.has(META_CHUNKS):
 		world[META_CHUNKS] = [c._split(world["blockers"]), c._split(world["items"])]
 	c._bufs = world[META_CHUNKS]
-	var shadows: Array = world.get("shadows", [])
-	var arena: Node3D = Node3D.new()
-	arena.name = ARENA_NODE
-	parent.add_child(arena)
-	var deco: Node3D = Node3D.new()
-	deco.name = DECORATION_NODE
-	parent.add_child(deco)
-	c._mms.append(c._layer(arena, c._bufs[0], library, func(_id: String) -> bool: return BLOCKER_SHADOWS))
-	c._mms.append(c._layer(deco, c._bufs[1], library, func(id: String) -> bool: return shadows.has(id)))
+	c._shadows = world.get("shadows", [])
+	for layer_name: String in [ARENA_NODE, DECORATION_NODE]:
+		var root: Node3D = Node3D.new()
+		root.name = layer_name
+		parent.add_child(root)
+		c._roots.append(root)
+		c._count_node()
+		var per: Array = []
+		per.resize(c._ni * c._nj)
+		c._nodes.append(per)
+	c._collect_materials()
+	for k: int in c._ni * c._nj:
+		c._todo.append(k)
 	parent.add_child(c)
 	c.update_focus(focus)
+	if build_all:
+		while c.build_step(INF):
+			pass
 	return c
+
+
+## Builds chunks (both layers) for up to `budget_ms`; true while some are left.
+func build_step(budget_ms: float) -> bool:
+	var t0: int = Time.get_ticks_usec()
+	while not _todo.is_empty():
+		var k: int = _todo[_todo.size() - 1]
+		_todo.remove_at(_todo.size() - 1)
+		for layer: int in _roots.size():
+			_build_chunk(layer, k)
+		if float(Time.get_ticks_usec() - t0) / 1000.0 >= budget_ms:
+			break
+	return not _todo.is_empty()
+
+
+## True once every chunk is built.
+func is_built() -> bool:
+	return _todo.is_empty()
+
+
+## D-129 counters since this node was made (see the contract).
+func get_stats() -> Dictionary:
+	return _stats.duplicate()
+
+
+## Materials of every model drawn by the chunks (the mode prewarms them while loading).
+func get_materials() -> Array[Material]:
+	return _materials
 
 
 ## Chunks drawn now, sorted (j, then i).
@@ -94,6 +140,15 @@ func update_focus(f: Vector2) -> void:
 				changed = true
 	if not changed and not _active.is_empty():
 		return
+	for k: int in _scratch.size():
+		if _scratch[k] == _active_set[k]:
+			continue
+		var on: bool = _scratch[k] == 1
+		_stats["activations" if on else "deactivations"] += 1
+		for layer: int in _nodes.size():
+			var n: Node3D = (_nodes[layer] as Array)[k]
+			if n != null:
+				n.visible = on
 	var t: PackedByteArray = _active_set
 	_active_set = _scratch
 	_scratch = t
@@ -102,7 +157,6 @@ func update_focus(f: Vector2) -> void:
 		for i: int in _ni:
 			if _active_set[j * _ni + i] == 1:
 				_active.append(Vector2i(i, j))
-	_rebuild()
 
 
 func _process(_delta: float) -> void:
@@ -150,34 +204,53 @@ func _split(items: Array) -> Dictionary:
 	return out
 
 
-## One empty MultiMeshInstance3D per model of `bufs` under `root`: {model: MultiMesh}.
-func _layer(root: Node3D, bufs: Dictionary, library: TerrainLibrary, shadow: Callable) -> Dictionary:
-	var out: Dictionary = {}
-	var ids: Array = bufs.keys()
+## The chunk node of chunk `k` in `layer`: one MultiMeshInstance3D per model it holds, shown when
+## the chunk is active.
+func _build_chunk(layer: int, k: int) -> void:
+	var bufs: Dictionary = _bufs[layer]
+	var ids: Array = []
+	for id: Variant in bufs:
+		if (bufs[id] as Dictionary).has(k):
+			ids.append(id)
+	if ids.is_empty():
+		return
 	ids.sort()
+	var node: Node3D = Node3D.new()
+	node.name = "B%d_%d" % [k % _ni, k / _ni]
+	node.visible = _active_set[k] == 1
+	_roots[layer].add_child(node)
+	_count_node()
+	(_nodes[layer] as Array)[k] = node
 	for id: Variant in ids:
-		var opts: Dictionary = {DecorationBuilder.OPT_SHADOWS: bool(shadow.call(str(id)))}
-		var mmi: MultiMeshInstance3D = DecorationBuilder.place(root, str(id), [], library, opts)
-		if mmi != null:
-			# D-123: still models; with interpolation on, reordering the buffer when the active
-			# chunks change drew each instance between another one's old place and its new one.
-			mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-			out[str(id)] = mmi.multimesh
-	return out
+		var buf: PackedFloat32Array = (bufs[id] as Dictionary)[k]
+		var shadow: bool = BLOCKER_SHADOWS if layer == 0 else _shadows.has(id)
+		var mmi: MultiMeshInstance3D = DecorationBuilder.place(node, str(id), [], _library, {DecorationBuilder.OPT_SHADOWS: shadow})
+		if mmi == null:
+			continue
+		# D-123: still models (no physics interpolation).
+		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		mmi.multimesh.instance_count = buf.size() / FLOATS
+		mmi.multimesh.buffer = buf
+		_count_node()
+		_stats["buffer_uploads"] += 1
+		_stats["instances_uploaded"] += buf.size() / FLOATS
 
 
-func _rebuild() -> void:
-	for layer: int in _mms.size():
-		var mms: Dictionary = _mms[layer]
-		var bufs: Dictionary = _bufs[layer]
-		for id: Variant in mms:
-			var per: Dictionary = bufs[id]
-			var buf: PackedFloat32Array = PackedFloat32Array()
-			for c: Vector2i in _active:
-				var k: int = c.y * _ni + c.x
-				if per.has(k):
-					buf.append_array(per[k])
-			var mm: MultiMesh = mms[id]
-			mm.instance_count = buf.size() / FLOATS
-			if buf.size() > 0:
-				mm.buffer = buf
+func _count_node() -> void:
+	_stats["nodes_created"] += 1
+
+
+func _collect_materials() -> void:
+	var seen: Dictionary = {}
+	for layer: int in _bufs.size():
+		for id: Variant in (_bufs[layer] as Dictionary):
+			if seen.has(id):
+				continue
+			seen[id] = true
+			var mesh: ArrayMesh = DecorationBuilder.model_mesh(str(id), _library)
+			if mesh == null:
+				continue
+			for si: int in mesh.get_surface_count():
+				var mat: Material = mesh.surface_get_material(si)
+				if mat != null and not _materials.has(mat):
+					_materials.append(mat)

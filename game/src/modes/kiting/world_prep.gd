@@ -30,6 +30,8 @@ const STAGE_END_PROGRESS: PackedFloat32Array = [0.15, 0.65, 0.75, 0.9, 1.0]
 const STARTED_PROGRESS: float = 0.02
 ## Main-thread time (ms) spent baking models in one step (at least one model per step).
 const BAKE_BUDGET_MS: float = 12.0
+## D-129: main-thread time (ms) spent building chunks in one step.
+const CHUNK_BUDGET_MS: float = 14.0
 ## Poll period (us) while waiting for a worker, and how long (ms) one step may wait for it.
 const WAIT_POLL_USEC: int = 1000
 const WAIT_BUDGET_MS: float = 12.0
@@ -126,7 +128,12 @@ func step(parent: Node3D) -> bool:
 			BlendedGround.build_world(parent, world, _rules)
 			_end_stage(STAGE_GROUND)
 		STAGE_CHUNKS:
-			chunks = WorldChunks.attach(parent, world, _library, _rules, _focus)
+			# D-129: every chunk built whole while loading, a few per step.
+			if chunks == null:
+				chunks = WorldChunks.attach(parent, world, _library, _rules, _focus, false)
+				return true
+			if chunks.build_step(CHUNK_BUDGET_MS):
+				return true
 			_end_stage(STAGE_CHUNKS)
 		STAGE_RESOURCES:
 			Vagalumes.attach(parent, (world["map"] as TerrainMap).bounds)  # D-104 pool

@@ -32,6 +32,15 @@ const PATH: String = "res://data/dia_noite.tres"
 ## Middle of the dawn.
 @export var dawn: DayNightLight
 
+@export_group("Night readability")
+## D-117 (2026-12-17 adjustment): at the darkest hour, out of the heroine's light, the walkable
+## ground keeps this linear luminance (albedo x (ambient + moon x n.l)), slopes facing the moon
+## stay this much lighter than the ones facing away, and the readability colors (range, teams,
+## damage) this many times the bright ground (p95). The night light key is tuned to them.
+@export var night_min_ground_luma: float = 0.016
+@export var night_slope_contrast: float = 1.2
+@export var night_marker_contrast: float = 3.5
+
 @export_group("Scene")
 ## Fixed direction (yaw, degrees) of the sun/moon over the map.
 @export var sun_yaw_deg: float = 160.0

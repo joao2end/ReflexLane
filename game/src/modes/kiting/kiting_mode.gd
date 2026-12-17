@@ -504,6 +504,9 @@ func _build_prewarm(at: Vector3) -> void:
 	Prewarm.add_all(list, KitingProjectile.shared_materials())
 	Prewarm.add_all(list, TerrainPiece.shared_materials())
 	Prewarm.add_all(list, KitingEnemy.boss_materials())  # D-134: the boss mark
+	# D-129: the materials of every chunk model (a chunk shown while walking never compiles).
+	if _chunks != null:
+		Prewarm.add_all(list, _chunks.get_materials())
 	ProjectileVfx.add_prewarm(list, KitingProjectile.VFX_STYLES)
 	ProjectileVfx.add_prewarm(list, GOO_VFX_STYLES)
 	# D-120: the weapon models in the heroine's hand and the item models on the floor.
