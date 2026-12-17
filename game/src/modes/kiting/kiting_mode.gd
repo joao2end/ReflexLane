@@ -73,6 +73,8 @@ const SURVIVOR_SPAWN_SEED: int = 96
 const SURVIVOR_HUD_PERIOD: float = 0.25
 ## D-105: flight look of the goo (D-073).
 const GOO_VFX_STYLES: PackedInt32Array = [ProjectileVfx.STYLE_GOO]
+## D-134: a ranged boss spawns toward the phase start once she stands this far (m) from it.
+const BOSS_FACE_START_M: float = 1.0
 ## Shield block flash (the water of the heroine).
 const BLOCK_IMPACT_SIZE: float = 1.2
 
@@ -812,7 +814,13 @@ func _spawn_boss(kind: String, rng: RandomNumberGenerator) -> void:
 	if parent != null:
 		parent.remove_child(b)  # still sinking from its last death
 	var hero: Vector3 = _player.position
-	var at: Variant = _ring_point_near(hero, rng.randf() * TAU, rng, SPAWN_ANY_TRIES)
+	var ideal: float = rng.randf() * TAU
+	# A boss that stops at range (shooter types) comes from the side of where the phase began,
+	# so it stands inside the fight and not past her, out on the open world.
+	var back: Vector3 = _phase_player_position - hero
+	if kind != KitingRun.ENEMY_MELEE and Vector2(back.x, back.z).length() > BOSS_FACE_START_M:
+		ideal = atan2(back.z, back.x)
+	var at: Variant = _ring_point_near(hero, ideal, rng, SPAWN_ANY_TRIES)
 	var pos: Vector3 = at as Vector3 if at != null else _fallback_spawn(hero)
 	b.position = _on_ground(pos)
 	if b.is_dead():
