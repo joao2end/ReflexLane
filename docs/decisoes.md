@@ -974,3 +974,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: kiting
 - Decisão: Substitui o sistema de elos (D-036 e seguintes) em todo o jogo. O jogador escolhe a dificuldade entre 4 níveis: Fácil, Médio, Difícil e Expert. Somem os nomes de elo (ferro a desafiante), a pontuação/ranking de elo e a progressão por elo no menu, no resultado e no histórico. Leitura do gerente para os números: cada nível usa os parâmetros de um elo atual (Fácil = bronze, Médio = ouro, Difícil = diamante, Expert = desafiante), já balanceados, e os testes de balanceamento por robôs passam a checar os 4 níveis (robô típico vence o próprio nível na faixa, nível acima mais difícil, robô perfeito vence o Expert). Saves antigos continuam abrindo (histórico antigo mostrado com o nível equivalente). Implementado depois do chefe (D-134), que ainda usa os dados por elo.
 - Porquê: pedido do usuário ("remova essa questão dos elos, não deve ser por elo, deve ser por dificuldade: Fácil, Médio, Difícil e Expert").
+
+### D-137 · HUD mais moderno e limpo, na estética do estilo A
+- Status: Aceita
+- Data: 2026-12-17
+- Área: ui
+- Decisão: Redesenho do HUD da partida: menos texto e menos caixas, informação agrupada nos cantos, barra de habilidades mais compacta com os ícones (D-121) em destaque e recarga em anel/varredura, vida e status da heroína junto da barra, topo só com o essencial (fase/tempo/dificuldade) e a barra do chefe (D-134) integrada. Visual da clareira low-poly do estilo A: cantos arredondados suaves, painéis translúcidos em tons de verde/terra/creme da paleta, tipografia limpa e legível, sem bordas neon; dicas de controles fora da tela principal (somem depois do início ou ficam no menu de pausa). Legível de dia e de noite (D-125) e em 1280×720 e 1920×1080. Implementado depois do chefe (D-134) e da troca de elos por dificuldade (D-136), que mexem no HUD.
+- Porquê: pedido do usuário ("o HUD deve ser mais moderno e mais limpo... deve ter a ver com a estética do jogo").
