@@ -1,6 +1,6 @@
 extends Control
-## Match history screen (D-054, backlog #13): the last SHOWN matches of a mode and
-## the rating evolution chart. D-077: tabs only for Flow.MODE_SCENES (Kiting, D-114);
+## Match history screen (D-054, backlog #13): the last SHOWN matches of a mode, each with
+## the difficulty level played (D-136: no rating chart; old records show the equivalent level). D-077: tabs only for Flow.MODE_SCENES (Kiting, D-114);
 ## saved records of removed modes stay in the file but are never shown. Reads the default ProgressStore when it enters the tree.
 ## Contract: tests/CONTRATO_progressao_historico.md.
 
@@ -9,11 +9,9 @@ signal scene_requested(next: Node)
 const SHOWN: int = 10
 const DEFAULT_MODE: String = "kiting"
 const PANEL_WIDTH: float = 1100.0
-const CHART_HEIGHT: float = 220.0
 const MODE_BUTTON_SIZE: Vector2 = Vector2(220.0, 56.0)
 const MENU_BUTTON_SIZE: Vector2 = Vector2(320.0, 64.0)
 const DATE_WIDTH: float = 230.0
-const RATING_WIDTH: float = 240.0
 const SECTION_GAP: int = 16
 const ROW_GAP: int = 2
 const ROW_PAD: float = 4.0
@@ -25,7 +23,6 @@ var auto_navigate: bool = true
 var _mode: String = DEFAULT_MODE
 var _store: ProgressStore
 var _mode_buttons: Dictionary = {}
-var _chart: EvolutionChart
 var _list: VBoxContainer
 var _empty_label: Label
 ## D-096: the Survivor record, on the Kiting tab.
@@ -55,10 +52,6 @@ func get_mode() -> String:
 
 func get_entries() -> Array:
 	return _get_store().recent(_mode, SHOWN)
-
-
-func get_series() -> Array:
-	return _get_store().rating_indices(_mode)
 
 
 func go_to_menu() -> void:
@@ -104,14 +97,6 @@ func _build() -> void:
 		_mode_buttons[mode] = b
 	col.add_child(modes)
 
-	col.add_child(UiStyle.label("Evolução da nota", UiStyle.SIZE_SMALL, muted))
-	var chart_panel: PanelContainer = PanelContainer.new()
-	chart_panel.add_theme_stylebox_override(&"panel", UiStyle.box(Palette.PEDRA_CHAO, Palette.PEDRA_BLOCO))
-	_chart = EvolutionChart.new()
-	_chart.custom_minimum_size = Vector2(0.0, CHART_HEIGHT)
-	chart_panel.add_child(_chart)
-	col.add_child(chart_panel)
-
 	_best_label = UiStyle.label("", UiStyle.SIZE_BODY, Palette.CRISTAL_BASE)
 	col.add_child(_best_label)
 	col.add_child(UiStyle.label("Últimas partidas", UiStyle.SIZE_SMALL, muted))
@@ -128,7 +113,7 @@ func _build() -> void:
 	col.add_child(_menu_button)
 
 
-## Rebuilds the list and the chart for the current mode (only on mode change).
+## Rebuilds the list for the current mode (only on mode change).
 func _refresh() -> void:
 	for mode: String in _mode_buttons:
 		(_mode_buttons[mode] as Button).set_pressed_no_signal(mode == _mode)
@@ -139,7 +124,6 @@ func _refresh() -> void:
 	_empty_label.visible = entries.is_empty()
 	for rec: Variant in entries:
 		_list.add_child(_row(rec as Dictionary))
-	_chart.set_series(get_series())
 	var best: Dictionary = _get_store().survivor_best()
 	var best_s: float = float(best.get("seconds", 0.0))
 	_best_label.visible = _mode == MatchResult.MODE_KITING and best_s > 0.0
@@ -163,15 +147,10 @@ func _row(rec: Dictionary) -> Control:
 	row.add_child(date)
 	var stats: Variant = rec.get("stats", {})
 	var survivor: bool = stats is Dictionary and MatchResult.is_survivor(stats as Dictionary)
-	var rating_text: String = Flow.submode_name(MatchResult.SUBMODE_SURVIVOR) if survivor \
-		else Flow.elo_name(str(rec.get("rating", "")))
-	var rating: Label = UiStyle.label(rating_text, UiStyle.SIZE_BODY, Palette.CRISTAL_BASE)
-	rating.custom_minimum_size = Vector2(RATING_WIDTH, 0.0)
-	rating.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	row.add_child(rating)
-	var played_text: String = _detail(stats).trim_prefix("  ·  ") if survivor \
-		else "jogado em %s%s" % [Flow.elo_name(str(rec.get("elo_played", ""))), _detail(stats)]
-	var played: Label = UiStyle.label(played_text, UiStyle.SIZE_SMALL)
+	# D-136: the level played (the equivalent level for records from before it); the Survivor has none.
+	var played_text: String = Flow.submode_name(MatchResult.SUBMODE_SURVIVOR) + _detail(stats) if survivor \
+		else "jogado em %s%s" % [Flow.level_name(_get_store().level_of(rec)), _detail(stats)]
+	var played: Label = UiStyle.label(played_text, UiStyle.SIZE_BODY)
 	played.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	played.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(played)
@@ -186,7 +165,7 @@ static func _detail(stats: Variant) -> String:
 	if MatchResult.is_survivor(d):
 		return "  ·  %s  ·  %d abates" % [_clock_text(float(d.get("seconds", 0.0))), int(d.get("kills", 0))]
 	if d.has("phases_cleared"):
-		var minutes: int = roundi(float(d.get("duration_s", EloScore.KITING_BASE_SECONDS)) / 60.0)
+		var minutes: int = roundi(float(d.get("duration_s", Rules.MAX_MATCH_SECONDS)) / 60.0)
 		var sub: String = str(d.get("submode", MatchResult.SUBMODE_MISTO))
 		var sub_text: String = "" if sub == MatchResult.SUBMODE_MISTO else "  ·  " + Flow.submode_name(sub)
 		return "%s  ·  %d min  ·  %d/%d fases" % [sub_text, minutes, int(d["phases_cleared"]), Rules.KITING_MAX_ENEMIES]

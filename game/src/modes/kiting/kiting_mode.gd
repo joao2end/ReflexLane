@@ -7,13 +7,15 @@ extends Node3D
 ## player (position, hp, target, pending commands) go back to the phase start
 ## state (plus a short grace period) and projectiles in flight vanish; the run
 ## only ends on win or time up.
-## scenario_setup keys: elo, phase, player_pos [x,y,z], enemies: each [x,y,z]
+## scenario_setup keys: level (D-136: facil, medio, dificil, expert; default and unknown = facil;
+## the legacy key "elo" picks a calibration row of res://data/elos.tres, for the harness and old
+## tests only, and "level" wins over it), phase, player_pos [x,y,z], enemies: each [x,y,z]
 ## (melee) or {"pos": [x,y,z], "type": "melee" | "ranged" | "goo" | "stunner"} (the starting phase
 ## spawns exactly these, whatever the phase count), and enemies_passive (bool:
 ## enemies neither move nor attack, for ability drills), duration_s (D-094) and submode
 ## (D-096: "misto" default, "range" only shooters, "melee" only melee, "survivor").
-## D-096 Survivor: no phases, elo or duration; enemies spawn without end outside the
-## heroine's sight (curve in res://data/survivor.tres, units of its base_elo), hits only
+## D-096 Survivor: no phases, level or duration; enemies spawn without end outside the
+## heroine's sight (curve in res://data/survivor.tres, units of its base_level), hits only
 ## take hp, and the match ends when she dies (time survived + kills, record saved).
 ## D-093: pickups (bool, default true: collectible weapons/buffs on the map, KitingPickups;
 ## false = none, e.g. BalanceRunner) and pickup_respawn_seconds (float, tests only).
@@ -32,7 +34,6 @@ signal scene_requested(next: Node)
 signal boss_spawned(boss: Node3D)
 signal boss_defeated(boss: Node3D)
 
-const DEFAULT_ELO: String = "bronze"
 ## D-115 (and bug 1): a new phase's enemies spawn in the ring around her (KitingWorldParams),
 ## far past her attack range. Seed of the spawn angles (mixed with the map seed).
 const SPAWN_SEED: int = 115
@@ -84,7 +85,10 @@ var _result_screen: Node
 var _paused: bool = false
 var _pause_menu: PauseMenu
 
-var _elo: String = DEFAULT_ELO
+## D-136: difficulty level played.
+var _level: String = Difficulty.DEFAULT_LEVEL
+## Calibration row from the legacy "elo" key ("" = the level's own row).
+var _calibration_row: String = ""
 ## D-094: training length (scenario_setup "duration_s").
 var _duration_s: float = Rules.MAX_MATCH_SECONDS
 var _start_phase: int = 1
@@ -173,7 +177,15 @@ var _next_survivor_boss_t: float = INF
 
 
 func scenario_setup(cfg: Dictionary) -> void:
-	_elo = str(cfg.get("elo", DEFAULT_ELO))
+	_calibration_row = ""
+	if cfg.has("level"):
+		_level = str(cfg["level"])
+	elif cfg.has("elo"):
+		# Harness/old tests: a calibration row; the level shown is the one that covers it.
+		_calibration_row = str(cfg["elo"])
+		_level = Difficulty.level_of_elo(_calibration_row)
+	else:
+		_level = Difficulty.DEFAULT_LEVEL
 	_start_phase = int(cfg.get("phase", 1))
 	_duration_s = maxf(float(cfg.get("duration_s", Rules.MAX_MATCH_SECONDS)), 1.0)
 	var sub: String = str(cfg.get("submode", KitingRun.SUBMODE_MISTO))
@@ -199,24 +211,26 @@ func scenario_setup(cfg: Dictionary) -> void:
 
 
 func _ready() -> void:
-	_params = Difficulty.params(_elo)
-	if _params == null:
-		# D-096: the Survivor has no elo (its result carries none), no warning for it.
+	if Difficulty.params(_calibration_row) == null:
+		_calibration_row = ""
+	if not Difficulty.has_level(_level):
+		# D-096: the Survivor has no level (its result carries none), no warning for it.
 		if _submode != KitingRun.SUBMODE_SURVIVOR:
-			push_warning("kiting: unknown elo '%s', using %s" % [_elo, DEFAULT_ELO])
-		_elo = DEFAULT_ELO
-		_params = Difficulty.params(_elo)
+			push_warning("kiting: unknown level '%s', using %s" % [_level, Difficulty.DEFAULT_LEVEL])
+		_level = Difficulty.DEFAULT_LEVEL
+	if _calibration_row == "":
+		_calibration_row = Difficulty.source_elo(_level)
 	if _submode == KitingRun.SUBMODE_SURVIVOR:
-		# D-096: the Survivor ignores the chosen elo (its curve has a base elo).
+		# D-096: the Survivor ignores the chosen level (its curve has a base level).
 		_survivor = SurvivorParams.get_default()
-		var base: EloParams = Difficulty.params(_survivor.base_elo)
-		if base != null:
-			_params = base
+		_params = Difficulty.level_params(_survivor.base_level)
+		if _params == null:
+			_params = Difficulty.params(_calibration_row)
 		_spawn_rng = RandomNumberGenerator.new()
 		_spawn_rng.seed = SURVIVOR_SPAWN_SEED
 	else:
-		# D-096: Range/Melee numbers = the elo's times the submode multipliers (Misto: as is).
-		_params = KitingSubmodes.params(_elo, _submode)
+		# D-096: Range/Melee numbers = the level's times the submode multipliers (Misto: as is).
+		_params = KitingSubmodes.params(_calibration_row, _submode)
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
 	_world_params = KitingWorldParams.get_default()
 	_build_map()
@@ -228,7 +242,7 @@ func _ready() -> void:
 	_dying_root = Node3D.new()
 	_dying_root.name = "Dying"
 	add_child(_dying_root)
-	_run = KitingRun.new(_elo, _start_phase, _duration_s, _submode)
+	_run = KitingRun.new(_level, _start_phase, _duration_s, _submode)
 	_run.ended.connect(_on_run_ended)
 	_run.phase_restarted.connect(_on_phase_restarted)
 	_run.boss_called.connect(_on_boss_called)
@@ -259,7 +273,7 @@ func _ready() -> void:
 		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
 				_pickup_respawn_override, _map_seed)
 	_build_boss_pool()
-	Log.event("kiting", "started", {"elo": _elo, "phase": _run.phase, "submode": _submode})
+	Log.event("kiting", "started", {"level": _level,"phase": _run.phase, "submode": _submode})
 	MusicDirector.play_playlist()  # D-124: once per match (not on phase restarts)
 	if _run.is_survivor():
 		_custom_enemy_positions.clear()
@@ -487,7 +501,7 @@ func get_projectiles() -> Array[KitingProjectile]:
 	return _projectiles
 
 
-## D-105: the numbers in use (submode multipliers applied; the Survivor: its base elo).
+## D-105: the numbers in use (submode multipliers applied; the Survivor: its base level).
 func get_params() -> EloParams:
 	return _params
 
@@ -1110,7 +1124,7 @@ func _on_run_ended(state: String) -> void:
 	Sfx.play("match_end")
 	Log.event("kiting", "ended", {
 		"state": state, "phase": _run.phase, "hits_taken": _run.hits_taken,
-		"restarts": _run.phase_restarts, "seconds": _run.clock.elapsed, "elo": _elo,
+		"restarts": _run.phase_restarts, "seconds": _run.clock.elapsed, "level": _level,
 	})
 	_player.set_active(false)
 	for e: Unit in _enemies:
@@ -1121,7 +1135,7 @@ func _on_run_ended(state: String) -> void:
 		_show_result(MatchResult.survivor(_run.clock.elapsed, _kills))
 		return
 	var cleared: int = KitingRun.LAST_PHASE if state == KitingRun.STATE_WON else _run.phase - 1
-	_show_result(MatchResult.kiting(_elo, state, cleared, _run.phase_restarts, _run.clock.elapsed, _duration_s,
+	_show_result(MatchResult.kiting(_level, state, cleared, _run.phase_restarts, _run.clock.elapsed, _duration_s,
 		_submode))
 
 
@@ -1142,13 +1156,14 @@ func _update_hud() -> void:
 			status = "  -  TEMPO ESGOTADO"
 	var title: String = "Kiting" if _submode == KitingRun.SUBMODE_MISTO else "Kiting " + Flow.submode_name(_submode)
 	_hud.text = "%s  %s  |  Fase %d/%d  |  Acertos %d  |  Reinicios %d%s" % [
-		title, _elo, _run.phase, KitingRun.LAST_PHASE, _run.hits_taken, _run.phase_restarts, status]
+		title, Flow.level_name(_level), _run.phase, KitingRun.LAST_PHASE, _run.hits_taken, _run.phase_restarts, status]
 
 
 ## --- D-047: menu / result navigation -----------------------------------------
 
-func get_elo() -> String:
-	return _elo
+## D-136: the difficulty level played.
+func get_level() -> String:
+	return _level
 
 
 func get_result() -> Dictionary:

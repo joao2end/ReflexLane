@@ -1,15 +1,15 @@
 class_name ProgressStore
 extends RefCounted
-## D-054: small local JSON save with the highest elo reached and the match
-## history (tests/CONTRATO_progressao_historico.md). Not an autoload: create an
-## instance where needed. Writes only at match end and on promotion.
+## D-054/D-136: small local JSON save with the match history and the menu choices
+## (difficulty level, length, submode). Not an autoload: create an instance where needed.
+## Writes only at match end and when a menu choice changes. Saves from before D-136 still
+## load: their "highest_elo" is read and ignored, old records keep "elo_played"/"rating".
 
 const DEFAULT_PATH: String = "user://progresso.json"
 const FORMAT_VERSION: int = 1
 ## Oldest records are dropped past this, keeping the JSON small (D-002).
 const MAX_RECORDS: int = 500
 const KEY_VERSION: String = "version"
-const KEY_HIGHEST: String = "highest_elo"
 const KEY_HISTORY: String = "history"
 ## D-094: Kiting training length in minutes (menu choice).
 const KEY_KITING_MINUTES: String = "kiting_minutes"
@@ -19,13 +19,17 @@ const DEFAULT_KITING_MINUTES: int = 5
 const KEY_KITING_SUBMODE: String = "kiting_submode"
 const DEFAULT_KITING_SUBMODE: String = "misto"
 const KEY_SURVIVOR_BEST: String = "survivor_best"
+## D-136: Kiting difficulty level (menu choice).
+const KEY_KITING_LEVEL: String = "kiting_level"
 ## Result keys that become record fields; the rest goes to "stats".
-const RECORD_KEYS: Array[String] = ["mode", "elo_played", "rating"]
+const RECORD_KEYS: Array[String] = ["mode", "level_played"]
+## Keys of results in the format from before D-136 (old saves, harness): kept on the record as is.
+const LEGACY_RECORD_KEYS: Array[String] = ["elo_played", "rating"]
 
 static var _default_path: String = DEFAULT_PATH
 
 var _path: String = ""
-var _highest: String = ""
+var _kiting_level: String = Difficulty.DEFAULT_LEVEL
 var _kiting_minutes: int = DEFAULT_KITING_MINUTES
 var _kiting_submode: String = DEFAULT_KITING_SUBMODE
 var _best_seconds: float = 0.0
@@ -46,14 +50,6 @@ static func get_default_path() -> String:
 	return _default_path
 
 
-## Next elo in Rules.ELOS; "" for the top and for unknown elos.
-static func next_elo(elo: String) -> String:
-	var i: int = Rules.ELOS.find(elo)
-	if i < 0 or i + 1 >= Rules.ELOS.size():
-		return ""
-	return Rules.ELOS[i + 1]
-
-
 func _init(path: String = "") -> void:
 	_path = get_default_path() if path == "" else path
 	reload()
@@ -65,7 +61,7 @@ func get_path() -> String:
 
 ## Missing, empty, invalid or wrongly shaped file = empty progress.
 func reload() -> void:
-	_highest = ""
+	_kiting_level = Difficulty.DEFAULT_LEVEL
 	_kiting_minutes = DEFAULT_KITING_MINUTES
 	_kiting_submode = DEFAULT_KITING_SUBMODE
 	_best_seconds = 0.0
@@ -82,9 +78,9 @@ func reload() -> void:
 		Log.event("progress", "save_invalid", {"path": _path})
 		return
 	var data: Dictionary = json.data as Dictionary
-	var highest: String = str(data.get(KEY_HIGHEST, ""))
-	if Rules.ELOS.has(highest):
-		_highest = highest
+	var level: Variant = data.get(KEY_KITING_LEVEL, null)
+	if level is String and Difficulty.has_level(level):
+		_kiting_level = level
 	var minutes: Variant = data.get(KEY_KITING_MINUTES, null)
 	if (minutes is int or minutes is float) and float(minutes) == float(int(minutes)) and KITING_MINUTES.has(int(minutes)):
 		_kiting_minutes = int(minutes)
@@ -118,8 +114,8 @@ func save() -> bool:
 			return false
 	# Same compact, sorted-key JSON as JSON.stringify of the whole save.
 	_file.seek(0)
-	var ok: bool = _file.store_string('{"%s":%s,"%s":[%s],"%s":%d,"%s":%s,"%s":%s,"%s":%d}' % [
-		KEY_HIGHEST, JSON.stringify(_highest), KEY_HISTORY, ",".join(_history_json),
+	var ok: bool = _file.store_string('{"%s":[%s],"%s":%s,"%s":%d,"%s":%s,"%s":%s,"%s":%d}' % [
+		KEY_HISTORY, ",".join(_history_json), KEY_KITING_LEVEL, JSON.stringify(_kiting_level),
 		KEY_KITING_MINUTES, _kiting_minutes, KEY_KITING_SUBMODE, JSON.stringify(_kiting_submode),
 		KEY_SURVIVOR_BEST, JSON.stringify(survivor_best()), KEY_VERSION, FORMAT_VERSION])
 	if ok:
@@ -138,17 +134,19 @@ func append(result: Dictionary) -> Dictionary:
 		return {}
 	var stats: Dictionary = {}
 	for key: Variant in result:
-		if not RECORD_KEYS.has(str(key)):
+		if not RECORD_KEYS.has(str(key)) and not LEGACY_RECORD_KEYS.has(str(key)):
 			stats[key] = result[key]
 	var rec: Dictionary = {
 		"date": Time.get_datetime_string_from_system(),
 		"mode": str(result["mode"]),
-		"elo_played": str(result.get("elo_played", "")),
 		"stats": stats,
 	}
-	# D-096: a Survivor match has no rating.
-	if result.has("rating"):
-		rec["rating"] = str(result["rating"])
+	for key: String in LEGACY_RECORD_KEYS:
+		if result.has(key):
+			rec[key] = str(result[key])
+	# D-096: a Survivor match has no level.
+	if result.has("level_played"):
+		rec["level_played"] = str(result["level_played"])
 	if MatchResult.is_survivor(result):
 		_update_best(float(result.get("seconds", 0.0)), int(result.get("kills", 0)))
 	_push(rec)
@@ -178,16 +176,25 @@ func recent(mode: String, n: int) -> Array:
 	return out
 
 
-## Rating of each record of `mode` as an index into Rules.ELOS, oldest first.
-func rating_indices(mode: String) -> Array:
-	var out: Array = []
-	for rec: Dictionary in _history:
-		if mode == "" or str(rec.get("mode", "")) == mode:
-			# D-096: records without a rating (Survivor) are not on the elo chart.
-			if str(rec.get("rating", "")) == "":
-				continue
-			out.append(maxi(Rules.ELOS.find(str(rec.get("rating", ""))), 0))
-	return out
+## D-136: difficulty level of a record or result: its "level_played", else the level equivalent
+## to an old "elo_played"; "" for the Survivor and when there is no (valid) data.
+func level_of(rec: Dictionary) -> String:
+	var level: String = str(rec.get("level_played", ""))
+	if Difficulty.has_level(level):
+		return level
+	return Difficulty.level_of_elo(str(rec.get("elo_played", "")))
+
+
+func kiting_level() -> String:
+	return _kiting_level
+
+
+## D-136: remembers the Kiting difficulty level; false (nothing changes) when not a level.
+func set_kiting_level(id: String) -> bool:
+	if not Difficulty.has_level(id):
+		return false
+	_kiting_level = id
+	return save()
 
 
 func kiting_minutes() -> int:
@@ -226,35 +233,19 @@ func _update_best(seconds: float, kills: int) -> void:
 		_best_kills = kills
 
 
-func highest_elo() -> String:
-	return _highest
-
-
-## Raises the highest elo (never lowers it); saves and returns true when it changed.
-func unlock_elo(elo: String) -> bool:
-	var i: int = Rules.ELOS.find(elo)
-	if i < 0 or i <= Rules.ELOS.find(_highest):
-		return false
-	_highest = elo
-	save()
-	return true
-
-
-## Records a finished match (D-054): one history record and, on a won Kiting,
-## the next elo unlocked. Called once by each mode when its result is built.
+## Records a finished match (D-054): one history record (D-136: no promotion).
+## Called once by each mode when its result is built.
 static func record_match(result: Dictionary) -> void:
-	var store: ProgressStore = ProgressStore.new()
-	store.append(result)
-	if str(result.get("mode", "")) == MatchResult.MODE_KITING and str(result.get("state", "")) == "won":
-		store.unlock_elo(next_elo(str(result.get("elo_played", ""))))
+	ProgressStore.new().append(result)
 
 
-## A result/record needs a mode and a rating; D-096: a Kiting Survivor one has no rating
-## (its submode is on the result or, in a saved record, in its stats).
+## A result/record needs a mode and a level (D-136; records from before it have a "rating");
+## D-096: a Kiting Survivor one has neither (its submode is on the result or, in a saved
+## record, in its stats).
 static func _is_valid(d: Dictionary) -> bool:
 	if not d.has("mode"):
 		return false
-	if d.has("rating"):
+	if d.has("level_played") or d.has("rating"):
 		return true
 	if str(d["mode"]) != MatchResult.MODE_KITING:
 		return false

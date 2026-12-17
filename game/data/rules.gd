@@ -35,7 +35,8 @@ const MOUSE_ACTIONS: Dictionary = {
 	"camera_drag": MOUSE_BUTTON_MIDDLE,
 }
 
-## D-009/D-010: elo ladder, lowest to highest.
+## D-009/D-010: ids of the calibration rows of res://data/elos.tres, lowest to highest (D-136: internal only;
+## the player picks a difficulty level, res://data/dificuldades.tres).
 const ELOS: PackedStringArray = [
 	"ferro", "bronze", "prata", "ouro", "platina",
 	"esmeralda", "diamante", "mestre", "grao_mestre", "desafiante",

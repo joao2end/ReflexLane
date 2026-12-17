@@ -1,6 +1,6 @@
 class_name KitingSubmodes
 extends Resource
-## D-096: per-submode tuning of the Kiting Range and Melee on top of the elo numbers
+## D-096: per-submode tuning of the Kiting Range and Melee on top of the calibration row numbers
 ## (Difficulty.params, res://data/elos.tres): for each submode, EloParams fields times a
 ## multiplier per elo (one entry per Rules.ELOS, in order). The Misto has no entry and is
 ## exactly today's Kiting. The instance lives in res://data/kiting_submodos.tres.
@@ -54,6 +54,14 @@ static func params(elo: String, submode: String) -> EloParams:
 			out.set(StringName(str(f)), float(out.get(StringName(str(f)))) * arr[i])
 	_by_key[key] = out
 	return out
+
+
+## D-136: the numbers of a difficulty level in `submode` (the level's calibration row times the
+## multipliers of that row's column). Null for an unknown level.
+static func level_params(level: String, submode: String) -> EloParams:
+	if not Difficulty.has_level(level):
+		return null
+	return params(Difficulty.source_elo(level), submode)
 
 
 ## Forgets the tuned copies (tools that change `multipliers` in memory).

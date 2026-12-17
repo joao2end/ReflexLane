@@ -18,12 +18,6 @@ const MODE_SCENES: Dictionary = {
 const MODE_NAMES: Dictionary = {
 	"kiting": "Kiting",
 }
-## D-009: display names for Rules.ELOS.
-const ELO_NAMES: Dictionary = {
-	"ferro": "Ferro", "bronze": "Bronze", "prata": "Prata", "ouro": "Ouro",
-	"platina": "Platina", "esmeralda": "Esmeralda", "diamante": "Diamante",
-	"mestre": "Mestre", "grao_mestre": "Grão-Mestre", "desafiante": "Desafiante",
-}
 
 
 ## Result screen, loaded once and kept (modes list it in get_prewarm_list(), so the
@@ -69,15 +63,15 @@ static func result_scene() -> PackedScene:
 
 
 ## Builds the mode scene and configures it (outside the tree). `extra` is merged
-## into the scenario_setup config ({"elo": elo} wins). Unknown mode = null.
-static func build_mode(mode: String, elo: String, extra: Dictionary = {}) -> Node:
+## into the scenario_setup config ({"level": level} wins, D-136). Unknown mode = null.
+static func build_mode(mode: String, level: String, extra: Dictionary = {}) -> Node:
 	if not MODE_SCENES.has(mode):
 		return null
 	var packed: PackedScene = load(str(MODE_SCENES[mode])) as PackedScene
 	if packed == null:
 		return null
 	var node: Node = packed.instantiate()
-	var cfg: Dictionary = {"elo": elo}
+	var cfg: Dictionary = {"level": level}
 	cfg.merge(extra, false)
 	if node.has_method(&"scenario_setup"):
 		node.call(&"scenario_setup", cfg)
@@ -113,8 +107,9 @@ static func submode_name(submode: String) -> String:
 	return str(SUBMODE_NAMES.get(submode, SUBMODE_NAMES["misto"]))
 
 
-static func elo_name(elo: String) -> String:
-	return str(ELO_NAMES.get(elo, elo.capitalize()))
+## D-136: name on screen of a difficulty level ("" if unknown).
+static func level_name(level: String) -> String:
+	return Difficulty.level_name(level)
 
 
 static func mode_name(mode: String) -> String:

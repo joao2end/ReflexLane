@@ -1,6 +1,6 @@
 class_name SurvivorParams
 extends Resource
-## D-096: difficulty curve of the Kiting Survivor submode, independent of the chosen elo.
+## D-096: difficulty curve of the Kiting Survivor submode, independent of the chosen level.
 ## Points (times, in seconds) with the spawn interval, enemy speed multiplier, shooter
 ## share and alive cap; linear in between, flat after the last point (the cap).
 ## The instance lives in res://data/survivor.tres. Contract: tests/CONTRATO_submodos_kiting.md.
@@ -9,8 +9,8 @@ const PATH: String = "res://data/survivor.tres"
 
 static var _cached: SurvivorParams
 
-## Units (heroine and enemies) use Difficulty.params(base_elo), whatever elo was picked.
-@export var base_elo: String = "ouro"
+## D-136: units (heroine and enemies) use Difficulty.level_params(base_level), whatever level was picked.
+@export var base_level: String = "medio"
 ## Curve points (s): start at 0, strictly increasing; the last one is the cap.
 @export var times: PackedFloat32Array = PackedFloat32Array([0.0, 480.0])
 ## Seconds between two spawns.
@@ -26,7 +26,7 @@ static var _cached: SurvivorParams
 ## No spawn while this many enemies are alive.
 @export var max_alive: PackedInt32Array = PackedInt32Array([3, 14])
 ## D-134: a boss each time the match clock passes a multiple of this (s), when none is alive
-## (outside max_alive, with the base_elo numbers and no curve speed).
+## (outside max_alive, with the base_level numbers and no curve speed).
 @export var boss_interval_s: float = 120.0
 ## D-134: the Survivor boss type (KitingRun.ENEMY_*).
 @export var boss_type: String = "melee"

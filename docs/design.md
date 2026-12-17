@@ -9,7 +9,7 @@ Reflex Lane é um treinador de mecânicas de MOBA para uso pessoal. Ele isola ha
 **Pilares**
 
 1. **Resposta imediata.** Input sem atraso e FPS estável acima de tudo (D-002).
-2. **Treino honesto.** Regras claras, resultado mensurável, dificuldade previsível por elo (D-009, D-010).
+2. **Treino honesto.** Regras claras, resultado mensurável, dificuldade previsível por nível (D-010, D-136).
 3. **Partidas curtas.** No máximo 5 minutos (D-008).
 4. **Identidade própria.** Criaturas abstratas elementais, legíveis num relance (D-013).
 
@@ -51,22 +51,22 @@ Os bindings ficam no Input Map do projeto, nunca hardcoded.
 - O jogador precisa dar o último golpe (last hit) para ganhar CS.
 - Fim: 5 minutos.
 
-## Dificuldade por elo (D-010, D-011, D-026, D-029)
+## Dificuldade por nível (D-010, D-011, D-029, D-136)
 
-O jogador escolhe o elo antes da partida; a dificuldade é fixa.
+O jogador escolhe a dificuldade antes da partida entre 4 níveis; a dificuldade é fixa. Não há elos, nota nem progressão: o menu lembra a última escolha.
 
-| Elo | Jogador | Inimigos | Marcadores de alcance |
+| Nível | Jogador | Inimigos | Marcadores de alcance |
 | --- | --- | --- | --- |
-| Ferro / Bronze | Forte | Fracos, lentos | Visíveis |
-| Prata / Ouro | Normal | Normais | Visíveis |
-| Platina / Esmeralda / Diamante | Normal | Mais rápidos e agressivos | Visíveis (D-026) |
-| Mestre / Grão-Mestre / Desafiante | Mais fraco | Fortes | Invisíveis |
+| Fácil | Forte | Fracos, lentos | Visíveis |
+| Médio | Normal | Normais | Visíveis |
+| Difícil | Normal | Mais rápidos e agressivos | Visíveis |
+| Expert | Mais fraco | Fortes | Invisíveis |
 
-Os parâmetros numéricos de cada elo vivem num único recurso de dados (`game/data/elos.tres` quando existir), nunca espalhados no código. Os valores são ajustados por testes de balanceamento automatizados (D-029).
+Os níveis vivem em `game/data/dificuldades.tres`; cada um usa os números de uma linha da tabela interna de calibração `game/data/elos.tres` (Fácil = bronze, Médio = ouro, Difícil = diamante, Expert = desafiante), nunca espalhados no código e nunca mostrados ao jogador. Os valores são ajustados por testes de balanceamento automatizados (D-029): o robô típico de cada nível vence o próprio nível na faixa, vence menos o nível acima e o robô perfeito vence o Expert. O Survivor independe do nível (usa os números do Médio).
 
-## Pontuação (D-009)
+## Resultado (D-136; substitui a pontuação por elo da D-009/D-036)
 
-O resultado da partida é um elo calculado a partir de **CS/min**, **HP restante** e **tempo**. A fórmula é uma função pura testada. Extremos fixados (D-028): 0 CS/min e 0 de vida = Ferro; 12 CS/min e vida cheia = Desafiante. Fórmula (D-036): no Farm o CS/min define a faixa (Bronze 5,0; Prata 5,5; Ouro 6,3; Platina 7,0; Esmeralda 7,4; Diamante 8,0; Mestre 9,0; Grão-Mestre 10,0; Desafiante 11,0) e a vida ajusta (< 25% desce 2, < 50% desce 1, > 90% sobe 1). No Kiting: 2 faixas por fase vencida, −1 a cada 2 reinícios, +1 se vencer as 5 fases em menos de 3 min.
+O resultado da partida mostra a dificuldade jogada, as fases vencidas, os reinícios, a duração e o tempo; não há nota. O histórico lista as últimas partidas com o nível jogado (saves antigos aparecem com o nível equivalente ao elo jogado: ferro a prata = Fácil, ouro e platina = Médio, esmeralda a mestre = Difícil, grão-mestre e desafiante = Expert).
 
 ## Arte e animação (D-013, D-014, D-015)
 

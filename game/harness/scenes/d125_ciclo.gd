@@ -6,7 +6,7 @@ extends Node
 ## user arg --out=<dir> (default res://../out/shots).
 
 const MODE: String = "res://src/modes/kiting/kiting_mode.tscn"
-const SETUP: Dictionary = {"elo": "bronze", "phase": 3, "player_pos": [0, 0, 0], "map_seed": 1001,
+const SETUP: Dictionary = {"level": "facil", "phase": 3, "player_pos": [0, 0, 0], "map_seed": 1001,
 	"day_night_start": 0.0, "enemies": [[6, 0, 4], {"pos": [-5, 0, 6], "type": "ranged"}, [4, 0, -6]]}
 ## Frames played after each jump before the shot (the sky settles, units move).
 const PLAY_FRAMES: int = 90
