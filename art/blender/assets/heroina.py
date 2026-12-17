@@ -21,7 +21,8 @@ META = {
 CLIPS = {
     "idle": "Idle_Loop",
     "walk": "Jog_Fwd_Loop",
-    "attack": "Spell_Simple_Shoot",
+    # D-130: estocada da mao direita (a da arma); o "hit" cai no pico da extensao.
+    "attack": "Punch_Cross",
     "hit": "Hit_Chest",
     "death": "Death01",
     "cast_q": "Roll",
@@ -33,6 +34,8 @@ CLIPS = {
     "jump_land": "Jump_Land",
 }
 HEAD_BONES = ("Head", "neck_01")
+# D-130: pico da estocada do Punch_Cross (mao direita +0,68 m a frente do peito em 0,30-0,50 s de 1,0 s).
+ATTACK_HIT_FRACTION = 0.4
 
 
 def build(rl):
@@ -67,5 +70,5 @@ def build(rl):
     for m in body.data.materials:
         vendor.tag_vendor(m, "quaternius:outfits_fantasy+base_characters")
     vendor.finish(arm, [body], META["budget"]["tris"])
-    vendor.add_clips(rl, arm, CLIPS, hit_fraction=0.5)
+    vendor.add_clips(rl, arm, CLIPS, hit_fraction=ATTACK_HIT_FRACTION)
     return arm

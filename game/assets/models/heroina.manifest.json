@@ -25,7 +25,7 @@
     "idle": {},
     "walk": {},
     "attack": {
-      "hit": 8
+      "hit": 12
     },
     "hit": {},
     "death": {},
