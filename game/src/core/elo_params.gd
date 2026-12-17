@@ -61,3 +61,10 @@ extends Resource
 @export_group("Vision")
 ## D-075: Kiting fog of war, the heroine sees this far (m), walls and obstacles blocking.
 @export var vision_radius: float = 12.0
+@export_group("Boss")
+## D-134: the boss at the end of each phase is a bigger version of the phase's main type:
+## hp = enemy_max_hp x boss_hp_mult (~5x), walk = enemy_move_speed x boss_speed_mult (~1.25x)
+## and its telegraph / swing windup x boss_windup_mult (a bit faster). Damage and range = the type's.
+@export var boss_hp_mult: float = 5.0
+@export var boss_speed_mult: float = 1.25
+@export var boss_windup_mult: float = 0.85

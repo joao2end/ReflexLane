@@ -22,6 +22,21 @@ const MODEL: PackedScene = preload("res://assets/models/imp.glb")
 ## its first check), and how close (m) a waypoint counts as reached.
 const REPATH_SECONDS: float = 0.35
 const WAYPOINT_EPSILON: float = 0.15
+## D-134: the boss carries meta "chefe" = true, a mark of its own (child BOSS_MARK_NODE: a golden
+## crown over the head and a red ring on the ground) and a bigger model (size_mult).
+const BOSS_META: StringName = &"chefe"
+const BOSS_MARK_NODE: String = "ChefeMarca"
+const BOSS_CROWN_LIFT: float = 1.0
+const BOSS_CROWN_RADII: Vector2 = Vector2(0.22, 0.34)
+const BOSS_CROWN_ENERGY: float = 2.4
+const BOSS_AURA_RADII: Vector2 = Vector2(0.62, 0.74)
+const BOSS_AURA_LIFT: float = 0.04
+const BOSS_AURA_ENERGY: float = 1.6
+
+static var _boss_crown_mesh: TorusMesh
+static var _boss_aura_mesh: TorusMesh
+static var _boss_crown_mat: StandardMaterial3D
+static var _boss_aura_mat: StandardMaterial3D
 
 ## KitingRun.ENEMY_MELEE or KitingRun.ENEMY_RANGED.
 var enemy_type: String = KitingRun.ENEMY_MELEE
@@ -40,6 +55,9 @@ var terrain: TerrainMap = null
 ## (MusicDirector.get_grid_time) while the match clock runs (both null = start at once).
 var beat: BeatClock = null
 var match_clock: MatchClock = null
+## D-134: name of the boss on screen ("" for a regular) and how many times bigger it is drawn.
+var boss_name: String = ""
+var size_mult: float = 1.0
 
 var _player: Player
 var _cooldown_left: float = 0.0
@@ -62,12 +80,94 @@ func body_radius() -> float:
 	return BODY_RADIUS
 
 
+## D-134: turns this (not yet in the tree) enemy into the boss of its type: meta "chefe", name,
+## bigger model and the boss numbers of `p` (hp x boss_hp_mult, walk x boss_speed_mult, windup
+## x boss_windup_mult; damage and range stay the type's).
+func make_boss(p: EloParams, display_name: String, scale: float) -> void:
+	set_meta(BOSS_META, true)
+	boss_name = display_name
+	size_mult = scale
+	max_hp = p.enemy_max_hp * p.boss_hp_mult
+	move_speed = p.enemy_move_speed * p.boss_speed_mult
+	_scale_windup(p.boss_windup_mult)
+
+
+func is_boss() -> bool:
+	return has_meta(BOSS_META) and bool(get_meta(BOSS_META))
+
+
+## Windup of this type times `mult` (the melee swing).
+func _scale_windup(mult: float) -> void:
+	attack_windup *= mult
+
+
 func _body_height() -> float:
-	return BODY_HEIGHT
+	return BODY_HEIGHT * size_mult
 
 
 func _build_visuals() -> void:
 	_attach_model(MODEL, Palette.TIME_INIMIGO)
+	if size_mult != 1.0:
+		_model.model.scale *= size_mult
+		var ring: Node3D = get_node_or_null(NodePath(UnitModel.RING_NODE)) as Node3D
+		if ring != null:
+			ring.scale = Vector3.ONE * size_mult
+	if is_boss():
+		_add_boss_mark()
+
+
+## D-134: crown over the head and ring on the ground (shared meshes and materials).
+func _add_boss_mark() -> void:
+	boss_materials()
+	var mark: Node3D = Node3D.new()
+	mark.name = BOSS_MARK_NODE
+	var crown: MeshInstance3D = MeshInstance3D.new()
+	crown.name = "Coroa"
+	crown.mesh = _boss_crown_mesh
+	crown.material_override = _boss_crown_mat
+	crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crown.position = Vector3(0.0, _body_height() + BOSS_CROWN_LIFT, 0.0)
+	mark.add_child(crown)
+	var aura: MeshInstance3D = MeshInstance3D.new()
+	aura.name = "Aura"
+	aura.mesh = _boss_aura_mesh
+	aura.material_override = _boss_aura_mat
+	aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	aura.position = Vector3(0.0, BOSS_AURA_LIFT, 0.0)
+	aura.scale = Vector3.ONE * size_mult
+	mark.add_child(aura)
+	add_child(mark)
+
+
+## D-134: the shared materials of the boss mark (the mode prewarm lists them).
+static func boss_materials() -> Array[Material]:
+	if _boss_crown_mat == null:
+		_boss_crown_mesh = TorusMesh.new()
+		_boss_crown_mesh.inner_radius = BOSS_CROWN_RADII.x
+		_boss_crown_mesh.outer_radius = BOSS_CROWN_RADII.y
+		_boss_aura_mesh = TorusMesh.new()
+		_boss_aura_mesh.inner_radius = BOSS_AURA_RADII.x
+		_boss_aura_mesh.outer_radius = BOSS_AURA_RADII.y
+		_boss_crown_mat = Arena.material(Palette.CRISTAL_BASE, true)
+		_boss_crown_mat.emission_enabled = true
+		_boss_crown_mat.emission = Palette.CRISTAL_BASE
+		_boss_crown_mat.emission_energy_multiplier = BOSS_CROWN_ENERGY
+		_boss_aura_mat = Arena.material(Palette.DANO, true)
+		_boss_aura_mat.emission_enabled = true
+		_boss_aura_mat.emission = Palette.DANO
+		_boss_aura_mat.emission_energy_multiplier = BOSS_AURA_ENERGY
+	return [_boss_crown_mat, _boss_aura_mat]
+
+
+## D-134: a pooled boss leaves the tree when its death animation ends (the mode reuses it).
+func _death_finished() -> void:
+	if not is_boss():
+		super._death_finished()
+		return
+	_death_left = -1.0
+	var parent: Node = get_parent()
+	if parent != null:
+		parent.remove_child(self)
 
 
 func is_winding_up() -> bool:

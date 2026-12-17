@@ -25,6 +25,11 @@ static var _cached: SurvivorParams
 @export var stunner_share: PackedFloat32Array = PackedFloat32Array([0.0, 0.2])
 ## No spawn while this many enemies are alive.
 @export var max_alive: PackedInt32Array = PackedInt32Array([3, 14])
+## D-134: a boss each time the match clock passes a multiple of this (s), when none is alive
+## (outside max_alive, with the base_elo numbers and no curve speed).
+@export var boss_interval_s: float = 120.0
+## D-134: the Survivor boss type (KitingRun.ENEMY_*).
+@export var boss_type: String = "melee"
 
 
 ## The shared instance (res://data/survivor.tres; defaults if missing).

@@ -28,6 +28,9 @@ extends Node3D
 
 ## D-047 navigation (tests/CONTRATO_menu_resultado.md).
 signal scene_requested(next: Node)
+## D-134: a boss came onto the field / fell (tests/CONTRATO_chefe_d134.md).
+signal boss_spawned(boss: Node3D)
+signal boss_defeated(boss: Node3D)
 
 const DEFAULT_ELO: String = "bronze"
 ## D-115 (and bug 1): a new phase's enemies spawn in the ring around her (KitingWorldParams),
@@ -70,6 +73,8 @@ const SURVIVOR_SPAWN_SEED: int = 96
 const SURVIVOR_HUD_PERIOD: float = 0.25
 ## D-105: flight look of the goo (D-073).
 const GOO_VFX_STYLES: PackedInt32Array = [ProjectileVfx.STYLE_GOO]
+## D-134: a ranged boss spawns toward the phase start once she stands this far (m) from it.
+const BOSS_FACE_START_M: float = 1.0
 ## Shield block flash (the water of the heroine).
 const BLOCK_IMPACT_SIZE: float = 1.2
 
@@ -154,6 +159,13 @@ var _hazards: KitingHazards
 ## (scenario_setup "day_night_start", seconds).
 var _day_night: DayNightClock
 var _day_night_start: float = 0.0
+## D-134: bosses built when the match loads (one per boss type of the submode; out of the tree
+## until they spawn, back to it after), the one on the field, its HUD and, in the Survivor, the
+## clock time (s) of the next boss.
+var _boss_pool: Array[KitingEnemy] = []
+var _boss: KitingEnemy
+var _boss_hud: KitingBossHud
+var _next_survivor_boss_t: float = INF
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
@@ -219,12 +231,14 @@ func _ready() -> void:
 	_run = KitingRun.new(_elo, _start_phase, _duration_s, _submode)
 	_run.ended.connect(_on_run_ended)
 	_run.phase_restarted.connect(_on_phase_restarted)
+	_run.boss_called.connect(_on_boss_called)
 	_player.position = _on_ground(_player_start)
 	_player.reset_physics_interpolation()
 	# D-086: LoL-style camera (locked follow by default, Y frees it), no fixed clearing view.
 	_camera = CameraFollow.attach(self, cam, _player, Vector3.ZERO, _map.bounds, CAMERA_EDGE_MARGIN)
 	_player.configure(_params)
 	_build_prewarm(_player.position)
+	_boss_hud = KitingBossHud.attach(self)
 	_player.targets = _enemies
 	_player.hit_taken.connect(_on_player_hit)
 	_player.attach_fx(self)
@@ -244,6 +258,7 @@ func _ready() -> void:
 	if _pickups_enabled:
 		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
 				_pickup_respawn_override, _map_seed)
+	_build_boss_pool()
 	Log.event("kiting", "started", {"elo": _elo, "phase": _run.phase, "submode": _submode})
 	MusicDirector.play_playlist()  # D-124: once per match (not on phase restarts)
 	if _run.is_survivor():
@@ -405,6 +420,7 @@ func _build_prewarm(at: Vector3) -> void:
 	Prewarm.add_all(list, _player.get_fx().shield_and_stun_materials())
 	Prewarm.add_all(list, KitingProjectile.shared_materials())
 	Prewarm.add_all(list, TerrainPiece.shared_materials())
+	Prewarm.add_all(list, KitingEnemy.boss_materials())  # D-134: the boss mark
 	ProjectileVfx.add_prewarm(list, KitingProjectile.VFX_STYLES)
 	ProjectileVfx.add_prewarm(list, GOO_VFX_STYLES)
 	# D-120: the weapon models in the heroine's hand and the item models on the floor.
@@ -519,6 +535,10 @@ func _notification(what: int) -> void:
 		for e: KitingEnemy in _spare:
 			e.free()
 		_spare.clear()
+		for b: KitingEnemy in _boss_pool:
+			if is_instance_valid(b) and b.get_parent() == null:
+				b.free()
+		_boss_pool.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -529,6 +549,7 @@ func _physics_process(delta: float) -> void:
 	MusicDirector.set_intensity(MusicDirector.intensity_for(_enemies.size()))
 	_tick_projectiles(delta)
 	_hazards.tick(delta)
+	_boss_hud.tick(delta, _boss)
 	if _run.is_survivor():
 		_tick_survivor(delta)
 		return
@@ -733,6 +754,142 @@ func _new_enemy(kind: String) -> KitingEnemy:
 	return e
 
 
+# --- D-134 boss ----------------------------------------------------------------
+
+## The boss on the field, or null.
+func get_boss() -> Node3D:
+	return _boss
+
+
+## The bosses built when the match loaded (D-002), the one on the field included.
+func get_boss_pool() -> Array:
+	return _boss_pool
+
+
+## The big boss life bar at the top of the screen.
+func get_boss_bar() -> Control:
+	return _boss_hud.get_bar()
+
+
+## The "Chefe!" warning.
+func get_boss_banner() -> Control:
+	return _boss_hud.get_banner()
+
+
+## One boss per boss type of the submode (Survivor: its boss_type), built now, out of the tree.
+func _build_boss_pool() -> void:
+	var types: Array[String] = []
+	if _run.is_survivor():
+		types.append(get_survivor_params().boss_type)
+		if get_survivor_params().boss_interval_s > 0.0:
+			_next_survivor_boss_t = get_survivor_params().boss_interval_s
+	else:
+		for p: int in range(1, KitingRun.LAST_PHASE + 1):
+			var t: String = KitingRun.boss_type_for_phase(p, _submode)
+			if not types.has(t):
+				types.append(t)
+	var data: KitingSubmodes = KitingSubmodes.get_default()
+	for t: String in types:
+		var b: KitingEnemy = _new_enemy(t)
+		b.make_boss(_params, str(data.boss_names.get(t, t)), data.boss_scale)
+		b.name = "Chefe"
+		_boss_pool.append(b)
+
+
+## D-134: the regulars of the phase are down: its boss comes in at once.
+func _on_boss_called(phase: int) -> void:
+	_spawn_boss(KitingRun.boss_type_for_phase(phase, _submode), _phase_rng)
+
+
+## The pooled boss of type `kind` onto the spawn ring around her (D-115), full hp.
+func _spawn_boss(kind: String, rng: RandomNumberGenerator) -> void:
+	var b: KitingEnemy = null
+	for x: KitingEnemy in _boss_pool:
+		if x.enemy_type == kind:
+			b = x
+			break
+	if b == null:
+		return
+	var parent: Node = b.get_parent()
+	if parent != null:
+		parent.remove_child(b)  # still sinking from its last death
+	var hero: Vector3 = _player.position
+	var ideal: float = rng.randf() * TAU
+	# A boss that stops at range (shooter types) comes from the side of where the phase began,
+	# so it stands inside the fight and not past her, out on the open world.
+	var back: Vector3 = _phase_player_position - hero
+	if kind != KitingRun.ENEMY_MELEE and Vector2(back.x, back.z).length() > BOSS_FACE_START_M:
+		ideal = atan2(back.z, back.x)
+	var at: Variant = _ring_point_near(hero, ideal, rng, SPAWN_ANY_TRIES)
+	var pos: Vector3 = at as Vector3 if at != null else _fallback_spawn(hero)
+	b.position = _on_ground(pos)
+	if b.is_dead():
+		b.revive()
+	elif b.is_node_ready():
+		b.reset_state()
+	b.passive = _enemies_passive
+	b.active = true
+	_boss = b
+	_enemies_root.add_child(b)
+	b.reset_physics_interpolation()
+	_enemies.append(b)
+	_fog.sync()
+	var phase: int = 0 if _run.is_survivor() else _run.phase
+	Log.event("boss", "spawn", {"phase": phase, "type": kind, "submode": _submode, "x": pos.x, "z": pos.z,
+		"hp": b.max_hp})
+	_boss_hud.show_boss(b.boss_name)
+	Sfx.play("boss_arrive")
+	boss_spawned.emit(b)
+	_update_hud()
+
+
+## The boss fell (D-134): a kill when by her; the phase ends (Survivor: the match goes on).
+func _on_boss_died(by_player: bool) -> void:
+	var b: KitingEnemy = _boss
+	_boss = null
+	_enemies.erase(b)
+	if by_player:
+		_kills += 1
+	b.reparent(_dying_root)
+	_boss_hud.hide_boss()
+	var phase: int = 0 if _run.is_survivor() else _run.phase
+	Log.event("boss", "defeated", {"phase": phase, "type": b.enemy_type, "submode": _submode,
+		"by_player": by_player})
+	boss_defeated.emit(b)
+	if not _run.is_survivor() and _run.is_boss_stage():
+		_run.on_boss_defeated()
+		if _run.is_running():
+			_break_left = PHASE_BREAK_SECONDS
+			Sfx.play("phase_cleared")
+	_update_hud()
+
+
+## Phase restart (D-037): the boss leaves the field, back to the pool.
+func _dismiss_boss() -> void:
+	if _boss == null:
+		return
+	var b: KitingEnemy = _boss
+	_boss = null
+	_enemies.erase(b)
+	b.active = false
+	var parent: Node = b.get_parent()
+	if parent != null:
+		parent.remove_child(b)
+	_boss_hud.hide_boss()
+
+
+## D-134 Survivor: a boss each time the clock passes a multiple of boss_interval_s, if none
+## is alive (at most one; a skipped clock never makes several).
+func _tick_survivor_boss() -> void:
+	var t: float = _run.clock.elapsed
+	if t < _next_survivor_boss_t:
+		return
+	var interval: float = get_survivor_params().boss_interval_s
+	_next_survivor_boss_t = (floorf(t / interval) + 1.0) * interval
+	if _boss == null:
+		_spawn_boss(get_survivor_params().boss_type, _spawn_rng)
+
+
 # --- D-096 Survivor -------------------------------------------------------------
 
 ## Spawns one enemy every spawn_interval_s of the current level while fewer than
@@ -741,8 +898,11 @@ func _tick_survivor(delta: float) -> void:
 	if not _run.is_running():
 		return
 	_since_spawn += delta
+	_tick_survivor_boss()
 	var lv: Dictionary = get_survivor_level()
-	if _since_spawn >= float(lv["spawn_interval_s"]) and _enemies.size() < int(lv["max_alive"]):
+	# D-134: the boss does not take a place of max_alive.
+	var regulars: int = _enemies.size() - (1 if _boss != null else 0)
+	if _since_spawn >= float(lv["spawn_interval_s"]) and regulars < int(lv["max_alive"]):
 		if _spawn_survivor_enemy(lv):
 			_since_spawn = 0.0
 	_hud_left -= delta
@@ -826,6 +986,9 @@ func _clear_enemies() -> void:
 
 
 func _on_enemy_died(by_player: bool, e: Unit) -> void:
+	if e == _boss:
+		_on_boss_died(by_player)
+		return
 	_enemies.erase(e)
 	if by_player:
 		_kills += 1
@@ -833,11 +996,9 @@ func _on_enemy_died(by_player: bool, e: Unit) -> void:
 	# the Enemies container now so counts only see living enemies.
 	e.reparent(_dying_root)
 	Log.event("kiting", "enemy_killed", {"by_player": by_player, "left": _enemies.size()})
+	# D-134: the regulars are down: the boss of the phase comes in (_on_boss_called).
 	if _enemies.is_empty() and _run.is_running() and not _run.is_survivor():
-		_run.on_phase_cleared()
-		if _run.is_running():
-			_break_left = PHASE_BREAK_SECONDS
-			Sfx.play("phase_cleared")
+		_run.on_regulars_cleared()
 	_update_hud()
 
 
@@ -929,6 +1090,7 @@ func _on_player_hit(_amount: float, kind: String) -> void:
 
 ## D-023/D-037: same phase again, everything back to where the phase began.
 func _on_phase_restarted(phase: int) -> void:
+	_dismiss_boss()  # D-134: the whole phase restarts, the boss goes back to the pool
 	_clear_enemies()
 	_clear_projectiles()
 	_hazards.clear()
@@ -953,6 +1115,7 @@ func _on_run_ended(state: String) -> void:
 	_player.set_active(false)
 	for e: Unit in _enemies:
 		(e as KitingEnemy).active = false
+	_boss_hud.hide_boss()
 	_update_hud()
 	if _run.is_survivor():
 		_show_result(MatchResult.survivor(_run.clock.elapsed, _kills))
