@@ -1,7 +1,7 @@
 extends "res://tests/_support/contract_test.gd"
 ## D-134 no Survivor (leitura do gerente): um chefe a cada 2 minutos (dados), junto do fluxo
 ## normal de surgimentos. Mesmo chefe das fases (meta "chefe", maior, mais vida e velocidade),
-## com os numeros do base_elo da curva; surge fora da visao num ponto andavel; nao conta no
+## com os numeros do base_level da curva; surge fora da visao num ponto andavel; nao conta no
 ## limite de vivos (max_alive); no maximo um vivo; morto conta como abate. Barra e aviso valem.
 ## Contrato: tests/CONTRATO_chefe_d134.md.
 
@@ -28,7 +28,7 @@ func _data() -> Resource:
 		fail_test("contrato: falta %s" % SURVIVOR_DATA)
 		return null
 	var p: Resource = load(SURVIVOR_DATA)
-	for f: String in ["boss_interval_s", "boss_type", "base_elo", "times", "max_alive"]:
+	for f: String in ["boss_interval_s", "boss_type", "base_level", "times", "max_alive"]:
 		if not need_prop(p, f):
 			return null
 	return p
@@ -86,7 +86,7 @@ func test_dados_chefe_a_cada_2_minutos() -> void:
 		return
 	assert_almost_eq(float(p.get("boss_interval_s")), INTERVAL_S, 0.001, "D-134: um chefe a cada 2 minutos")
 	assert_eq(str(p.get("boss_type")), "melee", "chefe do Survivor = versao maior do tipo principal (corpo a corpo)")
-	var base: EloParams = Difficulty.params(str(p.get("base_elo")))
+	var base: EloParams = Difficulty.level_params(str(p.get("base_level")))
 	if base != null and need_prop(base, "boss_speed_mult"):
 		assert_lt(base.enemy_move_speed * float(base.get("boss_speed_mult")), base.player_move_speed,
 			"chefe corpo a corpo do Survivor mais lento que a heroina (D-055)")
@@ -102,7 +102,7 @@ func test_sem_chefe_antes_de_2_minutos() -> void:
 	assert_eq(Log.find("boss", "spawn").size(), 0)
 
 
-func test_chefe_surge_aos_2_minutos_com_os_numeros_do_base_elo() -> void:
+func test_chefe_surge_aos_2_minutos_com_os_numeros_do_base_level() -> void:
 	var p: Resource = _data()
 	if p == null:
 		return
@@ -122,9 +122,9 @@ func test_chefe_surge_aos_2_minutos_com_os_numeros_do_base_elo() -> void:
 	assert_eq(logs.size(), 1, "log boss/spawn")
 	if logs.size() == 1:
 		assert_eq(str((logs[0]["data"] as Dictionary).get("submode", "")), "survivor")
-	var base: EloParams = Difficulty.params(str(p.get("base_elo")))
+	var base: EloParams = Difficulty.level_params(str(p.get("base_level")))
 	if base != null and need_prop(base, "boss_hp_mult"):
-		assert_almost_eq(num(b, "max_hp"), base.enemy_max_hp * float(base.get("boss_hp_mult")), 0.5, "vida do chefe (base_elo)")
+		assert_almost_eq(num(b, "max_hp"), base.enemy_max_hp * float(base.get("boss_hp_mult")), 0.5, "vida do chefe (base_level)")
 		assert_almost_eq(num(b, "move_speed"), base.enemy_move_speed * float(base.get("boss_speed_mult")), 0.02,
 			"movimento do chefe = enemy_move_speed x boss_speed_mult (sem o multiplicador da curva)")
 	var hero: Vector3 = (m.call(&"get_player") as Node3D).global_position

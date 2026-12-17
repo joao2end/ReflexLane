@@ -303,8 +303,7 @@ func test_elo_params_sem_campos_do_farm() -> void:
 
 func test_resultado_e_nota_sem_funcoes_dos_modos_removidos() -> void:
 	var mr: GDScript = need_script(MATCH_RESULT)
-	var es: GDScript = need_script(ELO_SCORE)
-	if mr == null or es == null:
+	if mr == null:
 		return
 	var mr_funcs: Array[String] = _script_funcs(mr)
 	for f: String in REMOVED_RESULT_FUNCS:
@@ -313,13 +312,7 @@ func test_resultado_e_nota_sem_funcoes_dos_modos_removidos() -> void:
 	var mr_consts: Dictionary = mr.get_script_constant_map()
 	for c: String in REMOVED_RESULT_CONSTS:
 		assert_false(mr_consts.has(c), "D-077: MatchResult.%s era de um modo removido" % c)
-	var es_funcs: Array[String] = _script_funcs(es)
-	for f: String in REMOVED_SCORE_FUNCS:
-		assert_false(es_funcs.has(f), "D-077: EloScore.%s() era de um modo removido (CS/Wave/Combos)" % f)
-	assert_true(es_funcs.has("rate_kiting"), "EloScore.rate_kiting() continua")
-	var es_consts: Dictionary = es.get_script_constant_map()
-	for c: String in REMOVED_SCORE_CONSTS:
-		assert_false(es_consts.has(c), "D-077: EloScore.%s era de um modo removido" % c)
+	# D-136: o EloScore inteiro saiu (tests/guardrails/test_remocao_elos_d136.gd).
 
 
 func test_balanceamento_so_simula_o_kiting() -> void:
@@ -350,11 +343,10 @@ func test_save_antigo_com_modos_removidos_carrega_sem_quebrar() -> void:
 	var st: Object = new_store(p)
 	if st == null:
 		return
-	assert_eq(str(st.call(&"highest_elo")), "ouro", "o maior elo do save antigo continua")
 	assert_eq((st.call(&"history", "kiting") as Array).size(), 1)
 	assert_eq((st.call(&"history", "reflexo") as Array).size(), 1, "D-114: o registro antigo do Reflexo fica no arquivo")
-	assert_eq(ints(st.call(&"rating_indices", "kiting")), [Rules.ELOS.find("ouro")])
-	var rec: Dictionary = st.call(&"append", kiting_result("prata", "time_up", 2, 0, 300.0)) as Dictionary
+	assert_eq(str(st.call(&"level_of", (st.call(&"history", "kiting") as Array)[0])), "medio", "D-136: o registro antigo (ouro) aparece como Medio")
+	var rec: Dictionary = st.call(&"append", kiting_result("facil", "time_up", 2, 0, 300.0)) as Dictionary
 	assert_false(rec.is_empty(), "da para gravar por cima de um save antigo")
 	var again: Object = new_store(p)
 	if again == null:
@@ -391,8 +383,8 @@ func test_historico_so_lista_o_kiting() -> void:
 
 
 func test_resultado_nao_cita_os_modos_removidos() -> void:
-	var results: Array[Dictionary] = [kiting_result("prata", "won", 5, 1, 170.0),
-		kiting_result("ouro", "time_up", 2, 3, 300.0)]
+	var results: Array[Dictionary] = [kiting_result("facil", "won", 5, 1, 170.0),
+		kiting_result("medio", "time_up", 2, 3, 300.0)]
 	for r: Dictionary in results:
 		if r.is_empty():
 			return

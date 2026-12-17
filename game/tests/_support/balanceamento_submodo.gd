@@ -1,25 +1,23 @@
 extends "res://tests/_support/contract_test.gd"
 ## D-096: apoio do balanceamento por bots dos submodos Range e Melee do Kiting
 ## (tests/CONTRATO_submodos_kiting.md, secao "Balanceamento"). Nao e teste (nao comeca com test_).
-## Mesmas regras do Misto (tests/CONTRATO_balanceamento.md): bot tipico vence o proprio elo
-## em 40-80%, vence menos dois elos acima, e a escada e monotona para o bot tipico de Ouro.
+## D-136: mesmas regras do Misto (tests/CONTRATO_balanceamento.md), agora por NIVEL: bot tipico
+## vence o proprio nivel em 40-80%, vence menos o nivel acima, e a escada de 4 niveis e monotona
+## para o bot tipico do Medio; o bot perfeito vence o Expert.
 ## Custo: 5 sementes por submodo (o Misto usa 10), documentado no contrato.
 
 const RUNNER: String = "res://src/sim/balance_runner.gd"
 
-## Mesma tabela do Misto (CONTRATO_balanceamento.md).
-const TYPICAL_REACTION_MS: Dictionary = {
-	"ferro": 450.0, "bronze": 400.0, "prata": 350.0, "ouro": 300.0, "platina": 260.0,
-	"esmeralda": 230.0, "diamante": 200.0, "mestre": 180.0, "grao_mestre": 160.0,
-	"desafiante": 140.0,
-}
+## Mesma tabela do Misto (D-136): reacao tipica por nivel (= a do elo de origem).
+const LEVELS: PackedStringArray = ["facil", "medio", "dificil", "expert"]
+const TYPICAL_REACTION_MS: Dictionary = {"facil": 400.0, "medio": 300.0, "dificil": 200.0, "expert": 140.0}
 const TYPICAL_ACCURACY: float = 0.9
 const PERFECT_REACTION_MS: float = 0.0
 const PERFECT_ACCURACY: float = 1.0
 const BAND_MIN: float = 0.4
 const BAND_MAX: float = 0.8
-const HARDER_STEPS: int = 2
-const MONOTONIC_BOT_ELO: String = "ouro"
+const HARDER_STEPS: int = 1
+const MONOTONIC_BOT_LEVEL: String = "medio"
 ## 5 sementes: a faixa 40-80% aceita 2, 3 ou 4 vitorias.
 const SUBMODE_SEEDS: int = 5
 const PERFECT_SEEDS: int = 2
@@ -67,7 +65,7 @@ func run_match(submode: Variant, elo: String, reaction_ms: float, accuracy: floa
 	if r == null:
 		return {}
 	if not run_kiting_args().has("submode"):
-		fail_test("contrato: BalanceRunner.run_kiting(parent, elo, reaction_ms, accuracy, seed, submode = \"misto\")")
+		fail_test("contrato: BalanceRunner.run_kiting(parent, level, reaction_ms, accuracy, seed, submode = \"misto\")")
 		return {}
 	var t0: int = Time.get_ticks_usec()
 	var res: Variant
@@ -113,12 +111,12 @@ func typical_rate(submode: String, bot_elo: String, played_elo: String) -> float
 
 func check_runner_accepts_submode() -> void:
 	var args: PackedStringArray = run_kiting_args()
-	assert_eq(args, PackedStringArray(["parent", "elo", "reaction_ms", "accuracy", "seed", "submode"]),
-		"BalanceRunner.run_kiting(parent, elo, reaction_ms, accuracy, seed, submode = \"misto\")")
+	assert_eq(args, PackedStringArray(["parent", "level", "reaction_ms", "accuracy", "seed", "submode"]),
+		"BalanceRunner.run_kiting(parent, level, reaction_ms, accuracy, seed, submode = \"misto\")")
 
 
 func check_band(submode: String) -> void:
-	for elo: String in Rules.ELOS:
+	for elo: String in LEVELS:
 		var r: float = typical_rate(submode, elo, elo)
 		if r < 0.0:
 			return
@@ -128,9 +126,9 @@ func check_band(submode: String) -> void:
 
 
 func check_harder(submode: String) -> void:
-	for i: int in Rules.ELOS.size() - HARDER_STEPS:
-		var elo: String = Rules.ELOS[i]
-		var harder: String = Rules.ELOS[i + HARDER_STEPS]
+	for i: int in LEVELS.size() - HARDER_STEPS:
+		var elo: String = LEVELS[i]
+		var harder: String = LEVELS[i + HARDER_STEPS]
 		var own: float = typical_rate(submode, elo, elo)
 		var up: float = typical_rate(submode, elo, harder)
 		if own < 0.0 or up < 0.0:
@@ -142,19 +140,19 @@ func check_harder(submode: String) -> void:
 func check_monotonic(submode: String) -> void:
 	var prev: float = -1.0
 	var prev_elo: String = ""
-	for elo: String in Rules.ELOS:
-		var r: float = typical_rate(submode, MONOTONIC_BOT_ELO, elo)
+	for elo: String in LEVELS:
+		var r: float = typical_rate(submode, MONOTONIC_BOT_LEVEL, elo)
 		if r < 0.0:
 			return
 		if prev >= 0.0:
 			assert_lte(r, prev, "%s: bot tipico de %s venceu mais em %s (%d%%) que em %s (%d%%)" % [
-				submode, MONOTONIC_BOT_ELO, elo, roundi(r * 100.0), prev_elo, roundi(prev * 100.0)])
+				submode, MONOTONIC_BOT_LEVEL, elo, roundi(r * 100.0), prev_elo, roundi(prev * 100.0)])
 		prev = r
 		prev_elo = elo
 
 
 func check_perfect_wins_top(submode: String) -> void:
-	var top: String = Rules.ELOS[Rules.ELOS.size() - 1]
+	var top: String = LEVELS[LEVELS.size() - 1]
 	for i: int in PERFECT_SEEDS:
 		var d: Dictionary = run_match(submode, top, PERFECT_REACTION_MS, PERFECT_ACCURACY, FIRST_SEED + i)
 		if d.is_empty():

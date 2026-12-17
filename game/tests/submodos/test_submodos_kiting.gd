@@ -75,7 +75,7 @@ func _kiting_result_sub(state: String, phases: int, restarts: int, seconds: floa
 	var mr: GDScript = need_script(MATCH_RESULT)
 	if mr == null:
 		return {}
-	return mr.call(&"kiting", "bronze", state, phases, restarts, seconds, duration_s, submode) as Dictionary
+	return mr.call(&"kiting", "facil", state, phases, restarts, seconds, duration_s, submode) as Dictionary
 
 
 # --- ProgressStore ------------------------------------------------------------
@@ -125,13 +125,11 @@ func test_submodo_convive_com_historico_elo_e_duracao() -> void:
 		return
 	st.call(&"set_kiting_submode", "range")
 	st.call(&"set_kiting_minutes", 2)
-	st.call(&"append", kiting_result("bronze", "time_up", 1, 0, 120.0))
-	st.call(&"unlock_elo", "prata")
+	st.call(&"append", kiting_result("facil", "time_up", 1, 0, 120.0))
 	var again: Object = new_store(p)
 	assert_eq(str(again.call(&"kiting_submode")), "range", "append/unlock nao apagam o submodo")
 	assert_eq(int(again.call(&"kiting_minutes")), 2, "submodo nao apaga a duracao")
 	assert_eq((again.call(&"history", "") as Array).size(), 1)
-	assert_eq(str(again.call(&"highest_elo")), "prata")
 	again.call(&"set_kiting_submode", "melee")
 	var third: Object = new_store(p)
 	assert_eq((third.call(&"history", "") as Array).size(), 1, "mudar o submodo nao apaga o historico")
@@ -170,8 +168,8 @@ func test_menu_select_submode_e_botoes() -> void:
 	assert_true(need_button(m, ["Melee"]).button_pressed, "botao escolhido fica marcado")
 	assert_false(need_button(m, ["Misto"]).button_pressed)
 	assert_true(need_button(m, ["Melee"]).button_group != null, "submodos num ButtonGroup")
-	if need_button(m, ["Melee"]).button_group != null and find_button(m, ["Bronze"]) != null:
-		assert_ne(need_button(m, ["Melee"]).button_group, find_button(m, ["Bronze"]).button_group,
+	if need_button(m, ["Melee"]).button_group != null and find_button(m, ["Fácil"]) != null:
+		assert_ne(need_button(m, ["Melee"]).button_group, find_button(m, ["Fácil"]).button_group,
 			"ButtonGroup proprio (nao o dos elos)")
 
 
@@ -194,13 +192,13 @@ func test_menu_survivor_esconde_duracao_e_elo() -> void:
 	m.call(&"select_submode", "survivor")
 	for mins: int in [1, 2, 3, 5, 10]:
 		assert_false(is_active(find_button(m, ["%d min" % mins])), "Survivor nao tem duracao (%d min escondido)" % mins)
-	for elo: String in Rules.ELOS:
-		assert_false(is_active(find_button(m, [ELO_NAMES[elo]])), "Survivor nao tem elo (%s escondido)" % ELO_NAMES[elo])
+	for level: String in LEVELS:
+		assert_false(is_active(find_button(m, [LEVEL_NAMES[level]])), "Survivor nao tem dificuldade (%s escondido)" % LEVEL_NAMES[level])
 	assert_true(is_active(find_button(m, ["Jogar"])), "Jogar continua")
 	for id: String in ["misto", "range", "melee"]:
 		m.call(&"select_submode", id)
 		assert_true(is_active(find_button(m, ["2 min"])), "%s: duracao de volta" % id)
-		assert_true(is_active(find_button(m, ["Bronze"])), "%s: elos de volta" % id)
+		assert_true(is_active(find_button(m, ["Fácil"])), "%s: niveis de volta" % id)
 
 
 func test_menu_submodo_persiste_e_volta_na_proxima_vez() -> void:
@@ -221,23 +219,23 @@ func test_menu_submodo_persiste_e_volta_na_proxima_vez() -> void:
 	if m3 == null:
 		return
 	assert_eq(str(m3.call(&"get_submode")), "survivor")
-	assert_false(is_active(find_button(m3, ["Bronze"])), "menu aberto direto no Survivor ja esconde os elos")
+	assert_false(is_active(find_button(m3, ["Fácil"])), "menu aberto direto no Survivor ja esconde os niveis")
 
 
-func test_menu_escolher_submodo_nao_muda_elo_nem_duracao() -> void:
+func test_menu_escolher_submodo_nao_muda_nivel_nem_duracao() -> void:
 	var p: String = use_tmp_default()
-	if p == "" or not seed_highest(p, "ouro"):
+	if p == "":
 		return
 	var m: Node = _menu()
 	if m == null or not need_method(m, "select_duration") or not need_method(m, "get_duration"):
 		return
+	m.call(&"select_level", "medio")
 	m.call(&"select_duration", 2)
 	m.call(&"select_submode", "melee")
 	m.call(&"select_submode", "survivor")
 	m.call(&"select_submode", "range")
-	assert_eq(str(m.call(&"get_elo")), "ouro")
+	assert_eq(str(m.call(&"get_level")), "medio")
 	assert_eq(int(m.call(&"get_duration")), 2)
-	assert_eq(str(new_store(p).call(&"highest_elo")), "ouro", "maior elo preservado")
 
 
 func test_menu_start_passa_o_submodo_ao_kiting() -> void:
@@ -412,7 +410,8 @@ func test_resultado_do_modo_registra_o_submodo() -> void:
 		await time_up_kiting(m)
 		var r: Dictionary = m.call(&"get_result") as Dictionary
 		assert_eq(str(r.get("submode", "")), id, "resultado de %s leva o submodo" % id)
-		assert_true(r.has("rating"), "%s tem nota por elo" % id)
+		assert_false(r.has("rating"), "D-136: %s nao tem nota por elo" % id)
+		assert_eq(str(r.get("level_played", "")), "facil", "%s leva o nivel jogado" % id)
 	var hist: Array = new_store(p).call(&"history", "kiting") as Array
 	assert_eq(hist.size(), 3)
 	var subs: Array = []
@@ -427,12 +426,12 @@ func test_match_result_kiting_com_submodo() -> void:
 	var mr: GDScript = need_script(MATCH_RESULT)
 	if mr == null:
 		return
-	var plain: Dictionary = mr.call(&"kiting", "bronze", "time_up", 2, 1, 300.0) as Dictionary
+	var plain: Dictionary = mr.call(&"kiting", "facil", "time_up", 2, 1, 300.0) as Dictionary
 	assert_eq(str(plain.get("submode", "")), "misto", "sem submodo = misto")
 	for id: String in ["range", "melee"]:
 		var r: Dictionary = _kiting_result_sub("time_up", 2, 1, 300.0, 300.0, id)
 		assert_eq(str(r.get("submode", "")), id)
-		assert_eq(str(r.get("rating", "")), str(plain.get("rating", "?")), "a nota nao depende do submodo")
+		assert_eq(str(r.get("level_played", "")), str(plain.get("level_played", "?")), "o nivel nao depende do submodo")
 		assert_eq(str(r.get("mode", "")), "kiting")
 
 
@@ -444,10 +443,10 @@ func test_tela_de_resultado_mostra_o_submodo() -> void:
 			return
 		var text: String = visible_text(scr)
 		assert_true(has_re(text, SUBMODE_BUTTONS[id].to_lower()), "resultado mostra '%s'\n%s" % [SUBMODE_BUTTONS[id], text])
-		assert_true(has_re(text, "seu elo"), "%s continua com nota por elo" % id)
+		assert_false(has_re(text, "seu elo|elo"), "D-136: %s sem elo na tela" % id)
 
 
-func test_jogar_de_novo_e_proximo_elo_mantem_o_submodo() -> void:
+func test_jogar_de_novo_mantem_o_submodo() -> void:
 	use_tmp_default()
 	var res: Dictionary = _kiting_result_sub("won", 5, 0, 100.0, 120.0, "melee")
 	var scr: Node = spawn_nav(RESULT, null, res)
@@ -455,9 +454,8 @@ func test_jogar_de_novo_e_proximo_elo_mantem_o_submodo() -> void:
 		return
 	var got: Array[Node] = capture(scr)
 	scr.call(&"play_again")
-	scr.call(&"next_elo")
 	adopt(got, true)
-	assert_eq(got.size(), 2)
+	assert_eq(got.size(), 1)
 	for n: Node in got:
 		if n == null or not need_method(n, "get_submode"):
 			continue
@@ -486,4 +484,5 @@ func test_historico_mostra_o_submodo() -> void:
 	var text: String = visible_text(h)
 	assert_true(has_re(text, "range"), "linha do Range\n" + text)
 	assert_true(has_re(text, "melee"), "linha do Melee\n" + text)
-	assert_eq(ints(h.call(&"get_series")).size(), 3, "Range/Melee entram na evolucao da nota")
+	assert_eq((h.call(&"get_entries") as Array).size(), 3, "as 3 partidas aparecem")
+	assert_false(h.has_method(&"get_series"), "D-136: sem serie de evolucao de nota")

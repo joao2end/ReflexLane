@@ -11,8 +11,8 @@ func test_runner_aceita_o_submodo() -> void:
 
 func test_misto_explicito_e_igual_ao_padrao() -> void:
 	# guarda: passar "misto" nao muda nada no Kiting de hoje (mesma semente, mesmo resultado)
-	var a: Dictionary = run_match(null, "ouro", TYPICAL_REACTION_MS["ouro"], TYPICAL_ACCURACY, FIRST_SEED)
-	var b: Dictionary = run_match("misto", "ouro", TYPICAL_REACTION_MS["ouro"], TYPICAL_ACCURACY, FIRST_SEED)
+	var a: Dictionary = run_match(null, "medio", TYPICAL_REACTION_MS["medio"], TYPICAL_ACCURACY, FIRST_SEED)
+	var b: Dictionary = run_match("misto", "medio", TYPICAL_REACTION_MS["medio"], TYPICAL_ACCURACY, FIRST_SEED)
 	if a.is_empty() or b.is_empty():
 		return
 	for k: String in ["won", "phase", "restarts", "hits", "seconds", "steps"]:
@@ -21,23 +21,23 @@ func test_misto_explicito_e_igual_ao_padrao() -> void:
 
 
 func test_mesma_semente_mesmo_resultado() -> void:
-	var a: Dictionary = run_match(SUBMODE, "ouro", TYPICAL_REACTION_MS["ouro"], TYPICAL_ACCURACY, FIRST_SEED)
-	var b: Dictionary = run_match(SUBMODE, "ouro", TYPICAL_REACTION_MS["ouro"], TYPICAL_ACCURACY, FIRST_SEED, false)
+	var a: Dictionary = run_match(SUBMODE, "medio", TYPICAL_REACTION_MS["medio"], TYPICAL_ACCURACY, FIRST_SEED)
+	var b: Dictionary = run_match(SUBMODE, "medio", TYPICAL_REACTION_MS["medio"], TYPICAL_ACCURACY, FIRST_SEED, false)
 	if a.is_empty() or b.is_empty():
 		return
 	for k: String in ["won", "phase", "restarts", "hits", "seconds", "steps"]:
 		assert_eq(a[k], b[k], "range: mesma semente, mesmo '%s'" % k)
 
 
-func test_1_bot_perfeito_vence_o_desafiante() -> void:
+func test_1_bot_perfeito_vence_o_expert() -> void:
 	check_perfect_wins_top(SUBMODE)
 
 
-func test_2a_bot_tipico_vence_o_proprio_elo_na_faixa() -> void:
+func test_2a_bot_tipico_vence_o_proprio_nivel_na_faixa() -> void:
 	check_band(SUBMODE)
 
 
-func test_2b_bot_tipico_vence_menos_dois_elos_acima() -> void:
+func test_2b_bot_tipico_vence_menos_o_nivel_acima() -> void:
 	check_harder(SUBMODE)
 
 

@@ -11,14 +11,16 @@ const MENU: String = "res://src/ui/menu.tscn"
 const RESULT: String = "res://src/ui/resultado.tscn"
 const HISTORY: String = "res://src/ui/historico.tscn"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
-const ELO_NAMES: Dictionary = {
-	"ferro": "Ferro", "bronze": "Bronze", "prata": "Prata", "ouro": "Ouro",
-	"platina": "Platina", "esmeralda": "Esmeralda", "diamante": "Diamante",
-	"mestre": "Mestre", "grao_mestre": "Grão-Mestre", "desafiante": "Desafiante",
-}
+## D-136: niveis de dificuldade (ids) e nomes na tela; nomes de elo nao aparecem mais na UI.
+const LEVELS: PackedStringArray = ["facil", "medio", "dificil", "expert"]
+const LEVEL_NAMES: Dictionary = {"facil": "Fácil", "medio": "Médio", "dificil": "Difícil", "expert": "Expert"}
+## Nomes de elo antigos (D-009): nenhum pode aparecer em menu, resultado, HUD ou historico.
+const OLD_ELO_WORDS: PackedStringArray = [
+	"ferro", "bronze", "prata", "ouro", "platina", "esmeralda", "diamante", "mestre", "desafiante",
+]
 const STORE_METHODS: Array[String] = [
 	"get_path", "reload", "save", "append", "history", "recent",
-	"rating_indices", "highest_elo", "unlock_elo",
+	"kiting_level", "set_kiting_level", "level_of",
 ]
 
 var _tmp_paths: Array[String] = []
@@ -114,22 +116,13 @@ func use_tmp_default() -> String:
 	return p
 
 
-## Grava um save com o maior elo dado (via store; nao escreve o formato a mao).
-func seed_highest(path: String, elo: String) -> bool:
-	var st: Object = new_store(path)
-	if st == null:
-		return false
-	st.call(&"unlock_elo", elo)
-	return str(st.call(&"highest_elo")) == elo
-
-
 # --- resultados (MatchResult, contrato D-047) ---------------------------------
 
-func kiting_result(elo: String, state: String, phases: int, restarts: int, seconds: float) -> Dictionary:
+func kiting_result(level: String, state: String, phases: int, restarts: int, seconds: float) -> Dictionary:
 	var mr: GDScript = need_script(MATCH_RESULT)
 	if mr == null:
 		return {}
-	return mr.call(&"kiting", elo, state, phases, restarts, seconds) as Dictionary
+	return mr.call(&"kiting", level, state, phases, restarts, seconds) as Dictionary
 
 
 ## D-114: o Reflexo saiu do jogo, mas saves antigos ainda guardam resultados dele. Monta um
@@ -258,14 +251,14 @@ func has_re(text: String, pattern: String) -> bool:
 
 # --- partidas de Kiting dirigidas pelo teste (mesmo jeito de tests/ui/test_resultado.gd) ---
 
-func kiting_mode(elo: String, phase: int = 1) -> Node:
-	var cfg: Dictionary = {"elo": elo}
+func kiting_mode(level: String, phase: int = 1) -> Node:
+	var cfg: Dictionary = {"level": level}
 	if phase > 1:
 		cfg["phase"] = phase
 	var m: Node = spawn_nav(KITING, cfg)
 	if m == null:
 		return null
-	for meth: String in ["get_result", "get_result_screen", "get_elo", "get_run", "get_enemies"]:
+	for meth: String in ["get_result", "get_result_screen", "get_level", "get_run", "get_enemies"]:
 		if not need_method(m, meth):
 			return null
 	return m
@@ -294,3 +287,12 @@ func ints(v: Variant) -> Array:
 		for x: Variant in (v as Array):
 			out.append(int(x))
 	return out
+
+
+## D-136: nenhuma palavra de elo (palavra inteira, sem acento/maiusculas) no texto dado.
+func assert_sem_elo(text: String, onde: String) -> void:
+	var low: String = text.to_lower()
+	for w: String in OLD_ELO_WORDS:
+		assert_false(has_re(low, "\\b%s\\b" % w), "D-136: '%s' (nome de elo) apareceu em %s" % [w, onde])
+	assert_false(has_re(low, "grão-mestre|grao-mestre|grao_mestre"), "D-136: Grao-Mestre apareceu em %s" % onde)
+	assert_false(has_re(low, "\\belo\\b"), "D-136: a palavra 'elo' apareceu em %s" % onde)

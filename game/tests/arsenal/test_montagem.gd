@@ -7,7 +7,7 @@ const LOADOUT_METHODS: PackedStringArray = ["setup", "get_armor", "select_armor"
 	"confirm", "back"]
 
 
-func _loadout(setup: Dictionary = {"elo": "ouro", "submode": "misto", "duration_s": 300.0}) -> Node:
+func _loadout(setup: Dictionary = {"level": "medio", "submode": "misto", "duration_s": 300.0}) -> Node:
 	var s: Node = spawn_nav(LOADOUT_SCENE, null, setup)
 	if s == null:
 		return null
@@ -124,7 +124,7 @@ func test_botoes_mudam_a_escolha() -> void:
 
 func test_confirmar_abre_o_kiting_com_a_montagem_e_salva() -> void:
 	_unlock({"kills": 50, "phase_won_any": 3, "near_misses": 40})
-	var s: Node = await _loadout({"elo": "diamante", "submode": "range", "duration_s": 120.0})
+	var s: Node = await _loadout({"level": "dificil", "submode": "range", "duration_s": 120.0})
 	if s == null:
 		return
 	s.call(&"select_armor", "armadura_vento")
@@ -144,7 +144,7 @@ func test_confirmar_abre_o_kiting_com_a_montagem_e_salva() -> void:
 	await step(2)
 	if not mode_arsenal_api(mode):
 		return
-	assert_eq(str(mode.call(&"get_elo")), "diamante", "elo escolhido no menu")
+	assert_eq(str(mode.call(&"get_level")), "dificil", "nivel escolhido no menu")
 	assert_eq(str(mode.call(&"get_submode")), "range", "submodo escolhido no menu")
 	assert_almost_eq(float(mode.call(&"get_duration_s")), 120.0, EPS, "duracao escolhida no menu")
 	assert_eq(str(mode.call(&"get_armor_id")), "armadura_vento", "armadura da montagem")
@@ -161,7 +161,7 @@ func test_confirmar_abre_o_kiting_com_a_montagem_e_salva() -> void:
 
 
 func test_confirmar_no_survivor_sem_duracao() -> void:
-	var s: Node = await _loadout({"elo": "ouro", "submode": "survivor"})
+	var s: Node = await _loadout({"level": "medio", "submode": "survivor"})
 	if s == null:
 		return
 	var got: Array[Node] = capture(s)
@@ -221,7 +221,7 @@ func test_jogar_no_menu_abre_a_montagem_com_as_escolhas() -> void:
 	if m == null or not need_method(m, "open_loadout"):
 		return
 	await step(1)
-	m.call(&"select_elo", "mestre")
+	m.call(&"select_level", "expert")
 	m.call(&"select_submode", "melee")
 	m.call(&"select_duration", 3)
 	var got: Array[Node] = capture(m)
@@ -242,7 +242,7 @@ func test_jogar_no_menu_abre_a_montagem_com_as_escolhas() -> void:
 		fail_test("a montagem nao abriu o modo")
 		return
 	var mode: Node = got2[0]
-	assert_eq(str(mode.call(&"get_elo")), "mestre", "elo do menu chega ao modo")
+	assert_eq(str(mode.call(&"get_level")), "expert", "nivel do menu chega ao modo")
 	assert_eq(str(mode.call(&"get_submode")), "melee", "submodo do menu chega ao modo")
 	assert_almost_eq(float(mode.call(&"get_duration_s")), 180.0, EPS, "duracao do menu chega ao modo")
 

@@ -1,5 +1,5 @@
 extends "res://tests/_support/contract_test.gd"
-## Menu principal (D-005, D-010; backlog M4 "selecao de elo no menu").
+## Menu principal (D-005, D-010, D-136: selecao de dificuldade no menu, sem elos).
 ## Contrato: tests/CONTRATO_menu_resultado.md. Navegacao sempre com
 ## auto_navigate = false: o teste recebe a proxima tela pelo sinal scene_requested.
 
@@ -43,11 +43,9 @@ const FLOW: String = "res://src/ui/flow.gd"
 const KITING: String = "res://src/modes/kiting/kiting_mode.tscn"
 ## D-116: tela de montagem entre o Jogar e a partida (tests/CONTRATO_arsenal_d116.md).
 const LOADOUT: String = "res://src/ui/montagem.tscn"
-const ELO_NAMES: Dictionary = {
-	"ferro": "Ferro", "bronze": "Bronze", "prata": "Prata", "ouro": "Ouro",
-	"platina": "Platina", "esmeralda": "Esmeralda", "diamante": "Diamante",
-	"mestre": "Mestre", "grao_mestre": "Grão-Mestre", "desafiante": "Desafiante",
-}
+## D-136: os 4 niveis de dificuldade (ids estaveis) e os nomes na tela.
+const LEVELS: PackedStringArray = ["facil", "medio", "dificil", "expert"]
+const LEVEL_NAMES: Dictionary = {"facil": "Fácil", "medio": "Médio", "dificil": "Difícil", "expert": "Expert"}
 
 
 # --- helpers -----------------------------------------------------------------
@@ -79,7 +77,7 @@ func _menu() -> Node:
 	var m: Node = _spawn_nav(MENU)
 	if m == null:
 		return null
-	for meth: String in ["select_mode", "get_mode", "select_elo", "get_elo", "start"]:
+	for meth: String in ["select_mode", "get_mode", "select_level", "get_level", "start"]:
 		if not need_method(m, meth):
 			return null
 	return m
@@ -151,23 +149,23 @@ func test_main_scene_e_o_menu() -> void:
 
 # --- Flow --------------------------------------------------------------------
 
-func test_flow_monta_o_modo_com_o_elo() -> void:
+func test_flow_monta_o_modo_com_o_nivel() -> void:
 	var flow: GDScript = need_script(FLOW)
 	if flow == null:
 		return
-	var k: Node = flow.call(&"build_mode", "kiting", "ouro") as Node
+	var k: Node = flow.call(&"build_mode", "kiting", "medio") as Node
 	assert_not_null(k, "build_mode(kiting) devolveu null")
 	if k != null:
 		autofree(k)
 		assert_eq(k.scene_file_path, KITING)
-		if need_method(k, "get_elo"):
-			assert_eq(str(k.call(&"get_elo")), "ouro")
-	var gone_reflexo: Variant = flow.call(&"build_mode", "reflexo", "mestre")
+		if need_method(k, "get_level"):
+			assert_eq(str(k.call(&"get_level")), "medio")
+	var gone_reflexo: Variant = flow.call(&"build_mode", "reflexo", "expert")
 	assert_null(gone_reflexo, "D-114: reflexo foi removido")
 	if gone_reflexo is Node:
 		(gone_reflexo as Node).free()
-	assert_null(flow.call(&"build_mode", "modo_inexistente", "ouro"), "modo desconhecido devolve null")
-	var gone: Variant = flow.call(&"build_mode", "farm", "ouro")
+	assert_null(flow.call(&"build_mode", "modo_inexistente", "medio"), "modo desconhecido devolve null")
+	var gone: Variant = flow.call(&"build_mode", "farm", "medio")
 	assert_null(gone, "D-077: farm foi removido")
 	if gone is Node:
 		(gone as Node).free()
@@ -180,11 +178,11 @@ func test_flow_monta_o_modo_com_o_elo() -> void:
 
 # --- selecao -----------------------------------------------------------------
 
-func test_padroes_kiting_e_bronze() -> void:
+func test_padroes_kiting_e_facil() -> void:
 	var m: Node = _menu()
 	if m == null:
 		return
-	assert_eq(str(m.call(&"get_elo")), "bronze", "elo padrao = bronze")
+	assert_eq(str(m.call(&"get_level")), "facil", "D-136: dificuldade padrao = Fácil (sem save)")
 	assert_eq(str(m.call(&"get_mode")), "kiting", "modo padrao = kiting")
 
 
@@ -200,16 +198,19 @@ func test_select_mode_pelos_metodos() -> void:
 	assert_eq(str(m.call(&"get_mode")), "kiting", "modo desconhecido e ignorado (D-005)")
 
 
-func test_select_elo_aceita_os_10_elos() -> void:
+func test_select_level_aceita_os_4_niveis() -> void:
 	var m: Node = _menu()
 	if m == null:
 		return
+	for level: String in LEVELS:
+		m.call(&"select_level", level)
+		assert_eq(str(m.call(&"get_level")), level)
+	m.call(&"select_level", "medio")
+	m.call(&"select_level", "lendario")
+	assert_eq(str(m.call(&"get_level")), "medio", "nivel desconhecido e ignorado")
 	for elo: String in Rules.ELOS:
-		m.call(&"select_elo", elo)
-		assert_eq(str(m.call(&"get_elo")), elo)
-	m.call(&"select_elo", "ouro")
-	m.call(&"select_elo", "lendario")
-	assert_eq(str(m.call(&"get_elo")), "ouro", "elo desconhecido e ignorado")
+		m.call(&"select_level", elo)
+		assert_eq(str(m.call(&"get_level")), "medio", "D-136: nome de elo (%s) nao e um nivel" % elo)
 
 
 func test_botoes_de_modo() -> void:
@@ -224,44 +225,44 @@ func test_botoes_de_modo() -> void:
 		assert_eq(str(m.call(&"get_mode")), "kiting", "botao Kiting")
 
 
-func test_um_botao_por_elo() -> void:
+func test_um_botao_por_nivel() -> void:
 	var m: Node = _menu()
 	if m == null:
 		return
-	assert_eq(ELO_NAMES.size(), Rules.ELOS.size())
-	for elo: String in Rules.ELOS:
-		if _press(m, str(ELO_NAMES[elo])):
-			assert_eq(str(m.call(&"get_elo")), elo, "botao %s" % ELO_NAMES[elo])
+	assert_eq(LEVEL_NAMES.size(), LEVELS.size())
+	for level: String in LEVELS:
+		if _press(m, str(LEVEL_NAMES[level])):
+			assert_eq(str(m.call(&"get_level")), level, "botao %s" % LEVEL_NAMES[level])
 
 
 # --- iniciar -----------------------------------------------------------------
 
-func test_start_carrega_kiting_com_o_elo() -> void:
+func test_start_carrega_kiting_com_o_nivel() -> void:
 	var m: Node = _menu()
 	if m == null:
 		return
 	var got: Array[Node] = _capture(m)
 	m.call(&"select_mode", "kiting")
-	m.call(&"select_elo", "diamante")
+	m.call(&"select_level", "dificil")
 	var ret: Node = m.call(&"start") as Node
 	assert_eq(got.size(), 1, "start() emite scene_requested uma vez")
 	if got.size() == 1:
 		assert_eq(ret, got[0], "start() devolve o mesmo no do sinal")
 		var next: Node = got[0]
 		assert_eq(next.scene_file_path, KITING)
-		if need_method(next, "get_elo"):
-			assert_eq(str(next.call(&"get_elo")), "diamante")
+		if need_method(next, "get_level"):
+			assert_eq(str(next.call(&"get_level")), "dificil")
 	_adopt(got)
 	if ret != null and is_instance_valid(ret) and not got.has(ret) and not ret.is_inside_tree():
 		autofree(ret)
 
 
-func test_botao_jogar_carrega_kiting_com_o_elo() -> void:
+func test_botao_jogar_carrega_kiting_com_o_nivel() -> void:
 	var m: Node = _menu()
 	if m == null:
 		return
 	var got: Array[Node] = _capture(m)
-	if not _press(m, "Kiting") or not _press(m, "Desafiante"):
+	if not _press(m, "Kiting") or not _press(m, "Expert"):
 		return
 	if not _press(m, "Jogar"):
 		return
@@ -288,22 +289,22 @@ func test_botao_jogar_carrega_kiting_com_o_elo() -> void:
 	assert_eq(next.scene_file_path, KITING)
 	_adopt(got, true)
 	await wait_physics_frames(2)
-	if need_method(next, "get_elo"):
-		assert_eq(str(next.call(&"get_elo")), "desafiante")
+	if need_method(next, "get_level"):
+		assert_eq(str(next.call(&"get_level")), "expert")
 
 
-func test_cada_elo_chega_ao_modo() -> void:
+func test_cada_nivel_chega_ao_modo() -> void:
 	var m: Node = _menu()
 	if m == null:
 		return
 	var got: Array[Node] = _capture(m)
-	for elo: String in Rules.ELOS:
-		m.call(&"select_elo", elo)
+	for level: String in LEVELS:
+		m.call(&"select_level", level)
 		m.call(&"start")
-	assert_eq(got.size(), Rules.ELOS.size())
-	for i: int in mini(got.size(), Rules.ELOS.size()):
-		if need_method(got[i], "get_elo"):
-			assert_eq(str(got[i].call(&"get_elo")), Rules.ELOS[i])
+	assert_eq(got.size(), LEVELS.size())
+	for i: int in mini(got.size(), LEVELS.size()):
+		if need_method(got[i], "get_level"):
+			assert_eq(str(got[i].call(&"get_level")), LEVELS[i])
 	_adopt(got)
 
 

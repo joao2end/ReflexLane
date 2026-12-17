@@ -70,22 +70,19 @@ func test_store_le_formato_escrito_a_mao_e_ignora_invalido() -> void:
 	assert_eq(_store_minutes(p), 5, "save corrompido = 5")
 
 
-func test_duracao_convive_com_historico_e_maior_elo() -> void:
+func test_duracao_convive_com_historico_e_nivel() -> void:
 	var p: String = tmp_path()
 	var st: Object = new_store(p)
 	if st == null or not need_method(st, "set_kiting_minutes"):
 		return
 	st.call(&"set_kiting_minutes", 2)
-	st.call(&"append", kiting_result("bronze", "time_up", 1, 0, 120.0))
-	st.call(&"unlock_elo", "prata")
+	st.call(&"append", kiting_result("facil", "time_up", 1, 0, 120.0))
 	var again: Object = new_store(p)
-	assert_eq(int(again.call(&"kiting_minutes")), 2, "append/unlock nao apagam a duracao")
+	assert_eq(int(again.call(&"kiting_minutes")), 2, "append nao apaga a duracao")
 	assert_eq((again.call(&"history", "") as Array).size(), 1)
-	assert_eq(str(again.call(&"highest_elo")), "prata")
 	again.call(&"set_kiting_minutes", 10)
 	var third: Object = new_store(p)
 	assert_eq((third.call(&"history", "") as Array).size(), 1, "mudar a duracao nao apaga o historico")
-	assert_eq(str(third.call(&"highest_elo")), "prata")
 
 
 # --- Menu ---------------------------------------------------------------------
@@ -145,16 +142,16 @@ func test_menu_duracao_persiste_e_volta_na_proxima_vez() -> void:
 	assert_eq(int(m2.call(&"get_duration")), 2, "menu novo restaura a escolha")
 
 
-func test_menu_escolher_duracao_nao_muda_elo_nem_historico() -> void:
+func test_menu_escolher_duracao_nao_muda_nivel_nem_historico() -> void:
 	var p: String = use_tmp_default()
-	if p == "" or not seed_highest(p, "ouro"):
+	if p == "":
 		return
 	var m: Node = _menu()
 	if m == null:
 		return
+	m.call(&"select_level", "medio")
 	m.call(&"select_duration", 10)
-	assert_eq(str(m.call(&"get_elo")), "ouro")
-	assert_eq(str(new_store(p).call(&"highest_elo")), "ouro", "maior elo preservado")
+	assert_eq(str(m.call(&"get_level")), "medio")
 
 
 func test_menu_start_passa_a_duracao_ao_kiting() -> void:
@@ -205,7 +202,7 @@ func test_flow_repassa_duration_s_ao_kiting() -> void:
 
 func test_kiting_sem_duration_s_dura_5_min() -> void:
 	use_tmp_default()
-	var m: Node = kiting_mode("bronze")
+	var m: Node = kiting_mode("facil")
 	if m == null:
 		return
 	assert_almost_eq(float((m.call(&"get_run") as Object).get("clock").get("duration")), 300.0, 0.001)
@@ -229,7 +226,7 @@ func test_kiting_termina_na_duracao_e_resultado_registra() -> void:
 	var p: String = use_tmp_default()
 	if p == "":
 		return
-	var m: Node = spawn_nav(KITING, {"elo": "bronze", "duration_s": 120.0})
+	var m: Node = spawn_nav(KITING, {"level": "facil", "duration_s": 120.0})
 	if m == null:
 		return
 	await wait_physics_frames(3)
@@ -243,7 +240,8 @@ func test_kiting_termina_na_duracao_e_resultado_registra() -> void:
 	assert_eq(str(r.get("state", "")), "time_up")
 	assert_almost_eq(float(r.get("duration_s", -1.0)), 120.0, 0.001)
 	assert_almost_eq(float(r.get("seconds", -1.0)), 120.0, 1.5)
-	assert_eq(str(r.get("rating", "")), str(need_script("res://src/core/elo_score.gd").call(&"rate_kiting", 0, 0, 120.0, 120.0)))
+	assert_false(r.has("rating"), "D-136: sem nota por elo")
+	assert_eq(str(r.get("level_played", "")), "facil")
 	var rec: Array = new_store(p).call(&"history", "kiting") as Array
 	assert_eq(rec.size(), 1)
 	if rec.size() == 1:
@@ -253,7 +251,7 @@ func test_kiting_termina_na_duracao_e_resultado_registra() -> void:
 
 func test_resultado_5_min_registra_300() -> void:
 	use_tmp_default()
-	var m: Node = kiting_mode("bronze")
+	var m: Node = kiting_mode("facil")
 	if m == null:
 		return
 	await time_up_kiting(m)
@@ -268,7 +266,7 @@ func test_tela_de_resultado_mostra_a_duracao() -> void:
 	if mr == null:
 		return
 	for mins: int in [2, 10]:
-		var res: Dictionary = mr.call(&"kiting", "bronze", "time_up", 1, 0, float(mins) * 60.0, float(mins) * 60.0) as Dictionary
+		var res: Dictionary = mr.call(&"kiting", "facil", "time_up", 1, 0, float(mins) * 60.0, float(mins) * 60.0) as Dictionary
 		var scr: Node = spawn_nav(RESULT, null, res)
 		if scr == null:
 			return
@@ -277,20 +275,19 @@ func test_tela_de_resultado_mostra_a_duracao() -> void:
 		assert_true(has_re(text, "dura[cç][aã]o"), "legenda 'Duração'")
 
 
-func test_jogar_de_novo_e_proximo_elo_mantem_a_duracao() -> void:
+func test_jogar_de_novo_mantem_a_duracao() -> void:
 	use_tmp_default()
 	var mr: GDScript = need_script(MATCH_RESULT)
 	if mr == null:
 		return
-	var res: Dictionary = mr.call(&"kiting", "bronze", "won", 5, 0, 60.0, 120.0) as Dictionary
+	var res: Dictionary = mr.call(&"kiting", "facil", "won", 5, 0, 60.0, 120.0) as Dictionary
 	var scr: Node = spawn_nav(RESULT, null, res)
 	if scr == null:
 		return
 	var got: Array[Node] = capture(scr)
 	scr.call(&"play_again")
-	scr.call(&"next_elo")
 	adopt(got, true)
-	assert_eq(got.size(), 2)
+	assert_eq(got.size(), 1)
 	for n: Node in got:
 		if n != null and n.has_method(&"get_run"):
 			assert_almost_eq(float((n.call(&"get_run") as Object).get("clock").get("duration")), 120.0, 0.001,

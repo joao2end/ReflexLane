@@ -1,5 +1,5 @@
 extends "res://tests/_support/contract_test.gd"
-## Tela de resultado com elo (D-009, D-036, D-008; backlog M2).
+## Tela de resultado (D-008; D-136: mostra a dificuldade jogada, sem elo/nota/promocao).
 ## Contrato: tests/CONTRATO_menu_resultado.md.
 
 
@@ -149,58 +149,64 @@ func _kiting_result(elo: String, state: String, phases: int, restarts: int, seco
 # --- MatchResult (funcao pura) ---------------------------------------------
 
 func test_match_result_kiting() -> void:
-	var r: Dictionary = _kiting_result("prata", "won", 5, 1, 170.0)
+	var r: Dictionary = _kiting_result("facil", "won", 5, 1, 170.0)
 	if r.is_empty():
 		return
 	assert_eq(str(r.get("mode")), "kiting")
-	assert_eq(str(r.get("elo_played")), "prata")
+	assert_eq(str(r.get("level_played")), "facil", "D-136: nivel jogado")
 	assert_eq(str(r.get("state")), "won")
 	assert_eq(int(r.get("phases_cleared", -1)), 5)
 	assert_eq(int(r.get("restarts", -1)), 1)
 	assert_almost_eq(float(r.get("seconds", -1.0)), 170.0, 0.001)
-	assert_eq(str(r.get("rating")), EloScore.rate_kiting(5, 1, 170.0))
-	assert_eq(str(r.get("rating")), "desafiante", "D-036: 5 fases = 10, venceu em < 3 min = +1")
-	var t: Dictionary = _kiting_result("prata", "time_up", 2, 3, 300.0)
-	assert_eq(str(t.get("rating")), EloScore.rate_kiting(2, 3, 300.0))
-	assert_eq(str(t.get("rating")), "ouro", "D-036: 2 fases = 4, 3 reinicios = -1")
+	for gone: String in ["rating", "elo_played"]:
+		assert_false(r.has(gone), "D-136: o resultado nao tem mais '%s'" % gone)
 
 
 # --- tela de resultado isolada ---------------------------------------------
 
-func test_tela_mostra_nome_de_exibicao_grao_mestre() -> void:
-	var r: Dictionary = _kiting_result("ouro", "won", 5, 4, 250.0)  # D-036: 10 - 2 (4 reinicios) = grao_mestre
+func test_tela_kiting_mostra_dificuldade_fases_reinicios_e_tempo() -> void:
+	var r: Dictionary = _kiting_result("dificil", "time_up", 3, 4, 125.0)
 	if r.is_empty():
 		return
-	assert_eq(str(r.get("rating")), "grao_mestre")
 	var s: Node = _spawn_nav(RESULT, null, r)
 	if s == null:
 		return
 	await wait_physics_frames(2)
 	var txt: String = _text(s)
-	assert_true(_has(txt, "grão-mestre"), "nome de exibicao Grão-Mestre. Texto: %s" % txt)
-
-
-func test_tela_kiting_mostra_elo_fases_reinicios_e_tempo() -> void:
-	var r: Dictionary = _kiting_result("bronze", "time_up", 3, 4, 125.0)
-	if r.is_empty():
-		return
-	assert_eq(str(r.get("rating")), "platina", "D-036: 3 fases = 6, 4 reinicios = -2")
-	var s: Node = _spawn_nav(RESULT, null, r)
-	if s == null:
-		return
-	await wait_physics_frames(2)
-	var txt: String = _text(s)
-	assert_true(_has(txt, "platina"), "mostra o elo (Platina). Texto: %s" % txt)
+	assert_true(_has(txt, "difícil"), "mostra a dificuldade jogada (Difícil). Texto: %s" % txt)
+	assert_false(_has(txt, "seu elo|pr[oó]ximo elo|\\belo\\b|diamante|ouro|bronze|prata|platina|mestre|desafiante|ferro|esmeralda"),
+		"D-136: sem elo/nota/promocao na tela. Texto: %s" % txt)
 	assert_true(_has(txt, "\\b3\\s*/\\s*5\\b"), "mostra fases vencidas 3/5. Texto: %s" % txt)
 	assert_true(_has(txt, "rein[ií]cios?[^0-9\\n]{0,6}4\\b") or _has(txt, "\\b4\\s*rein[ií]cio"),
 		"mostra 4 reinicios. Texto: %s" % txt)
 	assert_true(_has(txt, "\\b2:05\\b"), "mostra o tempo 2:05. Texto: %s" % txt)
 
 
-func test_botao_jogar_de_novo_mesmo_modo_e_elo() -> void:
+func test_tela_nao_tem_botao_proximo_nivel_nem_metodos_de_elo() -> void:
+	var r: Dictionary = _kiting_result("facil", "won", 5, 0, 100.0)
+	if r.is_empty():
+		return
+	var s: Node = _spawn_nav(RESULT, null, r)
+	if s == null:
+		return
+	await wait_physics_frames(2)
+	var all: Array[Button] = []
+	_collect_buttons(s, all)
+	var names: Array[String] = []
+	for b: Button in all:
+		names.append(b.text.strip_edges().to_lower())
+	assert_eq(names.size(), 2, "so Jogar de novo e Menu: %s" % str(names))
+	assert_false(names.has("próximo elo"), "D-136: sem progressao por elo")
+	for gone: String in ["get_rating", "get_next_elo", "next_elo"]:
+		assert_false(s.has_method(gone), "D-136: a tela nao tem mais %s()" % gone)
+	assert_true(s.has_method(&"get_level"), "contrato: get_level() = nivel jogado")
+	assert_eq(str(s.call(&"get_level")), "facil")
+
+
+func test_botao_jogar_de_novo_mesmo_modo_e_nivel() -> void:
 	var cases: Array[Dictionary] = [
-		_kiting_result("esmeralda", "won", 5, 0, 200.0),
-		_kiting_result("mestre", "time_up", 3, 2, 300.0),
+		_kiting_result("dificil", "won", 5, 0, 200.0),
+		_kiting_result("expert", "time_up", 3, 2, 300.0),
 	]
 	for r: Dictionary in cases:
 		if r.is_empty():
@@ -214,13 +220,13 @@ func test_botao_jogar_de_novo_mesmo_modo_e_elo() -> void:
 		assert_eq(got.size(), 1, "Jogar de novo emite scene_requested")
 		if got.size() >= 1:
 			assert_eq(got[0].scene_file_path, KITING, "mesmo modo")
-			if need_method(got[0], "get_elo"):
-				assert_eq(str(got[0].call(&"get_elo")), str(r.get("elo_played")), "mesmo elo")
+			if need_method(got[0], "get_level"):
+				assert_eq(str(got[0].call(&"get_level")), str(r.get("level_played")), "mesmo nivel")
 		_adopt(got)
 
 
 func test_botao_menu() -> void:
-	var r: Dictionary = _kiting_result("prata", "time_up", 2, 1, 300.0)
+	var r: Dictionary = _kiting_result("facil", "time_up", 2, 1, 300.0)
 	if r.is_empty():
 		return
 	var s: Node = _spawn_nav(RESULT, null, r)
@@ -236,7 +242,7 @@ func test_botao_menu() -> void:
 
 
 func test_metodos_play_again_e_go_to_menu() -> void:
-	var r: Dictionary = _kiting_result("ferro", "time_up", 0, 0, 300.0)
+	var r: Dictionary = _kiting_result("facil", "time_up", 0, 0, 300.0)
 	if r.is_empty():
 		return
 	var s: Node = _spawn_nav(RESULT, null, r)
@@ -258,7 +264,7 @@ func _mode(path: String, cfg: Dictionary) -> Node:
 	var m: Node = _spawn_nav(path, cfg)
 	if m == null:
 		return null
-	for meth: String in ["get_result", "get_result_screen", "get_elo"]:
+	for meth: String in ["get_result", "get_result_screen", "get_level"]:
 		if not need_method(m, meth):
 			return null
 	return m
@@ -273,14 +279,14 @@ func _screen_ok(m: Node, r: Dictionary) -> void:
 	assert_true(s.is_inside_tree() and m.is_ancestor_of(s), "a tela fica dentro do modo, na arvore")
 	if s is CanvasItem:
 		assert_true((s as CanvasItem).is_visible_in_tree(), "a tela esta visivel")
-	if need_method(s, "get_rating"):
-		assert_eq(str(s.call(&"get_rating")), str(r.get("rating")))
+	if need_method(s, "get_level"):
+		assert_eq(str(s.call(&"get_level")), str(r.get("level_played")))
 	if need_prop(s, "auto_navigate"):
 		assert_false(bool(s.get("auto_navigate")), "a tela herda auto_navigate do modo")
 
 
 func test_kiting_vencido_abre_resultado() -> void:
-	var m: Node = _mode(KITING, {"elo": "prata", "phase": 5})
+	var m: Node = _mode(KITING, {"level": "facil", "phase": 5})
 	if m == null:
 		return
 	await wait_physics_frames(3)
@@ -293,17 +299,16 @@ func test_kiting_vencido_abre_resultado() -> void:
 	await wait_physics_frames(3)
 	var r: Dictionary = m.call(&"get_result") as Dictionary
 	assert_eq(str(r.get("mode")), "kiting")
-	assert_eq(str(r.get("elo_played")), "prata")
+	assert_eq(str(r.get("level_played")), "facil")
 	assert_eq(str(r.get("state")), "won")
 	assert_eq(int(r.get("phases_cleared", -1)), 5, "venceu = 5 fases")
 	assert_eq(int(r.get("restarts", -1)), 0)
-	assert_eq(str(r.get("rating")), EloScore.rate_kiting(5, 0, float(r.get("seconds", 999.0))))
-	assert_eq(str(r.get("rating")), "desafiante", "5 fases em < 3 min sem reinicio")
+	assert_false(r.has("rating"), "D-136: sem nota por elo")
 	_screen_ok(m, r)
 
 
 func test_kiting_tempo_esgotado_abre_resultado() -> void:
-	var m: Node = _mode(KITING, {"elo": "ouro"})
+	var m: Node = _mode(KITING, {"level": "medio"})
 	if m == null:
 		return
 	await wait_physics_frames(3)
@@ -322,5 +327,5 @@ func test_kiting_tempo_esgotado_abre_resultado() -> void:
 	assert_eq(int(r.get("phases_cleared", -1)), 1, "tempo esgotado na fase 2 = 1 fase vencida")
 	assert_eq(int(r.get("restarts", -1)), 3)
 	assert_almost_eq(float(r.get("seconds", -1.0)), Rules.MAX_MATCH_SECONDS, 1.5)
-	assert_eq(str(r.get("rating")), "bronze", "D-036: 1 fase = 2, 3 reinicios = -1")
+	assert_eq(str(r.get("level_played")), "medio")
 	_screen_ok(m, r)

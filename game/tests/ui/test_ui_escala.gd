@@ -225,11 +225,11 @@ func test_menu_cabe_com_cada_modo() -> void:
 
 
 func _result_for(mode: String) -> Dictionary:
-	var r: Dictionary = {"mode": mode, "elo_played": "grao_mestre", "rating": "grao_mestre", "seconds": 299.0}
+	var r: Dictionary = {"mode": mode, "level_played": "expert", "seconds": 299.0}
 	match mode:
 		"kiting":
-			# Vencido abaixo do topo: tambem mostra "Proximo elo" (3 botoes).
-			r.merge({"state": "won", "elo_played": "prata", "phases_cleared": 5, "restarts": 12})
+			# D-136: sem "Proximo elo"; so Jogar de novo e Menu.
+			r.merge({"state": "won", "level_played": "facil", "phases_cleared": 5, "restarts": 12})
 	return r
 
 
@@ -281,7 +281,7 @@ func _seed_history() -> void:
 	for mode: String in MODES:
 		for i: int in 12:
 			var r: Dictionary = _result_for(mode)
-			r["rating"] = "grao_mestre" if i % 2 == 0 else "desafiante"
+			r["level_played"] = "expert" if i % 2 == 0 else "medio"
 			store.call(&"append", r)
 	assert_eq((store.call(&"history", "") as Array).size(), MODES.size() * 12,
 		"seed do historico gravou %d partidas em %s" % [MODES.size() * 12, _hist_path])

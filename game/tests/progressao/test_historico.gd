@@ -1,6 +1,6 @@
 extends "res://tests/_support/progress_test.gd"
-## Historico de evolucao do elo entre sessoes (backlog #13, D-054: save local
-## user://progresso.json com o historico). Contrato: tests/CONTRATO_progressao_historico.md.
+## Historico entre sessoes (backlog #13, D-054: save local user://progresso.json; D-136: guarda o
+## nivel jogado, sem nota de elo, e le saves antigos). Contrato: tests/CONTRATO_progressao_historico.md.
 
 const ISO_DATE: String = "^\\d{4}-\\d{2}-\\d{2}t\\d{2}:\\d{2}:\\d{2}"
 
@@ -29,14 +29,16 @@ func test_append_monta_o_registro() -> void:
 	var st: Object = new_store(tmp_path())
 	if st == null:
 		return
-	var r: Dictionary = kiting_result("prata", "won", 5, 1, 170.0)
+	var r: Dictionary = kiting_result("facil", "won", 5, 1, 170.0)
 	if r.is_empty():
 		return
 	var rec: Dictionary = st.call(&"append", r) as Dictionary
 	assert_true(has_re(str(rec.get("date", "")), ISO_DATE), "data ISO 8601: %s" % rec.get("date"))
 	assert_eq(str(rec.get("mode")), "kiting")
-	assert_eq(str(rec.get("elo_played")), "prata")
-	assert_eq(str(rec.get("rating")), str(r.get("rating")))
+	assert_eq(str(rec.get("level_played")), "facil", "D-136: o registro guarda o nivel")
+	assert_false(rec.has("rating"), "D-136: sem nota de elo no registro")
+	assert_false(rec.has("elo_played"), "D-136: sem elo no registro")
+	assert_eq(str(st.call(&"level_of", rec)), "facil")
 	var stats: Dictionary = rec.get("stats", {}) as Dictionary
 	assert_eq(str(stats.get("state")), "won")
 	assert_eq(int(stats.get("phases_cleared", -1)), 5)
@@ -69,8 +71,8 @@ func test_append_ignora_resultado_invalido() -> void:
 	if st == null:
 		return
 	assert_eq((st.call(&"append", {}) as Dictionary).size(), 0, "vazio nao grava")
-	assert_eq((st.call(&"append", {"mode": "kiting"}) as Dictionary).size(), 0, "sem rating nao grava")
-	assert_eq((st.call(&"append", {"rating": "ouro"}) as Dictionary).size(), 0, "sem modo nao grava")
+	assert_eq((st.call(&"append", {"mode": "kiting"}) as Dictionary).size(), 0, "sem nivel e sem Survivor nao grava")
+	assert_eq((st.call(&"append", {"level_played": "medio"}) as Dictionary).size(), 0, "sem modo nao grava")
 	assert_eq((st.call(&"history") as Array).size(), 0)
 
 
@@ -79,14 +81,15 @@ func test_arquivo_salvo_e_json_no_formato() -> void:
 	var st: Object = new_store(p)
 	if st == null:
 		return
-	st.call(&"append", kiting_result("bronze", "won", 5, 0, 200.0))
-	st.call(&"unlock_elo", "prata")
+	st.call(&"append", kiting_result("facil", "won", 5, 0, 200.0))
+	st.call(&"set_kiting_level", "dificil")
 	var data: Variant = JSON.parse_string(read_raw(p))
 	assert_true(data is Dictionary, "o save e um objeto JSON")
 	if not (data is Dictionary):
 		return
 	assert_eq(int((data as Dictionary).get("version", 0)), 1)
-	assert_eq(str((data as Dictionary).get("highest_elo")), "prata")
+	assert_eq(str((data as Dictionary).get("kiting_level")), "dificil", "D-136: o nivel escolhido fica no save")
+	assert_false((data as Dictionary).has("highest_elo"), "D-136: sem maior elo no save novo")
 	assert_eq(((data as Dictionary).get("history", []) as Array).size(), 1, "append ja grava (sem chamar save)")
 
 
@@ -113,21 +116,26 @@ func test_historico_sobrevive_ao_recarregar() -> void:
 	assert_eq((again.call(&"history", "reflexo") as Array).size(), 1)
 
 
-func test_le_arquivo_escrito_no_formato_do_contrato() -> void:
+func test_le_save_antigo_com_elos_e_mostra_o_nivel_equivalente() -> void:
 	var p: String = tmp_path()
 	write_raw(p, JSON.stringify({"version": 1, "highest_elo": "ouro", "history": [
 		{"date": "2026-12-01T10:00:00", "mode": "kiting", "elo_played": "prata", "rating": "prata", "stats": {"state": "time_up"}},
-		{"date": "2026-12-02T10:00:00", "mode": "kiting", "elo_played": "prata", "rating": "desafiante", "stats": {"state": "won"}},
+		{"date": "2026-12-02T10:00:00", "mode": "kiting", "elo_played": "diamante", "rating": "desafiante", "stats": {"state": "won"}},
 		{"date": "2026-12-03T10:00:00", "mode": "reflexo", "elo_played": "ouro", "rating": "esmeralda", "stats": {"dodged": 30, "hit": 5}},
+		{"date": "2026-12-04T10:00:00", "mode": "kiting", "elo_played": "grao_mestre", "rating": "mestre", "stats": {"state": "won"}},
 	]}))
 	var st: Object = new_store(p)
 	if st == null:
 		return
-	assert_eq(str(st.call(&"highest_elo")), "ouro")
-	assert_eq((st.call(&"history", "kiting") as Array).size(), 2)
-	assert_eq(ints(st.call(&"rating_indices", "kiting")), [Rules.ELOS.find("prata"), Rules.ELOS.find("desafiante")],
-		"serie de evolucao = indice da nota em Rules.ELOS, mais antigo primeiro")
-	assert_eq(ints(st.call(&"rating_indices", "reflexo")), [Rules.ELOS.find("esmeralda")])
+	var k: Array = st.call(&"history", "kiting") as Array
+	assert_eq(k.size(), 3, "D-136: save antigo continua abrindo, com todos os registros")
+	assert_eq((st.call(&"history", "reflexo") as Array).size(), 1)
+	var levels: Array = []
+	for rec: Variant in k:
+		levels.append(str(st.call(&"level_of", rec)))
+	assert_eq(levels, ["facil", "dificil", "expert"], "elo jogado -> nivel: prata=Facil, diamante=Dificil, grao_mestre=Expert")
+	assert_eq(str(st.call(&"kiting_level")), "facil", "sem kiting_level no save antigo: padrao Facil (o maior elo nao vira nivel)")
+	assert_false(st.has_method(&"highest_elo"), "D-136: sem progressao por elo")
 
 
 func test_recent_mais_novo_primeiro() -> void:
@@ -135,7 +143,7 @@ func test_recent_mais_novo_primeiro() -> void:
 	if st == null:
 		return
 	for i: int in 6:
-		st.call(&"append", kiting_result("bronze", "time_up", i % 5, 0, 300.0))
+		st.call(&"append", kiting_result("facil", "time_up", i % 5, 0, 300.0))
 	st.call(&"append", legacy_reflexo_result("bronze", 10, 10, 500.0))
 	var r: Array = st.call(&"recent", "kiting", 3) as Array
 	assert_eq(r.size(), 3)
@@ -155,8 +163,7 @@ func test_arquivo_ausente_comeca_vazio() -> void:
 	if st == null:
 		return
 	assert_eq((st.call(&"history") as Array).size(), 0)
-	assert_eq(str(st.call(&"highest_elo")), "")
-	assert_eq((st.call(&"rating_indices", "kiting") as Array).size(), 0)
+	assert_eq(str(st.call(&"kiting_level")), "facil", "padrao = Facil")
 	assert_false(FileAccess.file_exists(p), "so ler nao cria arquivo")
 
 
@@ -167,7 +174,7 @@ func test_arquivos_corrompidos_ou_com_formato_errado_nao_quebram() -> void:
 		"[1, 2, 3]",
 		"42",
 		JSON.stringify({"version": 1, "history": "nao e lista"}),
-		JSON.stringify({"version": 1, "history": [1, "x", null, {"mode": "kiting"}, {"rating": "ouro"}]}),
+		JSON.stringify({"version": 1, "history": [1, "x", null, {"mode": "kiting"}, {"rating": "ouro"}, {"level_played": "medio"}]}),
 	]
 	for txt: String in bad:
 		var p: String = tmp_path()
@@ -176,7 +183,7 @@ func test_arquivos_corrompidos_ou_com_formato_errado_nao_quebram() -> void:
 		if st == null:
 			return
 		assert_eq((st.call(&"history") as Array).size(), 0, "conteudo invalido = historico vazio: %s" % txt)
-		assert_eq(str(st.call(&"highest_elo")), "", "conteudo invalido = sem maior elo: %s" % txt)
+		assert_eq(str(st.call(&"kiting_level")), "facil", "conteudo invalido = nivel padrao: %s" % txt)
 		var rec: Dictionary = st.call(&"append", legacy_reflexo_result("ouro", 30, 5, 300.0)) as Dictionary
 		assert_false(rec.is_empty(), "da para gravar por cima de um save corrompido")
 		var again: Object = new_store(p)
@@ -241,7 +248,7 @@ func test_append_nao_trava_o_frame() -> void:
 	var st: Object = new_store(p)
 	if st == null:
 		return
-	var r: Dictionary = kiting_result("ouro", "won", 5, 1, 200.0)
+	var r: Dictionary = kiting_result("medio", "won", 5, 1, 200.0)
 	if r.is_empty():
 		return
 	var times: Array[int] = []
@@ -261,7 +268,7 @@ func test_kiting_encerrado_grava_um_registro() -> void:
 	var p: String = use_tmp_default()
 	if p == "":
 		return
-	var m: Node = kiting_mode("prata", 5)
+	var m: Node = kiting_mode("facil", 5)
 	if m == null:
 		return
 	await win_kiting(m)
@@ -274,8 +281,9 @@ func test_kiting_encerrado_grava_um_registro() -> void:
 	assert_eq(h.size(), 1, "uma partida = um registro (nao grava a cada frame)")
 	if h.size() == 1:
 		var rec: Dictionary = h[0] as Dictionary
-		assert_eq(str(rec.get("elo_played")), "prata")
-		assert_eq(str(rec.get("rating")), str(r.get("rating")))
+		assert_eq(str(rec.get("level_played")), "facil")
+		assert_false(rec.has("rating"))
+		assert_eq(str(rec.get("level_played")), str(r.get("level_played")))
 		assert_eq(str(rec.get("stats", {}).get("state")), "won")
 		assert_true(has_re(str(rec.get("date", "")), ISO_DATE))
 
@@ -284,7 +292,7 @@ func test_kiting_tempo_esgotado_tambem_grava() -> void:
 	var p: String = use_tmp_default()
 	if p == "":
 		return
-	var m: Node = kiting_mode("ouro")
+	var m: Node = kiting_mode("medio")
 	if m == null:
 		return
 	await time_up_kiting(m)
@@ -303,7 +311,7 @@ func _history_screen() -> Node:
 	var s: Node = spawn_nav(HISTORY)
 	if s == null:
 		return null
-	for m: String in ["select_mode", "get_mode", "get_entries", "get_series", "go_to_menu"]:
+	for m: String in ["select_mode", "get_mode", "get_entries", "go_to_menu"]:
 		if not need_method(s, m):
 			return null
 	return s
@@ -338,7 +346,7 @@ func test_historico_vazio_mostra_mensagem() -> void:
 	await wait_physics_frames(2)
 	assert_eq(str(s.call(&"get_mode")), "kiting", "modo padrao kiting")
 	assert_eq((s.call(&"get_entries") as Array).size(), 0)
-	assert_eq((s.call(&"get_series") as Array).size(), 0)
+	assert_false(s.has_method(&"get_series"), "D-136: sem serie de evolucao de nota")
 	assert_true(has_re(visible_text(s), "nenhuma"), "mensagem de historico vazio. Texto: %s" % visible_text(s))
 
 
@@ -357,13 +365,11 @@ func test_historico_mostra_as_ultimas_partidas_do_modo() -> void:
 	s0.queue_free()
 	if shown <= 0:
 		return
-	# shown + 2 partidas de kiting: 0..4 fases ciclando; a ultima e desafiante (5 fases, 2 reinicios: 10 - 1 = 9, D-036).
+	# shown + 2 partidas de kiting: 0..4 fases ciclando; a ultima no Expert.
 	for i: int in shown + 1:
-		st.call(&"append", kiting_result("prata", "time_up", i % 5, 0, 300.0))
-	st.call(&"append", kiting_result("prata", "won", 5, 2, 250.0))
-	var other: Dictionary = legacy_reflexo_result("ouro", 30, 5, 300.0)
-	assert_ne(str(other.get("rating")), "grao_mestre", "pre-condicao: nota do registro antigo diferente da do Kiting")
-	st.call(&"append", other)
+		st.call(&"append", kiting_result("medio", "time_up", i % 5, 0, 300.0))
+	st.call(&"append", kiting_result("expert", "won", 5, 2, 250.0))
+	st.call(&"append", legacy_reflexo_result("ouro", 30, 5, 300.0))
 	var s: Node = _history_screen()
 	if s == null:
 		return
@@ -371,13 +377,12 @@ func test_historico_mostra_as_ultimas_partidas_do_modo() -> void:
 	var entries: Array = s.call(&"get_entries") as Array
 	assert_eq(entries.size(), shown, "mostra as ultimas %d" % shown)
 	if entries.size() > 0:
-		assert_eq(str((entries[0] as Dictionary).get("rating")), "desafiante", "mais novo primeiro")
-	var series: Array = s.call(&"get_series") as Array
-	assert_eq(ints(series), ints(st.call(&"rating_indices", "kiting")), "serie = evolucao das notas do modo")
-	assert_eq(series.size(), shown + 2)
+		assert_eq(str((entries[0] as Dictionary).get("level_played")), "expert", "mais novo primeiro")
 	var txt: String = visible_text(s)
-	assert_true(has_re(txt, "grão-mestre"), "mostra o nome de exibicao da nota. Texto: %s" % txt)
-	assert_true(has_re(txt, "prata"), "mostra o elo jogado. Texto: %s" % txt)
+	assert_true(has_re(txt, "expert"), "mostra o nivel jogado. Texto: %s" % txt)
+	assert_true(has_re(txt, "médio"), "mostra o nivel jogado (Medio). Texto: %s" % txt)
+	assert_sem_elo(txt, "o historico")
+	assert_false(has_re(txt, "evolu[cç][aã]o da nota"), "D-136: sem grafico de nota")
 	assert_eq(entries.filter(func(e: Variant) -> bool: return str((e as Dictionary).get("mode")) != "kiting").size(), 0,
 		"lista so o Kiting (registros antigos do Reflexo fora, D-114)")
 
@@ -390,7 +395,7 @@ func test_historico_so_tem_o_kiting() -> void:
 	var st: Object = new_store(p)
 	if st == null:
 		return
-	st.call(&"append", kiting_result("bronze", "won", 5, 0, 150.0))
+	st.call(&"append", kiting_result("facil", "won", 5, 0, 150.0))
 	st.call(&"append", legacy_reflexo_result("ouro", 30, 5, 300.0))
 	var s: Node = _history_screen()
 	if s == null:
@@ -425,7 +430,7 @@ func test_historico_reflete_partida_jogada() -> void:
 	var p: String = use_tmp_default()
 	if p == "":
 		return
-	var m: Node = kiting_mode("esmeralda", 5)
+	var m: Node = kiting_mode("dificil", 5)
 	if m == null:
 		return
 	await win_kiting(m)
@@ -437,4 +442,28 @@ func test_historico_reflete_partida_jogada() -> void:
 	var entries: Array = s.call(&"get_entries") as Array
 	assert_eq(entries.size(), 1, "a partida recem-jogada aparece no historico")
 	if entries.size() == 1:
-		assert_eq(str((entries[0] as Dictionary).get("rating")), str(r.get("rating")))
+		assert_eq(str((entries[0] as Dictionary).get("level_played")), str(r.get("level_played")))
+		assert_eq(str((entries[0] as Dictionary).get("level_played")), "dificil")
+
+
+## D-136: um save de antes da troca (so com elos) aparece na tela com o nivel equivalente, sem nome de elo.
+func test_historico_mostra_save_antigo_como_nivel() -> void:
+	var p: String = use_tmp_default()
+	if p == "":
+		return
+	write_raw(p, JSON.stringify({"version": 1, "highest_elo": "platina", "history": [
+		{"date": "2026-12-01T10:00:00", "mode": "kiting", "elo_played": "ferro", "rating": "prata",
+			"stats": {"state": "time_up", "phases_cleared": 1, "restarts": 0, "seconds": 300.0}},
+		{"date": "2026-12-02T10:00:00", "mode": "kiting", "elo_played": "platina", "rating": "ouro",
+			"stats": {"state": "time_up", "phases_cleared": 2, "restarts": 0, "seconds": 300.0}},
+		{"date": "2026-12-03T10:00:00", "mode": "kiting", "elo_played": "desafiante", "rating": "mestre",
+			"stats": {"state": "time_up", "phases_cleared": 3, "restarts": 0, "seconds": 300.0}},
+	]}))
+	var s: Node = _history_screen()
+	if s == null:
+		return
+	await wait_physics_frames(2)
+	var txt: String = visible_text(s)
+	for lv: String in ["fácil", "médio", "expert"]:
+		assert_true(has_re(txt, lv), "linha do nivel equivalente '%s'. Texto: %s" % [lv, txt])
+	assert_sem_elo(txt, "o historico de um save antigo")

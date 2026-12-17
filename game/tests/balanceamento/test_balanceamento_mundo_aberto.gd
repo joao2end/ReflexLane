@@ -24,7 +24,7 @@ func _run(submode: String, seed: int) -> Dictionary:
 	var r: Object = s.new()
 	if not need_method(r, "run_kiting"):
 		return {}
-	var res: Variant = r.call(&"run_kiting", self, "bronze", PERFECT_REACTION_MS, PERFECT_ACCURACY, seed, submode)
+	var res: Variant = r.call(&"run_kiting", self, "facil", PERFECT_REACTION_MS, PERFECT_ACCURACY, seed, submode)
 	if not (res is Dictionary):
 		fail_test("run_kiting devolve Dictionary")
 		return {}

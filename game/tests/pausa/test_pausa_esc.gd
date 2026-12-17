@@ -313,7 +313,6 @@ func test_confirmar_sair_vai_ao_menu_sem_gravar_resultado() -> void:
 		if m == null:
 			return
 		var history_before: int = _history_size()
-		var highest_before: String = ProgressStore.new().highest_elo()
 		var got: Array[Node] = _capture(m)
 		await _esc()
 		var menu: Node = _menu_of(m)
@@ -326,7 +325,6 @@ func test_confirmar_sair_vai_ao_menu_sem_gravar_resultado() -> void:
 		if got.size() >= 1:
 			assert_eq(got[0].scene_file_path, MENU, "%s: a proxima tela e o menu" % kind)
 		assert_eq(_history_size(), history_before, "%s: sair pela pausa nao grava resultado no historico" % kind)
-		assert_eq(ProgressStore.new().highest_elo(), highest_before, "%s: sair pela pausa nao muda o elo" % kind)
 		assert_eq((m.call(&"get_result") as Dictionary).size(), 0, "%s: sem resultado montado" % kind)
 		assert_null(m.call(&"get_result_screen"), "%s: sem tela de resultado" % kind)
 		_free_captured(got)

@@ -150,8 +150,7 @@ func test_chaves_antigas_sobrevivem_as_novas() -> void:
 		return
 	st.call(&"set_kiting_minutes", 2)
 	st.call(&"set_kiting_submode", "melee")
-	st.call(&"unlock_elo", "ouro")
-	st.call(&"append", kiting_result("prata", "won", 5, 0, 200.0))
+	st.call(&"append", kiting_result("facil", "won", 5, 0, 200.0))
 	st.call(&"add_mission_stats", {"kills": 50})
 	st.call(&"set_loadout", DEFAULT_ARMOR, ["arco_longo"])
 	var again: Object = arsenal_store(p)
@@ -159,7 +158,6 @@ func test_chaves_antigas_sobrevivem_as_novas() -> void:
 		return
 	assert_eq(int(again.call(&"kiting_minutes")), 2)
 	assert_eq(str(again.call(&"kiting_submode")), "melee")
-	assert_eq(str(again.call(&"highest_elo")), "ouro")
 	assert_eq((again.call(&"history") as Array).size(), 1)
 	assert_true(bool(again.call(&"is_unlocked", "arco_longo")))
 	assert_eq((again.call(&"loadout") as Dictionary).get("weapons", []) as Array, ["arco_longo"])
@@ -189,7 +187,6 @@ func test_migra_save_antigo_sem_missoes() -> void:
 	var st: Object = arsenal_store(p)
 	if st == null:
 		return
-	assert_eq(str(st.call(&"highest_elo")), "platina", "migracao mantem o maior elo")
 	assert_eq(int(st.call(&"kiting_minutes")), 3, "mantem a duracao")
 	assert_eq(str(st.call(&"kiting_submode")), "range", "mantem o submodo")
 	assert_eq((st.call(&"history") as Array).size(), 4, "mantem o historico")
@@ -229,7 +226,6 @@ func test_missoes_corrompidas_viram_padrao_sem_perder_o_resto() -> void:
 	var st: Object = arsenal_store(p)
 	if st == null:
 		return
-	assert_eq(str(st.call(&"highest_elo")), "ouro", "o resto do save continua")
 	assert_almost_eq(float(st.call(&"mission_stat", "kills")), 0.0, EPS, "valor nao numerico = 0")
 	assert_almost_eq(float(st.call(&"mission_stat", "near_misses")), 0.0, EPS, "valor negativo = 0")
 	assert_almost_eq(float(st.call(&"mission_stat", "e_blocks")), 12.0, EPS, "valor valido fica")

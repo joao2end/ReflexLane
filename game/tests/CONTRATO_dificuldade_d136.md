@@ -1,0 +1,72 @@
+# Contrato: dificuldade por nível no lugar dos elos (D-136)
+
+Escrito pelo agente **testador** antes do código (D-018). Base: `main` 36eda2a (depois do chefe D-134). Substitui, no que contradiz, as partes de elo de `CONTRATO_menu_resultado.md`, `CONTRATO_progressao_historico.md`, `CONTRATO_balanceamento.md`, `CONTRATO_submodos_kiting.md` e `CONTRATO_duracao_kiting.md`.
+
+## Decisões deste contrato (o usuário pode reverter)
+
+1. **Ids dos níveis** (estáveis, sem acento, usados em save, código e dados): `facil`, `medio`, `dificil`, `expert`. Nomes na tela: **Fácil, Médio, Difícil, Expert**.
+2. **Números idênticos**: cada nível usa uma linha de `game/data/elos.tres`: Fácil = bronze, Médio = ouro, Difícil = diamante, Expert = desafiante (incluindo os campos do chefe D-134 e `show_range_markers`: só o Expert esconde os marcadores). Nos submodos Range/Melee valem os multiplicadores da mesma coluna de `kiting_submodos.tres`. Fixture dourada: `tests/_support/niveis_d136.gd` (copiada dos `.tres` de hoje).
+3. **`elos.tres` e `Rules.ELOS` ficam**, como *tabela de calibração interna* (10 linhas; os multiplicadores dos submodos são indexados por ela, e testes de arsenal/chefe/monstros ainda leem as linhas). Nada disso aparece para o jogador. A chave `"elo"` do `scenario_setup` continua aceita só para harness e testes antigos (escolhe a linha de calibração; `get_level()` devolve o nível equivalente). **`"level"` vence `"elo"`.**
+4. **Mapeamento dos 10 elos antigos → nível** (histórico antigo, registro com `elo_played`): ferro, bronze, prata → `facil`; ouro, platina → `medio`; esmeralda, diamante, mestre → `dificil`; grao_mestre, desafiante → `expert`. Elo desconhecido → `""`.
+5. **Nível padrão do menu**: `facil` (era bronze). Sem progressão: o menu lembra a última escolha no save (`kiting_level`), como a duração e o submodo. O `highest_elo` de um save antigo é lido e ignorado (não pula o menu para nível nenhum) e não é mais gravado.
+6. **O resultado deixa de ter nota**: sai `rating`, sai `elo_played`, entra `level_played`. Some o botão "Próximo elo", a promoção (D-054), o `EloScore` e o gráfico "Evolução da nota" do histórico (`historico_chart.gd` removido; a lista das últimas partidas fica).
+7. **Survivor**: continua independente do nível (D-096), sem seletor de nível no menu; `survivor.tres` troca `base_elo = "ouro"` por `base_level = "medio"` (mesmos números). O resultado e a linha de histórico do Survivor não têm nível. HUD do Survivor continua sem nível.
+8. Histórico antigo mostra o nível equivalente; registros antigos **não são reescritos** no arquivo (ficam com `elo_played`/`rating`).
+
+## API exigida (nomes que os testes usam)
+
+### Dados
+- `res://src/core/difficulty_level.gd`: `class_name DifficultyLevel extends Resource` com `@export id: String`, `display_name: String`, `source_elo: String` (linha de `elos.tres`).
+- `res://src/core/difficulty_levels.gd`: `class_name DifficultyLevels extends Resource` com `@export entries: Array[DifficultyLevel]`.
+- `res://data/dificuldades.tres` (4 entradas, nesta ordem: facil, medio, dificil, expert).
+- `survivor.tres` / `SurvivorParams`: `base_level` (no lugar de `base_elo`).
+
+### `Difficulty` (todas `static`)
+- `const DEFAULT_LEVEL = "facil"`; `levels() -> PackedStringArray`; `has_level(id) -> bool`; `level_index(id) -> int` (-1 se não é nível); `level_name(id) -> String` ("" se desconhecido); `source_elo(level) -> String`; `level_params(level) -> EloParams` (null se desconhecido; o mesmo recurso da linha de origem); `level_of_elo(elo) -> String` (mapeamento acima; "" se desconhecido).
+- `Difficulty.params(elo)` continua (linhas de calibração). Nome de elo **não** é nível: `has_level("bronze") == false`.
+- `KitingSubmodes.level_params(level, submode) -> EloParams` (Misto = o nível puro; Range/Melee = nível × multiplicador da coluna do elo de origem; null para nível desconhecido). `KitingSubmodes.params(elo, submode)` continua.
+
+### `MatchResult` / `ProgressStore` / `Flow`
+- `MatchResult.kiting(level, state, phases_cleared, restarts, seconds, duration_s = Rules.MAX_MATCH_SECONDS, submode = "misto")` → `{"mode", "submode", "level_played", "seconds", "duration_s", "state", "phases_cleared", "restarts"}` (sem `rating`, sem `elo_played`). `MatchResult.survivor(...)` igual a hoje. `EloScore.KITING_BASE_SECONDS` some: use `Rules.MAX_MATCH_SECONDS`.
+- `ProgressStore`: `kiting_level() -> String` (padrão `facil`; valor inválido no arquivo = padrão), `set_kiting_level(id) -> bool` (false e nada muda se não é nível; chave `kiting_level` no JSON), `level_of(rec: Dictionary) -> String` (`level_played` válido; senão `Difficulty.level_of_elo(elo_played)`; Survivor/sem dado = ""). Removidos: `highest_elo`, `unlock_elo`, `next_elo`, `rating_indices`. `RECORD_KEYS = ["mode", "level_played"]`. `record_match(result)` só grava o histórico.
+- Validade de um registro/resultado: tem `mode` **e** (`level_played` **ou** `rating` antigo **ou** é Survivor). `{"mode":"kiting"}` sozinho e `{"level_played":"medio"}` sem modo são recusados; registros antigos com `rating` continuam válidos (inclusive os do Reflexo removido).
+- `Flow.level_name(level) -> String` (no lugar de `elo_name`); `Flow.ELO_NAMES` sai. `Flow.build_mode(mode, level, extra)` passa `{"level": level}` ao `scenario_setup`.
+
+### Telas
+- **Menu**: `select_level(id)` / `get_level()` (no lugar de `select_elo`/`get_elo`); id inválido (inclusive nome de elo) é ignorado; 4 botões com os nomes acima; título da seção "Dificuldade"; nenhum nome de elo nem a palavra "elo" no texto visível; a seção some no Survivor (como hoje). Abre em `kiting_level()` do save. Escolher grava `kiting_level`.
+- **Resultado** (`resultado.gd`): `get_level()` = nível jogado; sem `get_rating`, `get_next_elo`, `next_elo`; só os botões "Jogar de novo" e "Menu"; mostra "Dificuldade ..." (nome do nível) no lugar de "jogado no elo X" e **sem** o bloco "Seu elo". Mantém título (Vitória!...), fases, reinícios, duração, tempo. "Jogar de novo" repete modo, **nível**, duração e submodo.
+- **Histórico**: sem gráfico e sem `get_series()`; a linha mostra o submodo/estatísticas e "jogado em <nível>" (nível equivalente para registros antigos); o texto da coluna da nota (antes o nome do elo) deixa de existir. Nenhum nome de elo.
+- **Modo Kiting**: `scenario_setup {"level": id}` (padrão `facil`; inválido → `facil`), `get_level()` (no lugar de `get_elo()`), `get_params()` = números do nível (× submodo). `KitingRun.level` no lugar de `KitingRun.elo` (o 1º argumento de `KitingRun.new` é o id do nível). Log `kiting/started` leva `level`.
+- **HUD do topo** (`_update_hud`): onde havia o elo, mostra o nome do nível ("Kiting  Médio  |  Fase 1/5  |  Acertos 0 ..."). Survivor sem nível. Aviso da pausa (`pause_menu.gd` `TEXT_CONFIRM_BODY`) sem a palavra "elo" (ex.: "A partida será abandonada e não conta para o histórico.").
+
+### `BalanceRunner` / ferramenta
+- `const LEVEL_REACTION_MS = {facil: 400, medio: 300, dificil: 200, expert: 140}` (= elos de origem) e `TYPICAL_ACCURACY`. `TYPICAL_REACTION_MS` (por linha de calibração) continua para os testes de arsenal/chefe/monstros.
+- `run_kiting(parent, level, reaction_ms, accuracy, seed, submode = "misto")` (o 2º argumento se chama `level`; aceita também ids de linha de calibração, que testes de arsenal ainda usam); `HARDER_STEPS = 1`; `table_text(parent, seeds, levels = Difficulty.levels())` com colunas `nivel | reacao_ms | vitoria_propria | vitoria_+1 | vitoria_perfeito`. `balance_tool.gd` recebe níveis. O bot não cita nenhum nível nem elo.
+
+## Testes novos / reescritos
+
+| Arquivo | O que cobre |
+| --- | --- |
+| `tests/core/test_dificuldade_d136.gd` (novo) | dados, API de `Difficulty`/`KitingSubmodes`, números = fixture dourada, mapeamento dos 10 elos, Survivor `base_level` |
+| `tests/progressao/test_progresso_nivel_d136.gd` (novo) | `MatchResult`, save (`kiting_level`, `level_of`, save antigo), `Flow`, modo (`level`/`elo` legado), HUD, pausa, menu |
+| `tests/guardrails/test_remocao_elos_d136.gd` (novo) | `EloScore`/gráfico removidos, UI sem `Rules.ELOS`/`elo_name`/..., `elos.tres` continua com 10 linhas, `KitingRun.level` |
+| `tests/progressao/test_historico.gd` (reescrito) | store e tela de histórico sem nota; save antigo exibido como nível |
+| `tests/ui/test_menu.gd`, `tests/ui/test_resultado.gd` (reescritos) | menu por nível, resultado sem elo |
+| `tests/balanceamento/test_balanceamento.gd` (Misto), `test_balanceamento_range.gd`, `test_balanceamento_melee.gd`, `tests/_support/balanceamento_submodo.gd`, `test_balanceamento_chefe.gd`, `test_balanceamento_mundo_aberto.gd` (reescritos) | 4 níveis: bot perfeito vence os 4 (Misto) / o Expert (Range, Melee, chefe), bot típico do nível vence o próprio nível em 40-80%, vence menos o nível acima, escada monótona com o bot do Médio |
+| ajustes de API em `test_submodos_kiting`, `test_survivor`, `test_chefe_survivor_d134`, `test_duracao_kiting`, `test_montagem`, `test_missoes_progresso`, `test_remocao_d077`, `test_ui_escala`, `test_pausa_esc`, `_support/progress_test.gd` | `get_level`/`select_level`/`level_played`, sem `highest_elo`/`unlock_elo`/`rating_indices`/`next_elo` |
+
+**Orçamento de tempo:** as suítes de balanceamento passam de 10 elos para 4 níveis (menos partidas que hoje); os tetos de tempo (`MATCH_WALL_SECONDS_MAX`, médias, `SUITE_WALL_SECONDS_MAX`) ficam iguais.
+
+## Testes obsoletos removidos (contradizem a D-136)
+
+- `tests/core/test_elo_score_duracao.gd` e `tests/core/test_elo_score_tabela.gd` (nota de elo por fases/reinícios/tempo; o `EloScore` sai).
+- `tests/progressao/test_progressao.gd` (promoção por elo, "Próximo elo", `highest_elo` no menu, D-054).
+- Trechos removidos dentro de outros testes: gráfico/`get_series`/`rating_indices` do histórico, `highest_elo`/`unlock_elo` do save, `EloScore.rate_kiting` em `test_remocao_d077` e `test_resultado`, nome "Grão-Mestre" na tela.
+- Mantidos sem mudança (calibração interna): `tests/core/test_difficulty.gd`, `tests/guardrails/test_decisoes.gd`, testes de arsenal e de chefe que leem as linhas de `elos.tres` por `Rules.ELOS`.
+
+## Para o implementador
+
+- Os testes `test_survivor.gd` e `test_chefe_survivor_d134.gd` chamam `Difficulty.level_params(...)` direto e só compilam depois da API existir.
+- Também ainda a limpar fora de `game/tests/`: `harness/scenes/historico_preview.gd`, `harness/scenes/d125_ciclo.gd`, `src/sim/balance_tool.gd`, docs (`docs/design.md`) e os textos "elo" em comentários.
+- Riscos de balanceamento: com 5 sementes (Range/Melee), "o nível acima vence menos" é estrito; se o ruído empatar, reajuste os dados da linha de origem, não o teste.
+- Testes de arsenal (`test_montagem`, `test_missoes_progresso` etc.) já estavam vermelhos na base por falta da D-116; aqui só foram atualizados para a nova API.

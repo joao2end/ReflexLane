@@ -1,31 +1,30 @@
 extends "res://tests/_support/contract_test.gd"
-## D-029: os numeros de cada elo (game/data/elos.tres) sao ajustados por simulacao,
-## nao por chute. Um bot deterministico e headless joga o Kiting pela API
+## D-029 + D-136: os numeros de cada NIVEL de dificuldade (Facil, Medio, Dificil, Expert; os
+## numeros vem das linhas de calibracao bronze/ouro/diamante/desafiante de game/data/elos.tres)
+## sao ajustados por simulacao, nao por chute. Um bot deterministico e headless joga o Kiting pela API
 ## publica do Player, com tempo de reacao e precisao configuraveis; o runner roda N
-## partidas com semente por elo, em passo fixo de fisica (sem esperar frames).
+## partidas com semente por nivel, em passo fixo de fisica (sem esperar frames).
 ## Propriedades (D-010, D-024, D-036, D-054):
-##   1. bot perfeito (0 ms, precisao 1) vence as 5 fases em todos os elos;
-##   2. bot com a reacao tipica do elo vence o proprio elo com taxa na faixa
-##      [BAND_MIN, BAND_MAX] e vence o elo dois degraus acima com taxa menor;
-##   3. a taxa de vitoria de um mesmo bot nunca sobe subindo a escada de elos.
+##   1. bot perfeito (0 ms, precisao 1) vence as 5 fases nos 4 niveis (inclusive o Expert);
+##   2. bot com a reacao tipica do nivel vence o proprio nivel com taxa na faixa
+##      [BAND_MIN, BAND_MAX] e vence o nivel acima (um degrau) com taxa menor;
+##   3. a taxa de vitoria de um mesmo bot nunca sobe subindo a escada de niveis.
 ## D-077: o Farm saiu do jogo; a antiga propriedade 4 (lane, alavancas farm_*, faixas de
 ## CS/min, FarmBot, run_farm) foi apagada. A remocao e conferida em
 ## tests/guardrails/test_remocao_d077.gd.
-## Balancear = o implementador ajusta game/data/elos.tres ate estes testes passarem.
+## Balancear = o implementador ajusta game/data/elos.tres (linhas de origem) ate estes testes passarem.
 ## Contrato completo: tests/CONTRATO_balanceamento.md.
 
 const RUNNER: String = "res://src/sim/balance_runner.gd"
 const KITING_BOT: String = "res://src/sim/kiting_bot.gd"
 const TOOL: String = "res://src/sim/balance_tool.gd"
 
-## Proposta do gerente (CONTRATO_balanceamento.md): reacao media (ms) de um jogador
-## tipico de cada elo. O runner expoe a mesma tabela (TYPICAL_REACTION_MS).
-const TYPICAL_REACTION_MS: Dictionary = {
-	"ferro": 450.0, "bronze": 400.0, "prata": 350.0, "ouro": 300.0, "platina": 260.0,
-	"esmeralda": 230.0, "diamante": 200.0, "mestre": 180.0, "grao_mestre": 160.0,
-	"desafiante": 140.0,
-}
-## Precisao (fracao de comandos que saem como pretendido) do jogador tipico, igual em todos os elos.
+## D-136: reacao media (ms) de um jogador tipico de cada nivel = a do elo de origem
+## (bronze 400, ouro 300, diamante 200, desafiante 140). O runner expoe a mesma tabela
+## (LEVEL_REACTION_MS).
+const LEVELS: PackedStringArray = ["facil", "medio", "dificil", "expert"]
+const TYPICAL_REACTION_MS: Dictionary = {"facil": 400.0, "medio": 300.0, "dificil": 200.0, "expert": 140.0}
+## Precisao (fracao de comandos que saem como pretendido) do jogador tipico, igual em todos os niveis.
 const TYPICAL_ACCURACY: float = 0.9
 ## Desvio padrao da reacao sorteada, como fracao da media (os dois bots).
 const REACTION_JITTER: float = 0.2
@@ -34,13 +33,13 @@ const PERFECT_ACCURACY: float = 1.0
 ## Bot lento para provar que a reacao importa.
 const SLOW_REACTION_MS: float = 1000.0
 
-## Faixa da taxa de vitoria do bot tipico no proprio elo.
+## Faixa da taxa de vitoria do bot tipico no proprio nivel.
 const BAND_MIN: float = 0.4
 const BAND_MAX: float = 0.8
-## Degraus acima do proprio elo em que o bot tipico precisa vencer menos.
-const HARDER_STEPS: int = 2
-## Bot usado na checagem de monotonia (o tipico deste elo).
-const MONOTONIC_BOT_ELO: String = "ouro"
+## Degraus acima do proprio nivel em que o bot tipico precisa vencer menos.
+const HARDER_STEPS: int = 1
+## Bot usado na checagem de monotonia (o tipico deste nivel).
+const MONOTONIC_BOT_LEVEL: String = "medio"
 
 const KITING_SEEDS: int = 10
 const PERFECT_SEEDS: int = 2
@@ -61,7 +60,7 @@ const KITING_KEYS: PackedStringArray = ["won", "phase", "restarts", "hits", "sec
 const BOT_FORBIDDEN: PackedStringArray = [
 	"grant_invulnerability", "take_hit", "take_damage", "reset_to", "configure(",
 	"set_active", "cast_q", "cast_e", "cast_r", "cast_flash", "cast_heal", "time_scale",
-	"Difficulty", "elos.tres", "EloParams", "passive", "on_player_hit", "on_phase_cleared",
+	"Difficulty", "elos.tres", "dificuldades.tres", "EloParams", "DifficultyLevel", "passive", "on_player_hit", "on_phase_cleared",
 ]
 ## Atribuir posicao/vida/estado de outro objeto, ou mexer em membro privado alheio.
 const BOT_FORBIDDEN_RE: PackedStringArray = [
@@ -105,9 +104,9 @@ func _check_keys(res: Variant, keys: PackedStringArray, what: String) -> bool:
 	return true
 
 
-func _run(kind: String, elo: String, reaction_ms: float, accuracy: float, seed: int,
+func _run(kind: String, level: String, reaction_ms: float, accuracy: float, seed: int,
 		use_cache: bool = true) -> Dictionary:
-	var key: String = "%s|%s|%.1f|%.3f|%d" % [kind, elo, reaction_ms, accuracy, seed]
+	var key: String = "%s|%s|%.1f|%.3f|%d" % [kind, level, reaction_ms, accuracy, seed]
 	if use_cache and _cache.has(key):
 		return _cache[key]
 	var r: Object = _runner()
@@ -115,7 +114,7 @@ func _run(kind: String, elo: String, reaction_ms: float, accuracy: float, seed: 
 		return {}
 	var method: StringName = &"run_kiting"
 	var t0: int = Time.get_ticks_usec()
-	var res: Variant = r.call(method, self, elo, reaction_ms, accuracy, seed)
+	var res: Variant = r.call(method, self, level, reaction_ms, accuracy, seed)
 	var dt: int = Time.get_ticks_usec() - t0
 	_wall_usec += dt
 	_runs += 1
@@ -134,10 +133,10 @@ func _run(kind: String, elo: String, reaction_ms: float, accuracy: float, seed: 
 
 
 ## Fracao de vitorias em `seeds` partidas de Kiting (sementes FIRST_SEED..); -1 se o contrato falhou.
-func _rate(elo: String, reaction_ms: float, accuracy: float, seeds: int) -> float:
+func _rate(level: String, reaction_ms: float, accuracy: float, seeds: int) -> float:
 	var won: int = 0
 	for i: int in seeds:
-		var d: Dictionary = _run("kiting", elo, reaction_ms, accuracy, FIRST_SEED + i)
+		var d: Dictionary = _run("kiting", level, reaction_ms, accuracy, FIRST_SEED + i)
 		if d.is_empty():
 			return -1.0
 		if bool(d["won"]):
@@ -145,8 +144,8 @@ func _rate(elo: String, reaction_ms: float, accuracy: float, seeds: int) -> floa
 	return float(won) / float(seeds)
 
 
-func _typical_rate(bot_elo: String, played_elo: String) -> float:
-	return _rate(played_elo, TYPICAL_REACTION_MS[bot_elo], TYPICAL_ACCURACY, KITING_SEEDS)
+func _typical_rate(bot_level: String, played_level: String) -> float:
+	return _rate(played_level, TYPICAL_REACTION_MS[bot_level], TYPICAL_ACCURACY, KITING_SEEDS)
 
 
 func _source(path: String) -> String:
@@ -174,20 +173,28 @@ func test_contrato_runner_e_tabela_de_reacao() -> void:
 		return
 	var s: GDScript = r.get_script() as GDScript
 	var cm: Dictionary = s.get_script_constant_map()
-	assert_true(cm.has("TYPICAL_REACTION_MS"), "contrato: BalanceRunner.TYPICAL_REACTION_MS")
+	assert_true(cm.has("LEVEL_REACTION_MS"), "contrato D-136: BalanceRunner.LEVEL_REACTION_MS (por nivel)")
 	assert_true(cm.has("TYPICAL_ACCURACY"), "contrato: BalanceRunner.TYPICAL_ACCURACY")
-	if not cm.has("TYPICAL_REACTION_MS") or not cm.has("TYPICAL_ACCURACY"):
+	if not cm.has("LEVEL_REACTION_MS") or not cm.has("TYPICAL_ACCURACY"):
 		return
-	var table: Dictionary = cm["TYPICAL_REACTION_MS"]
-	for elo: String in Rules.ELOS:
-		assert_true(table.has(elo), "TYPICAL_REACTION_MS sem %s" % elo)
-		if table.has(elo):
-			assert_almost_eq(float(table[elo]), float(TYPICAL_REACTION_MS[elo]), 0.001, "reacao tipica de %s" % elo)
+	var table: Dictionary = cm["LEVEL_REACTION_MS"]
+	assert_eq(table.size(), LEVELS.size(), "so os 4 niveis")
+	for level: String in LEVELS:
+		assert_true(table.has(level), "LEVEL_REACTION_MS sem %s" % level)
+		if table.has(level):
+			assert_almost_eq(float(table[level]), float(TYPICAL_REACTION_MS[level]), 0.001, "reacao tipica de %s" % level)
 	assert_almost_eq(float(cm["TYPICAL_ACCURACY"]), TYPICAL_ACCURACY, 0.0001)
+	var args: PackedStringArray = []
+	for m: Dictionary in s.get_script_method_list():
+		if str(m.get("name", "")) == "run_kiting":
+			for a: Dictionary in m.get("args", []):
+				args.append(str(a.get("name", "")))
+	assert_eq(args, PackedStringArray(["parent", "level", "reaction_ms", "accuracy", "seed", "submode"]),
+		"D-136: run_kiting(parent, level, reaction_ms, accuracy, seed, submode = misto)")
 
 
 func test_contrato_bots_so_recebem_reacao_precisao_e_semente() -> void:
-	# O bot nao sabe o elo: so a reacao, a precisao e a semente (mesma estrategia em todo elo).
+	# O bot nao sabe o nivel: so a reacao, a precisao e a semente (mesma estrategia em todo nivel).
 	for path: String in [KITING_BOT]:
 		var s: GDScript = need_script(path)
 		if s == null:
@@ -208,14 +215,16 @@ func test_contrato_bots_so_recebem_reacao_precisao_e_semente() -> void:
 		need_method(bot, "step")
 
 
-func test_bots_nao_trapaceiam_nem_conhecem_o_elo() -> void:
+func test_bots_nao_trapaceiam_nem_conhecem_o_nivel() -> void:
 	for path: String in [KITING_BOT]:
 		var src: String = _source(path)
 		if src.is_empty():
 			continue
 		var code: String = _strip_comments(src)
+		for level: String in LEVELS:
+			assert_false(code.contains("\"%s\"" % level), "%s cita o nivel %s: o bot nao pode conhecer o nivel" % [path, level])
 		for elo: String in Rules.ELOS:
-			assert_false(code.contains("\"%s\"" % elo), "%s cita o elo %s: o bot nao pode conhecer o elo" % [path, elo])
+			assert_false(code.contains("\"%s\"" % elo), "%s cita o elo %s" % [path, elo])
 		for bad: String in BOT_FORBIDDEN:
 			assert_false(code.contains(bad), "%s usa '%s': o bot so age pela API publica do Player" % [path, bad])
 		for pattern: String in BOT_FORBIDDEN_RE:
@@ -242,15 +251,16 @@ func test_ferramenta_de_tabela_existe() -> void:
 	if r == null:
 		return
 	var t0: int = Time.get_ticks_usec()
-	var txt: Variant = r.call(&"table_text", self, 1, PackedStringArray(["bronze"]))
+	var txt: Variant = r.call(&"table_text", self, 1, PackedStringArray(["facil"]))
 	_wall_usec += Time.get_ticks_usec() - t0
 	assert_true(txt is String, "table_text devolve String")
 	if not (txt is String):
 		return
 	var t: String = txt
-	assert_true(t.contains("bronze"), "a tabela lista o elo pedido")
-	assert_false(t.contains("desafiante"), "a tabela so lista os elos pedidos")
-	for col: String in ["elo", "reacao_ms", "vitoria_propria", "vitoria_+2", "vitoria_perfeito"]:
+	assert_true(t.contains("facil"), "a tabela lista o nivel pedido")
+	assert_false(t.contains("expert"), "a tabela so lista os niveis pedidos")
+	assert_false(t.contains("bronze"), "D-136: a tabela nao fala em elo")
+	for col: String in ["nivel", "reacao_ms", "vitoria_propria", "vitoria_+1", "vitoria_perfeito"]:
 		assert_true(t.contains(col), "a tabela tem a coluna %s" % col)
 	assert_false(t.contains("cs_min"), "D-077: a tabela nao tem mais as colunas do Farm")
 
@@ -259,7 +269,7 @@ func test_ferramenta_de_tabela_existe() -> void:
 
 func test_runner_e_sincrono_e_nao_deixa_nos() -> void:
 	var before: int = get_child_count()
-	var d: Dictionary = _run("kiting", "prata", TYPICAL_REACTION_MS["prata"], TYPICAL_ACCURACY, FIRST_SEED)
+	var d: Dictionary = _run("kiting", "facil", TYPICAL_REACTION_MS["facil"], TYPICAL_ACCURACY, FIRST_SEED)
 	if d.is_empty():
 		return
 	assert_eq(get_child_count(), before, "o runner remove o modo do pai antes de voltar")
@@ -268,7 +278,7 @@ func test_runner_e_sincrono_e_nao_deixa_nos() -> void:
 
 func test_passo_fixo_igual_ao_jogo() -> void:
 	var tps: float = float(Engine.physics_ticks_per_second)
-	var d: Dictionary = _run("kiting", "prata", TYPICAL_REACTION_MS["prata"], TYPICAL_ACCURACY, FIRST_SEED)
+	var d: Dictionary = _run("kiting", "facil", TYPICAL_REACTION_MS["facil"], TYPICAL_ACCURACY, FIRST_SEED)
 	if d.is_empty():
 		return
 	assert_almost_eq(float(d["seconds"]), float(d["steps"]) / tps, 2.0 / tps,
@@ -282,8 +292,8 @@ func test_passo_fixo_igual_ao_jogo() -> void:
 func test_mesma_semente_mesmo_resultado() -> void:
 	# A primeira chamada usa o cache (a mesma partida serve as propriedades abaixo);
 	# a segunda roda de novo do zero. Assim o determinismo custa 1 partida.
-	var a: Dictionary = _run("kiting", "ouro", TYPICAL_REACTION_MS["ouro"], TYPICAL_ACCURACY, FIRST_SEED)
-	var b: Dictionary = _run("kiting", "ouro", TYPICAL_REACTION_MS["ouro"], TYPICAL_ACCURACY, FIRST_SEED, false)
+	var a: Dictionary = _run("kiting", "medio", TYPICAL_REACTION_MS["medio"], TYPICAL_ACCURACY, FIRST_SEED)
+	var b: Dictionary = _run("kiting", "medio", TYPICAL_REACTION_MS["medio"], TYPICAL_ACCURACY, FIRST_SEED, false)
 	if a.is_empty() or b.is_empty():
 		return
 	for k: String in KITING_KEYS:
@@ -291,8 +301,8 @@ func test_mesma_semente_mesmo_resultado() -> void:
 
 
 func test_partida_inteira_cabe_no_orcamento_de_tempo() -> void:
-	# Bot lento no elo mais dificil: tende a ir ate o fim dos 5 min (pior caso de custo).
-	var d: Dictionary = _run("kiting", "desafiante", SLOW_REACTION_MS, TYPICAL_ACCURACY, FIRST_SEED)
+	# Bot lento no nivel mais dificil: tende a ir ate o fim dos 5 min (pior caso de custo).
+	var d: Dictionary = _run("kiting", "expert", SLOW_REACTION_MS, TYPICAL_ACCURACY, FIRST_SEED)
 	if d.is_empty():
 		return
 	assert_lt(float(d["_wall_s"]), MATCH_WALL_SECONDS_MAX,
@@ -301,55 +311,55 @@ func test_partida_inteira_cabe_no_orcamento_de_tempo() -> void:
 
 # --- propriedades de balanceamento (D-029) ---------------------------------------
 
-func test_1_bot_perfeito_vence_todos_os_elos() -> void:
-	for elo: String in Rules.ELOS:
+func test_1_bot_perfeito_vence_todos_os_niveis() -> void:
+	for level: String in LEVELS:
 		for i: int in PERFECT_SEEDS:
-			var d: Dictionary = _run("kiting", elo, PERFECT_REACTION_MS, PERFECT_ACCURACY, FIRST_SEED + i)
+			var d: Dictionary = _run("kiting", level, PERFECT_REACTION_MS, PERFECT_ACCURACY, FIRST_SEED + i)
 			if d.is_empty():
 				return
-			assert_true(bool(d["won"]), "bot perfeito perdeu em %s (semente %d): fase %d, %d reinicios, %.0f s" % [
-				elo, FIRST_SEED + i, int(d["phase"]), int(d["restarts"]), float(d["seconds"])])
+			assert_true(bool(d["won"]), "bot perfeito perdeu no %s (semente %d): fase %d, %d reinicios, %.0f s" % [
+				level, FIRST_SEED + i, int(d["phase"]), int(d["restarts"]), float(d["seconds"])])
 
 
-func test_2a_bot_tipico_vence_o_proprio_elo_na_faixa() -> void:
-	for elo: String in Rules.ELOS:
-		var rate: float = _typical_rate(elo, elo)
+func test_2a_bot_tipico_vence_o_proprio_nivel_na_faixa() -> void:
+	for level: String in LEVELS:
+		var rate: float = _typical_rate(level, level)
 		if rate < 0.0:
 			return
 		assert_between(rate, BAND_MIN, BAND_MAX,
 				"bot tipico de %s (%d ms) venceu %s em %d%% (faixa %d-%d%%)" % [
-				elo, int(TYPICAL_REACTION_MS[elo]), elo, roundi(rate * 100.0),
+				level, int(TYPICAL_REACTION_MS[level]), level, roundi(rate * 100.0),
 				roundi(BAND_MIN * 100.0), roundi(BAND_MAX * 100.0)])
 
 
-func test_2b_bot_tipico_vence_menos_dois_elos_acima() -> void:
-	for i: int in Rules.ELOS.size() - HARDER_STEPS:
-		var elo: String = Rules.ELOS[i]
-		var harder: String = Rules.ELOS[i + HARDER_STEPS]
-		var own: float = _typical_rate(elo, elo)
-		var up: float = _typical_rate(elo, harder)
+func test_2b_bot_tipico_vence_menos_o_nivel_acima() -> void:
+	for i: int in LEVELS.size() - HARDER_STEPS:
+		var level: String = LEVELS[i]
+		var harder: String = LEVELS[i + HARDER_STEPS]
+		var own: float = _typical_rate(level, level)
+		var up: float = _typical_rate(level, harder)
 		if own < 0.0 or up < 0.0:
 			return
 		assert_lt(up, own, "bot tipico de %s: %s %d%% nao e menor que %s %d%%" % [
-				elo, harder, roundi(up * 100.0), elo, roundi(own * 100.0)])
+				level, harder, roundi(up * 100.0), level, roundi(own * 100.0)])
 
 
 func test_3_dificuldade_monotona_na_escada() -> void:
 	var prev: float = -1.0
-	var prev_elo: String = ""
-	for elo: String in Rules.ELOS:
-		var rate: float = _typical_rate(MONOTONIC_BOT_ELO, elo)
+	var prev_level: String = ""
+	for level: String in LEVELS:
+		var rate: float = _typical_rate(MONOTONIC_BOT_LEVEL, level)
 		if rate < 0.0:
 			return
 		if prev >= 0.0:
 			assert_lte(rate, prev, "bot tipico de %s venceu mais em %s (%d%%) que em %s (%d%%)" % [
-					MONOTONIC_BOT_ELO, elo, roundi(rate * 100.0), prev_elo, roundi(prev * 100.0)])
+					MONOTONIC_BOT_LEVEL, level, roundi(rate * 100.0), prev_level, roundi(prev * 100.0)])
 		prev = rate
-		prev_elo = elo
+		prev_level = level
 
 
 func test_reacao_importa() -> void:
-	var elo: String = Rules.ELOS[Rules.ELOS.size() - 1]
+	var elo: String = LEVELS[LEVELS.size() - 1]
 	var typical: float = _typical_rate(elo, elo)
 	var slow: float = _rate(elo, SLOW_REACTION_MS, TYPICAL_ACCURACY, KITING_SEEDS)
 	var perfect: float = _rate(elo, PERFECT_REACTION_MS, PERFECT_ACCURACY, PERFECT_SEEDS)

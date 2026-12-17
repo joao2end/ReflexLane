@@ -39,7 +39,7 @@ func _params() -> Resource:
 	for f: String in CURVE_FIELDS:
 		if not need_prop(p, f):
 			return null
-	if not need_prop(p, "base_elo") or not need_method(p, "at"):
+	if not need_prop(p, "base_level") or not need_method(p, "at"):
 		return null
 	return p
 
@@ -115,7 +115,7 @@ func test_dados_da_curva_existem_e_sao_coerentes() -> void:
 	var p: Resource = _params()
 	if p == null:
 		return
-	assert_true(Rules.ELOS.has(str(p.get("base_elo"))), "base_elo e um elo do jogo: %s" % p.get("base_elo"))
+	assert_true(Difficulty.has_level(str(p.get("base_level"))), "base_level e um nivel do jogo: %s" % p.get("base_level"))
 	var times: PackedFloat32Array = p.get("times")
 	assert_gte(times.size(), 2, "a curva tem pelo menos 2 pontos")
 	if times.size() < 2:
@@ -200,9 +200,9 @@ func test_corpo_a_corpo_no_teto_continua_mais_lento_que_a_heroina() -> void:
 	var p: Resource = _params()
 	if p == null:
 		return
-	var base: EloParams = Difficulty.params(str(p.get("base_elo")))
+	var base: EloParams = Difficulty.level_params(str(p.get("base_level")))
 	if base == null:
-		fail_test("base_elo sem parametros em elos.tres")
+		fail_test("base_level sem parametros em dificuldades.tres")
 		return
 	var c: Dictionary = _level(p, _cap_time(p))
 	assert_lt(base.enemy_move_speed * float(c["enemy_speed_mult"]), base.player_move_speed,
@@ -277,7 +277,7 @@ func test_survivor_independe_do_elo() -> void:
 	var p: Resource = _params()
 	if p == null:
 		return
-	var base: EloParams = Difficulty.params(str(p.get("base_elo")))
+	var base: EloParams = Difficulty.level_params(str(p.get("base_level")))
 	var hp: Array = []
 	var rng: Array = []
 	for elo: String in ["ferro", "desafiante"]:
@@ -291,7 +291,7 @@ func test_survivor_independe_do_elo() -> void:
 	assert_almost_eq(float(hp[0]), float(hp[1]), 0.001, "mesma vida em Ferro e Desafiante")
 	assert_almost_eq(float(rng[0]), float(rng[1]), 0.001, "mesmo alcance em Ferro e Desafiante")
 	if base != null:
-		assert_almost_eq(float(hp[0]), base.player_max_hp, 0.001, "heroina do base_elo (%s)" % p.get("base_elo"))
+		assert_almost_eq(float(hp[0]), base.player_max_hp, 0.001, "heroina do base_level (%s)" % p.get("base_level"))
 
 
 func test_primeiro_inimigo_surge_fora_da_visao_em_ponto_andavel() -> void:
@@ -344,7 +344,7 @@ func test_no_teto_surgem_sem_parar_rapidos_e_com_atiradores() -> void:
 	var frames: int = int(ceil(float(n + 1) * float(cap["spawn_interval_s"]) * TPS)) + 120
 	var spawns: Array[Dictionary] = await _collect_spawns(m, n, frames, true)
 	assert_eq(spawns.size(), n, "%d inimigos em %d quadros no teto (sem parar)" % [n, frames])
-	var base: EloParams = Difficulty.params(str(p.get("base_elo")))
+	var base: EloParams = Difficulty.level_params(str(p.get("base_level")))
 	var shooters: int = 0
 	var share_sum: float = 0.0
 	for s: Dictionary in spawns:
@@ -429,7 +429,8 @@ func test_acerto_nao_reinicia_nada_e_morrer_encerra() -> void:
 	assert_eq(str(r.get("mode", "")), "kiting")
 	assert_eq(str(r.get("submode", "")), "survivor")
 	assert_eq(str(r.get("state", "")), "dead")
-	assert_false(r.has("rating"), "Survivor nao tem nota por elo")
+	assert_false(r.has("rating"), "Survivor nao tem nota")
+	assert_false(r.has("level_played"), "Survivor nao tem nivel")
 	assert_eq(int(r.get("kills", -1)), 1, "abates")
 	assert_almost_eq(float(r.get("seconds", -1.0)), t_before, 0.5, "segundos sobrevividos")
 	assert_not_null(m.call(&"get_result_screen"), "abre a tela de resultado")
@@ -445,7 +446,7 @@ func test_acerto_nao_reinicia_nada_e_morrer_encerra() -> void:
 func test_kiting_misto_continua_reiniciando_a_fase() -> void:
 	# guarda: o fim por morte e so do Survivor
 	use_tmp_default()
-	var m: Node = kiting_mode("bronze")
+	var m: Node = kiting_mode("facil")
 	if m == null:
 		return
 	await wait_physics_frames(3)
@@ -478,7 +479,7 @@ func test_match_result_survivor() -> void:
 	assert_eq(str(r.get("state")), "dead")
 	assert_almost_eq(float(r.get("seconds", -1.0)), 125.5, 0.001)
 	assert_eq(int(r.get("kills", -1)), 9)
-	for k: String in ["rating", "elo_played", "duration_s"]:
+	for k: String in ["rating", "elo_played", "level_played", "duration_s"]:
 		assert_false(r.has(k), "Survivor nao tem %s" % k)
 
 
@@ -486,7 +487,7 @@ func test_store_grava_registro_sem_elo_e_fora_do_grafico() -> void:
 	var st: Object = new_store(tmp_path())
 	if st == null:
 		return
-	st.call(&"append", kiting_result("prata", "time_up", 2, 0, 300.0))
+	st.call(&"append", kiting_result("facil", "time_up", 2, 0, 300.0))
 	var rec: Dictionary = st.call(&"append", _survivor_result(90.0, 4)) as Dictionary
 	assert_false(rec.is_empty(), "registro do Survivor e aceito sem rating")
 	assert_true(not rec.has("rating") or str(rec["rating"]) == "", "registro sem elo: %s" % rec)
@@ -495,7 +496,7 @@ func test_store_grava_registro_sem_elo_e_fora_do_grafico() -> void:
 	assert_eq(int(stats.get("kills", -1)), 4)
 	assert_almost_eq(float(stats.get("seconds", -1.0)), 90.0, 0.001)
 	assert_eq((st.call(&"history", "kiting") as Array).size(), 2)
-	assert_eq(ints(st.call(&"rating_indices", "kiting")).size(), 1, "o grafico de elo ignora o Survivor")
+	assert_eq(str(st.call(&"level_of", rec)), "", "Survivor nao tem nivel (independe da dificuldade)")
 	assert_eq((st.call(&"append", {"mode": "kiting"}) as Dictionary).size(), 0, "sem rating e sem Survivor continua recusado")
 
 
@@ -514,8 +515,7 @@ func test_store_recorde_do_survivor() -> void:
 		b = st.call(&"survivor_best") as Dictionary
 		assert_almost_eq(float(b.get("seconds", -1.0)), float(s[2]), 0.001, "recorde depois de %s" % [s])
 		assert_eq(int(b.get("kills", -1)), int(s[3]), "abates do recorde depois de %s" % [s])
-	st.call(&"append", kiting_result("prata", "won", 5, 0, 170.0))
-	st.call(&"unlock_elo", "ouro")
+	st.call(&"append", kiting_result("facil", "won", 5, 0, 170.0))
 	var again: Object = new_store(p)
 	b = again.call(&"survivor_best") as Dictionary
 	assert_almost_eq(float(b.get("seconds", -1.0)), 150.0, 0.001, "o recorde sobrevive ao recarregar e a outros saves")
@@ -528,13 +528,12 @@ func test_store_recorde_do_survivor() -> void:
 	assert_almost_eq(float(bad.get("seconds", -1.0)), 0.0, 0.001, "save corrompido: sem recorde")
 
 
-func test_survivor_nunca_promove_elo() -> void:
+func test_survivor_grava_so_no_historico() -> void:
 	var p: String = use_tmp_default()
 	if p == "":
 		return
 	ProgressStore.record_match(_survivor_result(400.0, 80))
 	var st: Object = new_store(p)
-	assert_eq(str(st.call(&"highest_elo")), "", "Survivor nao promove (D-054 vale so para as fases)")
 	assert_eq((st.call(&"history", "kiting") as Array).size(), 1, "mas vai para o historico")
 
 

@@ -39,7 +39,7 @@ func test_partidas_do_runner_tem_um_chefe_por_fase() -> void:
 		_defeated = 0
 		_hooked = false
 		var t0: int = Time.get_ticks_usec()
-		var r: Dictionary = runner.run_kiting(self, "desafiante", PERFECT_REACTION_MS, PERFECT_ACCURACY, 1, sub)
+		var r: Dictionary = runner.run_kiting(self, "expert", PERFECT_REACTION_MS, PERFECT_ACCURACY, 1, sub)
 		wall += float(Time.get_ticks_usec() - t0) / 1.0e6
 		assert_true(_hooked, "contrato: o modo do runner emite boss_spawned/boss_defeated")
 		assert_true(bool(r.get("won", false)), "%s: robo perfeito vence com os chefes (fase %d, %d reinicios)" % [
