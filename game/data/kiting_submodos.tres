@@ -17,7 +17,7 @@ multipliers = {
 },
 "melee": {
 "player_move_speed": PackedFloat32Array(1.1504, 1.3145, 1.3402, 1.2428, 1.2609, 1.413, 1.1818, 1.2621, 1.3, 1.1861),
-"enemy_move_speed": PackedFloat32Array(1.9497, 1.7803, 1.6804, 1.6351, 1.5752, 1.4853, 1.575, 1.3357, 1.3938, 1.4386),
+"enemy_move_speed": PackedFloat32Array(1.9497, 1.7803, 1.6804, 1.6351, 1.5752, 1.4853, 1.575, 1.3357, 1.3938, 1.4764),
 "enemy_attack_windup": PackedFloat32Array(1.3849, 1.2748, 1.107, 0.9825, 0.8503, 0.8543, 1.4379, 0.9113, 0.9433, 1.2838),
 "enemy_attack_cooldown": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 0.7)
 }
