@@ -113,7 +113,9 @@ func step(parent: Node3D) -> bool:
 				_list_models()
 				return true
 			_bake_some(BAKE_BUDGET_MS)
-			if _models.is_empty():
+			# D-151: one Texture2DArray of the ground/rock photos per step.
+			var arrays_left: bool = TextureLayers.warm_step(_texture_sets())
+			if _models.is_empty() and not arrays_left:
 				_end_stage(STAGE_MODELS)
 		STAGE_GENERATE:
 			if _task < 0:
@@ -159,6 +161,8 @@ func finish(parent: Node3D) -> void:
 			_take_loaded()
 			_list_models()
 		_bake_some(INF)
+		while TextureLayers.warm_step(_texture_sets()):
+			pass
 		_end_stage(STAGE_MODELS)
 	if _stage == STAGE_GENERATE:
 		if _task < 0:
@@ -262,8 +266,23 @@ func _bake_some(budget_ms: float) -> void:
 		_progress = maxf(_progress, lerpf(STARTED_PROGRESS, STAGE_END_PROGRESS[STAGE_MODELS], done))
 
 
+## D-151: [textures, dropped mips] of every Texture2DArray of the ground layers and the rocks.
+static func _texture_sets() -> Array:
+	var out: Array = []
+	var lp: GroundLayersParams = GroundLayersParams.get_default()
+	if lp != null:
+		out.append_array([[lp.albedo_textures, lp.albedo_drop_mips], [lp.normal_textures, lp.normal_drop_mips],
+			[lp.roughness_textures, lp.roughness_drop_mips]])
+	var rp: RockTextureParams = RockTextureParams.get_default()
+	if rp != null:
+		out.append_array([[rp.albedo_textures, rp.albedo_drop_mips], [rp.normal_textures, rp.normal_drop_mips],
+			[rp.roughness_textures, rp.roughness_drop_mips]])
+	return out
+
+
 func _data_paths() -> PackedStringArray:
-	return [_library_path, _rules_path, Flow.RESULT_SCENE]
+	# D-151: the photo layers of the ground and the rocks load off the main thread too.
+	return [_library_path, _rules_path, Flow.RESULT_SCENE, GroundLayersParams.PATH, RockTextureParams.PATH]
 
 
 ## Collects the threaded loads (blocks only if one is still running: finish()).

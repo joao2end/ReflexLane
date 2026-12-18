@@ -59,6 +59,24 @@ const LUMA_W: Vector3 = Vector3(0.2126, 0.7152, 0.0722)
 const LUMA_HEADROOM: float = 0.07
 const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
+## D-151: terrain types read by the layer weights, the layers (GroundLayersParams order) and the
+## weight under which a layer is not sampled (shader layer_min_weight).
+const T_TRAIL: String = "trilha"
+const T_LAJE: String = "laje"
+const L_MUD: int = 1
+const L_LEAVES: int = 2
+const L_ROCKY_02: int = 3
+const L_ROCKY_03: int = 4
+const L_BURNED: int = 5
+const LAYER_MIN_WEIGHT: float = 0.002
+const META_BIOME: String = "_biome_mask"
+const META_BIOME_B: String = "_biome_mask_b"
+## Mip level of the CPU copies of the new layers (1K: the shader mirror, less memory).
+const CPU_LEVEL: int = 1
+const BIOME_FOREST: PackedStringArray = ["bosque", "borda_floresta"]
+const BIOME_ROCK: PackedStringArray = ["rocha", "borda_rocha"]
+const BIOME_RUIN: PackedStringArray = ["ruina"]
+
 ## D-149: 32-bit hash constants of the bombing cells (the shader's cell_hash).
 const HASH_K: PackedInt64Array = [2376512323, 3625334849, 2146121005, 2221713035]
 const MASK32: int = 0xFFFFFFFF
@@ -122,27 +140,31 @@ static func build_world(parent: Node3D, world: Dictionary, rules: SemanticMapRul
 		mat.set_shader_parameter(&"shade_range", SHADE_RANGE)
 		mat.set_shader_parameter(&"luma_floor", float(look.get("min_luma", rules.min_ground_luma)))
 		mat.set_shader_parameter(&"luma_cap", float(look.get("max_luma", 1.0)))
-		_bind_texture(mat, GroundTextureParams.get_default())
+		_bind_texture(mat, GroundTextureParams.get_default(), world)
 		field.set_meta(META_MATERIAL, mat)
 	mi.material_override = field.get_meta(META_MATERIAL) as ShaderMaterial
 	root.add_child(mi)
 	return root
 
 
-## D-149: binds the photographic ground texture and its numbers (data) to the world material.
-static func _bind_texture(mat: ShaderMaterial, tp: GroundTextureParams) -> void:
-	if tp == null or tp.albedo_texture == null:
+## D-149/D-151: binds the photographic ground layers (Texture2DArrays), their numbers (data), the
+## biome mask of `world` and the rock textures of the cliffs to the world material.
+static func _bind_texture(mat: ShaderMaterial, tp: GroundTextureParams, world: Dictionary = {}) -> void:
+	var lp: GroundLayersParams = GroundLayersParams.get_default()
+	if tp == null or lp == null or lp.albedo_textures.size() < GroundLayersParams.LAYERS:
+		return
+	var alb: Texture2DArray = TextureLayers.array_of(lp.albedo_textures, lp.albedo_drop_mips)
+	var nor: Texture2DArray = TextureLayers.array_of(lp.normal_textures, lp.normal_drop_mips)
+	var rough: Texture2DArray = TextureLayers.array_of(lp.roughness_textures, lp.roughness_drop_mips)
+	if alb == null or nor == null or rough == null:
 		return
 	mat.set_shader_parameter(&"ground_texture", true)
-	mat.set_shader_parameter(&"tex_albedo", tp.albedo_texture)
-	mat.set_shader_parameter(&"tex_normal", tp.normal_texture)
-	mat.set_shader_parameter(&"tex_roughness", tp.roughness_texture)
-	mat.set_shader_parameter(&"tex_tile_m", tp.tile_m)
+	mat.set_shader_parameter(&"tex_albedo", alb)
+	mat.set_shader_parameter(&"tex_normal", nor)
+	mat.set_shader_parameter(&"tex_roughness", rough)
 	mat.set_shader_parameter(&"tex_cell_m", tp.cell_m)
 	mat.set_shader_parameter(&"tex_blend_sharpness", tp.blend_sharpness)
 	mat.set_shader_parameter(&"tex_hash_seed", tp.hash_seed & MASK32)
-	var m: Color = tp.albedo_mean
-	mat.set_shader_parameter(&"tex_albedo_mean", Vector3(m.r, m.g, m.b))
 	mat.set_shader_parameter(&"tex_detail_contrast", tp.detail_contrast)
 	mat.set_shader_parameter(&"tex_photo_gain", tp.photo_gain)
 	mat.set_shader_parameter(&"tex_type_gain", tp.type_gain)
@@ -152,6 +174,34 @@ static func _bind_texture(mat: ShaderMaterial, tp: GroundTextureParams) -> void:
 	mat.set_shader_parameter(&"tex_normal_strength", tp.normal_strength)
 	mat.set_shader_parameter(&"tex_roughness_mix", tp.roughness_mix)
 	mat.set_shader_parameter(&"tex_roughness_floor", tp.roughness_floor)
+	var means: PackedVector3Array = PackedVector3Array()
+	var colors: PackedVector3Array = PackedVector3Array()
+	for i: int in GroundLayersParams.LAYERS:
+		var m: Color = tp.albedo_mean if i == 0 else lp.albedo_means[i]
+		means.append(Vector3(m.r, m.g, m.b))
+		var c: Color = lp.layer_colors[i]
+		colors.append(Vector3(c.r, c.g, c.b))
+	var tiles: PackedFloat32Array = lp.tile_m.duplicate()
+	tiles[0] = tp.tile_m
+	mat.set_shader_parameter(&"layer_tile", tiles)
+	mat.set_shader_parameter(&"layer_mean", means)
+	mat.set_shader_parameter(&"layer_color", colors)
+	mat.set_shader_parameter(&"layer_contrast", lp.contrast)
+	mat.set_shader_parameter(&"layer_gain", lp.layer_gains)
+	mat.set_shader_parameter(&"layer_noise_offset", lp.noise_offsets)
+	mat.set_shader_parameter(&"layer_noise_scale", lp.mix_noise_scale)
+	mat.set_shader_parameter(&"layer_base_score", lp.base_score)
+	mat.set_shader_parameter(&"layer_noise_floor", lp.noise_floor)
+	mat.set_shader_parameter(&"layer_trail_rock", lp.trail_rock_share)
+	mat.set_shader_parameter(&"layer_burned_noise", lp.burned_noise)
+	mat.set_shader_parameter(&"layer_min_weight", LAYER_MIN_WEIGHT)
+	if not world.is_empty():
+		mat.set_shader_parameter(&"biome_mask", ImageTexture.create_from_image(biome_mask(world)))
+		mat.set_shader_parameter(&"biome_mask_b", ImageTexture.create_from_image(biome_mask_b(world)))
+		var r: Rect2 = (world["map"] as TerrainMap).bounds
+		mat.set_shader_parameter(&"biome_rect", Vector4(r.position.x, r.position.y, r.size.x, r.size.y))
+	if RockTexture.bind(mat, RockTextureParams.GROUP_RELEVO):
+		mat.set_shader_parameter(&"rock_texture", true)
 
 
 ## D-149: low 32 bits of a * b (a, b < 2^32) without overflowing the 64-bit int.
@@ -203,14 +253,22 @@ static func _texture_image(tp: GroundTextureParams) -> Image:
 ## D-149: the bombed photo at (x, z) (sRGB): the 4 cells around the point, each rotated and offset
 ## by its hash, blended with sharpened bilinear weights and a variance-preserving sum (shader).
 static func ground_texture_at(tp: GroundTextureParams, img: Image, x: float, z: float) -> Vector3:
+	var mean: Vector3 = Vector3(tp.albedo_mean.r, tp.albedo_mean.g, tp.albedo_mean.b)
+	var t: Vector3 = mean + bombed_detail(tp, img, mean, tp.tile_m, x, z) * tp.detail_contrast
+	return Vector3(maxf(t.x, 0.0), maxf(t.y, 0.0), maxf(t.z, 0.0))
+
+
+## D-151: the bombed detail (photo minus `mean`, variance-preserving sum of the 4 cells, the cells
+## of the base) of `img` repeated every `tile` m at (x, z).
+static func bombed_detail(tp: GroundTextureParams, img: Image, mean: Vector3, tile: float, x: float, z: float) -> Vector3:
 	var gx: float = x / tp.cell_m - 0.5
 	var gz: float = z / tp.cell_m - 0.5
 	var ix: int = floori(gx)
 	var iz: int = floori(gz)
 	var fx: float = gx - float(ix)
 	var fz: float = gz - float(iz)
-	var qx: float = x / tp.tile_m
-	var qz: float = z / tp.tile_m
+	var qx: float = x / tile
+	var qz: float = z / tile
 	var ws: Array[float] = [0.0, 0.0, 0.0, 0.0]
 	var wsum: float = 0.0
 	for k: int in 4:
@@ -218,7 +276,6 @@ static func ground_texture_at(tp: GroundTextureParams, img: Image, x: float, z: 
 		var wz: float = fz if k / 2 == 1 else 1.0 - fz
 		ws[k] = pow(wx * wz, tp.blend_sharpness)
 		wsum += ws[k]
-	var mean: Vector3 = Vector3(tp.albedo_mean.r, tp.albedo_mean.g, tp.albedo_mean.b)
 	var acc: Vector3 = Vector3.ZERO
 	var w2: float = 0.0
 	for k: int in 4:
@@ -231,8 +288,195 @@ static func ground_texture_at(tp: GroundTextureParams, img: Image, x: float, z: 
 		var sn: float = sin(ang)
 		acc += (_tex_at(img, cs * qx - sn * qz + ox, sn * qx + cs * qz + oz) - mean) * wk
 		w2 += wk * wk
-	var t: Vector3 = mean + acc * (tp.detail_contrast / sqrt(maxf(w2, 1e-6)))
-	return Vector3(maxf(t.x, 0.0), maxf(t.y, 0.0), maxf(t.z, 0.0))
+	return acc / sqrt(maxf(w2, 1e-6))
+
+
+## D-151: biome mask of `world` (cached; RGBA8, GroundLayersParams.mask_step m texels over the map
+## bounds, sampled bilinear by the shader and by ground_layer_weights): R = near water (wet grid) or
+## in the lows of the relief, G = near the groves (bosque, borda_floresta blockers), B = near the
+## rocks (rocha, borda_rocha), A = near the ruins; each 1 at the near end of its ramp, 0 past it.
+static func biome_mask(world: Dictionary) -> Image:
+	if world.has(META_BIOME):
+		return world[META_BIOME]
+	var lp: GroundLayersParams = GroundLayersParams.get_default()
+	var step: float = lp.mask_step if lp != null else 2.0
+	var map: TerrainMap = world["map"]
+	var r: Rect2 = map.bounds
+	var nx: int = maxi(roundi(r.size.x / step), 1)
+	var nz: int = maxi(roundi(r.size.y / step), 1)
+	var rel: Vector2 = world.get("relief", Vector2(0.0, 1.0))
+	var span: float = maxf(rel.y - rel.x, 0.001)
+	var wet: PackedFloat32Array = world.get("wet", PackedFloat32Array())
+	var cnx: int = roundi(r.size.x)
+	var cnz: int = roundi(r.size.y)
+	var ramps: Array[Vector2] = [Vector2(2.0, 9.0), Vector2(2.0, 9.0), Vector2(2.0, 9.0), Vector2(3.0, 11.0)]
+	var low: Vector2 = Vector2(0.1, 0.28)
+	if lp != null:
+		ramps = [lp.water_ramp, lp.forest_ramp, lp.rock_ramp, lp.ruin_ramp]
+		low = lp.low_ramp
+	var dist: Array[PackedFloat32Array] = []
+	for rules: PackedStringArray in [BIOME_FOREST, BIOME_ROCK, BIOME_RUIN]:
+		var d: PackedFloat32Array = PackedFloat32Array()
+		d.resize(nx * nz)
+		d.fill(BIG_DISTANCE)
+		var reach: float = ramps[dist.size() + 1].y + step
+		var rad: int = ceili(reach / step)
+		for v: Variant in world.get("blockers", []):
+			var it: Dictionary = v
+			if not rules.has(str(it.get("rule", ""))):
+				continue
+			var bx: float = float(it.get("x", 0.0))
+			var bz: float = float(it.get("z", 0.0))
+			var ci: int = floori((bx - r.position.x) / step)
+			var cj: int = floori((bz - r.position.y) / step)
+			for j: int in range(maxi(cj - rad, 0), mini(cj + rad, nz - 1) + 1):
+				var tz: float = r.position.y + (float(j) + 0.5) * step
+				for i: int in range(maxi(ci - rad, 0), mini(ci + rad, nx - 1) + 1):
+					var tx: float = r.position.x + (float(i) + 0.5) * step
+					var dd: float = Vector2(tx - bx, tz - bz).length()
+					if dd < d[j * nx + i]:
+						d[j * nx + i] = dd
+		dist.append(d)
+	var data: PackedByteArray = PackedByteArray()
+	data.resize(nx * nz * 4)
+	for j: int in nz:
+		var z: float = r.position.y + (float(j) + 0.5) * step
+		for i: int in nx:
+			var x: float = r.position.x + (float(i) + 0.5) * step
+			var wd: float = BIG_DISTANCE
+			var ci: int = floori(x - r.position.x)
+			var cj: int = floori(z - r.position.y)
+			if not wet.is_empty() and ci >= 0 and cj >= 0 and ci < cnx and cj < cnz:
+				wd = wet[cj * cnx + ci]
+			var hn: float = clampf((map.get_ground_height(x, z) - rel.x) / span, 0.0, 1.0)
+			var k: int = j * nx + i
+			var mud: float = maxf(1.0 - smoothstep(ramps[0].x, ramps[0].y, wd), 1.0 - smoothstep(low.x, low.y, hn))
+			var vals: Array[float] = [mud, 1.0 - smoothstep(ramps[1].x, ramps[1].y, dist[0][k]),
+				1.0 - smoothstep(ramps[2].x, ramps[2].y, dist[1][k]), 1.0 - smoothstep(ramps[3].x, ramps[3].y, dist[2][k])]
+			for c: int in 4:
+				data[k * 4 + c] = clampi(roundi(vals[c] * 255.0), 0, 255)
+	var img: Image = Image.create_from_data(nx, nz, false, Image.FORMAT_RGBA8, data)
+	world[META_BIOME] = img
+	return img
+
+
+## D-151: second biome mask of `world` (cached; RGBA8, same texels as biome_mask): R = near the
+## trail cells (trilha), G = near the paving cells (laje), from the generator's type of each cell
+## (smooth distance ramps: the blended type weights change too fast for a soft layer border).
+static func biome_mask_b(world: Dictionary) -> Image:
+	if world.has(META_BIOME_B):
+		return world[META_BIOME_B]
+	var lp: GroundLayersParams = GroundLayersParams.get_default()
+	var step: float = lp.mask_step if lp != null else 2.0
+	var ramps: Array[Vector2] = [Vector2(0.5, 9.0), Vector2(0.5, 9.0)]
+	if lp != null:
+		ramps = [lp.trail_ramp, lp.laje_ramp]
+	var map: TerrainMap = world["map"]
+	var field: TerrainField = world["field"]
+	var r: Rect2 = map.bounds
+	var fr: Rect2 = field.get_rect()
+	var nx: int = maxi(roundi(r.size.x / step), 1)
+	var nz: int = maxi(roundi(r.size.y / step), 1)
+	var data: PackedByteArray = PackedByteArray()
+	data.resize(nx * nz * 4)
+	data.fill(0)
+	for c: int in 2:
+		var t: int = field.ids.find(T_TRAIL if c == 0 else T_LAJE)
+		if t < 0:
+			continue
+		var d: PackedFloat32Array = PackedFloat32Array()
+		d.resize(nx * nz)
+		d.fill(BIG_DISTANCE)
+		var rad: int = ceili((ramps[c].y + step) / step)
+		for k: int in field.best.size():
+			if field.best[k] != t:
+				continue
+			var bx: float = fr.position.x + (float(k % field.nx) + 0.5) * field.step
+			var bz: float = fr.position.y + (float(k / field.nx) + 0.5) * field.step
+			var ci: int = floori((bx - r.position.x) / step)
+			var cj: int = floori((bz - r.position.y) / step)
+			for j: int in range(maxi(cj - rad, 0), mini(cj + rad, nz - 1) + 1):
+				var tz: float = r.position.y + (float(j) + 0.5) * step
+				for i: int in range(maxi(ci - rad, 0), mini(ci + rad, nx - 1) + 1):
+					var dd: float = Vector2(r.position.x + (float(i) + 0.5) * step - bx, tz - bz).length()
+					if dd < d[j * nx + i]:
+						d[j * nx + i] = dd
+		for k: int in nx * nz:
+			data[k * 4 + c] = clampi(roundi((1.0 - smoothstep(ramps[c].x, ramps[c].y, d[k])) * 255.0), 0, 255)
+	var img: Image = Image.create_from_data(nx, nz, false, Image.FORMAT_RGBA8, data)
+	world[META_BIOME_B] = img
+	return img
+
+
+## D-151: the 6 layer weights (GroundLayersParams order, sum 1) of the ground at (x, z) of a
+## generate_world world: the shader's scores (biome mask, trail/paving weights, large scale noise).
+static func ground_layer_weights(world: Dictionary, x: float, z: float) -> PackedFloat32Array:
+	return _layer_weights(world, x, z)
+
+
+static func _layer_weights(world: Dictionary, x: float, z: float) -> PackedFloat32Array:
+	var out: PackedFloat32Array = PackedFloat32Array()
+	out.resize(GroundLayersParams.LAYERS)
+	var lp: GroundLayersParams = GroundLayersParams.get_default()
+	if lp == null:
+		out[0] = 1.0
+		return out
+	var r: Rect2 = (world["map"] as TerrainMap).bounds
+	var bu: float = (x - r.position.x) / r.size.x
+	var bv: float = (z - r.position.y) / r.size.y
+	var bm: Color = _sample(biome_mask(world), bu, bv)
+	var bb: Color = _sample(biome_mask_b(world), bu, bv)
+	var nz: PackedFloat32Array = PackedFloat32Array()
+	nz.resize(GroundLayersParams.LAYERS)
+	for j: int in GroundLayersParams.LAYERS:
+		var o: Vector2 = lp.noise_offsets[j] if j < lp.noise_offsets.size() else Vector2.ZERO
+		nz[j] = noise_at(x * lp.mix_noise_scale + o.x, z * lp.mix_noise_scale + o.y)
+	var g: PackedFloat32Array = lp.layer_gains
+	var nf: float = lp.noise_floor
+	out[0] = lp.base_score
+	out[L_MUD] = g[L_MUD] * bm.r * (nf + nz[L_MUD])
+	out[L_LEAVES] = g[L_LEAVES] * bm.g * (nf + nz[L_LEAVES])
+	out[L_ROCKY_02] = g[L_ROCKY_02] * clampf(bb.r + lp.trail_rock_share * bm.b, 0.0, 1.0) * (nf + nz[L_ROCKY_02])
+	out[L_ROCKY_03] = g[L_ROCKY_03] * bm.b * (nf + nz[L_ROCKY_03])
+	out[L_BURNED] = g[L_BURNED] * maxf(bm.a, bb.g) * smoothstep(lp.burned_noise.x, lp.burned_noise.y, nz[L_BURNED])
+	var sum: float = 0.0
+	for v: float in out:
+		sum += v
+	for j: int in out.size():
+		out[j] /= maxf(sum, 1e-6)
+	return out
+
+
+## D-151: the graded ground layers at (x, z) (shader): [color (Vector3, sRGB), base photo luma ratio].
+static func _layers_color(tp: GroundTextureParams, x: float, z: float, base: Vector3, lw: PackedFloat32Array) -> Array:
+	var lp: GroundLayersParams = GroundLayersParams.get_default()
+	var mean0: Vector3 = Vector3(tp.albedo_mean.r, tp.albedo_mean.g, tp.albedo_mean.b)
+	var tx: Vector3 = ground_texture_at(tp, _texture_image(tp), x, z)
+	var gc: Vector3 = (tx * tp.photo_gain).lerp(base * tp.type_gain * tx / mean0.max(Vector3(0.001, 0.001, 0.001)), tp.type_tint)
+	var l0: float = LUMA_W.dot(gc)
+	gc = Vector3(l0, l0, l0).lerp(gc, tp.saturation)
+	var gm: Vector3 = (mean0 * tp.photo_gain).lerp(base * tp.type_gain, tp.type_tint)
+	var lm: float = LUMA_W.dot(gm)
+	gm = Vector3(lm, lm, lm).lerp(gm, tp.saturation)
+	var lr: float = LUMA_W.dot(tx) / maxf(LUMA_W.dot(mean0), 0.001)
+	if lp == null:
+		return [gc, lr]
+	var smooth_c: Vector3 = gm * lw[0]
+	var dev: Vector3 = (gc - gm) * lw[0]
+	var lw2: float = lw[0] * lw[0]
+	for j: int in range(1, GroundLayersParams.LAYERS):
+		if lw[j] < LAYER_MIN_WEIGHT:
+			continue
+		var c: Color = lp.layer_colors[j]
+		var m: Color = lp.albedo_means[j]
+		var img: Image = TextureLayers.cpu_image(lp.albedo_textures[j], CPU_LEVEL)
+		var d: Vector3 = Vector3.ZERO
+		if img != null:
+			d = bombed_detail(tp, img, Vector3(m.r, m.g, m.b), lp.tile_m[j], x, z) * lp.contrast[j]
+		smooth_c += Vector3(c.r, c.g, c.b) * lw[j]
+		dev += d * lw[j]
+		lw2 += lw[j] * lw[j]
+	return [smooth_c + dev / sqrt(maxf(lw2, 1e-6)), lr]
 
 
 ## D-117: the relief mesh of `world`: a grid of WORLD_STEP m over the map, vertices on the ground,
@@ -248,6 +492,8 @@ static func _relief_mesh(world: Dictionary) -> ArrayMesh:
 ## uploads them on the main thread.
 static func prepare_world(world: Dictionary) -> Array:
 	world_masks(world)
+	biome_mask(world)
+	biome_mask_b(world)
 	if world.has(META_ARRAYS):
 		return world[META_ARRAYS]
 	var map: TerrainMap = world["map"]
@@ -453,7 +699,11 @@ static func _material_from(masks: Array[Image], field: TerrainField, rules: Sema
 	return mat
 
 
-## Tiling noise image shared by every match.
+## Tiling noise image shared by every match (also the rock shader's edge_noise, D-151).
+static func noise_texture() -> Texture2D:
+	return _noise()
+
+
 static func _noise() -> Texture2D:
 	if _noise_tex != null:
 		return _noise_tex
@@ -513,34 +763,34 @@ static func ground_color(world: Dictionary, x: float, z: float) -> Color:
 		wd = wet[cj * cnx + ci]
 	var wetness: float = clampf(1.0 - wd / maxf(float(world.get("wet_distance", 8.0)), 0.001), 0.0, 1.0)
 	var rock_c: Vector3 = Vector3(rock.r, rock.g, rock.b)
-	# D-149: the photographic texture (fades out past the walkable slope: cliffs keep the rock).
+	# D-149/D-151: the photographic ground layers (fade out past the walkable slope).
 	var tp: GroundTextureParams = GroundTextureParams.get_default()
 	var img: Image = _texture_image(tp)
 	if img != null:
-		var tx: Vector3 = ground_texture_at(tp, img, x, z)
 		var fade: float = 1.0 - smoothstep(CLIFF_CALM.x, CLIFF_CALM.y, slope)
-		var mean: Vector3 = Vector3(tp.albedo_mean.r, tp.albedo_mean.g, tp.albedo_mean.b)
-		var photo: Vector3 = tx * tp.photo_gain
-		var tinted: Vector3 = base * tp.type_gain * tx / mean.max(Vector3(0.001, 0.001, 0.001))
-		var gc: Vector3 = photo.lerp(tinted, tp.type_tint)
-		var gl: float = LUMA_W.dot(gc)
-		gc = Vector3(gl, gl, gl).lerp(gc, tp.saturation)
-		base = base.lerp(gc, fade)
-		var lr: float = LUMA_W.dot(tx) / maxf(LUMA_W.dot(mean), 0.001)
-		rock_c = rock_c.lerp(rock_c * tp.rock_gain * lr, fade)
+		var lc: Array = _layers_color(tp, x, z, base, _layer_weights(world, x, z))
+		base = base.lerp(lc[0] as Vector3, fade)
+		rock_c = rock_c.lerp(rock_c * tp.rock_gain * float(lc[1]), fade)
+	# D-151: the cliffs take the rock textures (group relevo, normal of the relief).
+	var gx: float = (map.get_ground_height(x + NORMAL_FD, z) - map.get_ground_height(x - NORMAL_FD, z)) / (2.0 * NORMAL_FD)
+	var gz: float = (map.get_ground_height(x, z + NORMAL_FD) - map.get_ground_height(x, z - NORMAL_FD)) / (2.0 * NORMAL_FD)
+	var nrm: Vector3 = Vector3(-gx, 1.0, -gz).normalized()
+	var cliff: float = smoothstep(CLIFF_CALM.x, CLIFF_CALM.y, slope) if RockTexture.params() != null else 0.0
+	if cliff > 0.001:
+		var rc: Color = RockTexture.albedo(RockTextureParams.GROUP_RELEVO, Vector3(x, map.get_ground_height(x, z), z), nrm)
+		rock_c = rock_c.lerp(Vector3(rc.r, rc.g, rc.b), cliff)
 	var rk: float = smoothstep(ROCK_SLOPE.x, ROCK_SLOPE.y, slope)
 	var c: Vector3 = base.lerp(rock_c, rk)
-	var calm: float = 1.0 - ROCK_CALM * rk
+	# D-151: the textured cliffs keep the rock photo (no height tone, wetness or noise on them).
+	var calm: float = (1.0 - ROCK_CALM * rk) * (1.0 - cliff)
 	c *= 1.0 + calm * hn * HEIGHT_TONE
 	c += HEIGHT_TINT * (calm * hn)
-	c = c.lerp(c * WET_TINT, wetness)
+	c = c.lerp(c * WET_TINT, wetness * (1.0 - cliff))
 	var n: float = (noise_at(x * RELIEF_NOISE_SCALE.x, z * RELIEF_NOISE_SCALE.x) - 0.5) * 1.2 \
 		+ (noise_at(x * RELIEF_NOISE_SCALE.y, z * RELIEF_NOISE_SCALE.y) - 0.5) * 0.8
 	c *= 1.0 + calm * RELIEF_NOISE * n
 	# Relief shading baked in the ground (D-117): slopes facing shade_dir lighter, the others darker.
-	var gx: float = (map.get_ground_height(x + NORMAL_FD, z) - map.get_ground_height(x - NORMAL_FD, z)) / (2.0 * NORMAL_FD)
-	var gz: float = (map.get_ground_height(x, z + NORMAL_FD) - map.get_ground_height(x, z - NORMAL_FD)) / (2.0 * NORMAL_FD)
-	var shade: float = relief_shade(Vector3(-gx, 1.0, -gz).normalized(), look.get("shade_dir", Vector3.UP))
+	var shade: float = relief_shade(nrm, look.get("shade_dir", Vector3.UP))
 	c *= lerpf(shade, 1.0, smoothstep(CLIFF_CALM.x, CLIFF_CALM.y, slope))
 	return _luma_clamp(c, float(look.get("min_luma", 0.0)), float(look.get("max_luma", 1.0)))
 

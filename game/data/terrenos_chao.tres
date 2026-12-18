@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="GroundLayersParams" load_steps=20 format=3]
+
+[ext_resource type="Script" path="res://src/core/ground_layers_params.gd" id="1_s"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/coast_sand_rocks_02_diff_2k.jpg" id="2_a0"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/coast_sand_rocks_02_nor_gl_2k.jpg" id="3_n0"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/coast_sand_rocks_02_rough_2k.jpg" id="4_r0"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/brown_mud_03_diff_2k.jpg" id="5_a1"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/brown_mud_03_nor_gl_2k.jpg" id="6_n1"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/brown_mud_03_rough_2k.jpg" id="7_r1"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/forest_leaves_02_diffuse_2k.jpg" id="8_a2"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/forest_leaves_02_nor_gl_2k.jpg" id="9_n2"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/forest_leaves_02_rough_2k.jpg" id="10_r2"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/rocky_terrain_02_diff_2k.jpg" id="11_a3"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/rocky_terrain_02_nor_gl_2k.jpg" id="12_n3"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/rocky_terrain_02_rough_2k.jpg" id="13_r3"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/rocky_terrain_03_diff_2k.jpg" id="14_a4"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/rocky_terrain_03_nor_gl_2k.jpg" id="15_n4"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/rocky_terrain_03_rough_2k.jpg" id="16_r4"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/burned_ground_01_diff_2k.jpg" id="17_a5"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/burned_ground_01_nor_gl_2k.jpg" id="18_n5"]
+[ext_resource type="Texture2D" path="res://assets/texturas/chao/burned_ground_01_rough_2k.jpg" id="19_r5"]
+
+[resource]
+script = ExtResource("1_s")
+layer_ids = PackedStringArray("coast_sand_rocks_02", "brown_mud_03", "forest_leaves_02", "rocky_terrain_02", "rocky_terrain_03", "burned_ground_01")
+albedo_textures = Array[Texture2D]([ExtResource("2_a0"), ExtResource("5_a1"), ExtResource("8_a2"), ExtResource("11_a3"), ExtResource("14_a4"), ExtResource("17_a5")])
+normal_textures = Array[Texture2D]([ExtResource("3_n0"), ExtResource("6_n1"), ExtResource("9_n2"), ExtResource("12_n3"), ExtResource("15_n4"), ExtResource("18_n5")])
+roughness_textures = Array[Texture2D]([ExtResource("4_r0"), ExtResource("7_r1"), ExtResource("10_r2"), ExtResource("13_r3"), ExtResource("16_r4"), ExtResource("19_r5")])
+tile_m = PackedFloat32Array(15, 2, 3, 20, 20, 1.2)
+mix_noise_scale = 0.005
+noise_offsets = PackedVector2Array(0, 0, 0.13, 0.57, 0.71, 0.29, 0.43, 0.83, 0.91, 0.11, 0.27, 0.39)
+base_score = 1.0
+layer_gains = PackedFloat32Array(1, 3.5, 3, 3, 3, 3.6)
+noise_floor = 0.6
+trail_rock_share = 0.1
+trail_ramp = Vector2(0, 10)
+laje_ramp = Vector2(0, 3)
+burned_noise = Vector2(0.3, 0.8)
+mask_step = 2.0
+water_ramp = Vector2(0, 15)
+forest_ramp = Vector2(0, 16)
+rock_ramp = Vector2(0, 9)
+ruin_ramp = Vector2(0, 10)
+low_ramp = Vector2(0.1, 0.28)
+albedo_means = PackedColorArray(0.269, 0.251, 0.15, 1, 0.317, 0.284, 0.221, 1, 0.553, 0.435, 0.219, 1, 0.303, 0.303, 0.094, 1, 0.293, 0.24, 0.11, 1, 0.372, 0.328, 0.275, 1)
+layer_colors = PackedColorArray(0.27, 0.25, 0.15, 1, 0.29, 0.27, 0.195, 1, 0.35, 0.29, 0.15, 1, 0.31, 0.3, 0.18, 1, 0.32, 0.29, 0.19, 1, 0.22, 0.2, 0.18, 1)
+contrast = PackedFloat32Array(0.3, 0.36, 0.3, 0.36, 0.36, 0.25)
