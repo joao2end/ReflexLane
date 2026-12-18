@@ -30,7 +30,8 @@ var submode: String = ""
 var player: Player
 ## The boss of an escort (its slots move with it).
 var boss: KitingEnemy
-var members: Array[KitingEnemy] = []
+## Untyped: a member may be freed while the formation lives (read it with _member()).
+var members: Array = []
 var roles: PackedStringArray = PackedStringArray()
 var slots: PackedVector3Array = PackedVector3Array()
 ## Where it came from (spawn values: get_formation_info) and where it stands now.
@@ -158,12 +159,20 @@ func info() -> Dictionary:
 
 ## Everyone still holding leaves the formation (a new Survivor wave took over).
 func release() -> void:
-	for e: KitingEnemy in members:
+	for k: int in members.size():
+		var e: KitingEnemy = _member(k)
 		if _mine(e) and e.formation_state == KitingEnemy.FS_HOLD:
 			e.formation_engage()
 
 
 ## The members still on the field in this formation.
+func _member(i: int) -> KitingEnemy:
+	var v: Variant = members[i]
+	if not is_instance_valid(v):
+		return null
+	return v as KitingEnemy
+
+
 func _mine(e: KitingEnemy) -> bool:
 	return e != null and is_instance_valid(e) and not e.is_dead() and e.is_inside_tree() and e._formation == self
 
@@ -197,7 +206,7 @@ func tick(delta: float) -> void:
 	var guards: int = 0
 	var channeling: bool = false
 	for i: int in members.size():
-		var e: KitingEnemy = members[i]
+		var e: KitingEnemy = _member(i)
 		if not _mine(e):
 			continue
 		e.set_formation_slot(slots[i], speed)
@@ -210,7 +219,8 @@ func tick(delta: float) -> void:
 	if timeout and not _timed_out:
 		_timed_out = true
 		# The barrier's back rank keeps firing in volleys while its line stands.
-		for e: KitingEnemy in members:
+		for k: int in members.size():
+			var e: KitingEnemy = _member(k)
 			if _mine(e) and e.formation_state == KitingEnemy.FS_HOLD and e.formation_role != EnemyFormations.ROLE_VOLLEY \
 					and e.enemy_type == KitingRun.ENEMY_MELEE:
 				_engage(e)
@@ -276,7 +286,8 @@ func _advance_center(delta: float, hero: Vector3) -> void:
 func _advance_facing(delta: float, hero: Vector3) -> void:
 	var c: Vector3 = Vector3.ZERO
 	var n: int = 0
-	for e: KitingEnemy in members:
+	for k: int in members.size():
+		var e: KitingEnemy = _member(k)
 		if _mine(e) and e.formation_state == KitingEnemy.FS_HOLD:
 			c += e.global_position
 			n += 1
@@ -300,7 +311,7 @@ func _tick_members(delta: float, hero: Vector3, channeling: bool) -> void:
 	_shooter_gate = maxf(_shooter_gate - delta, 0.0)
 	var tip_busy: bool = false
 	for i: int in members.size():
-		var e: KitingEnemy = members[i]
+		var e: KitingEnemy = _member(i)
 		if not _mine(e):
 			continue
 		var p: Vector3 = e.global_position
@@ -361,13 +372,13 @@ func _tick_volley(delta: float, hero: Vector3) -> void:
 		return
 	var ready: int = 0
 	for i: int in members.size():
-		if roles[i] == EnemyFormations.ROLE_VOLLEY and _volley_can(members[i], hero):
+		if roles[i] == EnemyFormations.ROLE_VOLLEY and _volley_can(_member(i), hero):
 			ready += 1
 	if ready == 0:
 		return
 	for i: int in members.size():
-		if roles[i] == EnemyFormations.ROLE_VOLLEY and _volley_can(members[i], hero):
-			(members[i] as KitingShooter).start_volley(volley_charge_s)
+		if roles[i] == EnemyFormations.ROLE_VOLLEY and _volley_can(_member(i), hero):
+			(_member(i) as KitingShooter).start_volley(volley_charge_s)
 	_volley_shooters = ready
 	_volley_left = volley_charge_s
 	_log_volley_telegraph(hero)
@@ -392,7 +403,8 @@ func _engage(e: KitingEnemy) -> void:
 func _break_line() -> void:
 	_broken = true
 	Log.event("formation", "broken", {"id": id})
-	for e: KitingEnemy in members:
+	for k: int in members.size():
+		var e: KitingEnemy = _member(k)
 		if _mine(e) and e.formation_role == EnemyFormations.ROLE_VOLLEY and e.formation_state == KitingEnemy.FS_HOLD:
 			e.formation_reposition()
 
@@ -405,7 +417,8 @@ func _log_volley_telegraph(hero: Vector3) -> void:
 func _log_volley_fired() -> void:
 	var c: Vector3 = Vector3.ZERO
 	var n: int = 0
-	for e: KitingEnemy in members:
+	for k: int in members.size():
+		var e: KitingEnemy = _member(k)
 		if _mine(e) and e.formation_role == EnemyFormations.ROLE_VOLLEY:
 			c += e.global_position
 			n += 1
