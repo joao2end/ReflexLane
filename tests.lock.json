@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-143 impacto",
-    "locked_at":  "2026-12-18T00:02:43",
+    "item":  "D-142 ajuste do teste de instancia",
+    "locked_at":  "2026-12-18T00:20:45",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "7F49C4C889EEDEDB9D484EDC2BA89D88D697A9E56FE2AD9940138EFA445EEF9D",
                   "game/tests/_support/arma_d126.gd":  "5D6892D635D544A679C5890C34021789BF15A36A4C156FB466AA5CD4D99E0934",
@@ -184,7 +184,7 @@
                   "game/tests/perf/test_formacoes_sem_alocacao_d138.gd":  "BD8011935BA651B4F1BD9E7A7E57CCD75F2C6328EDB07B50767560005353A1AD",
                   "game/tests/perf/test_luz_dinamica_sem_alocacao_d144.gd":  "ADD8DB3E19C9C94994AAB1B94C5FFE16CE88BEBE411C297F5BC4367D2CC8A277",
                   "game/tests/perf/test_ocultacao_luz_perf.gd":  "01645D0ED574396A9E5F63974BE76A3AFE7D412AB41C7DBC3BF9DD588957FBD0",
-                  "game/tests/perf/test_particulas_perf_d142.gd":  "5C1140E025DFC15B366E86944AFBCDA59E815C5F817EAF68B9AC4F973100A7A4",
+                  "game/tests/perf/test_particulas_perf_d142.gd":  "9416C497F0A16107624156428D076B669A76B59BF26C3F934140E33FDF1E0820",
                   "game/tests/perf/test_preaquecimento.gd":  "223E3AE83ED921AC407F90E4AEE4844D531601A81B07DF4902C2AAAD12787380",
                   "game/tests/perf/test_projeteis_preaquecimento.gd":  "9A13C4653F863A3DEF165EC9AC0D544811D3F850EA79FA65AE237C11943A73E4",
                   "game/tests/perf/test_projeteis_sem_alocacao.gd":  "030A7323595857F5B8770724F13B0B329FF144D8CC012FA988CD616381113BE6",
