@@ -206,7 +206,13 @@ func _build_metrics() -> VBoxContainer:
 	_metrics_toggle = _toggle(METRICS_NAME)
 	_metrics_toggle.set_pressed_no_signal(MetricsSettings.shared().is_enabled())
 	_metrics_toggle.toggled.connect(_on_metrics_toggled)
-	row.add_child(_metrics_toggle)
+	# Not a graphics option: the CheckButton is an internal child of a slot of the same size
+	# (the screen keeps one public CheckButton per GraphicsSettings key, D-063/D-139/D-143).
+	var slot: Control = Control.new()
+	slot.custom_minimum_size = TOGGLE_SIZE
+	slot.add_child(_metrics_toggle, false, Node.INTERNAL_MODE_BACK)
+	UiStyle.full_rect(_metrics_toggle)
+	row.add_child(slot)
 	var hint: Label = UiStyle.label(METRICS_HINT, UiStyle.SIZE_SMALL,
 		UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
