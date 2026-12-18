@@ -213,5 +213,19 @@ submode_tuning = {
 "escolta.hp_mult": 0.3,
 "ranged_stagger_s": 2.0
 }
+},
+"range": {
+"dificil": {
+"escolta.engage_range": 0.4
+},
+"expert": {
+"escolta.engage_range": 0.4
+},
+"facil": {
+"escolta.engage_range": 0.4
+},
+"medio": {
+"escolta.engage_range": 0.4
+}
 }
 }
