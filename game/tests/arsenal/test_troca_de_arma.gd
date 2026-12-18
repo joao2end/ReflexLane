@@ -83,7 +83,8 @@ func test_troca_nao_mexe_no_tempo_do_ataque() -> void:
 		"trocar nao zera nem reinicia o tempo do ataque (sem truque de reset)")
 
 
-func test_reinicio_de_fase_mantem_a_arma_e_encerra_aprimoramentos() -> void:
+## D-157: as melhorias sao permanentes na partida; o reinicio de fase as mantem (antes, D-037: acabavam).
+func test_reinicio_de_fase_mantem_a_arma_e_as_melhorias() -> void:
 	var m: Node = await _two({"pickups": true})
 	var p: Node3D = hero(m)
 	if p == null:
@@ -91,14 +92,16 @@ func test_reinicio_de_fase_mantem_a_arma_e_encerra_aprimoramentos() -> void:
 	p.call(&"select_weapon", 1)
 	var d: Resource = load(PICKUPS_DATA)
 	var vel: Resource = d.call(&"get_item", "velocidade") as Resource if d != null else null
+	if not need_method(p, "add_upgrade") or not need_method(p, "get_upgrade_stacks"):
+		return
 	if vel != null:
-		p.call(&"start_buff", vel, 20.0)
+		p.call(&"add_upgrade", vel)
 	p.call(&"take_hit", 1.0, "teste", "auto")
 	await step(2)
 	assert_gte(int((m.call(&"get_run") as Object).get("phase_restarts")), 1, "a fase reiniciou")
 	assert_eq(p.call(&"get_weapon_ids") as Array, ["arco_longo", "besta_rapida"], "montagem continua")
 	assert_eq(str(p.call(&"get_weapon_id")), "besta_rapida", "D-116: a arma na mao continua")
-	assert_almost_eq(float(p.call(&"get_buff_time_left", "velocidade")), 0.0, EPS, "aprimoramento acaba (D-037)")
+	assert_eq(int(p.call(&"get_upgrade_stacks", "velocidade")), 1 if vel != null else 0, "D-157: a melhoria continua no reinicio")
 
 
 func test_hud_mostra_as_duas_armas_e_a_da_mao() -> void:

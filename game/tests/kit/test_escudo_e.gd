@@ -215,12 +215,13 @@ func test_recarga_do_escudo_vale_carta_e_aprimoramento_de_recarga() -> void:
 	assert_almost_eq(float(p.call(&"cooldown_duration", "e")), _kv("e_shield_cooldown") * 0.7, 0.001,
 		"carta de Recarga (D-067): e_shield_cooldown x cooldown_mult")
 	var item: Resource = PickupSet.get_default().get_item("recarga")
-	if item == null or not need_method(p, "start_buff"):
-		fail_test("pre-condicao: aprimoramento 'recarga' (D-093)")
+	if item == null or not need_method(p, "add_upgrade") or not need_method(p, "get_upgrade_bonus"):
+		fail_test("pre-condicao: melhoria 'recarga' (D-093/D-157)")
 		return
-	p.call(&"start_buff", item, 20.0)
-	var want: float = _kv("e_shield_cooldown") * 0.7 * float(item.get("buff_mult"))
-	assert_almost_eq(float(p.call(&"cooldown_duration", "e")), want, 0.001, "aprimoramento de recarga (D-093) tambem vale")
+	# D-157: a melhoria de recarga virou pilha permanente (antes start_buff de 20 s com buff_mult).
+	p.call(&"add_upgrade", item)
+	var want: float = _kv("e_shield_cooldown") * 0.7 * (1.0 - float(p.call(&"get_upgrade_bonus", "recarga")))
+	assert_almost_eq(float(p.call(&"cooldown_duration", "e")), want, 0.001, "melhoria de recarga (D-157) tambem vale")
 	p.call(&"cast_e")
 	assert_almost_eq(float(p.call(&"cooldown_remaining", "e")), want, 0.001, "usar poe a recarga reduzida")
 

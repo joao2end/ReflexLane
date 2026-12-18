@@ -47,6 +47,7 @@ Feedback de comando (D-155): cursor próprio do jogo (seta creme e verde-folha; 
 - **Fases**: a fase n tem n inimigos, de 1 a 5 (D-024).
 - Tomou acerto: a fase recomeça do estado inicial, inclusive posição e vida do personagem (D-023, D-037).
 - Fim: venceu a fase 5 ou 5 minutos.
+- **Melhorias (D-133, D-157)**: velocidade de ataque, velocidade de movimento e redução de recarga caem dos monstros (chance baixa) e dos chefes (garantido) e viram pilhas permanentes até o fim da partida, com retorno decrescente e teto por atributo (+18% movimento, +25% ataque, −22% recarga); reiniciar a fase mantém as pilhas, partida nova começa sem elas.
 
 ### Farm (D-007, D-027) — removido pela D-077
 - Waves de minions chegam pela lane e tomam **dano progressivo** de outros inimigos (como minions e torre adversários).

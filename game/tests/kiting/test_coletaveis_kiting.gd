@@ -20,6 +20,11 @@ extends "res://tests/_support/contract_test.gd"
 ## precisam de um item no chao pedem `"seed_items": true` em _mode(): o helper solta os 3 aprimoramentos
 ## com `KitingPickups.drop_item(id, x, z)` e a vida longa (`pickup_lifetime_seconds`). Saiu o que era de
 ## pontos/reaparecimento (ver a tabela do contrato).
+## D-157 (tests/CONTRATO_melhorias_d157.md): os 3 aprimoramentos viram melhorias PERMANENTES na partida (pilhas
+## com retorno decrescente e teto, sem duracao): saem buff_seconds, start_buff e get_buff_time_left; entram
+## add_upgrade/get_upgrade_stacks/get_upgrade_bonus. Os testes de duracao/renovacao/fim do aprimoramento viraram
+## testes de pilha; os de formula usam o bonus da pilha; o reinicio de fase mantem as pilhas. Numeros, curva,
+## chefe e HUD das pilhas ficam em test_melhorias_d157.gd.
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const DATA: String = "res://data/coletaveis_kiting.tres"
@@ -97,8 +102,8 @@ const PER_FRAME_PREFIXES: PackedStringArray = [
 const FORBIDDEN: String = "\\.new\\(|\\.duplicate\\(|\\.instantiate\\(|(?<!pre)load\\(|\\bArray\\(|Packed\\w+Array\\(|\\.append\\(|\\.push_back\\(|\\.push_front\\(|\\.insert\\(|\\.resize\\(|=\\s*\\[\\s*\\]|=\\s*\\{\\s*\\}|Image\\.create|\\.get_image\\(|\\.duplicate"
 const PICKUPS_API: PackedStringArray = ["get_count", "get_item_id", "get_point", "is_available",
 	"get_lifetime_left", "get_visual", "get_active_count", "drop_item"]
-const PLAYER_API: PackedStringArray = ["equip_weapon", "get_weapon_id", "start_buff",
-	"get_buff_time_left", "get_attack_range", "get_attack_interval", "get_attack_projectile_speed",
+const PLAYER_API: PackedStringArray = ["equip_weapon", "get_weapon_id", "add_upgrade",
+	"get_upgrade_stacks", "get_upgrade_bonus", "get_attack_range", "get_attack_interval", "get_attack_projectile_speed",
 	"get_attack_aoe_radius", "attack_damage", "current_move_speed", "cooldown_duration"]
 
 
@@ -147,7 +152,7 @@ func _data() -> Resource:
 	if d == null:
 		fail_test("contrato D-093: %s nao carregou" % DATA)
 		return null
-	for prop: String in ["items", "pickup_radius", "buff_seconds"]:
+	for prop: String in ["items", "pickup_radius"]:  # D-157: buff_seconds saiu
 		if not need_prop(d, prop):
 			return null
 	return d
@@ -437,7 +442,7 @@ func test_dados_existem_com_raio_e_duracao() -> void:
 		return
 	var radius: float = float(d.get("pickup_radius"))
 	assert_between(radius, RADIUS_MIN, RADIUS_MAX, "pickup_radius (m) em [%s, %s]" % [RADIUS_MIN, RADIUS_MAX])
-	assert_almost_eq(float(d.get("buff_seconds")), BUFF_SECONDS, EPS, "D-093: aprimoramentos duram 20 s")
+	assert_false("buff_seconds" in d, "D-157: as melhorias nao tem mais duracao (buff_seconds saiu)")
 	assert_true(d.has_method("get_item"), "PickupSet.get_item(id)")
 	# D-133: o que cai (chance, teto, vida) esta em test_drops_d133.gd; aqui so a lista de itens (D-127):
 	# os 3 aprimoramentos sempre; o resto, so armas do arsenal (caem so se liberadas).
@@ -486,12 +491,13 @@ func test_dados_aprimoramentos_da_d093() -> void:
 		var it: Resource = _item(d, id)
 		if it == null:
 			continue
-		if not need_prop(it, "kind") or not need_prop(it, "buff_stat") or not need_prop(it, "buff_mult"):
+		if not need_prop(it, "kind") or not need_prop(it, "buff_stat"):
 			return
 		var nums: Array = BUFF_NUMBERS[id]
 		assert_eq(str(it.get("kind")), KIND_BUFF, "%s e aprimoramento" % id)
 		assert_eq(str(it.get("buff_stat")), str(nums[0]), "%s: atributo" % id)
-		assert_almost_eq(float(it.get("buff_mult")), float(nums[1]), EPS, "%s: multiplicador" % id)
+		# D-157: o multiplicador fixo de 20 s deu lugar a pilhas (stack_bonus/stack_decay/stack_cap);
+		# os numeros estao em test_melhorias_d157.gd.
 
 
 func test_cada_item_tem_nome_icone_cor_e_som() -> void:
@@ -603,7 +609,7 @@ func test_passar_por_cima_coleta_so_dentro_do_raio() -> void:
 	_place(m, p, inside.x, inside.z)
 	await _step(2)
 	assert_false(bool(pk.call(&"is_available", i)), "dentro do raio (%s m) coleta em ate 2 frames" % (radius - 0.2))
-	assert_gt(float(p.call(&"get_buff_time_left", VELOCIDADE)), 0.0, "coletar aplica o item")
+	assert_eq(int(p.call(&"get_upgrade_stacks", VELOCIDADE)), 1, "coletar aplica o item (D-157: 1 pilha)")
 
 
 func test_item_coletado_some_e_nao_reaparece() -> void:
@@ -669,15 +675,18 @@ func test_arma_troca_com_equip_weapon_e_loga() -> void:
 
 
 ## D-116: a arma vem da montagem; o reinicio de fase mantem a arma na mao (antes, D-093: voltava a
-## padrao) e os aprimoramentos acabam (D-037).
-func test_reinicio_de_fase_mantem_a_arma_e_encerra_aprimoramentos() -> void:
+## padrao). D-157: as melhorias sao permanentes na partida, entao o reinicio de fase tambem as mantem
+## (antes, D-037: os aprimoramentos acabavam).
+func test_reinicio_de_fase_mantem_a_arma_e_as_melhorias() -> void:
 	var d: Resource = _data()
 	var m: Node = await _mode({"weapons": [CANHAO]})
 	var p: Node3D = _player(m)
 	if p == null or d == null:
 		return
-	p.call(&"start_buff", _item(d, VELOCIDADE), BUFF_SECONDS)
-	p.call(&"start_buff", _item(d, ATAQUE), BUFF_SECONDS)
+	p.call(&"add_upgrade", _item(d, VELOCIDADE))
+	p.call(&"add_upgrade", _item(d, ATAQUE))
+	var bv: float = float(p.call(&"get_upgrade_bonus", VELOCIDADE))
+	var ba: float = float(p.call(&"get_upgrade_bonus", ATAQUE))
 	await _step(1)
 	assert_eq(str(p.call(&"get_weapon_id")), CANHAO)
 	p.call(&"take_hit", 1.0, "teste", "auto")
@@ -685,16 +694,18 @@ func test_reinicio_de_fase_mantem_a_arma_e_encerra_aprimoramentos() -> void:
 	var run: Object = m.call(&"get_run") as Object
 	assert_gte(int(run.get("phase_restarts")), 1, "o acerto reiniciou a fase (D-023)")
 	assert_eq(str(p.call(&"get_weapon_id")), CANHAO, "D-116: a arma da montagem continua no reinicio")
-	assert_almost_eq(float(p.call(&"get_buff_time_left", VELOCIDADE)), 0.0, EPS, "D-037: aprimoramento acaba no reinicio")
-	assert_almost_eq(float(p.call(&"get_buff_time_left", ATAQUE)), 0.0, EPS, "D-037: aprimoramento acaba no reinicio")
+	assert_eq(int(p.call(&"get_upgrade_stacks", VELOCIDADE)), 1, "D-157: a melhoria continua no reinicio")
+	assert_eq(int(p.call(&"get_upgrade_stacks", ATAQUE)), 1, "D-157: a melhoria continua no reinicio")
 	var nums: Array = WEAPON_NUMBERS[CANHAO]
 	assert_almost_eq(float(p.call(&"attack_damage")), num(p, "base_attack_damage") * float(nums[2]), EPS, "dano do canhao, sem R")
-	assert_almost_eq(float(p.call(&"get_attack_interval")), num(p, "attack_cooldown") / float(nums[1]), EPS,
-			"intervalo do canhao, sem o aprimoramento de ataque")
-	assert_almost_eq(float(p.call(&"current_move_speed")), num(p, "move_speed"), EPS, "velocidade base de novo")
+	assert_almost_eq(float(p.call(&"get_attack_interval")), num(p, "attack_cooldown") / (float(nums[1]) * (1.0 + ba)), EPS,
+			"intervalo do canhao com a melhoria de ataque")
+	assert_almost_eq(float(p.call(&"current_move_speed")), num(p, "move_speed") * (1.0 + bv), EPS, "velocidade com a melhoria")
 
 
-func test_aprimoramento_dura_20s_e_pegar_de_novo_renova_sem_acumular() -> void:
+## D-157 (antes: aprimoramento de 20 s que pegar de novo renovava sem acumular): cada coleta soma uma
+## pilha permanente, que nao expira; nada de buff_start/buff_end.
+func test_melhoria_coletada_acumula_e_nao_expira() -> void:
 	var m: Node = await _mode({"seed_items": true})
 	var pk: Node = _pickups(m)
 	var p: Node3D = _player(m)
@@ -704,44 +715,25 @@ func test_aprimoramento_dura_20s_e_pegar_de_novo_renova_sem_acumular() -> void:
 	if i < 0:
 		return
 	assert_true(await _collect(m, pk, p, i), "coletou")
-	assert_almost_eq(float(p.call(&"get_buff_time_left", VELOCIDADE)), BUFF_SECONDS, 3.0 * FRAME, "dura buff_seconds")
+	assert_eq(int(p.call(&"get_upgrade_stacks", VELOCIDADE)), 1, "1 pilha")
+	var b1: float = float(p.call(&"get_upgrade_bonus", VELOCIDADE))
 	var base: float = num(p, "move_speed")
-	assert_almost_eq(float(p.call(&"current_move_speed")), base * 1.25, EPS, "+25% de velocidade")
-	await _step(40)
-	var before: float = float(p.call(&"get_buff_time_left", VELOCIDADE))
-	assert_lt(before, BUFF_SECONDS - 0.4, "o tempo esta descendo")
-	# D-133: pegar de novo = outro item igual cai e e coletado (antes, o reaparecimento na mesma vaga).
+	assert_gt(b1, 0.0, "a pilha da bonus")
+	assert_almost_eq(float(p.call(&"current_move_speed")), base * (1.0 + b1), EPS, "velocidade com a pilha")
+	await _step(60 * 22)  # 22 s: mais que os 20 s do antigo aprimoramento
+	assert_eq(int(p.call(&"get_upgrade_stacks", VELOCIDADE)), 1, "D-157: nao expira")
+	assert_almost_eq(float(p.call(&"current_move_speed")), base * (1.0 + b1), EPS, "o bonus continua")
 	var q: Vector3 = p.global_position
 	var j: int = int(pk.call(&"drop_item", VELOCIDADE, q.x, q.z))
-	assert_gte(j, 0, "caiu outro aprimoramento de velocidade")
+	assert_gte(j, 0, "caiu outra melhoria de velocidade")
 	await _step(3)
-	assert_almost_eq(float(p.call(&"get_buff_time_left", VELOCIDADE)), BUFF_SECONDS, 6.0 * FRAME,
-			"pegar de novo renova para buff_seconds (nao soma)")
-	assert_almost_eq(float(p.call(&"current_move_speed")), base * 1.25, EPS, "nao acumula: continua +25%")
-	assert_eq(Log.find(LOG_CAT, "buff_start").size(), 2, "log pickup/buff_start a cada coleta")
-	assert_eq(Log.find(LOG_CAT, "buff_end").size(), 0, "renovar nao encerra")
-	var bs: Dictionary = Log.find(LOG_CAT, "buff_start")[0]["data"] as Dictionary
-	assert_eq(str(bs.get("id", "")), VELOCIDADE, "buff_start.id")
-	assert_almost_eq(float(bs.get("seconds", 0.0)), BUFF_SECONDS, EPS, "buff_start.seconds")
-
-
-func test_aprimoramento_termina_e_loga_buff_end() -> void:
-	var d: Resource = _data()
-	var m: Node = await _mode()
-	var p: Node3D = _player(m)
-	if p == null or d == null:
-		return
-	var base: float = num(p, "move_speed")
-	p.call(&"start_buff", _item(d, VELOCIDADE), 0.5)
-	await _step(1)
-	assert_gt(float(p.call(&"current_move_speed")), base * 1.2, "ativo")
-	await _step(32)
-	assert_almost_eq(float(p.call(&"get_buff_time_left", VELOCIDADE)), 0.0, EPS, "acabou")
-	assert_almost_eq(float(p.call(&"current_move_speed")), base, EPS, "velocidade volta ao normal")
-	var ev: Array[Dictionary] = Log.find(LOG_CAT, "buff_end")
-	assert_eq(ev.size(), 1, "log pickup/buff_end uma vez")
-	if ev.size() == 1:
-		assert_eq(str((ev[0]["data"] as Dictionary).get("id", "")), VELOCIDADE, "buff_end.id")
+	assert_eq(int(p.call(&"get_upgrade_stacks", VELOCIDADE)), 2, "pegar de novo soma (nao renova)")
+	var b2: float = float(p.call(&"get_upgrade_bonus", VELOCIDADE))
+	assert_gt(b2, b1, "2 pilhas valem mais que 1")
+	assert_lt(b2, 2.0 * b1, "retorno decrescente: a 2a vale menos que a 1a")
+	assert_eq(Log.find(LOG_CAT, "buff_start").size(), 0, "D-157: sem buff_start")
+	assert_eq(Log.find(LOG_CAT, "buff_end").size(), 0, "D-157: sem buff_end")
+	assert_eq(Log.find(LOG_CAT, "collected").size(), 2, "log pickup/collected a cada coleta")
 
 
 func test_coleta_toca_o_som_do_item() -> void:
@@ -777,11 +769,11 @@ func test_coleta_deterministica_do_mesmo_item() -> void:
 				pts.append([str(pk.call(&"get_item_id", i)), _point(pk, i)])
 		var i0: int = _index_of(pk, RECARGA)
 		assert_true(await _collect(m, pk, p, i0), "coletou")
-		counts.append([pts, float(p.call(&"get_buff_time_left", RECARGA))])
+		counts.append([pts, float(p.call(&"get_upgrade_bonus", RECARGA))])
 		m.queue_free()
 		await _step(1)
 	assert_eq(counts[0][0], counts[1][0], "mesmos itens nos mesmos pontos")
-	assert_almost_eq(float(counts[0][1]), float(counts[1][1]), 0.0001, "mesmo tempo de aprimoramento")
+	assert_almost_eq(float(counts[0][1]), float(counts[1][1]), 0.0001, "mesmo bonus da melhoria (D-157)")
 
 
 # === contas dos atributos ========================================================
@@ -831,20 +823,25 @@ func test_formulas_dos_aprimoramentos_e_combinacoes() -> void:
 	var base_cd: Dictionary = {}
 	for s: String in SLOTS:
 		base_cd[s] = float(p.call(&"cooldown_duration", s))
-	p.call(&"start_buff", _item(d, VELOCIDADE), BUFF_SECONDS)
-	assert_almost_eq(float(p.call(&"current_move_speed")), speed * 1.25, EPS, "velocidade +25%")
-	p.call(&"start_buff", _item(d, ATAQUE), BUFF_SECONDS)
-	assert_almost_eq(float(p.call(&"get_attack_interval")), cd / 1.3, EPS, "ataque +30% de velocidade de ataque")
-	p.call(&"start_buff", _item(d, RECARGA), BUFF_SECONDS)
+	# D-157: uma pilha de cada melhoria; o bonus (fracao) vem de get_upgrade_bonus (numeros em test_melhorias_d157).
+	p.call(&"add_upgrade", _item(d, VELOCIDADE))
+	var bv: float = float(p.call(&"get_upgrade_bonus", VELOCIDADE))
+	assert_gt(bv, 0.0, "a pilha de velocidade da bonus")
+	assert_almost_eq(float(p.call(&"current_move_speed")), speed * (1.0 + bv), EPS, "velocidade x (1 + bonus)")
+	p.call(&"add_upgrade", _item(d, ATAQUE))
+	var ba: float = float(p.call(&"get_upgrade_bonus", ATAQUE))
+	assert_almost_eq(float(p.call(&"get_attack_interval")), cd / (1.0 + ba), EPS, "intervalo / (1 + bonus de ataque)")
+	p.call(&"add_upgrade", _item(d, RECARGA))
+	var br: float = float(p.call(&"get_upgrade_bonus", RECARGA))
 	for s: String in SLOTS:
-		assert_almost_eq(float(p.call(&"cooldown_duration", s)), float(base_cd[s]) * 0.7, EPS, "recarga -30%% em %s" % s)
-	# Arma + aprimoramento de ataque: multiplicam.
+		assert_almost_eq(float(p.call(&"cooldown_duration", s)), float(base_cd[s]) * (1.0 - br), EPS, "recarga x (1 - bonus) em %s" % s)
+	# Arma + melhoria de ataque: multiplicam.
 	p.call(&"equip_weapon", _item(d, BESTA))
-	assert_almost_eq(float(p.call(&"get_attack_interval")), cd / (1.5 * 1.3), EPS, "besta x ataque")
+	assert_almost_eq(float(p.call(&"get_attack_interval")), cd / (1.5 * (1.0 + ba)), EPS, "besta x ataque")
 	p.call(&"equip_weapon", _item(d, ARCO))
-	assert_almost_eq(float(p.call(&"get_attack_interval")), cd / (0.85 * 1.3), EPS, "arco x ataque")
+	assert_almost_eq(float(p.call(&"get_attack_interval")), cd / (0.85 * (1.0 + ba)), EPS, "arco x ataque")
 	p.call(&"equip_weapon", _item(d, CANHAO))
-	assert_almost_eq(float(p.call(&"get_attack_interval")), cd / (0.8 * 1.3), EPS, "canhao x ataque")
+	assert_almost_eq(float(p.call(&"get_attack_interval")), cd / (0.8 * (1.0 + ba)), EPS, "canhao x ataque")
 	# Recarga x cartas (cooldown_mult, D-067): multiplicativo.
 	var aug: Resource = null
 	for v: Variant in (load(AUGMENTS) as Resource).get("augments") as Array:
@@ -854,13 +851,13 @@ func test_formulas_dos_aprimoramentos_e_combinacoes() -> void:
 	if aug != null:
 		p.call(&"apply_augment", aug)
 		for s: String in SLOTS:
-			assert_almost_eq(float(p.call(&"cooldown_duration", s)), float(base_cd[s]) * 0.8 * 0.7, EPS,
+			assert_almost_eq(float(p.call(&"cooldown_duration", s)), float(base_cd[s]) * 0.8 * (1.0 - br), EPS,
 					"recarga x carta -20%% em %s" % s)
 	# Velocidade x W (D-069): multiplica tambem.
 	var kit: Resource = p.get("kit") as Resource
 	p.call(&"cast_w")
 	await _step(1)
-	assert_almost_eq(float(p.call(&"current_move_speed")), speed * (1.0 + float(kit.get("w_speed_bonus"))) * 1.25, EPS,
+	assert_almost_eq(float(p.call(&"current_move_speed")), speed * (1.0 + float(kit.get("w_speed_bonus"))) * (1.0 + bv), EPS,
 			"velocidade x W")
 
 
@@ -897,8 +894,8 @@ func test_intervalo_real_entre_ataques_segue_a_arma_e_o_aprimoramento() -> void:
 	if p == null or d == null:
 		return
 	p.call(&"equip_weapon", _item(d, BESTA))
-	p.call(&"start_buff", _item(d, ATAQUE), BUFF_SECONDS)
-	var want: float = num(p, "attack_cooldown") / (1.5 * 1.3)
+	p.call(&"add_upgrade", _item(d, ATAQUE))
+	var want: float = num(p, "attack_cooldown") / (1.5 * (1.0 + float(p.call(&"get_upgrade_bonus", ATAQUE))))
 	assert_almost_eq(float(p.call(&"get_attack_interval")), want, EPS)
 	p.call(&"command_attack", _enemy(m, 0))
 	var f: int = 0
@@ -946,14 +943,16 @@ func test_velocidade_real_com_aprimoramento() -> void:
 	var p: Node3D = _player(m)
 	if p == null or d == null:
 		return
-	p.call(&"start_buff", _item(d, VELOCIDADE), BUFF_SECONDS)
+	p.call(&"add_upgrade", _item(d, VELOCIDADE))
+	p.call(&"add_upgrade", _item(d, VELOCIDADE))
+	var factor: float = 1.0 + float(p.call(&"get_upgrade_bonus", VELOCIDADE))
 	var start: Vector3 = p.global_position
 	p.call(&"command_move", start + Vector3(8.0, 0.0, 0.0))
 	await _step(2)
 	var a: Vector3 = p.global_position
 	await _step(30)
 	var moved: float = _ground_dist(p.global_position, a)
-	assert_almost_eq(moved, num(p, "move_speed") * 1.25 * 30.0 * FRAME, 0.05, "anda +25% mais rapido de verdade")
+	assert_almost_eq(moved, num(p, "move_speed") * factor * 30.0 * FRAME, 0.05, "anda mais rapido de verdade com as pilhas (D-157)")
 
 
 func test_recarga_real_com_aprimoramento() -> void:
@@ -963,11 +962,12 @@ func test_recarga_real_com_aprimoramento() -> void:
 	if p == null or d == null:
 		return
 	var kit: Resource = p.get("kit") as Resource
-	p.call(&"start_buff", _item(d, RECARGA), BUFF_SECONDS)
+	p.call(&"add_upgrade", _item(d, RECARGA))
+	var f: float = 1.0 - float(p.call(&"get_upgrade_bonus", RECARGA))
 	p.call(&"cast_w")
 	p.call(&"cast_q", p.global_position + Vector3(2.0, 0.0, 0.0))
-	assert_almost_eq(float(p.call(&"cooldown_remaining", "w")), float(kit.get("w_cooldown")) * 0.7, EPS, "W: recarga -30%")
-	assert_almost_eq(float(p.call(&"cooldown_remaining", "q")), float(kit.get("q_cooldown")) * 0.7, EPS, "Q: recarga -30%")
+	assert_almost_eq(float(p.call(&"cooldown_remaining", "w")), float(kit.get("w_cooldown")) * f, EPS, "W: recarga reduzida pela pilha")
+	assert_almost_eq(float(p.call(&"cooldown_remaining", "q")), float(kit.get("q_cooldown")) * f, EPS, "Q: recarga reduzida pela pilha")
 
 
 func test_canhao_projetil_mais_lento() -> void:
@@ -1136,7 +1136,8 @@ func test_cada_item_tem_visual_emissivo_distinto_e_animado() -> void:
 					"%s e %s precisam ser diferentes (forma ou cor emissiva)" % [ids[a], ids[b]])
 
 
-func test_hud_mostra_arma_e_tempo_dos_aprimoramentos() -> void:
+## D-157: as melhorias nao tem mais tempo; o HUD mostra as pilhas (UpgradeStacks, detalhes em test_melhorias_d157).
+func test_hud_mostra_arma_e_pilhas_das_melhorias() -> void:
 	var d: Resource = _data()
 	var m: Node = await _mode()
 	var p: Node3D = _player(m)
@@ -1144,11 +1145,11 @@ func test_hud_mostra_arma_e_tempo_dos_aprimoramentos() -> void:
 		return
 	var label: Label = m.find_child("WeaponLabel", true, false) as Label
 	var icon: Node = m.find_child("WeaponIcon", true, false)
-	var timers: Node = m.find_child("BuffTimers", true, false)
+	var stacks: Node = m.find_child("UpgradeStacks", true, false)
 	assert_not_null(label, "Label WeaponLabel no HUD do modo")
 	assert_not_null(icon, "WeaponIcon (TextureRect ou Label) no HUD do modo")
-	assert_not_null(timers, "BuffTimers (Control) no HUD do modo")
-	if label == null or icon == null or timers == null:
+	assert_not_null(stacks, "D-157: UpgradeStacks (Control) no HUD do modo")
+	if label == null or icon == null or stacks == null:
 		return
 	assert_true(_visible_in_tree(label), "nome da arma visivel")
 	assert_true(_visible_in_tree(icon), "icone da arma visivel")
@@ -1166,31 +1167,23 @@ func test_hud_mostra_arma_e_tempo_dos_aprimoramentos() -> void:
 		var c: Variant = _icon_content(icon)
 		assert_false(icons.has(c), "%s: icone proprio" % id)
 		icons.append(c)
-	p.call(&"start_buff", _item(d, VELOCIDADE), 5.0)
-	p.call(&"start_buff", _item(d, ATAQUE), 12.0)
+	p.call(&"add_upgrade", _item(d, VELOCIDADE))
+	p.call(&"add_upgrade", _item(d, VELOCIDADE))
+	p.call(&"add_upgrade", _item(d, ATAQUE))
 	await _step(2)
-	for pair: Array in [[VELOCIDADE, 5], [ATAQUE, 12]]:
-		var nm: String = str(_item(d, str(pair[0])).get("name"))
-		var found: bool = false
-		for n: Node in timers.find_children("*", "Label", true, false):
-			var l: Label = n as Label
-			if _visible_in_tree(l) and l.text.contains(nm):
-				var nums: PackedInt32Array = _numbers_in(l.text.replace(nm, ""))
-				found = nums.has(int(pair[1])) or nums.has(int(pair[1]) - 1)
-		assert_true(found, "BuffTimers mostra '%s' com os segundos restantes (%d)" % [nm, int(pair[1])])
-	await _step(62)
 	var vn: String = str(_item(d, VELOCIDADE).get("name"))
-	var tick: bool = false
-	for n: Node in timers.find_children("*", "Label", true, false):
-		var l: Label = n as Label
-		if _visible_in_tree(l) and l.text.contains(vn):
-			var nums: PackedInt32Array = _numbers_in(l.text.replace(vn, ""))
-			tick = nums.has(4) or nums.has(3)
-	assert_true(tick, "contagem desce (5 -> 4 depois de 1 s)")
-	await _step(4 * 60 + 10)
-	for n: Node in timers.find_children("*", "Label", true, false):
-		var l: Label = n as Label
-		assert_false(_visible_in_tree(l) and l.text.contains(vn), "aprimoramento acabado sai do HUD")
+	var shown: Dictionary = {}
+	for n: Node in stacks.find_children("*", "Control", true, false):
+		if n.has_meta(&"upgrade_id") and (n as Control).is_visible_in_tree():
+			shown[str(n.get_meta(&"upgrade_id"))] = true
+	assert_true(shown.has(VELOCIDADE) and shown.has(ATAQUE), "as melhorias com pilhas aparecem no HUD (%s)" % shown.keys())
+	assert_false(shown.has(RECARGA), "sem pilhas de recarga, a entrada dela nao aparece")
+	await _step(60 * 21)
+	shown.clear()
+	for n: Node in stacks.find_children("*", "Control", true, false):
+		if n.has_meta(&"upgrade_id") and (n as Control).is_visible_in_tree():
+			shown[str(n.get_meta(&"upgrade_id"))] = true
+	assert_true(shown.has(VELOCIDADE), "D-157: %s continua no HUD depois de 21 s (nao expira)" % vn)
 
 
 # === performance ==================================================================

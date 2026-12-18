@@ -250,3 +250,7 @@ O pool (`max_items` vagas, cada uma com o modelo/forma de cada item que pode ocu
 4. A forma de "piscar" e esconder o visual (observavel por `is_visible_in_tree()`); outra forma (transparencia) exigiria mudar o teste.
 5. Alcancavel = `TerrainMap.find_path` chega ao ponto; nao ha prova de conectividade alem disso (o gerador ja garante area andavel conectada, D-115).
 6. Itens de `items` das armas novas (disco, orbe, lanca) precisam de entrada nos dados para poderem cair; o modelo/forma delas e do implementador (D-120 ja mapeia os modelos).
+
+## D-157 (melhorias permanentes na partida)
+
+Os 3 aprimoramentos (`velocidade`, `ataque`, `recarga`) deixam de durar 20 s: cada coleta soma uma pilha permanente na partida, com retorno decrescente e teto por atributo; os chefes soltam melhorias garantidas; reiniciar a fase mantém as pilhas. **O que este contrato diz sobre `buff_seconds`, `start_buff`, `get_buff_time_left`, renovação, `buff_start`/`buff_end` e `BuffTimers` está SUBSTITUÍDO** por `tests/CONTRATO_melhorias_d157.md` (inclui a tabela dos testes travados deste arquivo que mudaram).

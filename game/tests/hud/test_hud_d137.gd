@@ -375,8 +375,11 @@ func test_textos_do_hud_em_creme_sem_neon() -> void:
 	if p == null or canhao == null or vel == null or rec == null:
 		return
 	p.call(&"equip_weapon", canhao)
-	p.call(&"start_buff", vel, 6.0)
-	p.call(&"start_buff", rec, 6.0)
+	# D-157: as melhorias viraram pilhas permanentes (antes start_buff com tempo).
+	if not need_method(p, "add_upgrade"):
+		return
+	p.call(&"add_upgrade", vel)
+	p.call(&"add_upgrade", rec)
 	await _step(3)
 	# Cores de texto permitidas: creme e creme suave; numeros de vida/escudo/dano/inimigo com as
 	# cores semanticas da paleta do projeto. O aviso "Chefe!" fica fora (so a regra do neon).
