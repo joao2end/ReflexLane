@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="t_laje"]
 script = ExtResource("type")
 id = "laje"
-color = Color(0.1137, 0.1647, 0.2000, 1)
+color = Color(0.5200, 0.5800, 0.6600, 1)
 walkable = true
 tags = PackedStringArray("chao", "ruina")
 roughness = 0.85
@@ -16,7 +16,7 @@ roughness = 0.85
 [sub_resource type="Resource" id="t_grama"]
 script = ExtResource("type")
 id = "grama"
-color = Color(0.1098, 0.2078, 0.1843, 1)
+color = Color(0.4000, 0.6000, 0.3000, 1)
 walkable = true
 tags = PackedStringArray("chao", "planta")
 roughness = 0.92
@@ -24,7 +24,7 @@ roughness = 0.92
 [sub_resource type="Resource" id="t_trilha"]
 script = ExtResource("type")
 id = "trilha"
-color = Color(0.1961, 0.1882, 0.1647, 1)
+color = Color(0.5800, 0.4600, 0.3100, 1)
 walkable = true
 tags = PackedStringArray("chao", "terra")
 roughness = 0.95
@@ -32,7 +32,7 @@ roughness = 0.95
 [sub_resource type="Resource" id="t_clareira"]
 script = ExtResource("type")
 id = "clareira"
-color = Color(0.1412, 0.2275, 0.2000, 1)
+color = Color(0.4600, 0.6400, 0.3600, 1)
 walkable = true
 tags = PackedStringArray("chao", "planta")
 roughness = 0.92
@@ -40,7 +40,7 @@ roughness = 0.92
 [sub_resource type="Resource" id="t_rocha"]
 script = ExtResource("type")
 id = "rocha"
-color = Color(0.2118, 0.2588, 0.3216, 1)
+color = Color(0.5400, 0.5900, 0.6600, 1)
 walkable = false
 tags = PackedStringArray("pedra")
 roughness = 0.88
@@ -48,7 +48,7 @@ roughness = 0.88
 [sub_resource type="Resource" id="t_agua"]
 script = ExtResource("type")
 id = "agua"
-color = Color(0.0549, 0.2392, 0.2667, 1)
+color = Color(0.2400, 0.5200, 0.6200, 1)
 walkable = false
 tags = PackedStringArray("agua")
 roughness = 0.28
@@ -362,7 +362,7 @@ slope_range = Vector2(0, 15)
 [sub_resource type="Resource" id="t_floresta"]
 script = ExtResource("type")
 id = "floresta"
-color = Color(0.0627, 0.1333, 0.1137, 1)
+color = Color(0.2000, 0.3600, 0.1600, 1)
 walkable = false
 tags = PackedStringArray("planta", "mata")
 roughness = 0.95
