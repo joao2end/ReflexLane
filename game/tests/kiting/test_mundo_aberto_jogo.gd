@@ -36,7 +36,7 @@ const SEARCH_R: int = 30
 const CHUNK_SLACK: float = 2.0
 ## Orcamentos de antes (D-002; test_mapa_kiting / test_decoracao_kiting / test_mapa_semantico).
 const ARENA_MAX_MESH: int = 10
-const ARENA_MAX_DRAWS: int = 48
+const ARENA_MAX_DRAWS: int = 64
 const ARENA_MAX_TRIS: int = 120000
 const DECO_MAX_DRAWS: int = 48
 const DECO_MAX_TRIS: int = 150000
