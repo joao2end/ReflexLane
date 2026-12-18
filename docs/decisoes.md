@@ -981,6 +981,7 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: ui
 - Decisão: Redesenho do HUD da partida: menos texto e menos caixas, informação agrupada nos cantos, barra de habilidades mais compacta com os ícones (D-121) em destaque e recarga em anel/varredura, vida e status da heroína junto da barra, topo só com o essencial (fase/tempo/dificuldade) e a barra do chefe (D-134) integrada. Visual da clareira low-poly do estilo A: cantos arredondados suaves, painéis translúcidos em tons de verde/terra/creme da paleta, tipografia limpa e legível, sem bordas neon; dicas de controles fora da tela principal (somem depois do início ou ficam no menu de pausa). Legível de dia e de noite (D-125) e em 1280×720 e 1920×1080. Implementado depois do chefe (D-134) e da troca de elos por dificuldade (D-136), que mexem no HUD.
 - Porquê: pedido do usuário ("o HUD deve ser mais moderno e mais limpo... deve ter a ver com a estética do jogo").
+- Complemento (2026-12-18): os ícones das habilidades no HUD ficam em tons de verde, combinando com a heroína (pedido do usuário sobre a prévia).
 
 ### D-138 · Formações de inimigos por leva
 - Status: Aceita
