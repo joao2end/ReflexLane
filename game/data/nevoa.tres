@@ -9,3 +9,5 @@ blur_texels = 4.0
 max_opacity = 0.55
 desaturation = 0.6
 tint = Color(0.1, 0.13, 0.22, 1)
+eye_height = 1.6
+target_height = 0.5

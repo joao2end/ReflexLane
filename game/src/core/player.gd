@@ -110,6 +110,9 @@ var click_targets: Array[Unit] = []
 @export var kit: KitParams
 
 var _move_target: Vector3 = Vector3.ZERO
+## Last ray of _ground_point (D-117: click picking on relief).
+var _click_ray_origin: Vector3 = Vector3.ZERO
+var _click_ray_dir: Vector3 = Vector3.ZERO
 var _moving: bool = false
 var _attack_target: Unit = null
 ## D-039: A pressed, waiting for the next click (setter shows/hides the indicator).
@@ -225,7 +228,11 @@ func _ready() -> void:
 	_footsteps = Footsteps.new(load(FootstepParams.PATH) as FootstepParams)
 	_attach_fx_fallback.call_deferred()
 	_build_prewarm()
-	_marker.material_override = Arena.material(Palette.ALCANCE, true)
+	var marker_mat: StandardMaterial3D = Arena.material(Palette.ALCANCE, true)
+	# D-117: drawn over the relief (no depth test), never cut by higher ground around her.
+	marker_mat.no_depth_test = true
+	marker_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_marker.material_override = marker_mat
 	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marker.position = Vector3(0.0, MARKER_HEIGHT, 0.0)
 	_elo_range_marker = _marker.visible
@@ -946,6 +953,8 @@ func _ground_point(screen_pos: Vector2) -> Variant:
 		return null
 	var origin: Vector3 = cam.project_ray_origin(screen_pos)
 	var dir: Vector3 = cam.project_ray_normal(screen_pos)
+	_click_ray_origin = origin
+	_click_ray_dir = dir
 	if terrain != null:
 		return terrain.pick(origin, dir)
 	return Plane(Vector3.UP, 0.0).intersects_ray(origin, dir)
@@ -1043,16 +1052,31 @@ static func _ground_distance_between(a: Vector3, b: Vector3) -> float:
 
 
 func _pick_target(point: Vector3) -> Unit:
-	var best: Unit = _pick_target_within(point, PICK_RADIUS)
-	var best_d: float = PICK_RADIUS if best == null else _ground_distance_between(best.global_position, point)
-	for u: Unit in click_targets:
-		if u == null or u.is_dead():
-			continue
-		var d: float = _ground_distance_between(u.global_position, point)
-		if d <= best_d:
-			best_d = d
-			best = u
+	var best: Unit = null
+	var best_d: float = PICK_RADIUS
+	for list: Array in [targets, click_targets]:
+		for u: Unit in list:
+			if u == null or u.is_dead():
+				continue
+			var d: float = _click_distance(u, point)
+			if d <= best_d:
+				best_d = d
+				best = u
 	return best
+
+
+## D-117: ground distance from `u` to the click, measured where the click ray crosses the
+## plane of the unit's feet (on relief the ground under the cursor can be far above or below
+## the unit, so a click on its body would land far from its feet); the plain ground point
+## counts too.
+func _click_distance(u: Unit, point: Vector3) -> float:
+	var d: float = _ground_distance_between(u.global_position, point)
+	if _click_ray_dir == Vector3.ZERO:
+		return d
+	var hit: Variant = Plane(Vector3.UP, u.global_position.y).intersects_ray(_click_ray_origin, _click_ray_dir)
+	if hit == null:
+		return d
+	return minf(d, _ground_distance_between(u.global_position, hit as Vector3))
 
 
 ## Living target nearest to `point` within `radius` (ground distance), or null.

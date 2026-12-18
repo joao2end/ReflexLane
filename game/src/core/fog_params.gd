@@ -19,6 +19,10 @@ static var _cached: FogParams
 @export var desaturation: float = 0.6
 ## Dark (not black) penumbra tint (the data file sets a dark blue).
 @export var tint: Color = Palette.NEUTRO_ESCURO
+## D-117: the line of sight runs over the relief from her eye (eye_height m above the ground
+## under her) to target_height m above the ground at the point (TerrainMap.is_visible_from).
+@export var eye_height: float = 1.6
+@export var target_height: float = 0.5
 
 
 ## The shared instance (res://data/nevoa.tres; defaults if missing).

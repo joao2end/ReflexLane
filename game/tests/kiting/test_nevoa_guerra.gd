@@ -160,6 +160,11 @@ func _sees(fog: Node, x: float, z: float) -> bool:
 	return bool(fog.call(&"is_point_visible", x, z))
 
 
+## D-117: ponto no chao (o chao tem relevo; antes y = 0).
+func _on_ground(m: Node, x: float, z: float) -> Vector3:
+	return Vector3(x, float(m.call(&"get_ground_height", x, z)), z)
+
+
 func _put_hero(m: Node, fog: Node, x: float, z: float) -> void:
 	var p: Node3D = m.call(&"get_player")
 	p.call(&"reset_to", Vector3(x, 0.0, z))
@@ -171,8 +176,10 @@ func _walk(m: Node, x: float, z: float) -> bool:
 	return bool(m.call(&"is_walkable", x, z))
 
 
+## D-117: o chao tem relevo e colinas nao tapam a visao; H e P so precisam ser andaveis (antes:
+## andaveis e em y = 0, FLAT_EPS, que vinha das plataformas da D-074).
 func _flat(m: Node, x: float, z: float) -> bool:
-	return _walk(m, x, z) and absf(float(m.call(&"get_ground_height", x, z))) <= FLAT_EPS
+	return _walk(m, x, z)
 
 
 func _cell_size() -> float:
@@ -183,7 +190,7 @@ func _cell_size() -> float:
 
 
 ## Casos de linha de visao: [H (heroina), C (centro da celula bloqueada), P (alvo)], com H e P
-## andaveis e planos, C nao andavel, H-C-P na mesma reta, |HC| = |CP| = LOS_ARM.
+## andaveis (D-117: em qualquer altura), C nao andavel, H-C-P na mesma reta, |HC| = |CP| = LOS_ARM.
 ## D-115: C e uma celula do TerrainMap da partida que tapa a visao (is_cell_blocked); rio nao tapa.
 func _los_cases(m: Node) -> Array:
 	var b: Rect2 = m.call(&"get_map_bounds")
@@ -473,10 +480,10 @@ func test_inimigo_fora_da_visao_nao_e_desenhado() -> void:
 	var diag: Vector2 = Vector2(1, 1).normalized()
 	var far: Vector2 = hero + diag * (r + 3.0)
 	var near: Vector2 = hero + diag * (r - 3.0)
-	e.global_position = Vector3(far.x, 0.0, far.y)
+	e.global_position = _on_ground(m, far.x, far.y)
 	_put_hero(m, fog, hero.x, hero.y)
 	assert_false(e.is_visible_in_tree(), "inimigo a %.1f m (fora da visao de %.1f m) nao e desenhado" % [r + 3.0, r])
-	e.global_position = Vector3(near.x, 0.0, near.y)
+	e.global_position = _on_ground(m, near.x, near.y)
 	fog.call(&"refresh")
 	assert_true(e.is_visible_in_tree(), "inimigo a %.1f m (dentro da visao) e desenhado" % [r - 3.0])
 	var hb: Node3D = e.get_node_or_null(^"HealthBar") as Node3D
@@ -489,7 +496,7 @@ func test_inimigo_fora_da_visao_nao_e_desenhado() -> void:
 		return
 	var h: Vector2 = cases[0][0]
 	var p: Vector2 = cases[0][2]
-	e.global_position = Vector3(p.x, 0.0, p.y)
+	e.global_position = _on_ground(m, p.x, p.y)
 	_put_hero(m, fog, h.x, h.y)
 	assert_false(e.is_visible_in_tree(), "inimigo atras do obstaculo (%s, heroina em %s) nao e desenhado" % [p, h])
 	if hb != null:
@@ -559,7 +566,8 @@ func test_projetil_inimigo_na_nevoa_so_aparece_dentro_da_visao() -> void:
 	if script == null:
 		return
 	var pr: Node3D = script.new()
-	var from: Vector3 = Vector3(0.0, 0.0, -(r + 4.0))
+	# D-117: no chao do ponto (o chao tem relevo), nao em y = 0.
+	var from: Vector3 = Vector3(0.0, float(m.call(&"get_ground_height", 0.0, -(r + 4.0))), -(r + 4.0))
 	pr.call(&"launch", from, from + Vector3(0.0, 0.0, -10.0), Difficulty.params("bronze"), "teste")
 	(m.get_node(^"Projectiles") as Node).add_child(pr)
 	(m.call(&"get_projectiles") as Array).append(pr)
@@ -572,7 +580,7 @@ func test_projetil_inimigo_na_nevoa_so_aparece_dentro_da_visao() -> void:
 		return
 	assert_lt(pr.global_position.z, z0 - 0.1, "escondido, ele continua voando (a jogabilidade nao muda)")
 	# Dentro da visao (longe do corpo dela, sem acertar): desenhado.
-	pr.position = Vector3(0.0, 0.0, -(r - 4.0))
+	pr.position = Vector3(0.0, float(m.call(&"get_ground_height", 0.0, -(r - 4.0))), -(r - 4.0))
 	fog.call(&"refresh")
 	assert_true(pr.is_visible_in_tree(), "projetil inimigo dentro da visao e desenhado")
 
@@ -636,7 +644,7 @@ func test_atualizacao_nao_cria_objetos() -> void:
 	# entre pontos e o inimigo entrando e saindo da visao.
 	var p: Node3D = m.call(&"get_player")
 	var e: Node3D = (m.call(&"get_enemies") as Array)[0]
-	var spots: Array[Vector3] = [Vector3(0, 0, 0), Vector3(10, 0, -10), Vector3(-10, 0, 10), Vector3(-12, 0, -12)]
+	var spots: Array[Vector3] = [_on_ground(m, 0, 0), _on_ground(m, 10, -10), _on_ground(m, -10, 10), _on_ground(m, -12, -12)]
 	fog.call(&"refresh")
 	var c0: int = int(fog.get("update_count"))
 	var before: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
@@ -662,7 +670,7 @@ func test_custo_de_uma_atualizacao_e_limitado() -> void:
 	for i: int in REFRESH_RUNS:
 		var s: Vector2 = spots[i % spots.size()]
 		var p: Node3D = m.call(&"get_player")
-		p.global_position = Vector3(s.x, 0.0, s.y)
+		p.global_position = _on_ground(m, s.x, s.y)
 		var t0: int = Time.get_ticks_usec()
 		fog.call(&"refresh")
 		total_us += Time.get_ticks_usec() - t0

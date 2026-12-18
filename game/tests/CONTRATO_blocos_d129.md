@@ -76,6 +76,7 @@ A D-129 (todos os blocos montados, inativos escondidos, troca so de visibilidade
 
 - **Nos**: cada camada <= pares (bloco, modelo) com instancias + blocos do mundo + 1 (uma MultiMesh por modelo em cada bloco, um no por bloco, a raiz); `Decoracao3D` <= pares (bloco, modelo) `MultiMeshInstance3D`. Continua proibindo um no por instancia.
 - **Draws**: os mesmos tetos (48 por camada; 96 com o passe de sombra em `test_estilo_b_kiting`), contados so das `GeometryInstance3D` visiveis cuja caixa toca o frustum da camera (`Deco.draws_in_view`), que e o que a placa desenha. Estimativa feita para a montagem por bloco (semente 1001, 4 paradas): Arena3D 0-34, Decoracao3D 0-7 draws na tela; o codigo de hoje da 12 / 19-33. O teto do quadro inteiro continua o do `perf-budget.json` (600), cobrado no cenario renderizado.
+- **Teto de draws da Arena3D em `test_mundo_aberto_jogo::test_orcamento_ao_atravessar_o_mundo`: 48 -> 64.** Com todos os blocos montados, os obstaculos (ilha_pedra com 3 superficies, muro_pedra_baixo com 2, vezes 2 pelo passe de sombra) dao 56-60 draws nas paradas (78,6; 20,0) e (-26,7; 73,3). Medido: perf folgado (222 fps, p99 5,4 ms). A D-121 vai trocar esses modelos. A estimativa 0-34 acima ficou baixa.
 - Triangulos (so o visivel), `MeshInstance3D` e luzes: sem mudanca.
 
 Arquivos:

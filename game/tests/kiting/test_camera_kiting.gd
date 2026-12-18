@@ -100,6 +100,11 @@ func _all_actions() -> Array[String]:
 	return out
 
 
+## D-117: altura do chao da heroina quando o modo nasceu (o chao tem relevo; antes os focos da
+## camera livre eram medidos no plano y = 0).
+var _floor_y: float = 0.0
+
+
 func _mode(player_pos: Array) -> Node:
 	var m: Node = spawn_mode(SCENE, {"elo": "bronze", "player_pos": player_pos,
 		"enemies": [[-12, 0, 12]], "enemies_passive": true})
@@ -112,6 +117,7 @@ func _mode(player_pos: Array) -> Node:
 			return null
 	await wait_physics_frames(3)
 	(m.call(&"get_player") as Node).call(&"grant_invulnerability", 999.0)
+	_floor_y = (m.call(&"get_player") as Node3D).global_position.y
 	return m
 
 
@@ -258,7 +264,7 @@ func _free_on_hero(m: Node, c: Object) -> void:
 	await _frames(2)
 
 
-## Caminho reto e plano de fora da clareira (|x| ou |z| >= ENTRY_OUT_MIN) ate dentro dela.
+## Caminho reto andavel (D-117: em qualquer altura) de fora da clareira (|x| ou |z| >= ENTRY_OUT_MIN) ate dentro dela.
 ## {from: Vector3, to: Vector3} ou {} se o mapa nao tiver.
 func _entry(m: Node) -> Dictionary:
 	var dirs: Array[Vector2] = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1),
@@ -273,14 +279,16 @@ func _entry(m: Node) -> Dictionary:
 			var s: float = d
 			while s >= ENTRY_INSIDE - 0.01:
 				var q: Vector2 = dir * s
-				if not bool(m.call(&"is_walkable", q.x, q.y)) \
-						or absf(float(m.call(&"get_ground_height", q.x, q.y))) > 0.05:
+				# D-117: o caminho so precisa ser andavel (antes tambem em y = 0, plano).
+				if not bool(m.call(&"is_walkable", q.x, q.y)):
 					ok = false
 					break
 				s -= 0.5
 			if ok:
 				var b: Vector2 = dir * ENTRY_INSIDE
-				return {"from": Vector3(a.x, 0.0, a.y), "to": Vector3(b.x, 0.0, b.y)}
+				# D-117: pontas na altura do chao (as distancias 3D abaixo usam este y).
+				return {"from": Vector3(a.x, float(m.call(&"get_ground_height", a.x, a.y)), a.y),
+					"to": Vector3(b.x, float(m.call(&"get_ground_height", b.x, b.y)), b.y)}
 	return {}
 
 
@@ -459,11 +467,11 @@ func test_livre_fica_parada_quando_a_heroina_anda() -> void:
 		return
 	await _free_on_hero(m, c)
 	var p: Node3D = _player(m)
-	var f0: Vector3 = _focus(cam, 0.0)
+	var f0: Vector3 = _focus(cam, _floor_y)
 	p.call(&"command_move", Vector3(6, 0, 3))
 	await wait_seconds(2.0)
 	assert_gt(p.global_position.length(), 3.0, "sanidade: ela andou")
-	assert_lt(_flat2(_focus(cam, 0.0) - f0).length(), FREE_STILL_TOL,
+	assert_lt(_flat2(_focus(cam, _floor_y) - f0).length(), FREE_STILL_TOL,
 		"D-086: camera livre nao segue a heroina")
 	c.call(&"set_locked", true)
 	await wait_seconds(SETTLE_SECONDS)
@@ -507,11 +515,11 @@ func test_livre_mouse_na_borda_desloca_a_camera() -> void:
 	]
 	for cs: Array in cases:
 		await _free_on_hero(m, c)
-		var f0: Vector3 = _focus(cam, 0.0)
+		var f0: Vector3 = _focus(cam, _floor_y)
 		c.call(&"set_pointer_for_test", cs[1], size)
 		await _frames(PAN_FRAMES)
 		c.call(&"set_pointer_for_test", size * 0.5, size)
-		var mv: Vector2 = _flat2(_focus(cam, 0.0) - f0)
+		var mv: Vector2 = _flat2(_focus(cam, _floor_y) - f0)
 		var want: float = speed * float(PAN_FRAMES) / TPS
 		assert_almost_eq(mv.length(), want, want * PAN_REL_TOL,
 			"borda %s: anda edge_pan_speed x tempo (%.2f m, esperado %.2f)" % [cs[0], mv.length(), want])
@@ -520,9 +528,9 @@ func test_livre_mouse_na_borda_desloca_a_camera() -> void:
 				"borda %s: anda para o lado da borda na tela (mov %s)" % [cs[0], mv])
 	assert_true(cam.global_transform.basis.is_equal_approx(basis0), "D-003: o angulo da camera nao muda")
 	# Mouse no meio da tela: nada se move.
-	var f1: Vector3 = _focus(cam, 0.0)
+	var f1: Vector3 = _focus(cam, _floor_y)
 	await _frames(PAN_FRAMES)
-	assert_lt(_flat2(_focus(cam, 0.0) - f1).length(), 0.05, "mouse longe da borda: camera parada")
+	assert_lt(_flat2(_focus(cam, _floor_y) - f1).length(), 0.05, "mouse longe da borda: camera parada")
 
 
 func test_velocidade_do_edge_pan_vem_dos_dados() -> void:
@@ -540,10 +548,10 @@ func test_velocidade_do_edge_pan_vem_dos_dados() -> void:
 		return
 	var size: Vector2 = _view_size(m)
 	await _free_on_hero(m, c)
-	var f0: Vector3 = _focus(cam, 0.0)
+	var f0: Vector3 = _focus(cam, _floor_y)
 	c.call(&"set_pointer_for_test", Vector2(size.x - 1.0, size.y * 0.5), size)
 	await _frames(PAN_FRAMES)
-	var got: float = _flat2(_focus(cam, 0.0) - f0).length()
+	var got: float = _flat2(_focus(cam, _floor_y) - f0).length()
 	var want: float = PAN_SPEED_OVERRIDE * float(PAN_FRAMES) / TPS
 	assert_almost_eq(got, want, want * PAN_REL_TOL,
 		"%s com edge_pan_speed = %.0f: anda %.2f m (esperado %.2f)" % [DATA, PAN_SPEED_OVERRIDE, got, want])
@@ -566,9 +574,9 @@ func test_livre_arrastar_com_o_botao_do_meio_move_a_camera() -> void:
 	for cs: Array in [["direita", Vector2(DRAG_STEP_PX, 0.0), right],
 			["baixo", Vector2(0.0, DRAG_STEP_PX), -up]]:
 		await _free_on_hero(m, c)
-		var f0: Vector3 = _focus(cam, 0.0)
+		var f0: Vector3 = _focus(cam, _floor_y)
 		await _drag(center, cs[1])
-		var mv: Vector2 = _flat2(_focus(cam, 0.0) - f0)
+		var mv: Vector2 = _flat2(_focus(cam, _floor_y) - f0)
 		var axis: Vector2 = cs[2]
 		var along: float = mv.dot(axis)
 		var perp: float = absf(mv.dot(Vector2(-axis.y, axis.x)))
@@ -576,9 +584,9 @@ func test_livre_arrastar_com_o_botao_do_meio_move_a_camera() -> void:
 			"D-086: arrastar com o meio para %s move a camera para la (mov %s)" % [cs[0], mv])
 		assert_lt(perp, maxf(absf(along), 0.1) * DRAG_MAX_PERP_FRAC, "arrasto %s: sem desvio de lado (mov %s)" % [cs[0], mv])
 		# Soltou o botao: a camera para.
-		var f1: Vector3 = _focus(cam, 0.0)
+		var f1: Vector3 = _focus(cam, _floor_y)
 		await _frames(10)
-		assert_lt(_flat2(_focus(cam, 0.0) - f1).length(), 0.05, "soltou o meio: camera parada")
+		assert_lt(_flat2(_focus(cam, _floor_y) - f1).length(), 0.05, "soltou o meio: camera parada")
 
 
 func test_livre_espaco_centraliza_enquanto_segurado() -> void:
@@ -615,10 +623,10 @@ func test_livre_espaco_centraliza_enquanto_segurado() -> void:
 		"D-086: soltar o espaco nao faz a camera saltar de volta (foco %s, heroina %s)" % [f, at_release])
 	assert_false(bool(c.call(&"is_locked")), "espaco nao trava a camera")
 	# Solto o espaco, a camera continua livre: ela anda e a camera fica.
-	var f0: Vector3 = _focus(cam, 0.0)
+	var f0: Vector3 = _focus(cam, _floor_y)
 	p.call(&"command_move", p.global_position + Vector3(5, 0, 0))
 	await wait_seconds(1.0)
-	assert_lt(_flat2(_focus(cam, 0.0) - f0).length(), FREE_STILL_TOL, "livre de novo depois de soltar o espaco")
+	assert_lt(_flat2(_focus(cam, _floor_y) - f0).length(), FREE_STILL_TOL, "livre de novo depois de soltar o espaco")
 
 
 func test_livre_foco_nunca_sai_do_mapa() -> void:
@@ -644,11 +652,11 @@ func test_livre_foco_nunca_sai_do_mapa() -> void:
 		var example: Vector3 = Vector3.ZERO
 		for i: int in int(seconds * TPS):
 			await get_tree().physics_frame
-			var f: Vector3 = _focus(cam, 0.0)
+			var f: Vector3 = _focus(cam, _floor_y)
 			if not b.grow(0.01).has_point(_flat2(f)):
 				outside += 1
 				example = f
-		var fe: Vector3 = _focus(cam, 0.0)
+		var fe: Vector3 = _focus(cam, _floor_y)
 		assert_eq(outside, 0, "mouse no canto %s: foco saiu do mapa %s %d frames (ex.: %s)" % [corner, b, outside, example])
 		assert_gt(_flat2(fe).distance_to(b.get_center()), minf(b.size.x, b.size.y) * 0.25,
 			"sanidade: mouse no canto %s levou a camera para longe do centro (foco %s)" % [corner, fe])

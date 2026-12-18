@@ -33,10 +33,16 @@ static func load_data(path: String) -> Dictionary:
 	return d as Dictionary
 
 
-## Transform of one item: yaw `rot` (deg), uniform `scale`, at (x, y, z).
+## Transform of one item: yaw `rot` (deg), uniform `scale`, at (x, y, z). D-117: an optional lean
+## `tilt` (deg) toward the azimuth `tilt_az` (deg, from +X toward +Z; downhill).
 static func item_transform(it: Dictionary) -> Transform3D:
 	var s: float = float(it.get("scale", 1.0))
 	var b: Basis = Basis(Vector3.UP, deg_to_rad(float(it.get("rot", 0.0)))).scaled(Vector3(s, s, s))
+	var tilt: float = float(it.get("tilt", 0.0))
+	if tilt > 0.0:
+		var az: float = deg_to_rad(float(it.get("tilt_az", 0.0)))
+		var axis: Vector3 = Vector3.UP.cross(Vector3(cos(az), 0.0, sin(az))).normalized()
+		b = Basis(axis, deg_to_rad(tilt)) * b
 	return Transform3D(b, Vector3(float(it.get("x", 0.0)), float(it.get("y", 0.0)), float(it.get("z", 0.0))))
 
 

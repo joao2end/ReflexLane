@@ -51,7 +51,8 @@ const MIN_YAWS: int = 8
 const YAW_ROUND: float = 5.0
 ## Em pe (sem tombar): eixo Y da instancia x cima.
 const MIN_UPRIGHT: float = 0.98
-## Altura da origem da instancia (m): no chao de fora, em cima de obstaculo baixo, nunca voando.
+## Altura da origem da instancia (m) ACIMA DO CHAO no ponto dela (D-117: o chao tem relevo; antes
+## era a altura absoluta, com chao 0): no chao, em cima de obstaculo baixo, nunca voando.
 const MIN_Y: float = -0.2
 const MAX_Y: float = 2.5
 ## Amostragem da pegada XZ (m).
@@ -269,8 +270,9 @@ func test_variacao_de_escala_e_giro_e_em_pe_no_chao() -> void:
 		yaws[int(round(Deco.yaw_of(xf) / YAW_ROUND)) % int(360.0 / YAW_ROUND)] = true
 		if xf.basis.y.normalized().dot(Vector3.UP) < MIN_UPRIGHT and problems.size() < 5:
 			problems.append("%s tombado em %s" % [i["m"], xf.origin])
-		if (xf.origin.y < MIN_Y or xf.origin.y > MAX_Y) and problems.size() < 5:
-			problems.append("%s fora do chao (y = %.2f) em %s" % [i["m"], xf.origin.y, xf.origin])
+		var above: float = xf.origin.y - float((g["map"] as RefCounted).call(&"get_ground_height", xf.origin.x, xf.origin.z))
+		if (above < MIN_Y or above > MAX_Y) and problems.size() < 5:
+			problems.append("%s fora do chao (%.2f m acima do chao) em %s" % [i["m"], above, xf.origin])
 	assert_gte(smax / maxf(smin, 0.0001), MIN_SCALE_SPREAD, "variacao de escala (%.2f..%.2f)" % [smin, smax])
 	assert_gte(yaws.size(), MIN_YAWS, "variacao de giro: >= %d giros distintos (nao so 0/90/180/270)" % MIN_YAWS)
 	assert_eq(problems.size(), 0, "\n".join(problems))

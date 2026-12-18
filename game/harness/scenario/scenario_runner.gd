@@ -7,7 +7,7 @@ extends RefCounted
 ## Time is simulated in physics frames: t (seconds) = frames / physics_ticks_per_second.
 ## Result: {"ok": bool, "failures": Array[String], "frames": int}
 
-const OPS: PackedStringArray = ["==", "!=", "<", "<=", ">", ">=", "approx"]
+const OPS: PackedStringArray = ["==", "!=", "<", "<=", ">", ">=", "approx", "approx_xz"]
 
 var _root: Node
 var _tree: SceneTree
@@ -113,7 +113,14 @@ func _node(path: String, t: float) -> Node:
 func _click(step: Dictionary) -> void:
 	var cam: Camera3D = _root.get_viewport().get_camera_3d()
 	var screen: Vector2
-	if step.has("world") and cam != null:
+	if step.has("ground") and cam != null:
+		# D-117: the ground point at (x, z) (the ground has relief): y from the scene root.
+		var g: Array = step["ground"]
+		var gx: float = float(g[0])
+		var gz: float = float(g[1])
+		var gy: float = float(_root.call(&"get_ground_height", gx, gz)) if _root.has_method(&"get_ground_height") else 0.0
+		screen = cam.unproject_position(Vector3(gx, gy, gz))
+	elif step.has("world") and cam != null:
 		var w: Array = step["world"]
 		screen = cam.unproject_position(Vector3(float(w[0]), float(w[1]), float(w[2])))
 	elif step.has("screen"):
@@ -175,6 +182,13 @@ func _compare(a: Variant, op: String, b: Variant, tol: float) -> bool:
 			if a is Vector3 or a is Vector2:
 				return a.distance_to(b) <= tol
 			return absf(float(a) - float(b)) <= tol
+		"approx_xz":
+			# D-117: positions on a ground with relief: only x and z count.
+			if a is Vector3 and b is Vector3:
+				return Vector2(a.x - b.x, a.z - b.z).length() <= tol
+			if a is Vector3 and b is Vector2:
+				return Vector2(a.x - b.x, a.z - b.y).length() <= tol
+			return false
 	_failures.append("operador desconhecido %s" % op)
 	return false
 

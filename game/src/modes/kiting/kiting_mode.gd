@@ -422,7 +422,11 @@ func _build_map() -> void:
 	var ground: Node3D = get_node_or_null(^"Ground") as Node3D
 	if ground != null:
 		ground.visible = false
-	_ensure_prep().finish(self)
+	var prep: KitingWorldPrep = _ensure_prep()
+	# A hand-stepped simulation (process disabled) draws nothing: no chunk nodes (D-129).
+	if process_mode == Node.PROCESS_MODE_DISABLED and not prep.is_done():
+		prep.build_chunks = false
+	prep.finish(self)
 	_take_prep()
 	_phase_rng.seed = hash([SPAWN_SEED, _map_seed])
 
@@ -474,6 +478,8 @@ func _take_prep() -> void:
 		_map = _world["map"] as TerrainMap
 		_terrain_field = _world["field"] as TerrainField
 	_chunks = _prep.chunks
+	if _chunks != null and _player != null:
+		_chunks.follow = _player
 
 
 func _on_ground(p: Vector3) -> Vector3:
@@ -502,6 +508,9 @@ func _build_prewarm(at: Vector3) -> void:
 	Prewarm.add_all(list, KitingProjectile.shared_materials())
 	Prewarm.add_all(list, TerrainPiece.shared_materials())
 	Prewarm.add_all(list, KitingEnemy.boss_materials())  # D-134: the boss mark
+	# D-129: the materials of every chunk model (a chunk shown while walking never compiles).
+	if _chunks != null:
+		Prewarm.add_all(list, _chunks.get_materials())
 	ProjectileVfx.add_prewarm(list, KitingProjectile.VFX_STYLES)
 	ProjectileVfx.add_prewarm(list, GOO_VFX_STYLES)
 	# D-120: the weapon models in the heroine's hand and the item models on the floor.
@@ -1088,9 +1097,9 @@ func _on_enemy_died(by_player: bool, e: Unit) -> void:
 
 
 func _take_projectile() -> KitingProjectile:
-	if _projectile_pool.is_empty():
-		return KitingProjectile.new()
-	return _projectile_pool.pop_back() as KitingProjectile
+	var pr: KitingProjectile = KitingProjectile.new() if _projectile_pool.is_empty() else _projectile_pool.pop_back() as KitingProjectile
+	pr.terrain = _map
+	return pr
 
 
 func _on_goo_fired(from: Vector3, aim: Vector3, thrower: KitingGooThrower) -> void:

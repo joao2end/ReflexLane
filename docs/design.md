@@ -72,6 +72,10 @@ O resultado da partida mostra a dificuldade jogada, as fases vencidas, os reiní
 
 Resumo; detalhes em [`arte.md`](arte.md). Criaturas abstratas futuristas de gosma, cristal e planta, um personagem por elemento, baixo detalhe e silhueta única. Personagens e minions em destaque, efeitos discretos mas legíveis. Animações obrigatórias. Modelados do zero no Blender via Python. Elenco v1 (D-030): 1 jogável, 2 tipos de inimigo e minions. Materiais por elemento (D-035): água = gosma, terra e luz = cristal, natureza = planta, vazio = gosma + cristal. Paleta aprovada (D-019). Som na v1 (D-034).
 
+### Mundo do Kiting (D-107, D-115, D-117)
+
+Mundo aberto de ≈250 × 250 m gerado por semente (D-115), com relevo natural (D-117): colinas, vales e rampas lisas; declive até ≈28° é andável, acima é encosta ou penhasco. Rios correm no fundo dos vales e se cruzam por vaus e pontes. O relevo tapa a visão (topos e penhascos escondem o que está atrás), e o início também pode ter declive leve. Vegetação e rochas nascem por regras de tipo de terreno, altura, declive e distância da água, aleatórias e sem grade. Cor do chão varia com altura, declive e umidade, no estilo B (D-104).
+
 ## Modos futuros (D-012)
 
 - ~~Combos~~ (removido pela D-077).

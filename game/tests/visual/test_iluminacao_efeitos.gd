@@ -208,21 +208,39 @@ func depth(cam: Camera3D, p: Vector3) -> float:
 	return (p - cam.global_position).dot(_fwd(cam))
 
 
-## Ponto do chao (y = 0) visto na altura `up` da tela (0 = centro; size/2 = borda de cima).
-func ground_at(cam: Camera3D, up: float) -> Vector3:
+## D-117: altura do chao sob a heroina (o chao tem relevo; antes era sempre y = 0).
+func floor_y(m: Node) -> float:
+	if m != null and m.has_method(&"get_player"):
+		var p: Node3D = m.call(&"get_player") as Node3D
+		if p != null:
+			return p.global_position.y
+	return 0.0
+
+
+## Ponto no plano do chao da heroina (altura `y`, D-117) visto na altura `up` da tela (0 = centro;
+## size/2 = borda de cima).
+func ground_at(cam: Camera3D, up: float, y: float = 0.0) -> Vector3:
 	var o: Vector3 = cam.global_position + cam.global_transform.basis.y.normalized() * up
 	var d: Vector3 = _fwd(cam)
 	if absf(d.y) < 0.001:
 		return o
-	return o + d * (-o.y / d.y)
+	return o + d * ((y - o.y) / d.y)
+
+
+## Altura do chao em (x, z) pelo modo (D-117), ou `fallback`.
+func ground_y(m: Node, x: float, z: float, fallback: float) -> float:
+	if m != null and m.has_method(&"get_ground_height"):
+		return float(m.call(&"get_ground_height", x, z))
+	return fallback
 
 
 func play_points(cam: Camera3D, m: Node) -> Array[Vector3]:
-	var c: Vector3 = ground_at(cam, 0.0)
+	var c: Vector3 = ground_at(cam, 0.0, floor_y(m))
 	var pts: Array[Vector3] = []
 	for i: int in 8:
 		var a: float = TAU * float(i) / 8.0
 		var g: Vector3 = c + Vector3(cos(a), 0.0, sin(a)) * PLAY_RADIUS
+		g.y = ground_y(m, g.x, g.z, c.y)
 		pts.append(g)
 		pts.append(g + Vector3.UP * UNIT_HEIGHT)
 	pts.append(c)
@@ -293,7 +311,7 @@ func check_dof(mode: String, m: Node, on: bool) -> void:
 	assert_gt(pr.dof_blur_far_distance, dmax,
 		"%s: area de jogo nitida: dof_blur_far_distance (%.2f) alem da area de jogo e da heroina (%.2f)" % [mode, pr.dof_blur_far_distance, dmax])
 	# O desfoque existe de verdade: comeca antes do chao na borda de cima da tela.
-	var top: float = depth(cam, ground_at(cam, cam.size * 0.5))
+	var top: float = depth(cam, ground_at(cam, cam.size * 0.5, floor_y(m)))
 	assert_lt(pr.dof_blur_far_distance, top,
 		"%s: DoF nas bordas: o desfoque de longe comeca antes da borda de cima (%.2f < %.2f)" % [mode, pr.dof_blur_far_distance, top])
 	if pr.dof_blur_near_enabled:

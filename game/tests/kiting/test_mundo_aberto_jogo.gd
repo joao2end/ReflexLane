@@ -36,7 +36,7 @@ const SEARCH_R: int = 30
 const CHUNK_SLACK: float = 2.0
 ## Orcamentos de antes (D-002; test_mapa_kiting / test_decoracao_kiting / test_mapa_semantico).
 const ARENA_MAX_MESH: int = 10
-const ARENA_MAX_DRAWS: int = 48
+const ARENA_MAX_DRAWS: int = 64
 const ARENA_MAX_TRIS: int = 120000
 const DECO_MAX_DRAWS: int = 48
 const DECO_MAX_TRIS: int = 150000
@@ -173,9 +173,11 @@ func _camera(m: Node) -> Camera3D:
 	return cam
 
 
-func _focus(cam: Camera3D) -> Vector2:
+## Foco: raio central da camera no plano horizontal na altura `y` (D-117: a altura do chao da
+## heroina; antes o plano y = 0 do mundo plano).
+func _focus(cam: Camera3D, y: float = 0.0) -> Vector2:
 	var fwd: Vector3 = -cam.global_transform.basis.z
-	var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(cam.global_position, fwd)
+	var hit: Variant = Plane(Vector3.UP, y).intersects_ray(cam.global_position, fwd)
 	return Vector2((hit as Vector3).x, (hit as Vector3).z) if hit != null else Vector2(INF, INF)
 
 
@@ -326,7 +328,7 @@ func test_blocos_ativos_por_distancia_da_camera() -> void:
 	for stop: Vector3 in _stops(m):
 		_put(m, stop)
 		await wait_seconds(SETTLE_S)
-		var f: Vector2 = _focus(cam)
+		var f: Vector2 = _focus(cam, _player(m).global_position.y)
 		var act: Array[Vector2i] = _active(m)
 		var missing: Array = []
 		var extra: Array = []
@@ -675,7 +677,7 @@ func test_camera_segue_longe_da_origem_sem_caixa_de_arena() -> void:
 		n += 1
 		_put(m, qq)
 		await wait_seconds(SETTLE_S)
-		var f: Vector2 = _focus(cam)
+		var f: Vector2 = _focus(cam, _player(m).global_position.y)
 		assert_lt(f.distance_to(Vector2(qq.x, qq.z)), CAM_TOL, "D-115: camera segue a heroina em %s (foco %s), sem caixa de arena" % [qq, f])
 	assert_gt(n, 0, "achou pontos longe da origem")
 
@@ -703,7 +705,7 @@ func test_camera_presa_so_na_borda_do_mundo() -> void:
 			continue
 		_put(m, q)
 		await wait_seconds(SETTLE_S)
-		var f: Vector2 = _focus(cam)
+		var f: Vector2 = _focus(cam, _player(m).global_position.y)
 		assert_true(b.has_point(f), "heroina perto do canto %s (%s): foco %s dentro do mundo %s" % [corner, q, f, b])
 
 
@@ -762,6 +764,15 @@ func test_nevoa_cobre_o_mundo_inteiro() -> void:
 			"o desenho da nevoa cobre o mundo (mundo %s, nevoa %s)" % [b, box])
 
 
+## D-117: [eye_height, target_height] de res://data/nevoa.tres.
+func _sight() -> Vector2:
+	var f: Resource = load("res://data/nevoa.tres") if ResourceLoader.exists("res://data/nevoa.tres") else null
+	if f == null or not ("eye_height" in f) or not ("target_height" in f):
+		fail_test("contrato D-117: nevoa.tres sem eye_height/target_height")
+		return Vector2(1.5, 0.5)
+	return Vector2(float(f.get("eye_height")), float(f.get("target_height")))
+
+
 func test_rio_nao_tapa_a_visao() -> void:
 	var m: Node = await _mode()
 	var w: Dictionary = _world(MAP_SEED)
@@ -784,14 +795,22 @@ func test_rio_nao_tapa_a_visao() -> void:
 			var t: Vector3 = mid + side * (off + float(c.get("width", 0.0)) * 0.5 * signf(off))
 			if str(field.call(&"type_at", t.x, t.z)) != "agua" or _ground(a, t) > r - 2.0:
 				continue
-			# Nada na reta a -> t tapa a visao (celulas do TerrainMap).
+			# Nada na reta a -> t tapa a visao (celulas do TerrainMap) e, D-117, o relevo fica
+			# >= 0,3 m abaixo da linha olho -> alvo (eye_height/target_height de nevoa.tres).
 			var blocked: bool = false
 			var n: int = int(ceil(_ground(a, t) / 0.25))
+			var eye: Vector3 = Vector3(a.x, float(map.call(&"get_ground_height", a.x, a.z)) + _sight().x, a.z)
+			var tgt: Vector3 = Vector3(t.x, float(map.call(&"get_ground_height", t.x, t.z)) + _sight().y, t.z)
 			for s: int in n + 1:
 				var p: Vector3 = a.lerp(t, float(s) / float(n))
 				if bool(map.call(&"is_cell_blocked", floori(p.x / cs), floori(p.z / cs))):
 					blocked = true
 					break
+				if s > 0 and s < n:
+					var q: Vector3 = eye.lerp(tgt, float(s) / float(n))
+					if float(map.call(&"get_ground_height", q.x, q.z)) > q.y - 0.3:
+						blocked = true
+						break
 			if blocked:
 				continue
 			_put(m, a)

@@ -18,15 +18,64 @@ uniform int type_count = 8;
 uniform float type_roughness[8];
 // Edge noise: a tiling noise image, its scale (1/m) and how far (m) it warps the edges.
 uniform sampler2D edge_noise : filter_linear_mipmap, repeat_enable;
-uniform float noise_scale = 0.09;
-uniform float noise_warp = 1.1;
+uniform float noise_scale = 0.03;
+uniform float noise_warp = 0.6;
 // Fine noise (1/m) that breaks each type into subtle tones, and its strength.
 uniform float detail_noise_scale = 0.45;
 uniform float detail_strength = 0.07;
-// Larger = crisper (still soft) borders between types.
-uniform float edge_sharpness = 4.0;
+// D-123: sharpening of the type weights (data, SemanticMapRules.edge_sharpness): larger = crisper
+// (still soft) borders. The masks are already low-pass filtered (no 1 m stairs).
+uniform float edge_sharpness = 1.5;
+// D-117 relief masks per vertex (COLOR): R = height (0 lowest, 1 highest), G = slope / 45 deg,
+// B = wetness. Slope pulls toward the exposed rock (sRGB rock_color) between rock_slope.x and .y
+// degrees; height tones (lows cool and dark, highs warm and light); wetness darkens and greens;
+// two scales of noise break the flat areas. Same formula as BlendedGround.ground_color (CPU).
+uniform bool relief_masks = false;
+uniform vec4 rock_color = vec4(0.2118, 0.2588, 0.3216, 1.0);
+uniform vec2 rock_slope = vec2(14.0, 34.0);
+uniform float rock_calm = 0.7;
+uniform float height_tone = 0.36;
+uniform float height_pivot = 0.65;
+uniform vec3 height_tint = vec3(0.05, 0.04, -0.03);
+uniform vec3 wet_tint = vec3(0.62, 0.8, 0.7);
+uniform vec2 relief_noise_scale = vec2(0.035, 0.31);
+uniform float relief_noise = 0.1;
+// D-117 baked relief shading (direction toward its light, strength, range) and the walkable
+// luma kept in [luma_floor, luma_cap], readable at any hour of the day/night cycle.
+uniform vec3 shade_dir = vec3(-0.45, 0.6, -0.66);
+uniform float shade_strength = 1.3;
+uniform vec2 shade_range = vec2(0.55, 1.3);
+uniform vec2 cliff_calm = vec2(30.0, 40.0);
+uniform float relief_min_roughness = 0.85;
+uniform float relief_specular = 0.2;
+uniform float luma_floor = 0.05;
+uniform float luma_cap = 1.0;
 
 varying vec3 world_pos;
+varying vec3 world_nrm;
+
+// D-123: cubic B-spline sample on a grid of mask_block x mask_block texel blocks (each block one
+// value): 16 taps at the block centers, the same weights as BlendedGround.blend_weights.
+uniform float mask_block = 1.0;
+
+vec4 bspline(sampler2D tex, vec2 uv) {
+	vec2 size = vec2(textureSize(tex, 0)) / mask_block;
+	vec2 st = uv * size - 0.5;
+	vec2 i = floor(st);
+	vec2 f = st - i;
+	vec2 f2 = f * f;
+	vec2 f3 = f2 * f;
+	vec2 w[4] = vec2[4]((1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0,
+		(1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0, f3 / 6.0);
+	vec4 sum = vec4(0.0);
+	for (int b = 0; b < 4; b++) {
+		for (int a = 0; a < 4; a++) {
+			vec2 c = clamp(i + vec2(float(a - 1), float(b - 1)), vec2(0.0), size - 1.0);
+			sum += textureLod(tex, (c + 0.5) / size, 0.0) * (w[a].x * w[b].y);
+		}
+	}
+	return sum;
+}
 
 vec3 to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
@@ -34,31 +83,70 @@ vec3 to_linear(vec3 c) {
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
 	vec2 p = world_pos.xz;
-	vec2 warp = vec2(texture(edge_noise, p * noise_scale).r, texture(edge_noise, p * noise_scale + vec2(0.37, 0.71)).r) - 0.5;
+	vec2 warp = vec2(textureLod(edge_noise, p * noise_scale, 0.0).r, textureLod(edge_noise, p * noise_scale + vec2(0.37, 0.71), 0.0).r) - 0.5;
 	vec2 uv = (p + warp * 2.0 * noise_warp - mask_rect.xy) / mask_rect.zw;
-	vec4 a = texture(type_mask, uv);
-	vec4 b = texture(type_mask_b, uv);
+	vec4 a = bspline(type_mask, uv);
+	vec4 b = bspline(type_mask_b, uv);
 	float w[8] = float[8](a.r, a.g, a.b, a.a, b.r, b.g, b.b, b.a);
-	vec3 col = vec3(0.0);
-	float rough = 0.0;
-	float sum = 0.0;
-	for (int i = 0; i < 8; i++) {
-		if (i >= type_count) {
-			break;
+	if (relief_masks) {
+		vec3 base = vec3(0.0);
+		float rsum = 0.0;
+		float rr = 0.0;
+		for (int i = 0; i < 8; i++) {
+			if (i >= type_count) {
+				break;
+			}
+			float k = pow(max(w[i], 0.0), edge_sharpness);
+			base += type_colors[i].rgb * k;
+			rr += type_roughness[i] * k;
+			rsum += k;
 		}
-		float k = pow(max(w[i], 0.0), edge_sharpness);
-		col += to_linear(type_colors[i].rgb) * k;
-		rough += type_roughness[i] * k;
-		sum += k;
+		base /= max(rsum, 0.0001);
+		float rk = smoothstep(rock_slope.x, rock_slope.y, COLOR.g * 45.0);
+		vec3 c = mix(base, rock_color.rgb, rk);
+		float calm = 1.0 - rock_calm * rk;
+		float hn = COLOR.r - height_pivot;
+		c *= 1.0 + calm * hn * height_tone;
+		c += calm * hn * height_tint;
+		c = mix(c, c * wet_tint, COLOR.b);
+		float n = (texture(edge_noise, p * relief_noise_scale.x).r - 0.5) * 1.2
+			+ (texture(edge_noise, p * relief_noise_scale.y).r - 0.5) * 0.8;
+		c *= 1.0 + calm * relief_noise * n;
+		float shade = clamp(1.0 + shade_strength * (dot(normalize(world_nrm), shade_dir) - shade_dir.y), shade_range.x, shade_range.y);
+		c *= mix(shade, 1.0, smoothstep(cliff_calm.x, cliff_calm.y, COLOR.g * 45.0));
+		c = max(c, vec3(0.0));
+		float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		if (l > 0.0001) {
+			c *= clamp(l, luma_floor, luma_cap) / l;
+		}
+		ALBEDO = to_linear(c);
+		// The relief ground is matte (the river bed under the banks must not flash the sun).
+		ROUGHNESS = max(rr / max(rsum, 0.0001), relief_min_roughness);
+		SPECULAR = relief_specular;
+		METALLIC = 0.0;
+	} else {
+		vec3 col = vec3(0.0);
+		float rough = 0.0;
+		float sum = 0.0;
+		for (int i = 0; i < 8; i++) {
+			if (i >= type_count) {
+				break;
+			}
+			float k = pow(max(w[i], 0.0), edge_sharpness);
+			col += to_linear(type_colors[i].rgb) * k;
+			rough += type_roughness[i] * k;
+			sum += k;
+		}
+		col /= max(sum, 0.0001);
+		rough /= max(sum, 0.0001);
+		float d = texture(edge_noise, p * detail_noise_scale + vec2(0.13, 0.29)).r - 0.5;
+		ALBEDO = col * (1.0 + d * 2.0 * detail_strength);
+		ROUGHNESS = rough;
+		METALLIC = 0.0;
 	}
-	col /= max(sum, 0.0001);
-	rough /= max(sum, 0.0001);
-	float d = texture(edge_noise, p * detail_noise_scale + vec2(0.13, 0.29)).r - 0.5;
-	ALBEDO = col * (1.0 + d * 2.0 * detail_strength);
-	ROUGHNESS = rough;
-	METALLIC = 0.0;
 }

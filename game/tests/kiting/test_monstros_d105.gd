@@ -338,7 +338,9 @@ func test_gosma_mostra_a_marca_voa_em_arco_e_cai_no_tempo() -> void:
 	assert_eq(_sfx("goo_throw"), 1, "som goo_throw na soltura")
 	var total: int = _frames(flight)
 	await _step(total / 2)
-	assert_gte(t.global_position.y, 0.5, "no meio do voo a gosma esta no alto (arco)")
+	# D-117: altura sobre o chao no ponto (o chao tem relevo), nao y absoluto.
+	var above: float = t.global_position.y - float(m.call(&"get_ground_height", t.global_position.x, t.global_position.z))
+	assert_gte(above, 0.5, "no meio do voo a gosma esta no alto (arco), %.2f m acima do chao" % above)
 	assert_lt(_g(t.global_position, (from + to) * 0.5), 1.0, "no meio do voo a gosma esta perto do ponto medio")
 	assert_true(t.is_visible_in_tree() and _has_visible_geometry(t), "a gosma e visivel no voo")
 	await _step(total - total / 2 - 2)
@@ -542,7 +544,9 @@ func test_projetil_atordoante_parado_atordoa_1s_e_nao_conta_acerto() -> void:
 		p.connect(&"stunned", func(s: float) -> void: stunned_sig.append(s))
 	else:
 		fail_test("contrato: Player precisa do sinal stunned(seconds)")
-	var from: Vector3 = Vector3(_f(mp, "stun_attack_range"), 0, 0)
+	# D-117: disparo do chao no ponto (o chao tem relevo), nao de y = 0.
+	var sx: float = _f(mp, "stun_attack_range")
+	var from: Vector3 = Vector3(sx, float(m.call(&"get_ground_height", sx, 0.0)), 0)
 	Log.clear_buffer()
 	m.call(&"fire_stun", from, p.global_position)
 	var shots: Array[Node3D] = _stun_projectiles(m)
@@ -556,7 +560,9 @@ func test_projetil_atordoante_parado_atordoa_1s_e_nao_conta_acerto() -> void:
 	var start: Vector3 = pr.global_position
 	await _step(10)
 	if is_instance_valid(pr) and pr.is_inside_tree():
-		var expect: Vector3 = from + (p.global_position - from).normalized() * _f(mp, "stun_projectile_speed") * 10.0 / _tps()
+		# D-117: direcao e distancia no plano (o voo segue o chao; a altura nao entra na conta).
+		var flat_dir: Vector3 = Vector3(p.global_position.x - from.x, 0.0, p.global_position.z - from.z).normalized()
+		var expect: Vector3 = from + flat_dir * _f(mp, "stun_projectile_speed") * 10.0 / _tps()
 		assert_lt(_g(pr.global_position, expect), 0.2, "voa reto a stun_projectile_speed")
 		assert_lt(_g(start, from), 0.6, "sai do ponto de disparo")
 	var ok: bool = await _until(func() -> bool: return bool(p.call(&"is_stunned")), 3.0)

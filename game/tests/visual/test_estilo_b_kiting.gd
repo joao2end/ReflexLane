@@ -7,8 +7,10 @@ extends "res://tests/_support/contract_test.gd"
 ##   rugosidade uniforme, sem metal), runa/cristal ciano (agua_base) emissivo so no topo.
 ## - Obstaculos internos: ilhas de pedra baixas com plantas (natureza), >= 1 cristal violeta
 ##   (cristal_acento) e flores emissivas ciano em cada ilha.
-## - Chao: laje escura (~ pedra_chao) com placas sutis; sem grade neon (emissao ~ 0, pouco contraste
-##   entre as placas); legivel contra aneis e marcadores.
+## - Chao: D-125 trocou o chao para o estilo A (grama, terra, pedra cinza clara); daqui so fica valendo:
+##   sem grade neon (emissao ~ 0), >= 2 tons, cada tipo com a cor do estilo A
+##   (test_mapa_semantico::test_tipos_de_terreno_sao_modulos_de_dados_com_cor_do_estilo_a) e legivel
+##   contra aneis e marcadores por contraste de cor OKLab (tests/_support/chao_estilo_a.gd).
 ## - Emissao do cenario so em runas/cristais/flores (ciano agua, violeta cristal, rosa planta).
 ## - Natureza recolorida ao luar (verde x 0,45-0,7 puxado para azul-petroleo), auditada no manifesto.
 ## - Luz: luar #a9c2ff fraco com sombra suave; luz quente #ffd9a0 seguindo a heroina com o raio da
@@ -22,11 +24,13 @@ extends "res://tests/_support/contract_test.gd"
 ## mede a janela de 40 m em volta do inicio (blocos ativos).
 ## D-107 (tests/CONTRATO_mapa_semantico.md): o chao andavel e o Chao3D, um material misturado por
 ## tipos de terreno; o chao e medido pela cor de cada tipo x a fracao do chao andavel que ele cobre
-## (get_terrain_field), alem de qualquer tampo que sobrar no Arena3D. A laje continua ~ pedra_chao;
-## os outros tipos do chao andavel ficam perto da luminancia dela ("tipos sutis"). Semente fixa.
+## (get_terrain_field), alem de qualquer tampo que sobrar no Arena3D. Semente fixa.
+## D-125: a laje escura ~ pedra_chao, os "tipos sutis" na luminancia dela e o "chao 0,2 mais escuro que
+## os marcadores" sairam com o estilo B; ver tests/CONTRATO_mapa_semantico.md.
 
 const Deco = preload("res://tests/_support/decoracao.gd")
 const Estilo = preload("res://tests/_support/estilo_d104.gd")
+const ChaoA = preload("res://tests/_support/chao_estilo_a.gd")
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const LIBRARY: String = "res://data/terreno/modulos.tres"
@@ -70,18 +74,16 @@ const ON_ISLAND_GROW: float = 0.5
 const CRYSTAL_MIN_Y: float = 0.2
 # --- chao ----------------------------------------------------------------------------------
 const FLOOR_NORMAL_Y: float = 0.7
-## Cada tom do chao: RGB a ate isto de pedra_chao e luminancia a ate FLOOR_LUMA_TOL.
-const FLOOR_COLOR_TOL: float = 0.12
-const FLOOR_LUMA_TOL: float = 0.06
-## Placas sutis: >= 2 tons com >= 2% da area cada; diferenca maxima de luminancia entre eles.
+## Tons do chao: >= 2 tons com >= 2% da area cada (D-107: tipos de terreno visiveis no chao).
+## D-125: sairam FLOOR_COLOR_TOL/FLOOR_LUMA_TOL (~ pedra_chao) e FLOOR_MAX_LUMA_SPREAD (placas sutis).
 const FLOOR_MIN_TONES: int = 2
 const FLOOR_TONE_MIN_SHARE: float = 0.02
-const FLOOR_MAX_LUMA_SPREAD: float = 0.08
+## Chao do estilo A (D-125): todo tom claro o bastante para nao ser a laje escura do estilo B.
+const FLOOR_MIN_LUMA: float = 0.3
 ## Sem grade neon: emissao (max(rgb) x energia) do chao no maximo isto.
 const FLOOR_MAX_EMISSION: float = 0.05
 const FLOOR_Y_TOL: float = 0.15
-## Legibilidade: luminancia do anel/marcador - luminancia do chao.
-const MIN_MARKER_LUMA_GAP: float = 0.2
+## Legibilidade: D-125 troca "luminancia do marcador - chao >= 0,2" por contraste OKLab (ChaoA).
 # --- emissao do cenario ---------------------------------------------------------------------
 const SCENERY_MARGIN: float = 10.0
 const MAX_EMISSIVE_AREA_FRAC: float = 0.05
@@ -418,7 +420,7 @@ func _floor() -> Dictionary:
 	return {"tones": tones, "area": total}
 
 
-func test_chao_de_laje_escura_sem_grade_neon() -> void:
+func test_chao_do_estilo_a_sem_grade_neon() -> void:
 	if not await _ensure():
 		return
 	var f: Dictionary = _floor()
@@ -427,48 +429,36 @@ func test_chao_de_laje_escura_sem_grade_neon() -> void:
 	if total <= 0.0:
 		return
 	var problems: PackedStringArray = []
-	var ref: Color = Estilo.pedra_chao()
-	var big: Array[Color] = []
+	var big: int = 0
 	for k: String in f["tones"]:
 		var d: Dictionary = (f["tones"] as Dictionary)[k]
 		var c: Color = d["c"]
 		var share: float = float(d["area"]) / total
 		if float(d["emission"]) > FLOOR_MAX_EMISSION:
 			problems.append("chao %s (%.1f%% da area): emissao %.2f > %.2f, sem grade/linhas neon (D-104)" % [k, share * 100.0, d["emission"], FLOOR_MAX_EMISSION])
-		# D-107: a laje (e todo tampo de piso) ~ pedra_chao; os outros tipos do chao andavel so perto da luminancia.
-		var tipo: String = str(d.get("tipo", ""))
-		if (tipo == "" or tipo == "laje") and Estilo.rgb_dist(c, ref) > FLOOR_COLOR_TOL:
-			problems.append("chao %s (%.1f%% da area): laje escura azulada ~ pedra_chao #1d2a33" % [k, share * 100.0])
-		if absf(c.get_luminance() - ref.get_luminance()) > FLOOR_LUMA_TOL:
-			problems.append("chao %s %s (%.1f%% da area): escuro e calmo, luminancia a <= %.2f da pedra_chao" % [k, c.to_html(false), share * 100.0, FLOOR_LUMA_TOL])
+		# D-125: chao claro do estilo A (a laje escura ~ pedra_chao saiu).
+		if c.get_luminance() < FLOOR_MIN_LUMA:
+			problems.append("chao %s %s (%.1f%% da area): escuro demais para o estilo A (luminancia %.2f < %.2f; a laje escura do estilo B saiu, D-125)" % [k, c.to_html(false), share * 100.0, c.get_luminance(), FLOOR_MIN_LUMA])
 		if share >= FLOOR_TONE_MIN_SHARE:
-			big.append(c)
-	if big.size() < FLOOR_MIN_TONES:
-		problems.append("placas sutis: >= %d tons de chao com >= %.0f%% da area cada (veio %d)" % [FLOOR_MIN_TONES, FLOOR_TONE_MIN_SHARE * 100.0, big.size()])
-	else:
-		var lo: float = INF
-		var hi: float = -INF
-		for c: Color in big:
-			lo = minf(lo, c.get_luminance())
-			hi = maxf(hi, c.get_luminance())
-		if hi - lo > FLOOR_MAX_LUMA_SPREAD:
-			problems.append("placas sutis: diferenca de luminancia entre tons do chao <= %.2f (veio %.3f)" % [FLOOR_MAX_LUMA_SPREAD, hi - lo])
-	assert_eq(problems.size(), 0, "\n".join(problems))
+			big += 1
+	if big < FLOOR_MIN_TONES:
+		problems.append("tipos visiveis: >= %d tons de chao com >= %.0f%% da area cada (veio %d)" % [FLOOR_MIN_TONES, FLOOR_TONE_MIN_SHARE * 100.0, big])
+	assert_eq(problems.size(), 0, "
+".join(problems))
 
 
 func test_chao_legivel_contra_aneis_e_marcadores() -> void:
+	# D-125: chao claro; cada tom se destaca de time, alcance e dano por contraste de cor (OKLab).
 	if not await _ensure():
 		return
 	var f: Dictionary = _floor()
 	var problems: PackedStringArray = []
 	for k: String in f["tones"]:
 		var c: Color = ((f["tones"] as Dictionary)[k] as Dictionary)["c"]
-		for name: String in ["time_aliado", "time_inimigo", "alcance"]:
-			var mk: Color = Palette.ALL[name]
-			if mk.get_luminance() - c.get_luminance() < MIN_MARKER_LUMA_GAP:
-				problems.append("chao %s: pouco contraste com %s (luminancia %.2f x %.2f)" % [k, name, c.get_luminance(), mk.get_luminance()])
+		problems.append_array(ChaoA.contrast_problems(c, "chao " + k, Palette.ALL))
 	assert_gt((f["tones"] as Dictionary).size(), 0, "nenhum tom de chao")
-	assert_eq(problems.size(), 0, "\n".join(problems))
+	assert_eq(problems.size(), 0, "
+".join(problems))
 
 
 # === emissao do cenario ========================================================================

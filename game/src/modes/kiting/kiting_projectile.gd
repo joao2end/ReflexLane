@@ -8,6 +8,9 @@ extends Node3D
 
 const FLIGHT_HEIGHT: float = 1.0
 const SHADOW_HEIGHT: float = 0.02
+## D-117: the node flies this far above the ground under it (the relief); the sphere and the
+## shadow keep their heights over the ground.
+const GROUND_LIFT: float = 0.1
 const SHADOW_ALPHA: float = 0.5
 const SPHERE_SEGMENTS: int = 12
 const SPHERE_RINGS: int = 6
@@ -39,6 +42,8 @@ var kind: String = KIND_FIRE
 ## ProjectileVfx style of this shot (fire or stun).
 var style: int = VFX_STYLE
 
+## D-117: the ground it follows (null = flat at y = 0).
+var terrain: TerrainMap = null
 var _dir: Vector3 = Vector3.FORWARD
 var _traveled: float = 0.0
 var _max_travel: float = 0.0
@@ -84,7 +89,7 @@ func _init() -> void:
 	_sphere.mesh = _sphere_mesh
 	_sphere.material_override = _sphere_material
 	_sphere.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_sphere.position = Vector3(0.0, FLIGHT_HEIGHT, 0.0)
+	_sphere.position = Vector3(0.0, FLIGHT_HEIGHT - GROUND_LIFT, 0.0)
 	# The fireball draws the body; the sphere only anchors it (hit radius scale).
 	_sphere.visible = false
 	add_child(_sphere)
@@ -95,7 +100,7 @@ func _init() -> void:
 	_shadow.mesh = _shadow_mesh
 	_shadow.material_override = _shadow_material
 	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_shadow.position = Vector3(0.0, SHADOW_HEIGHT, 0.0)
+	_shadow.position = Vector3(0.0, SHADOW_HEIGHT - GROUND_LIFT, 0.0)
 	add_child(_shadow)
 
 
@@ -122,12 +127,12 @@ func _start(from: Vector3, aim: Vector3, radius: float, p_speed: float, p_damage
 	source = shooter
 	_max_travel = MAX_TRAVEL_FACTOR * reach
 	_traveled = 0.0
-	position = Vector3(from.x, 0.0, from.z)
+	position = Vector3(from.x, _ground(from.x, from.z) + GROUND_LIFT, from.z)
 	var d: Vector3 = Vector3(aim.x - from.x, 0.0, aim.z - from.z)
 	_dir = d.normalized() if d.length_squared() > 0.0 else Vector3.FORWARD
 	_sphere.scale = Vector3.ONE * hit_radius
 	_shadow.scale = Vector3(hit_radius, 1.0, hit_radius)
-	_vfx.launch(_sphere, style, vfx_size(), Vector3(from.x, FLIGHT_HEIGHT, from.z))
+	_vfx.launch(_sphere, style, vfx_size(), Vector3(from.x, position.y - GROUND_LIFT + FLIGHT_HEIGHT, from.z))
 	reset_physics_interpolation()
 
 
@@ -140,8 +145,13 @@ func vfx_size() -> float:
 func advance(delta: float) -> bool:
 	var step: float = speed * delta
 	position += _dir * step
+	position.y = _ground(position.x, position.z) + GROUND_LIFT
 	_traveled += step
 	return _traveled < _max_travel
+
+
+func _ground(x: float, z: float) -> float:
+	return terrain.get_ground_height(x, z) if terrain != null else 0.0
 
 
 ## Ground (x, z) distance to `point`.

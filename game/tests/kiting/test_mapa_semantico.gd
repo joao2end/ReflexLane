@@ -1,7 +1,7 @@
 extends "res://tests/_support/contract_test.gd"
 ## D-107 (Kiting): o mapa e montado por modulos semanticos, com regras e semente.
 ## - Tipos de terreno (laje, grama, trilha, agua, rocha, clareira) sao dados (TerrainType: id, cor do
-##   estilo B, walkable), num campo de tipos com formas organicas (nao celulas), bordas suaves e
+##   estilo A da D-125, walkable), num campo de tipos com formas organicas (nao celulas), bordas suaves e
 ##   deterministico por semente. Agua so fora do andavel (ou so visual).
 ## - O chao e um unico material misturado (Chao3D: mascara de tipos mais fina que a celula + ruido),
 ##   sem ladrilhos por celula com emendas retas.
@@ -20,6 +20,7 @@ extends "res://tests/_support/contract_test.gd"
 
 const Deco = preload("res://tests/_support/decoracao.gd")
 const Estilo = preload("res://tests/_support/estilo_d104.gd")
+const ChaoA = preload("res://tests/_support/chao_estilo_a.gd")
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const MODE_SCRIPT: String = "res://src/modes/kiting/kiting_mode.gd"
@@ -65,23 +66,24 @@ const MIN_INSTANCES_CAP: int = 60
 const MAX_INSTANCES_CAP: int = 2000
 const MIN_OUTER: float = 8.0
 const MAX_OUTER: float = 32.0
-## Cores (estilo B).
-const STONE_TOL: float = 0.12
-const WATER_HUE_TOL: float = 0.06
-const WATER_MIN_SAT: float = 0.3
-const WATER_MAX_LUMA: float = 0.4
-const GRASS_HUE: Vector2 = Vector2(0.25, 0.55)
-const GRASS_MAX_V: float = 0.5
-const TRAIL_HUE: Vector2 = Vector2(0.02, 0.17)
-const TRAIL_GRAY_SAT: float = 0.2
-const TRAIL_MAX_LUMA: float = 0.3
-const CLEAR_HUE: Vector2 = Vector2(0.2, 0.55)
-const CLEAR_GRAY_SAT: float = 0.15
-const CLEAR_MAX_LUMA: float = 0.35
+## Cores do estilo A (D-125: grama verde, trilha de terra, laje e rocha cinza claro, agua azul).
+## O estilo B saiu: nada de laje escura ~ pedra_chao nem "chao 0,2 mais escuro que os marcadores".
+## Matiz em HSV (0..1); luminancia = Color.get_luminance().
+const GREEN_HUE: Vector2 = Vector2(0.2, 0.42)
+const GREEN_MIN_SAT: float = 0.25
+const GREEN_LUMA: Vector2 = Vector2(0.35, 0.75)
+const EARTH_HUE: Vector2 = Vector2(0.03, 0.15)
+const EARTH_SAT: Vector2 = Vector2(0.2, 0.6)
+const EARTH_LUMA: Vector2 = Vector2(0.3, 0.7)
+const STONE_MAX_SAT: float = 0.3
+const STONE_LUMA: Vector2 = Vector2(0.45, 0.85)
+const WATER_HUE: Vector2 = Vector2(0.5, 0.65)
+const WATER_MIN_SAT: float = 0.4
+const WATER_LUMA: Vector2 = Vector2(0.25, 0.7)
 const MIN_TYPE_COLOR_DIST: float = 0.03
-const MIN_MARKER_LUMA_GAP: float = 0.2
-const MIN_RED_HUE_GAP: float = 0.1
-const SAT_COLORED: float = 0.15
+## D-125: laje e rocha sao as duas "cinza claro"; o que separa a laje andavel da rocha bloqueada e o
+## relevo (D-117: declive acima de max_walk_slope_deg) e as pedras em cima, nao a cor.
+const SAME_COLOR_OK: PackedStringArray = ["laje|rocha"]
 
 # --- campo ---------------------------------------------------------------------------------
 const GRID_COARSE: float = 1.0
@@ -433,27 +435,30 @@ static func _in_hue(c: Color, range_h: Vector2) -> bool:
 
 # === 1. dados ===================================================================================
 
+func _luma_in(c: Color, r: Vector2) -> bool:
+	return c.get_luminance() >= r.x and c.get_luminance() <= r.y
+
+
 func _type_color_problem(id: String, c: Color) -> String:
+	var l: float = c.get_luminance()
 	match id:
-		"laje":
-			if Estilo.rgb_dist(c, Estilo.pedra_chao()) > STONE_TOL:
-				return "laje %s: laje escura ~ pedra_chao #1d2a33 (<= %.2f)" % [c.to_html(false), STONE_TOL]
-		"rocha":
-			if Estilo.rgb_dist(c, Estilo.pedra_bloco()) > STONE_TOL:
-				return "rocha %s: pedra ~ pedra_bloco #3a4656 (<= %.2f)" % [c.to_html(false), STONE_TOL]
+		"laje", "rocha":
+			if c.s > STONE_MAX_SAT or not _luma_in(c, STONE_LUMA):
+				return "%s %s: pedra cinza clara do estilo A (saturacao <= %.2f, luminancia %s; veio s %.2f, lum %.2f)" % [id, c.to_html(false), STONE_MAX_SAT, STONE_LUMA, c.s, l]
 		"agua":
-			if Estilo.hue_gap(c, Palette.AGUA_BASE) > WATER_HUE_TOL or c.s < WATER_MIN_SAT or c.get_luminance() > WATER_MAX_LUMA:
-				return "agua %s: ciano/azul-petroleo da agua_base, saturada e escura (luminancia <= %.2f)" % [c.to_html(false), WATER_MAX_LUMA]
-		"grama":
-			if not _in_hue(c, GRASS_HUE) or c.v > GRASS_MAX_V:
-				return "grama %s: verde ao luar puxado para azul-petroleo (matiz %s, V <= %.2f)" % [c.to_html(false), GRASS_HUE, GRASS_MAX_V]
+			if not _in_hue(c, WATER_HUE) or c.s < WATER_MIN_SAT or not _luma_in(c, WATER_LUMA):
+				return "agua %s: azul (matiz %s, saturacao >= %.2f, luminancia %s; veio h %.2f s %.2f lum %.2f)" % [c.to_html(false), WATER_HUE, WATER_MIN_SAT, WATER_LUMA, c.h, c.s, l]
+		"grama", "clareira":
+			if not _in_hue(c, GREEN_HUE) or c.s < GREEN_MIN_SAT or not _luma_in(c, GREEN_LUMA):
+				return "%s %s: verde de grama, luminancia media (matiz %s, saturacao >= %.2f, luminancia %s; veio h %.2f s %.2f lum %.2f)" % [id, c.to_html(false), GREEN_HUE, GREEN_MIN_SAT, GREEN_LUMA, c.h, c.s, l]
 		"trilha":
-			if not (_in_hue(c, TRAIL_HUE) or c.s < TRAIL_GRAY_SAT) or c.get_luminance() > TRAIL_MAX_LUMA:
-				return "trilha %s: terra escura (matiz %s ou cinza; luminancia <= %.2f)" % [c.to_html(false), TRAIL_HUE, TRAIL_MAX_LUMA]
-		"clareira":
-			if not (_in_hue(c, CLEAR_HUE) or c.s < CLEAR_GRAY_SAT) or c.get_luminance() > CLEAR_MAX_LUMA:
-				return "clareira %s: verde/azul-petroleo calmo (luminancia <= %.2f)" % [c.to_html(false), CLEAR_MAX_LUMA]
+			if not _in_hue(c, EARTH_HUE) or c.s < EARTH_SAT.x or c.s > EARTH_SAT.y or not _luma_in(c, EARTH_LUMA):
+				return "trilha %s: terra (matiz %s, saturacao %s, luminancia %s; veio h %.2f s %.2f lum %.2f)" % [c.to_html(false), EARTH_HUE, EARTH_SAT, EARTH_LUMA, c.h, c.s, l]
 	return ""
+
+
+func _same_color_ok(a: String, b: String) -> bool:
+	return SAME_COLOR_OK.has(a + "|" + b) or SAME_COLOR_OK.has(b + "|" + a)
 
 
 func test_scripts_das_classes_semanticas_existem() -> void:
@@ -462,7 +467,7 @@ func test_scripts_das_classes_semanticas_existem() -> void:
 	assert_not_null(_rules(), "dados do mapa semantico do Kiting")
 
 
-func test_tipos_de_terreno_sao_modulos_de_dados_com_cor_do_estilo_b() -> void:
+func test_tipos_de_terreno_sao_modulos_de_dados_com_cor_do_estilo_a() -> void:
 	var r: Resource = _rules()
 	if r == null:
 		return
@@ -493,15 +498,11 @@ func test_tipos_de_terreno_sao_modulos_de_dados_com_cor_do_estilo_b() -> void:
 		var ca: Color = a.get("color")
 		for j: int in range(i + 1, ids.size()):
 			var cb: Color = (types[ids[j]] as Resource).get("color")
-			if Estilo.rgb_dist(ca, cb) < MIN_TYPE_COLOR_DIST:
+			if Estilo.rgb_dist(ca, cb) < MIN_TYPE_COLOR_DIST and not _same_color_ok(str(ids[i]), str(ids[j])):
 				problems.append("tipos %s e %s com a mesma cor (%s): o chao precisa mostrar a diferenca" % [ids[i], ids[j], ca.to_html(false)])
 		if bool(a.get("walkable")):
-			for mk: String in ["time_aliado", "time_inimigo", "alcance"]:
-				var m: Color = Palette.ALL[mk]
-				if m.get_luminance() - ca.get_luminance() < MIN_MARKER_LUMA_GAP:
-					problems.append("tipo andavel %s %s: pouco contraste com %s" % [ids[i], ca.to_html(false), mk])
-			if ca.s >= SAT_COLORED and Estilo.hue_gap(ca, Palette.TIME_INIMIGO) < MIN_RED_HUE_GAP:
-				problems.append("tipo andavel %s %s: matiz perto do vermelho inimigo" % [ids[i], ca.to_html(false)])
+			# D-125: chao claro; legibilidade por contraste de cor (OKLab) contra time, alcance e dano.
+			problems.append_array(ChaoA.contrast_problems(ca, "tipo andavel " + str(ids[i]), Palette.ALL))
 	assert_eq(problems.size(), 0, "\n".join(problems))
 
 

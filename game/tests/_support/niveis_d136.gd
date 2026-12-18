@@ -1,5 +1,6 @@
 extends RefCounted
 ## D-136: numeros esperados dos 4 niveis, copiados de game/data/elos.tres e
+## Ajuste pelo relevo da D-117, aprovado pela gerencia (commit 46f8925): Expert enemy_move_speed 3.75, Range ranged_attack_cooldown Facil/Medio, Melee Facil/Dificil (move_speed e windup). Melee Expert enemy_move_speed fica 1.4386.
 ## game/data/kiting_submodos.tres em 2026-12-17 (main 36eda2a, antes da troca de elos).
 ## Fixture dourada: "numeros identicos" = os niveis nao podem mudar nenhum destes valores.
 ## Nao e dado do jogo (o jogo le game/data/dificuldades.tres e elos.tres).
@@ -128,7 +129,7 @@ const BASE: Dictionary = {
 		"player_move_speed": 5.48,
 		"enemy_max_hp": 200.0,
 		"enemy_attack_damage": 70.0,
-		"enemy_move_speed": 3.79,
+		"enemy_move_speed": 3.75,
 		"enemy_attack_cooldown": 0.8,
 		"ranged_attack_range": 7.0,
 		"ranged_projectile_speed": 18.38,
@@ -161,7 +162,7 @@ const BASE: Dictionary = {
 ## submodo -> campo -> nivel -> multiplicador (colunas bronze/ouro/diamante/desafiante da tabela de 10).
 const SUBMODE_MULT: Dictionary = {
 	"range": {
-		"ranged_attack_cooldown": {"facil": 1.5, "medio": 1.65, "dificil": 1.76, "expert": 1.8},
+		"ranged_attack_cooldown": {"facil": 1.47, "medio": 1.5675, "dificil": 1.76, "expert": 1.8},
 		"goo_attack_cooldown": {"facil": 0.3, "medio": 0.35, "dificil": 0.35, "expert": 0.6},
 		"stun_attack_cooldown": {"facil": 0.3, "medio": 0.35, "dificil": 0.35, "expert": 0.6},
 		"ranged_windup": {"facil": 3.535, "medio": 2.4252, "dificil": 2.4902, "expert": 2.2238},
@@ -172,7 +173,7 @@ const SUBMODE_MULT: Dictionary = {
 	},
 	"melee": {
 		"player_move_speed": {"facil": 1.3145, "medio": 1.2428, "dificil": 1.1818, "expert": 1.1861},
-		"enemy_move_speed": {"facil": 1.874, "medio": 1.6351, "dificil": 1.551, "expert": 1.3679},
-		"enemy_attack_windup": {"facil": 1.1382, "medio": 0.9825, "dificil": 0.9709, "expert": 1.2838},
+		"enemy_move_speed": {"facil": 1.7803, "medio": 1.6351, "dificil": 1.575, "expert": 1.4386},
+		"enemy_attack_windup": {"facil": 1.2748, "medio": 0.9825, "dificil": 1.4379, "expert": 1.2838},
 	},
 }

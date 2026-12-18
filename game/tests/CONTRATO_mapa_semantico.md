@@ -6,7 +6,7 @@ Escrito pelo agente **testador** antes do codigo (D-018). O implementador nao ed
 
 Decisoes: **D-107** (modular = montagem por modulos semanticos, nao um mapa de quadrados; tipos de terreno com formas organicas; chao misturado num unico material; modulos de assets com etiquetas; regras semanticas; gerador com semente, semente nova por partida; geometria de jogo fixa; agua so fora do andavel ou so visual; montagem uma vez, MultiMesh, orcamento), D-062 (esclarecida pela D-107), D-070/D-074 (mapa do Kiting: rotas, muros, obstaculos, plataformas, rampas, colisao), D-055/D-064 (treino e balanceamento: geometria fixa), D-101/D-103 (natureza no Kiting, visivel na camera, nada em ponto andavel, nada alto do lado da camera; a **lista fixa gerada offline sai**), D-104 (paleta do estilo B: `pedra_chao` #1d2a33, `pedra_bloco` #3a4656, `agua_base` #2fd6c8 etc.), D-078 (nevoa), D-002 (performance).
 
-**Leitura do gerente/testador** (o usuario pode mudar): a geometria de jogo nao muda em nada (andavel, alturas, celulas bloqueadas, colisao de parede iguais as de antes); nenhum item fica em ponto andavel (como D-101/D-103); o chao andavel continua escuro e calmo (todos os tipos que aparecem no chao andavel ficam perto da luminancia da laje), so mudando de tom entre os tipos.
+**Leitura do gerente/testador** (o usuario pode mudar): a geometria de jogo nao muda em nada (andavel, alturas, celulas bloqueadas, colisao de parede iguais as de antes); nenhum item fica em ponto andavel (como D-101/D-103); o chao andavel continua escuro e calmo (todos os tipos que aparecem no chao andavel ficam perto da luminancia da laje), so mudando de tom entre os tipos. **Substituido pela D-125:** o chao e o do estilo A (claro), legivel por contraste de cor (secao "Chao do estilo A").
 
 ## Testes
 
@@ -38,14 +38,25 @@ Ids obrigatorios e cores (sRGB, `Color` do recurso):
 
 | id | Tipo | Cor |
 | --- | --- | --- |
-| `laje` | laje de ruina | a <= 0,12 (RGB) de `pedra_chao` #1d2a33 |
-| `rocha` | pedra/rocha | a <= 0,12 de `pedra_bloco` #3a4656 |
-| `agua` | agua rasa/rio | matiz a <= 0,06 de `agua_base`, saturacao >= 0,3, luminancia <= 0,4 (agua escura, nao neon) |
-| `grama` | grama | matiz em [0,25; 0,55] (verde ao luar puxado para azul-petroleo), V <= 0,5 |
-| `trilha` | terra/trilha | matiz em [0,02; 0,17] ou saturacao < 0,2; luminancia <= 0,3 |
-| `clareira` | clareira | matiz em [0,2; 0,55] ou saturacao < 0,15; luminancia <= 0,35 |
+| `laje` | laje de ruina | cinza claro: saturacao <= 0,3, luminancia em [0,45; 0,85] |
+| `rocha` | pedra/rocha | cinza claro: saturacao <= 0,3, luminancia em [0,45; 0,85] |
+| `agua` | agua rasa/rio | azul: matiz em [0,5; 0,65], saturacao >= 0,4, luminancia em [0,25; 0,7] |
+| `grama` | grama | verde: matiz em [0,2; 0,42], saturacao >= 0,25, luminancia em [0,35; 0,75] |
+| `trilha` | terra/trilha | terra: matiz em [0,03; 0,15], saturacao em [0,2; 0,6], luminancia em [0,3; 0,7] |
+| `clareira` | clareira | verde: matiz em [0,2; 0,42], saturacao >= 0,25, luminancia em [0,35; 0,75] |
 
-Todas as cores distintas entre si (RGB >= 0,03). Todo tipo com `walkable = true`: luminancia >= 0,2 abaixo de `time_aliado`, `time_inimigo` e `alcance`; se saturado (s >= 0,15), matiz a >= 0,1 do `time_inimigo`. Tipo com `walkable = false` nunca aparece em ponto andavel. Agua (`agua`) so fica fora do andavel, **ou** (se `walkable = true`) e so visual rasa: a guarda garante que o andavel nao muda.
+> **D-125 (2026-12-18), chao do estilo A:** as cores acima substituem as do estilo B (laje ~ `pedra_chao`, rocha ~ `pedra_bloco`, agua/grama/trilha/clareira escuras), porque a D-125 diz que "o estilo B sai" e o ajuste de 2026-12-18 da D-117 trouxe o chao para grama verde, trilha de terra e pedra clara. Teste: `test_tipos_de_terreno_sao_modulos_de_dados_com_cor_do_estilo_a` (era `..._estilo_b`). Matiz/saturacao em HSV, luminancia = `Color.get_luminance()`.
+
+Todas as cores distintas entre si (RGB >= 0,03), **exceto o par `laje`/`rocha`**: a D-125 pede as duas em cinza claro, e o que separa a laje andavel da rocha bloqueada e o relevo (declive acima de `max_walk_slope_deg`, D-117) e as pedras em cima, nao a cor. Todo tipo com `walkable = true` passa no **contraste de cor do chao claro** (secao abaixo). Tipo com `walkable = false` nunca aparece em ponto andavel. Agua (`agua`) so fica fora do andavel, **ou** (se `walkable = true`) e so visual rasa: a guarda garante que o andavel nao muda.
+
+### Chao do estilo A: contraste de cor (D-125)
+
+Com o chao escuro do estilo B a regra era "chao >= 0,2 de luminancia abaixo dos marcadores". Com o chao claro do estilo A essa regra nao vale mais e vira contraste de cor em OKLab (`tests/_support/chao_estilo_a.gd`, `ChaoA.contrast_problems`), contra `time_aliado`, `time_inimigo`, `alcance` e `dano`:
+
+- distancia OKLab entre a cor do chao e cada marcador **>= 0,10**; **e**
+- pelo menos uma separacao: croma do marcador - croma do chao **>= 0,05** (o vermelho inimigo, saturado, se destaca da terra pouco saturada), **ou** matiz OKLab a **>= 60 graus**, **ou** claridade L a **>= 0,2**.
+
+A paleta atual passa com folga (menor distancia: laje x `time_aliado` 0,13; trilha x `time_inimigo` com croma +0,14). Um chao vermelho vivo (0,8; 0,1; 0,1) falha contra `time_inimigo` e `dano`; um chao azul de time, ciano de alcance ou laranja tambem falham. Usam a mesma regra: `test_mapa_semantico` (tipos andaveis), `test_estilo_b_kiting::test_chao_legivel_contra_aneis_e_marcadores` e `test_mapa_kiting::test_chao_legivel_contra_unidades_e_avisos`. O teste da noite (`test_relevo_jogo`) nao mudou.
 
 `AssetModule` (`res://src/core/asset_module.gd`): `id: String`, `tags: PackedStringArray`. Etiquetas obrigatorias no conjunto: `arvore, arbusto, pedra, grama, flor, junco, cristal, ruina, poste_runa` (`ponte` opcional). Junco, cristal, ruina e poste de runa podem precisar de modelo novo: assets sao codigo (script versionado, como o pipeline da natureza ou um modulo Kenney recolorido na biblioteca), no estilo B, dentro do orcamento e das regras de legibilidade/emissao da D-104 (cristais violeta, runas ciano).
 
@@ -153,7 +164,7 @@ Mais `shot.ps1` do Kiting (antes/depois) antes de dizer pronto.
 
 - `tests/kiting/test_decoracao_kiting.gd`: sai `test_dados_da_decoracao_existem_e_sao_gerados_por_script` (a lista fixa em JSON acabou; o teste de dados mortos esta em `test_mapa_semantico`). `test_decoracao_vem_dos_dados_pelo_builder` compara com `DecorationBuilder.build(SemanticMapGenerator.generate(..., get_map_seed()))`. `test_montada_uma_vez_e_deterministica` compara duas partidas com o **mesmo `map_seed`** (sem ele a D-107 pede decoracao diferente). As partidas do teste usam `map_seed` fixo (as posicoes da D-103 usam sementes diferentes entre si, para a regra valer para mais de um mapa). Nenhum limite afrouxado.
 - `tests/kiting/test_mapa_kiting.gd`: o "terreno visivel" das regras de piso/teto/bloqueio/visibilidade passa a ser `Arena3D` + `Chao3D` (o chao agora e o `Chao3D`); `test_arena_vem_do_layout_pelo_terrain_builder` compara so `Arena3D`; `test_mapa_deterministico` usa o mesmo `map_seed` nas duas partidas; `test_chao_legivel_contra_unidades_e_avisos` tambem confere as cores de `type_colors` do `Chao3D`. Nenhum limite afrouxado.
-- `tests/visual/test_estilo_b_kiting.gd`: o chao andavel passa a ser medido pelos tipos de terreno do `Chao3D` (cor do tipo x fracao do chao andavel, pelo `get_terrain_field()`), alem de qualquer tampo que sobrar no `Arena3D`: a **laje** continua ~ `pedra_chao` (RGB <= 0,12); todo tom do chao andavel com luminancia a <= 0,06 da `pedra_chao` e espalhamento <= 0,08 entre os tons grandes (o "placas sutis" vira "tipos sutis"); emissao do chao = shader sem `EMISSION`. O modo do teste usa `map_seed` fixo.
+- `tests/visual/test_estilo_b_kiting.gd`: o chao andavel passa a ser medido pelos tipos de terreno do `Chao3D` (cor do tipo x fracao do chao andavel, pelo `get_terrain_field()`), alem de qualquer tampo que sobrar no `Arena3D`: a **laje** continua ~ `pedra_chao` (RGB <= 0,12); todo tom do chao andavel com luminancia a <= 0,06 da `pedra_chao` e espalhamento <= 0,08 entre os tons grandes (o "placas sutis" vira "tipos sutis"); emissao do chao = shader sem `EMISSION`. O modo do teste usa `map_seed` fixo. **D-125:** a laje ~ `pedra_chao` e os "tipos sutis" sairam; ver `CONTRATO_estilo_b.md`.
 
 ## D-115 (mundo aberto)
 

@@ -67,7 +67,8 @@ const BORDER_SCAN_STEP: float = 2.0
 const BORDER_SCAN_DEPTH: float = 60.0
 const MIN_BORDER_STD: float = 1.5
 const MIN_BORDER_RANGE: float = 6.0
-const FLAT_TOL: float = 0.05
+## D-117: folga da medida do declive na clareira de inicio (graus).
+const START_SLOPE_TOL: float = 1.0
 const MIN_WALK_DIFF: float = 0.1
 
 # --- navegacao -----------------------------------------------------------------------------
@@ -479,12 +480,15 @@ func test_bordas_naturais_sem_muro_quadrado() -> void:
 		assert_true(all_kinds.has(k), "nas %d sementes a borda usa %s" % [SEEDS.size(), k])
 
 
-func test_inicio_livre_e_mundo_plano() -> void:
+## D-117: a clareira de inicio e livre, andavel e suave (declive <= start_max_slope_deg dos dados),
+## mas pode ter declive leve; nenhuma altura fixa (antes: chao 0).
+func test_inicio_livre_e_suave() -> void:
 	var r: Resource = _rules()
-	if r == null or not ("start_clear_radius" in r):
-		fail_test("contrato: start_clear_radius")
+	if r == null or not ("start_clear_radius" in r) or not ("start_max_slope_deg" in r):
+		fail_test("contrato: start_clear_radius / start_max_slope_deg (D-117)")
 		return
 	var rad: float = float(r.get("start_clear_radius"))
+	var max_s: float = float(r.get("start_max_slope_deg"))
 	for seed: int in SEEDS:
 		var w: Dictionary = _world(seed)
 		if w.is_empty():
@@ -496,11 +500,11 @@ func test_inicio_livre_e_mundo_plano() -> void:
 			var z: float = -rad
 			while z <= rad:
 				if Vector2(x, z).length() <= rad - 0.01:
-					if not _walk(w, x, z) or absf(float(map.call(&"get_ground_height", x, z))) > FLAT_TOL:
+					if not _walk(w, x, z) or _slope_deg(map, x, z) > max_s + START_SLOPE_TOL:
 						bad = "(%.1f, %.1f)" % [x, z]
 				z += 1.0
 			x += 1.0
-		assert_eq(bad, "", "semente %d: inicio livre ate %.1f m (andavel, chao 0); falhou em %s" % [seed, rad, bad])
+		assert_eq(bad, "", "semente %d: inicio livre ate %.1f m (andavel, declive <= %.1f graus); falhou em %s" % [seed, rad, max_s, bad])
 		for key: String in ["obstacles"]:
 			for v: Variant in w[key]:
 				var p: Vector2 = _to_v2((v as Dictionary).get("pos"))
@@ -512,16 +516,14 @@ func test_inicio_livre_e_mundo_plano() -> void:
 				if p.length() < rad - 1.0 and str(it.get("t", "")) != "ponte":
 					fail_test("semente %d: %s '%s' dentro da clareira de inicio (%s)" % [seed, key, it.get("m"), p])
 					break
-		# Mundo plano: todo ponto andavel (2 m) tem chao 0.
-		var g: Dictionary = _grid(seed)
-		var bumps: int = 0
-		var walk: PackedByteArray = g["walk"]
-		for k: int in range(0, walk.size(), 2):
-			if walk[k] == 1:
-				var p2: Vector2 = Grid.pos(g, k)
-				if absf(float(map.call(&"get_ground_height", p2.x, p2.y))) > FLAT_TOL:
-					bumps += 1
-		assert_eq(bumps, 0, "semente %d: %d pontos andaveis fora do chao 0 (mundo plano)" % [seed, bumps])
+		# D-117: relevo no resto do mundo em tests/kiting/test_relevo.gd.
+
+
+## Declive do chao (graus) por diferencas centrais de 0,25 m.
+static func _slope_deg(map: Object, x: float, z: float) -> float:
+	var gx: float = (float(map.call(&"get_ground_height", x + 0.25, z)) - float(map.call(&"get_ground_height", x - 0.25, z))) / 0.5
+	var gz: float = (float(map.call(&"get_ground_height", x, z + 0.25)) - float(map.call(&"get_ground_height", x, z - 0.25))) / 0.5
+	return rad_to_deg(atan(sqrt(gx * gx + gz * gz)))
 
 
 func test_itens_e_bloqueios_no_formato_da_d107() -> void:

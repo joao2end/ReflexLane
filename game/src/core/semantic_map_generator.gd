@@ -124,6 +124,19 @@ static func generate_world(rules: SemanticMapRules, library: TerrainLibrary, see
 	return WorldGenerator.generate(rules, library, seed)
 
 
+## D-117: final ground color (albedo before the light, sRGB) at (x, z) of a generate_world world:
+## the type color worked by height, slope (exposed rock), wetness and noise, as the ground
+## shader paints it.
+static func ground_color(world: Dictionary, x: float, z: float) -> Color:
+	return BlendedGround.ground_color(world, x, z)
+
+
+## D-123: blend weights {type id: weight} (sum 1) of the ground shader at (x, z), sharpening
+## (edge_sharpness) included.
+static func blend_weights(world: Dictionary, x: float, z: float) -> Dictionary:
+	return BlendedGround.blend_weights(world, x, z)
+
+
 # === layout analysis (cached) ===================================================================
 
 ## Seed-independent data of a layout: cell classes, island tops, islands, field samples.

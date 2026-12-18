@@ -15,6 +15,16 @@ extends RefCounted
 ## rocks and bushes covering the blocked cells, never above a walkable point). Worlds are
 ## cached per rules and seed (a phase restart or the balance runner never rebuilds one).
 ## Contract: tests/CONTRATO_mundo_aberto.md.
+## D-117 (tests/CONTRATO_relevo.md): a smooth relief over the whole world, ground heights at the
+## cell corners (bilinear in each cell): multi-octave noise (hills, ridges, valleys) scaled to
+## the relief_range of the data, valleys carved along the rivers, a gentle start clearing and
+## a few escarpments (cliffs with natural ramps at their ends). The rivers run at the bottom of
+## their valleys: water level going down the course, bed below it, banks rising gently from a
+## lip just above the water; fords are shallow stretches with low banks, bridges decks raised
+## on pads where the banks are high. Ground too steep to walk (or a steep bank) is a cliff cell
+## (stops units, not the sight: the relief hides what is behind it in 3D). The decoration rules
+## also read height, slope and distance to the water, gather in clumps (density noise), sit
+## on the ground and lean a little.
 
 const FREE: int = 0
 ## Stops units and the sight (rock, ruin, grove, cliff, forest, closed by the repair).
@@ -23,6 +33,8 @@ const SOLID: int = 1
 const WATER: int = 2
 ## Stops units only: the low planted beds around the start (moss, flowers, shrubs).
 const BED: int = 3
+## D-117: stops units only: ground too steep to walk (cliff, steep bank); the relief hides.
+const CLIFF: int = 4
 ## Region of a blocked cell (blocker models, decoration).
 const REG_NONE: int = 0
 const REG_ROCK: int = 1
@@ -34,7 +46,8 @@ const REG_BORDER_WATER: int = 6
 const REG_RIVER: int = 7
 const REG_FILL: int = 8
 const REG_BED: int = 9
-const REG_KEYS: PackedStringArray = ["", "rocha", "ruina", "bosque", "borda_rocha", "borda_floresta", "", "", "rocha", "canteiro"]
+const REG_CLIFF: int = 10
+const REG_KEYS: PackedStringArray = ["", "rocha", "ruina", "bosque", "borda_rocha", "borda_floresta", "", "", "rocha", "canteiro", ""]
 const KIND_ROCK: String = "rocha"
 const KIND_RUIN: String = "ruina"
 const KIND_GROVE: String = "bosque"
@@ -96,6 +109,125 @@ const FORD_STEP: float = 1.3
 const FORD_SCALE: float = 0.45
 const SNAP: float = 0.001
 const CACHE_MAX: int = 12
+# --- D-117 relief (m unless noted) ---
+## Base noise sampled every NOISE_STEP m (bilinear to the corners), FBM gain, ridged noise
+## (crests) weight and frequency factor.
+const NOISE_STEP: float = 2.0
+const NOISE_GAIN: float = 0.4
+const RIDGE_WEIGHT: float = 0.5
+const RIDGE_FREQ: float = 0.7
+## Crests: amplitude (m), frequency (1/m) and octaves of the sharp ridged layer.
+const CREST_AMP: float = 3.0
+const CREST_FREQUENCY: float = 0.05
+const CREST_OCTAVES: int = 2
+## Crests grow from nothing at CREST_START.x m from the start to full at .y (gentle surroundings).
+const CREST_START: Vector2 = Vector2(30.0, 75.0)
+## Noise span before the walkable range is measured, and the robust percentiles used to scale.
+const SPAN_FIRST: float = 0.8
+const SPAN_LOW: float = 0.02
+const SPAN_HIGH: float = 0.98
+## Partial histogram equalization of the noise (0 none, 1 uniform heights) and its bins.
+const EQUALIZE: float = 0.9
+const EQ_BINS: int = 64
+## Valleys carved along the rivers: depth and width (gaussian sigma).
+const VALLEY_DEPTH: float = 2.0
+const VALLEY_SIGMA: float = 26.0
+## Start clearing: its level (percentile of the terrain), the bias radius bringing it there,
+## the relief kept inside it (fraction) and the distance past start_clear_radius to full relief.
+const START_LEVEL: float = 0.62
+const START_BIAS_SIGMA: float = 55.0
+const START_KEEP: float = 0.08
+const START_DATUM: float = 1.5
+const START_BLEND: float = 20.0
+## Escarpments (cliffs): count, length (taper included), step height, the taper at each end
+## (the natural ramp), the peak slope (tan) of the cliff and the plateau falloff behind it;
+## room kept to the start, rivers, crossings, border and between two of them.
+const CLIFF_COUNT: Vector2i = Vector2i(5, 7)
+const CLIFF_LENGTH: Vector2 = Vector2(30.0, 42.0)
+const CLIFF_STEP: Vector2 = Vector2(2.8, 3.6)
+const CLIFF_TAPER: float = 11.0
+const CLIFF_PEAK: float = 1.2
+const CLIFF_PLATEAU: Vector2 = Vector2(6.0, 26.0)
+const CLIFF_GAP_START: float = 34.0
+const CLIFF_GAP_WATER: float = 14.0
+const CLIFF_GAP_CROSSING: float = 26.0
+const CLIFF_GAP_BORDER: float = 14.0
+const CLIFF_SPACING: float = 30.0
+const CLIFF_TRIES: int = 800
+## Rivers: lip above the water at the edge, bed depth, bank grade (rise per m), the flat bank
+## before the blend into the terrain and its width; water level: gap below the valley floor,
+## smoothing (axis points each way) and the least drop per m along the course.
+const LIP: float = 0.3
+const BED_DEPTH: float = 0.6
+const BED_GRADE: float = 0.6
+## Banks within BANK_NEAR m of the water stay above every axis point that near (LEVEL_SCAN
+## points each way along the course).
+const BANK_NEAR: float = 8.0
+const LEVEL_SCAN: int = 24
+## A river course listed in "rivers" keeps its bed at least this under the water (else it ends).
+const BED_CLEAR: float = 0.25
+const BANK_GRADE: float = 0.14
+const BANK_FLAT: float = 1.0
+const BANK_BLEND: float = 18.0
+const RIVER_LEVEL_GAP: float = 0.5
+const RIVER_SMOOTH: int = 12
+const RIVER_DROP_RATE: float = 0.008
+const RIVER_MAX_RATE: float = 0.02
+const RIVER_PROBE: float = 4.0
+## Fords: stretch (m from the ford) with low banks, their grade and flat part, ford bottom
+## below the water and its grade from the lip. Bridges: deck at least this above the water,
+## pads around the ends (full up to PAD.x m from the deck axis, none past PAD.y).
+const FORD_STRETCH: float = 14.0
+const FORD_BANK_GRADE: float = 0.1
+const FORD_BANK_FLAT: float = 4.5
+const FORD_DEPTH: float = 0.18
+const FORD_GRADE: float = 0.27
+const BRIDGE_RISE: float = 1.4
+const PAD: Vector2 = Vector2(1.0, 6.0)
+## Deep water of the border: bed below the terrain, water surface above the bed.
+const BORDER_BED: float = 0.8
+const BORDER_SURFACE: float = 0.5
+## Steep banks: within this distance (m) of the water a cell steeper than bank_max_slope_deg
+## + BANK_SLACK is a cliff.
+const BANK_REACH: float = 3.01
+const BANK_SLACK: float = 0.5
+## Decoration on the relief: density noise frequency (1/m), extra tries per clumped rule,
+## margins kept inside the slope (degrees) and height ranges, sinking of the base.
+const CLUSTER_FREQUENCY: float = 0.07
+const CLUSTER_TRIES: float = 3.0
+## Density noise band: below .x no clump, above .y a full one.
+const CLUMP_EDGE: Vector2 = Vector2(0.2, 0.45)
+const RULE_SLOPE_MARGIN: float = 1.0
+const FIT_FD: float = 0.25
+const RULE_HEIGHT_MARGIN: float = 0.01
+const SINK_BASE: float = 0.04
+const SINK_SLOPE: float = 0.12
+const SINK_MAX: float = 0.22
+## Lean direction: downhill, give or take this (degrees).
+const LEAN_JITTER: float = 40.0
+## Relief passes (rescaling the noise span) and the tolerance (m) on the walkable range.
+## Expected growth of the walkable span per m of noise span, and the smallest noise span.
+const SPAN_SLOPE: float = 0.75
+const SPAN_MIN: float = 2.0
+const RELIEF_TOL: float = 0.6
+## Where the walkable span aims inside relief_range (0 = min, 1 = max).
+const RELIEF_AIM: float = 0.65
+## What touches a cell corner (its height rule).
+const CK_LAND: int = 0
+const CK_LIP: int = 1
+const CK_BED: int = 2
+const CK_FORD: int = 3
+const CK_BORDER: int = 5
+## Class of a cell for the corner rules.
+## Majority filter of the ground types: passes and the votes (of 9) a new type needs.
+const TYPE_SMOOTH_PASSES: int = 2
+const TYPE_SMOOTH_MIN: int = 5
+## Rock patches need a core this deep (m) to stay rock in the drawn ground types.
+const ROCK_OPEN: float = 1.5
+const CC_DRY: int = 0
+const CC_RIVER: int = 1
+const CC_BORDER: int = 2
+const CC_FORD: int = 3
 
 static var _cache: Dictionary = {}
 static var _cache_order: Array[String] = []
@@ -146,6 +278,25 @@ var _obstacles: Array[Dictionary] = []
 var _beds: Array[Vector3] = []
 var _start_k: int = 0
 var _covered: PackedByteArray = PackedByteArray()
+## D-117 relief: crossing index + 1 per cell (0 none), corner heights, terrain before the river
+## shaping, raw noise (0..1), water level per cell, axis points of the rivers (position, half
+## width, water level, course), cell distances to the rivers (and nearest axis point), to any
+## water and to the dry ground, and the relief span.
+var _xid: PackedInt32Array = PackedInt32Array()
+var _cnx: int = 0
+var _hc: PackedFloat32Array = PackedFloat32Array()
+var _raw: PackedFloat32Array = PackedFloat32Array()
+var _wl: PackedFloat32Array = PackedFloat32Array()
+var _ax_p: PackedVector2Array = PackedVector2Array()
+var _ax_w: PackedFloat32Array = PackedFloat32Array()
+var _ax_level: PackedFloat32Array = PackedFloat32Array()
+var _ax_river: PackedInt32Array = PackedInt32Array()
+var _d_riv: PackedFloat32Array = PackedFloat32Array()
+var _riv_label: PackedInt32Array = PackedInt32Array()
+var _d_wet: PackedFloat32Array = PackedFloat32Array()
+var _cliffs: Array[Dictionary] = []
+var _relief: Vector2 = Vector2.ZERO
+var _deck: Array[Vector2] = []
 
 
 func _run(rules: SemanticMapRules, library: TerrainLibrary, seed: int) -> Dictionary:
@@ -173,6 +324,8 @@ func _run(rules: SemanticMapRules, library: TerrainLibrary, seed: int) -> Dictio
 	_reg.fill(REG_NONE)
 	_cross.resize(_n)
 	_cross.fill(0)
+	_xid.resize(_n)
+	_xid.fill(0)
 	_start_k = _index(0.5, 0.5)
 	_ground_types()
 	_border()
@@ -181,24 +334,51 @@ func _run(rules: SemanticMapRules, library: TerrainLibrary, seed: int) -> Dictio
 	_start_clearing()
 	_trails()
 	_place_obstacles()
+	_build_relief()
+	_steep_cells()
 	_repair()
 	var sight: PackedByteArray = PackedByteArray()
 	sight.resize(_n)
 	for k: int in _n:
 		sight[k] = 1 if _blk[k] == SOLID else 0
-	var map: TerrainMap = TerrainMap.for_grid(_rect, CELL, _free, sight)
+	var deck_id: PackedInt32Array = PackedInt32Array()
+	var deck_p: PackedFloat32Array = PackedFloat32Array()
+	_deck_planes(deck_id, deck_p)
+	var map: TerrainMap = TerrainMap.for_grid(_rect, CELL, _free, sight, _hc, _wl, deck_id, deck_p)
+	_relief = _relief_span()
+	_seat_crossings(map)
+	_smooth_types()
 	var field: TerrainField = _field()
 	var ctx: SemanticMapGenerator.Ctx = _ctx(map)
 	var open_d: PackedFloat32Array = _distance(_free, false)
-	var items: Array[Dictionary] = _decorate(ctx, field, open_d)
-	items.append_array(_crossing_items())
-	var blockers: Array[Dictionary] = _blockers(open_d)
+	var items: Array[Dictionary] = _decorate(ctx, field, open_d, map)
+	items.append_array(_crossing_items(map))
+	var blockers: Array[Dictionary] = _blockers(open_d, map)
 	var shadows: Array = []
 	for a: AssetModule in rules.assets:
 		if a != null and a.cast_shadow:
 			shadows.append(a.id)
+	var colors: PackedColorArray = PackedColorArray()
+	var rock: Color = Color.BLACK
+	for t: TerrainType in rules.terrain_types:
+		colors.append(t.color if t != null else Color.BLACK)
+		if t != null and t.id == SemanticMapGenerator.T_ROCHA:
+			rock = t.color
 	return {"seed": seed, "start": Vector3.ZERO, "map": map, "field": field, "items": items,
-		"blockers": blockers, "obstacles": _obstacles, "crossings": _crossings, "shadows": shadows}
+		"blockers": blockers, "obstacles": _obstacles, "crossings": _crossings, "shadows": shadows,
+		"rivers": _river_lines(), "relief": _relief, "wet": _d_wet, "wet_distance": rules.wet_distance,
+		"colors": colors, "rock_color": rock, "ground_look": _ground_look()}
+
+
+## D-117/D-123: what the ground color needs from the data (BlendedGround.ground_color, shader):
+## blend sharpening, relief shading light, the darkest and brightest walkable luma.
+func _ground_look() -> Dictionary:
+	var top: float = 0.0
+	for t: TerrainType in _rules.terrain_types:
+		if t != null and t.walkable:
+			top = maxf(top, BlendedGround.luma(t.color))
+	return {"edge_sharpness": _rules.edge_sharpness, "shade_dir": _rules.relief_shade_dir.normalized(),
+		"min_luma": _rules.min_ground_luma, "max_luma": top + BlendedGround.LUMA_HEADROOM}
 
 
 # --- grid helpers -------------------------------------------------------------------------
@@ -425,6 +605,7 @@ func _mark_crossing(a: Vector2, b: Vector2, half_w: float) -> void:
 			var d: float = Geometry2D.get_closest_point_to_segment(q, a, b).distance_to(q)
 			if d <= half_w and _border_d[k] > 0.0:
 				_cross[k] = 1
+				_xid[k] = _crossings.size()
 				_blk[k] = FREE
 
 
@@ -644,6 +825,786 @@ func _add_obstacle(kind: String, p: Vector2, r: float) -> void:
 	_obstacles.append({"kind": kind, "pos": _v3(p), "radius": _snap(r)})
 
 
+# --- 4b. relief (D-117) --------------------------------------------------------------------------
+
+func _ci(i: int, j: int) -> int:
+	return j * _cnx + i
+
+
+## Ground heights at the cell corners (_hc) and the water surface per cell (_wl): see the header.
+## The noise span is measured once and rescaled so the walkable ground spans the middle of
+## relief_range.
+func _build_relief() -> void:
+	_cnx = _nx + 1
+	_distances()
+	_axis_points()
+	_raw_noise()
+	_corner_info()
+	_pick_cliffs()
+	_terrain_parts()
+	var target: float = lerpf(_rules.relief_range.x, _rules.relief_range.y, RELIEF_AIM)
+	# The walkable span grows about linearly with the noise span: secant steps.
+	var span0: float = target * SPAN_FIRST
+	_shape(span0)
+	var got0: float = _walk_span()
+	if absf(got0 - target) > RELIEF_TOL:
+		var span1: float = maxf(span0 + (target - got0) / SPAN_SLOPE, SPAN_MIN)
+		_shape(span1)
+		var got1: float = _walk_span()
+		if absf(got1 - target) > RELIEF_TOL and absf(got1 - got0) > 0.05:
+			_shape(maxf(span1 + (target - got1) * (span1 - span0) / (got1 - got0), SPAN_MIN))
+	# Datum: the start clearing at START_DATUM m (nothing assumes the ground at 0, D-117).
+	var lo: float = _at(_hc, Vector2.ZERO) - START_DATUM
+	for c: int in _hc.size():
+		_hc[c] -= lo
+	for k: int in _n:
+		if _wl[k] > -INF:
+			_wl[k] -= lo
+	for a: int in _ax_level.size():
+		_ax_level[a] -= lo
+	for x: int in _deck.size():
+		_deck[x] -= Vector2(lo, lo)
+
+
+## Distances (m, chamfer, cell centers): to the rivers (the nearest axis point comes later) and
+## to any water (type agua).
+func _distances() -> void:
+	var riv: PackedByteArray = PackedByteArray()
+	riv.resize(_n)
+	var wet: PackedByteArray = PackedByteArray()
+	wet.resize(_n)
+	for k: int in _n:
+		var w: bool = _typ[k] == _t_agua
+		wet[k] = 1 if w else 0
+		riv[k] = 1 if w and _reg[k] != REG_BORDER_WATER else 0
+	_d_riv = _distance(riv, false)
+	_d_wet = _distance(wet, false)
+
+
+## Axis points of the rivers inside the world and, per cell, the nearest one (_riv_label).
+func _axis_points() -> void:
+	var seeds: PackedInt32Array = PackedInt32Array()
+	seeds.resize(_n)
+	seeds.fill(-1)
+	for r: int in _rivers.size():
+		var pts: PackedVector2Array = _rivers[r]["pts"]
+		var widths: PackedFloat32Array = _rivers[r]["w"]
+		var first: int = _ax_p.size()
+		for i: int in pts.size():
+			var k: int = _index(pts[i].x, pts[i].y)
+			if k < 0:
+				continue
+			if seeds[k] < 0:
+				seeds[k] = _ax_p.size()
+			_ax_p.append(pts[i])
+			_ax_w.append(widths[i])
+			_ax_river.append(r)
+		_rivers[r]["first"] = first
+		_rivers[r]["count"] = _ax_p.size() - first
+	_ax_level.resize(_ax_p.size())
+	_ax_level.fill(0.0)
+	_riv_label = _labels(seeds)
+
+
+## Nearest seed label of every cell (chamfer propagation of `seeds`, -1 = no seed).
+func _labels(seeds: PackedInt32Array) -> PackedInt32Array:
+	var d: PackedFloat32Array = PackedFloat32Array()
+	d.resize(_n)
+	var lab: PackedInt32Array = seeds.duplicate()
+	for k: int in _n:
+		d[k] = 0.0 if seeds[k] >= 0 else BIG
+	var diag: float = CELL * SQRT2
+	for j: int in _nz:
+		for i: int in _nx:
+			var k: int = j * _nx + i
+			if i > 0 and d[k - 1] + CELL < d[k]:
+				d[k] = d[k - 1] + CELL
+				lab[k] = lab[k - 1]
+			if j > 0:
+				var u: int = k - _nx
+				if d[u] + CELL < d[k]:
+					d[k] = d[u] + CELL
+					lab[k] = lab[u]
+				if i > 0 and d[u - 1] + diag < d[k]:
+					d[k] = d[u - 1] + diag
+					lab[k] = lab[u - 1]
+				if i < _nx - 1 and d[u + 1] + diag < d[k]:
+					d[k] = d[u + 1] + diag
+					lab[k] = lab[u + 1]
+	for j: int in range(_nz - 1, -1, -1):
+		for i: int in range(_nx - 1, -1, -1):
+			var k: int = j * _nx + i
+			if i < _nx - 1 and d[k + 1] + CELL < d[k]:
+				d[k] = d[k + 1] + CELL
+				lab[k] = lab[k + 1]
+			if j < _nz - 1:
+				var dn: int = k + _nx
+				if d[dn] + CELL < d[k]:
+					d[k] = d[dn] + CELL
+					lab[k] = lab[dn]
+				if i < _nx - 1 and d[dn + 1] + diag < d[k]:
+					d[k] = d[dn + 1] + diag
+					lab[k] = lab[dn + 1]
+				if i > 0 and d[dn - 1] + diag < d[k]:
+					d[k] = d[dn - 1] + diag
+					lab[k] = lab[dn - 1]
+	return lab
+
+
+## Multi-octave noise (FBM plus ridged crests) at the corners, scaled to about [0, 1] by its
+## robust range (sampled every NOISE_STEP m, bilinear in between).
+func _raw_noise() -> void:
+	var fbm: FastNoiseLite = SemanticMapGenerator._noise(_rng, _rules.relief_frequency)
+	fbm.fractal_octaves = _rules.relief_octaves
+	fbm.fractal_gain = NOISE_GAIN
+	var ridge: FastNoiseLite = SemanticMapGenerator._noise(_rng, _rules.relief_frequency * RIDGE_FREQ)
+	ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	var gn: int = ceili(_rect.size.x / NOISE_STEP) + 1
+	var gm: int = ceili(_rect.size.y / NOISE_STEP) + 1
+	var coarse: PackedFloat32Array = PackedFloat32Array()
+	coarse.resize(gn * gm)
+	for b: int in gm:
+		var z: float = _rect.position.y + float(b) * NOISE_STEP
+		for a: int in gn:
+			var x: float = _rect.position.x + float(a) * NOISE_STEP
+			coarse[b * gn + a] = fbm.get_noise_2d(x, z) + RIDGE_WEIGHT * ridge.get_noise_2d(x, z)
+	var nc: int = _cnx * (_nz + 1)
+	_raw.resize(nc)
+	for j: int in _nz + 1:
+		var fz: float = float(j) * CELL / NOISE_STEP
+		var b0: int = mini(int(fz), gm - 2)
+		var tz: float = fz - float(b0)
+		for i: int in _cnx:
+			var fx: float = float(i) * CELL / NOISE_STEP
+			var a0: int = mini(int(fx), gn - 2)
+			var tx: float = fx - float(a0)
+			var k: int = b0 * gn + a0
+			_raw[_ci(i, j)] = _tri_lerp(coarse, k, gn, tx, tz)
+	var sample: PackedFloat32Array = PackedFloat32Array()
+	for c: int in range(0, nc, 7):
+		sample.append(_raw[c])
+	sample.sort()
+	var lo: float = sample[int(float(sample.size() - 1) * SPAN_LOW)]
+	var hi: float = sample[int(float(sample.size() - 1) * SPAN_HIGH)]
+	var inv: float = 1.0 / maxf(hi - lo, 0.0001)
+	# Partial histogram equalization: the heights spread over the span (no crowded middle
+	# band), the slopes steepen between the levels and the lowlands and tops ease.
+	var cdf: PackedFloat32Array = PackedFloat32Array()
+	cdf.resize(EQ_BINS + 1)
+	cdf.fill(0.0)
+	for v: float in sample:
+		cdf[clampi(int((v - lo) * inv * float(EQ_BINS)), 0, EQ_BINS)] += 1.0
+	var acc: float = 0.0
+	for b: int in EQ_BINS + 1:
+		acc += cdf[b]
+		cdf[b] = acc / float(sample.size())
+	for c: int in nc:
+		var u: float = (_raw[c] - lo) * inv
+		var f: float = clampf(u, 0.0, 1.0) * float(EQ_BINS)
+		var b0: int = mini(int(f), EQ_BINS - 1)
+		var eq: float = lerpf(cdf[b0], cdf[b0 + 1], f - float(b0))
+		_raw[c] = lerpf(u, eq + (u - clampf(u, 0.0, 1.0)), EQUALIZE)
+
+
+## Odd corners of `t` on the 2 m triangles of the even ones (split along (0, 0)-(2, 2)).
+func _even_triangles(t: PackedFloat32Array) -> void:
+	for j: int in _nz + 1:
+		for i: int in _cnx:
+			if i % 2 == 0 and j % 2 == 0:
+				continue
+			var i0: int = mini(i - i % 2, _nx - 2)
+			var j0: int = mini(j - j % 2, _nz - 2)
+			var tx: float = float(i - i0) * 0.5
+			var tz: float = float(j - j0) * 0.5
+			var k: int = _ci(i0, j0)
+			var h00: float = t[k]
+			var h20: float = t[k + 2]
+			var h02: float = t[k + 2 * _cnx]
+			var h22: float = t[k + 2 * _cnx + 2]
+			if tx >= tz:
+				t[_ci(i, j)] = h00 + (h20 - h00) * tx + (h22 - h20) * tz
+			else:
+				t[_ci(i, j)] = h00 + (h02 - h00) * tz + (h22 - h02) * tx
+
+
+## Coarse grid value at (tx, tz) of the quad at k: two triangles split along (0, 0)-(1, 1), the
+## split of the ground mesh (BlendedGround), so the drawn ground follows the logical one.
+static func _tri_lerp(g: PackedFloat32Array, k: int, gn: int, tx: float, tz: float) -> float:
+	if tx >= tz:
+		return g[k] + (g[k + 1] - g[k]) * tx + (g[k + gn + 1] - g[k + 1]) * tz
+	return g[k] + (g[k + gn] - g[k]) * tz + (g[k + gn + 1] - g[k + gn]) * tx
+
+
+## Per corner: distance to the rivers (m, from the edge of the water), nearest axis point,
+## and what touches it (river water, deep border water, a ford's water, a bridge deck, dry cells).
+var _c_driv: PackedFloat32Array = PackedFloat32Array()
+var _c_label: PackedInt32Array = PackedInt32Array()
+var _c_kind: PackedByteArray = PackedByteArray()
+var _c_dry: PackedFloat32Array = PackedFloat32Array()
+var _c_xid: PackedInt32Array = PackedInt32Array()
+var _c_start: PackedFloat32Array = PackedFloat32Array()
+
+
+func _corner_info() -> void:
+	var nc: int = _cnx * (_nz + 1)
+	_c_driv.resize(nc)
+	_c_label.resize(nc)
+	_c_kind.resize(nc)
+	_c_dry.resize(nc)
+	_c_dry.fill(0.0)
+	_c_xid.resize(nc)
+	_c_xid.fill(0)
+	_c_start.resize(nc)
+	# Class of every cell: dry, river water, deep border water, a ford's water, a bridge deck.
+	var bridge: PackedByteArray = PackedByteArray()
+	bridge.resize(_crossings.size() + 1)
+	bridge.fill(0)
+	for x: int in _crossings.size():
+		bridge[x + 1] = 1 if str(_crossings[x]["kind"]) == CROSS_BRIDGE else 0
+	var cls: PackedByteArray = PackedByteArray()
+	cls.resize(_n)
+	for k: int in _n:
+		var x: int = _xid[k]
+		if _typ[k] != _t_agua:
+			cls[k] = CC_DRY
+		elif x > 0 and bridge[x] == 0:
+			cls[k] = CC_FORD
+		elif _reg[k] == REG_BORDER_WATER:
+			cls[k] = CC_BORDER
+		else:
+			cls[k] = CC_RIVER
+	for j: int in _nz + 1:
+		var j0: int = maxi(j - 1, 0)
+		var j1: int = mini(j, _nz - 1)
+		var z: float = _rect.position.y + float(j) * CELL
+		for i: int in _cnx:
+			var c: int = j * _cnx + i
+			var i0: int = maxi(i - 1, 0)
+			var i1: int = mini(i, _nx - 1)
+			var best: float = BIG
+			var lab: int = -1
+			var seen: int = 0
+			var xid: int = 0
+			for cj: int in range(j0, j1 + 1):
+				for ck: int in range(cj * _nx + i0, cj * _nx + i1 + 1):
+					if _d_riv[ck] < best:
+						best = _d_riv[ck]
+						lab = _riv_label[ck]
+					var cc: int = cls[ck]
+					seen |= 1 << cc
+					if cc == CC_FORD:
+						xid = _xid[ck]
+			_c_driv[c] = maxf(best - 0.5, 0.0)
+			_c_label[c] = lab
+			var kind: int = CK_LAND
+			if seen & (1 << CC_FORD) != 0:
+				kind = CK_FORD
+				_c_xid[c] = xid
+				_c_dry[c] = _dry_steps(cls, i, j, seen)
+			elif seen & (1 << CC_RIVER) != 0:
+				kind = CK_LIP if seen & (1 << CC_DRY) != 0 else CK_BED
+				if kind == CK_BED:
+					_c_dry[c] = _dry_steps(cls, i, j, seen)
+			elif seen & (1 << CC_BORDER) != 0:
+				kind = CK_BORDER
+			_c_kind[c] = kind
+			var x: float = _rect.position.x + float(i) * CELL
+			_c_start[c] = sqrt(x * x + z * z)
+
+
+## Cells (0, 1 or 2) from corner (i, j) of a ford to the dry ground: 0 when a touching cell is
+## dry, 1 when one cell farther is, else 2.
+func _dry_steps(cls: PackedByteArray, i: int, j: int, seen: int) -> float:
+	if seen & (1 << CC_DRY) != 0:
+		return 0.0
+	for cj: int in range(maxi(j - 2, 0), mini(j + 1, _nz - 1) + 1):
+		for ci: int in range(maxi(i - 2, 0), mini(i + 1, _nx - 1) + 1):
+			if cls[cj * _nx + ci] == CC_DRY:
+				return 1.0
+	return 2.0
+
+
+## Escarpments: [center, along (unit), step height, length] placed away from the start, the
+## rivers, the crossings, the border and each other.
+func _pick_cliffs() -> void:
+	var want: int = _rng.randi_range(CLIFF_COUNT.x, CLIFF_COUNT.y)
+	var tries: int = 0
+	while _cliffs.size() < want and tries < CLIFF_TRIES:
+		tries += 1
+		var c: Vector2 = Vector2(_rng.randf_range(_rect.position.x, _rect.end.x), _rng.randf_range(_rect.position.y, _rect.end.y))
+		var a: float = _rng.randf() * TAU
+		var u: Vector2 = Vector2(cos(a), sin(a))
+		var nrm: Vector2 = Vector2(-u.y, u.x)
+		var length: float = _rng.randf_range(CLIFF_LENGTH.x, CLIFF_LENGTH.y)
+		var step: float = _rng.randf_range(CLIFF_STEP.x, CLIFF_STEP.y)
+		var ok: bool = true
+		for other: Dictionary in _cliffs:
+			if (other["c"] as Vector2).distance_to(c) < CLIFF_SPACING + (length + float(other["len"])) * 0.5:
+				ok = false
+				break
+		var s: float = -length * 0.5
+		while ok and s <= length * 0.5:
+			for d: float in [-6.0, 0.0, 10.0]:
+				var p: Vector2 = c + u * s + nrm * d
+				var k: int = _index(p.x, p.y)
+				if k < 0 or _border_d[k] < CLIFF_GAP_BORDER or _d_riv[k] < CLIFF_GAP_WATER \
+						or p.length() < _rules.start_clear_radius + CLIFF_GAP_START:
+					ok = false
+					break
+				for cr: Dictionary in _crossings:
+					var ca: Vector3 = cr["a"]
+					var cb: Vector3 = cr["b"]
+					if Geometry2D.get_closest_point_to_segment(p, Vector2(ca.x, ca.z), Vector2(cb.x, cb.z)).distance_to(p) < CLIFF_GAP_CROSSING:
+						ok = false
+						break
+				if not ok:
+					break
+			s += 4.0
+		if ok:
+			_cliffs.append({"c": c, "u": u, "a": step, "len": length})
+
+
+## Span-independent parts of the terrain per corner: valley carving, escarpments, start bias
+## weight and the relief kept around the start; distance to the nearest ford.
+var _c_valley: PackedFloat32Array = PackedFloat32Array()
+var _c_cliff: PackedFloat32Array = PackedFloat32Array()
+var _c_bias: PackedFloat32Array = PackedFloat32Array()
+var _c_keep: PackedFloat32Array = PackedFloat32Array()
+var _c_ford: PackedFloat32Array = PackedFloat32Array()
+var _c_crest: PackedFloat32Array = PackedFloat32Array()
+
+
+func _terrain_parts() -> void:
+	var nc: int = _cnx * (_nz + 1)
+	_c_valley.resize(nc)
+	_c_cliff.resize(nc)
+	_c_cliff.fill(0.0)
+	_c_bias.resize(nc)
+	_c_keep.resize(nc)
+	_c_ford.resize(nc)
+	_c_ford.fill(BIG)
+	var r0: float = _rules.start_clear_radius
+	var fords: Array[Vector4] = []
+	for cr: Dictionary in _crossings:
+		if str(cr["kind"]) == CROSS_FORD:
+			var fa: Vector3 = cr["a"]
+			var fb: Vector3 = cr["b"]
+			fords.append(Vector4(fa.x, fa.z, fb.x, fb.z))
+	for c: int in nc:
+		var v: float = _c_driv[c]
+		_c_valley[c] = VALLEY_DEPTH * exp(-(v * v) / (VALLEY_SIGMA * VALLEY_SIGMA))
+		var r: float = _c_start[c]
+		_c_bias[c] = exp(-(r * r) / (START_BIAS_SIGMA * START_BIAS_SIGMA))
+		_c_keep[c] = lerpf(START_KEEP, 1.0, smoothstep(r0, r0 + START_BLEND, r))
+		if fords.is_empty() or _c_label[c] < 0 or v > FORD_STRETCH + FORD_BANK_FLAT + BANK_BLEND:
+			continue
+		var p: Vector2 = _rect.position + Vector2(float(c % _cnx), float(c / _cnx)) * CELL
+		for f: Vector4 in fords:
+			var q: Vector2 = Geometry2D.get_closest_point_to_segment(p, Vector2(f.x, f.y), Vector2(f.z, f.w))
+			_c_ford[c] = minf(_c_ford[c], q.distance_to(p))
+	for cl: Dictionary in _cliffs:
+		_add_cliff(_c_cliff, cl)
+	_crests()
+
+
+## Crests and knolls: sharp ridged noise (CREST_AMP m) of a few tens of meters, eased in the
+## river valleys (they keep their floor).
+func _crests() -> void:
+	var nc: int = _cnx * (_nz + 1)
+	_c_crest.resize(nc)
+	var rn: FastNoiseLite = SemanticMapGenerator._noise(_rng, CREST_FREQUENCY)
+	rn.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	rn.fractal_octaves = CREST_OCTAVES
+	var gn: int = ceili(_rect.size.x / NOISE_STEP) + 1
+	var gm: int = ceili(_rect.size.y / NOISE_STEP) + 1
+	var coarse: PackedFloat32Array = PackedFloat32Array()
+	coarse.resize(gn * gm)
+	for b: int in gm:
+		var z: float = _rect.position.y + float(b) * NOISE_STEP
+		for a: int in gn:
+			coarse[b * gn + a] = rn.get_noise_2d(_rect.position.x + float(a) * NOISE_STEP, z)
+	for j: int in _nz + 1:
+		var fz: float = float(j) * CELL / NOISE_STEP
+		var b0: int = mini(int(fz), gm - 2)
+		var tz: float = fz - float(b0)
+		for i: int in _cnx:
+			var fx: float = float(i) * CELL / NOISE_STEP
+			var a0: int = mini(int(fx), gn - 2)
+			var k: int = b0 * gn + a0
+			var tx: float = fx - float(a0)
+			var v: float = _tri_lerp(coarse, k, gn, tx, tz)
+			var c: int = _ci(i, j)
+			_c_crest[c] = CREST_AMP * (0.5 + 0.5 * v) * (1.0 - _c_valley[c] / VALLEY_DEPTH) 					* smoothstep(CREST_START.x, CREST_START.y, _c_start[c])
+
+
+## Heights for a noise span (m): terrain (noise, valleys, start, escarpments), then the rivers,
+## fords and bridges on top.
+func _shape(span: float) -> void:
+	var nc: int = _cnx * (_nz + 1)
+	var t: PackedFloat32Array = PackedFloat32Array()
+	t.resize(nc)
+	for c: int in nc:
+		t[c] = _raw[c] * span - _c_valley[c]
+	# Start clearing: brought to a middle level, then almost flat inside its radius.
+	var sample: PackedFloat32Array = PackedFloat32Array()
+	for c: int in range(0, nc, 11):
+		sample.append(t[c])
+	sample.sort()
+	var level: float = sample[int(float(sample.size() - 1) * START_LEVEL)]
+	var oc: int = _ci(roundi(-_rect.position.x / CELL), roundi(-_rect.position.y / CELL))
+	var bias: float = level - t[oc]
+	var mid: float = t[oc] + bias
+	for c: int in nc:
+		t[c] = mid + (t[c] + bias * _c_bias[c] + _c_crest[c] - mid) * _c_keep[c]
+	# The broad terrain lies on the 2 m triangles of the drawn ground (odd corners from the even
+	# ones); the 1 m detail (cliffs, river banks) comes on top.
+	_even_triangles(t)
+	for c: int in nc:
+		t[c] += _c_cliff[c]
+	_river_levels(t)
+	_hc.resize(nc)
+	for c: int in nc:
+		var kind: int = _c_kind[c]
+		var lab: int = _c_label[c]
+		var w: float = _ax_level[lab] if lab >= 0 else t[c]
+		match kind:
+			CK_FORD:
+				_hc[c] = maxf(w - FORD_DEPTH, w + LIP - FORD_GRADE * _c_dry[c])
+			CK_BED:
+				# The bed slopes down from the lip (no 1 m cliff under the water edge).
+				_hc[c] = maxf(w - BED_DEPTH, w + LIP - BED_GRADE * _c_dry[c])
+			CK_LIP:
+				_hc[c] = _level_near(c, lab) + LIP
+			CK_BORDER:
+				_hc[c] = t[c] - BORDER_BED
+			_:
+				_hc[c] = _bank_height(c, t[c], _level_near(c, lab) if _c_driv[c] < BANK_NEAR else w)
+	for x: int in _crossings.size():
+		if str(_crossings[x]["kind"]) == CROSS_BRIDGE:
+			_bridge(x)
+	_water_levels()
+
+
+## Adds escarpment `cl` to the terrain `t`: a smooth step (tanh) along a line, full in its core,
+## tapering to nothing at both ends (the ramps): the high side half a step up, the low side half
+## a step down, both easing back away from it.
+func _add_cliff(t: PackedFloat32Array, cl: Dictionary) -> void:
+	var c: Vector2 = cl["c"]
+	var u: Vector2 = cl["u"]
+	var nrm: Vector2 = Vector2(-u.y, u.x)
+	var step: float = cl["a"]
+	var half: float = float(cl["len"]) * 0.5
+	var w: float = step / (2.0 * CLIFF_PEAK)
+	var reach: float = half + CLIFF_PLATEAU.y + 2.0
+	var i0: int = maxi(floori((c.x - reach - _rect.position.x) / CELL), 0)
+	var i1: int = mini(ceili((c.x + reach - _rect.position.x) / CELL), _nx)
+	var j0: int = maxi(floori((c.y - reach - _rect.position.y) / CELL), 0)
+	var j1: int = mini(ceili((c.y + reach - _rect.position.y) / CELL), _nz)
+	for j: int in range(j0, j1 + 1):
+		for i: int in range(i0, i1 + 1):
+			var q: Vector2 = _rect.position + Vector2(float(i), float(j)) * CELL - c
+			var s: float = absf(q.dot(u))
+			if s >= half:
+				continue
+			var d: float = q.dot(nrm)
+			var along: float = 1.0 - smoothstep(half - CLIFF_TAPER, half, s)
+			var back: float = 1.0 - smoothstep(CLIFF_PLATEAU.x, CLIFF_PLATEAU.y, absf(d))
+			t[_ci(i, j)] += step * along * back * 0.5 * tanh(d / w)
+
+
+## Water level of every axis point: the floor of its valley (lowest terrain at the axis and
+## RIVER_PROBE past both banks, smoothed) less a gap, going only down from the source (the end
+## with the higher valley) by at least RIVER_DROP_RATE per m.
+func _river_levels(t: PackedFloat32Array) -> void:
+	for r: int in _rivers.size():
+		var first: int = int(_rivers[r].get("first", 0))
+		var count: int = int(_rivers[r].get("count", 0))
+		if count < 2:
+			_rivers[r]["rev"] = false
+			continue
+		var floor_l: PackedFloat32Array = PackedFloat32Array()
+		floor_l.resize(count)
+		for i: int in count:
+			var a: int = first + i
+			var p: Vector2 = _ax_p[a]
+			var b0: Vector2 = _ax_p[first + maxi(i - 1, 0)]
+			var b1: Vector2 = _ax_p[first + mini(i + 1, count - 1)]
+			var along: Vector2 = (b1 - b0).normalized()
+			var side: Vector2 = Vector2(-along.y, along.x) * (_ax_w[a] + RIVER_PROBE)
+			floor_l[i] = minf(_at(t, p), minf(_at(t, p + side), _at(t, p - side)))
+		var smooth: PackedFloat32Array = PackedFloat32Array()
+		smooth.resize(count)
+		for i: int in count:
+			var sum: float = 0.0
+			var n: int = 0
+			for o: int in range(maxi(i - RIVER_SMOOTH, 0), mini(i + RIVER_SMOOTH, count - 1) + 1):
+				sum += floor_l[o]
+				n += 1
+			smooth[i] = sum / float(n)
+		var head: float = 0.0
+		var tail: float = 0.0
+		for i: int in count:
+			if i < count / 2:
+				head += smooth[i]
+			else:
+				tail += smooth[i]
+		var rev: bool = tail / float(count - count / 2) > head / float(maxi(count / 2, 1))
+		_rivers[r]["rev"] = rev
+		var level: float = INF
+		var prev: Vector2 = Vector2.INF
+		for n: int in count:
+			var i: int = count - 1 - n if rev else n
+			var p: Vector2 = _ax_p[first + i]
+			var gap: float = 0.0 if prev.x == INF else prev.distance_to(p)
+			level = minf(level - RIVER_DROP_RATE * gap, smooth[i] - RIVER_LEVEL_GAP)
+			_ax_level[first + i] = level
+			prev = p
+		# The drop per m stays gentle: from the mouth up, a level is at most RIVER_MAX_RATE per m
+		# above the next one down the course.
+		for n: int in range(count - 2, -1, -1):
+			var i: int = count - 1 - n if rev else n
+			var nxt: int = i - 1 if rev else i + 1
+			var cap: float = _ax_level[first + nxt] + RIVER_MAX_RATE * _ax_p[first + i].distance_to(_ax_p[first + nxt])
+			_ax_level[first + i] = minf(_ax_level[first + i], cap)
+
+
+## Value of corner array `t` at (x, z) on the cell triangles (clamped to the world).
+func _at(t: PackedFloat32Array, p: Vector2) -> float:
+	var gx: float = clampf((p.x - _rect.position.x) / CELL, 0.0, float(_nx) - 0.0001)
+	var gz: float = clampf((p.y - _rect.position.y) / CELL, 0.0, float(_nz) - 0.0001)
+	var i: int = int(gx)
+	var j: int = int(gz)
+	var fx: float = gx - float(i)
+	var fz: float = gz - float(j)
+	return _tri_lerp(t, _ci(i, j), _cnx, fx, fz)
+
+
+## Dry corner `c` (terrain `tc`) near a river of level `w`: the bank rises from the lip with a
+## gentle grade, then blends into the terrain; lower and flatter near a ford.
+func _bank_height(c: int, tc: float, w: float) -> float:
+	var dw: float = _c_driv[c]
+	if _c_label[c] < 0 or dw >= FORD_BANK_FLAT + BANK_BLEND:
+		return tc
+	var normal: float = w + LIP + BANK_GRADE * dw
+	normal += (tc - normal) * _smoother(clampf((dw - BANK_FLAT) / BANK_BLEND, 0.0, 1.0))
+	var near: float = _c_ford[c]
+	if near >= FORD_STRETCH:
+		return normal
+	var low: float = w + LIP + FORD_BANK_GRADE * dw
+	low += (tc - low) * _smoother(clampf((dw - FORD_BANK_FLAT) / BANK_BLEND, 0.0, 1.0))
+	return lerpf(low, normal, smoothstep(FORD_STRETCH * 0.5, FORD_STRETCH, near))
+
+
+## Highest water level of the axis points of the same river (around `lab` along the course)
+## within BANK_NEAR m of corner `c`: the bank stays above all of them.
+func _level_near(c: int, lab: int) -> float:
+	if lab < 0:
+		return 0.0
+	var p: Vector2 = _rect.position + Vector2(float(c % _cnx), float(c / _cnx)) * CELL
+	var r: int = _ax_river[lab]
+	var best: float = _ax_level[lab]
+	for a: int in range(maxi(lab - LEVEL_SCAN, 0), mini(lab + LEVEL_SCAN, _ax_p.size() - 1) + 1):
+		if _ax_river[a] == r and _ax_level[a] > best and _ax_p[a].distance_squared_to(p) <= BANK_NEAR * BANK_NEAR + _ax_w[a] * _ax_w[a] * 4.0:
+			best = _ax_level[a]
+	return best
+
+
+static func _smoother(x: float) -> float:
+	return x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
+
+
+## Bridge `x`: a straight deck from bank to bank at least BRIDGE_RISE above the water, raised
+## pads around it blending into the banks.
+func _bridge(x: int) -> void:
+	var cr: Dictionary = _crossings[x]
+	var a3: Vector3 = cr["a"]
+	var b3: Vector3 = cr["b"]
+	var a: Vector2 = Vector2(a3.x, a3.z)
+	var b: Vector2 = Vector2(b3.x, b3.z)
+	var mid: int = _index((a.x + b.x) * 0.5, (a.y + b.y) * 0.5)
+	var lab: int = _riv_label[mid] if mid >= 0 else -1
+	var w: float = _ax_level[lab] if lab >= 0 else _at(_hc, a)
+	var ha: float = maxf(_at(_hc, a), w + BRIDGE_RISE)
+	var hb: float = maxf(_at(_hc, b), w + BRIDGE_RISE)
+	while _deck.size() <= x:
+		_deck.append(Vector2.ZERO)
+	_deck[x] = Vector2(ha, hb)
+	var hw: float = float(cr["width"]) * 0.5
+	var reach: float = hw + PAD.y + 1.0
+	var box: Rect2 = Rect2(a, Vector2.ZERO).expand(b).grow(reach)
+	var i0: int = maxi(floori((box.position.x - _rect.position.x) / CELL), 0)
+	var i1: int = mini(ceili((box.end.x - _rect.position.x) / CELL), _nx)
+	var j0: int = maxi(floori((box.position.y - _rect.position.y) / CELL), 0)
+	var j1: int = mini(ceili((box.end.y - _rect.position.y) / CELL), _nz)
+	var ab: Vector2 = b - a
+	var len2: float = maxf(ab.length_squared(), 0.0001)
+	for j: int in range(j0, j1 + 1):
+		for i: int in range(i0, i1 + 1):
+			var c: int = _ci(i, j)
+			var p: Vector2 = _rect.position + Vector2(float(i), float(j)) * CELL
+			var tt: float = clampf((p - a).dot(ab) / len2, 0.0, 1.0)
+			var deck: float = lerpf(ha, hb, tt)
+			if _c_kind[c] != CK_LAND:
+				continue
+			var d: float = (a + ab * tt).distance_to(p)
+			var f: float = 1.0 - smoothstep(hw + PAD.x, hw + PAD.y, d)
+			if f > 0.0:
+				_hc[c] = lerpf(_hc[c], deck, f)
+
+
+## Bridge decks for the map: per cell the deck (index + 1) and per deck its straight line.
+func _deck_planes(deck_id: PackedInt32Array, deck_p: PackedFloat32Array) -> void:
+	var order: PackedInt32Array = PackedInt32Array()
+	order.resize(_crossings.size() + 1)
+	order.fill(0)
+	var n: int = 0
+	for x: int in _crossings.size():
+		if str(_crossings[x]["kind"]) != CROSS_BRIDGE or x >= _deck.size():
+			continue
+		n += 1
+		order[x + 1] = n
+		var a: Vector3 = _crossings[x]["a"]
+		var b: Vector3 = _crossings[x]["b"]
+		var ab: Vector2 = Vector2(b.x - a.x, b.z - a.z)
+		var l2: float = maxf(ab.length_squared(), 0.0001)
+		deck_p.append_array(PackedFloat32Array([a.x, a.z, ab.x / l2, ab.y / l2, _deck[x].x, _deck[x].y]))
+	deck_id.resize(_n)
+	deck_id.fill(0)
+	if n == 0:
+		return
+	for k: int in _n:
+		if _xid[k] > 0:
+			deck_id[k] = order[_xid[k]]
+
+
+## Water surface per cell: the level of the nearest axis point in the rivers (fords and under the
+## bridges too), above the bed in the deep border water, -INF where dry.
+func _water_levels() -> void:
+	_wl.resize(_n)
+	for k: int in _n:
+		if _typ[k] != _t_agua:
+			_wl[k] = -INF
+			continue
+		var i: int = k % _nx
+		var j: int = k / _nx
+		var c: int = _ci(i, j)
+		if _reg[k] == REG_BORDER_WATER and _xid[k] == 0:
+			_wl[k] = (_hc[c] + _hc[c + 1] + _hc[c + _cnx] + _hc[c + _cnx + 1]) * 0.25 + BORDER_SURFACE
+			continue
+		var lab: int = _riv_label[k]
+		_wl[k] = _ax_level[lab] if lab >= 0 else -INF
+
+
+## Largest slope (tan) inside cell k (bilinear: the gradient peaks at a corner).
+func _cell_grade(k: int) -> float:
+	var c: int = _ci(k % _nx, k / _nx)
+	var h00: float = _hc[c]
+	var h10: float = _hc[c + 1]
+	var h01: float = _hc[c + _cnx]
+	var h11: float = _hc[c + _cnx + 1]
+	var ax: float = (h10 - h00) / CELL
+	var bx: float = (h11 - h01) / CELL
+	var az: float = (h01 - h00) / CELL
+	var bz: float = (h11 - h10) / CELL
+	return sqrt(maxf(maxf(ax * ax + az * az, ax * ax + bz * bz), maxf(bx * bx + az * az, bx * bx + bz * bz)))
+
+
+## Height of the center of cell k.
+func _cell_h(k: int) -> float:
+	var c: int = _ci(k % _nx, k / _nx)
+	return (_hc[c] + _hc[c + _cnx + 1]) * 0.5
+
+
+## Height span of the cells that would stay walkable (every other cell each way).
+func _walk_span() -> float:
+	var lim: float = tan(deg_to_rad(_rules.max_walk_slope_deg))
+	var lo: float = INF
+	var hi: float = -INF
+	for j: int in range(0, _nz, 2):
+		for i: int in range(0, _nx, 2):
+			var k: int = j * _nx + i
+			if _blk[k] != FREE or _typ[k] == _t_agua or _cell_grade(k) > lim:
+				continue
+			var h: float = _cell_h(k)
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+	return hi - lo if lo <= hi else 0.0
+
+
+## Free cells too steep to walk, or steep banks next to the water, become cliffs (rock).
+func _steep_cells() -> void:
+	var lim: float = tan(deg_to_rad(_rules.max_walk_slope_deg))
+	var bank: float = tan(deg_to_rad(_rules.bank_max_slope_deg + BANK_SLACK))
+	for k: int in _n:
+		if _blk[k] != FREE or _cross[k] == 1:
+			continue
+		var g: float = _cell_grade(k)
+		if g > lim or (g > bank and _d_wet[k] <= BANK_REACH):
+			_blk[k] = CLIFF
+			_reg[k] = REG_CLIFF
+			if _typ[k] != _t_agua:
+				_typ[k] = _t_rocha
+
+
+## [min, max] of the ground at the cell centers (the "relief" of the world).
+func _relief_span() -> Vector2:
+	var lo: float = INF
+	var hi: float = -INF
+	for k: int in _n:
+		var h: float = _cell_h(k)
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	return Vector2(lo, hi)
+
+
+## Crossing ends on the ground.
+func _seat_crossings(map: TerrainMap) -> void:
+	for cr: Dictionary in _crossings:
+		var a: Vector3 = cr["a"]
+		var b: Vector3 = cr["b"]
+		cr["a"] = Vector3(a.x, _snap(map.get_ground_height(a.x, a.z)), a.z)
+		cr["b"] = Vector3(b.x, _snap(map.get_ground_height(b.x, b.z)), b.z)
+	for o: Dictionary in _obstacles:
+		var p: Vector3 = o["pos"]
+		o["pos"] = Vector3(p.x, _snap(map.get_ground_height(p.x, p.z)), p.z)
+
+
+## Cell k or one of its 8 neighbors belongs to a crossing.
+func _near_crossing_cell(k: int) -> bool:
+	var i: int = k % _nx
+	var j: int = k / _nx
+	for b: int in range(maxi(j - 1, 0), mini(j + 1, _nz - 1) + 1):
+		for a: int in range(maxi(i - 1, 0), mini(i + 1, _nx - 1) + 1):
+			if _xid[b * _nx + a] > 0:
+				return true
+	return false
+
+
+## Course of every river from source to mouth (stretches in the river water of the world, long
+## enough to drop river_min_drop): points 1 m apart, y = water level.
+func _river_lines() -> Array:
+	var out: Array = []
+	for r: int in _rivers.size():
+		var first: int = int(_rivers[r].get("first", 0))
+		var count: int = int(_rivers[r].get("count", 0))
+		var rev: bool = bool(_rivers[r].get("rev", false))
+		var run: PackedVector3Array = PackedVector3Array()
+		for n: int in count + 1:
+			var ok: bool = false
+			var a: int = -1
+			if n < count:
+				a = first + (count - 1 - n if rev else n)
+				var k: int = _index(_ax_p[a].x, _ax_p[a].y)
+				ok = k >= 0 and _typ[k] == _t_agua and (_reg[k] != REG_BORDER_WATER or _xid[k] > 0) 						and (_near_crossing_cell(k) or _at(_hc, _ax_p[a]) <= _ax_level[a] - BED_CLEAR)
+			if ok:
+				run.append(Vector3(_snap(_ax_p[a].x), _ax_level[a], _snap(_ax_p[a].y)))
+				continue
+			if run.size() >= 2 and run[0].y - run[run.size() - 1].y >= _rules.river_min_drop:
+				out.append(run)
+			run = PackedVector3Array()
+	return out
+
+
 # --- 5. navigation repair ---------------------------------------------------------------------
 
 func _repair() -> void:
@@ -842,6 +1803,77 @@ func _geodesic(free: PackedByteArray, sources: PackedByteArray, max_m: float) ->
 	return out
 
 
+## D-123: majority filter (3 x 3, TYPE_SMOOTH_PASSES) of the dry ground types: no lone cells nor
+## 1 m teeth (the borders of the drawn ground follow smooth curves). Water and the border band
+## keep their types.
+func _smooth_types() -> void:
+	var counts: PackedInt32Array = PackedInt32Array()
+	counts.resize(_ids.size())
+	# Exposed rock of the cliffs a cell wider each side (the rock band reads), then rock patches
+	# thinner than 2 x ROCK_OPEN m go back to the ground around them (opening).
+	for k: int in _n:
+		if _reg[k] == REG_CLIFF:
+			var ci: int = k % _nx
+			var cj: int = k / _nx
+			for b: int in range(maxi(cj - 1, 0), mini(cj + 1, _nz - 1) + 1):
+				for a: int in range(maxi(ci - 1, 0), mini(ci + 1, _nx - 1) + 1):
+					var q: int = b * _nx + a
+					if _typ[q] != _t_agua and _border_d[q] >= 0.0:
+						_typ[q] = _t_rocha
+	var rock: PackedByteArray = PackedByteArray()
+	rock.resize(_n)
+	for k: int in _n:
+		rock[k] = 1 if _typ[k] == _t_rocha else 0
+	var not_rock: PackedByteArray = PackedByteArray()
+	not_rock.resize(_n)
+	for k: int in _n:
+		not_rock[k] = 1 - rock[k]
+	var inside: PackedFloat32Array = _distance(not_rock, false)
+	var core: PackedByteArray = PackedByteArray()
+	core.resize(_n)
+	for k: int in _n:
+		core[k] = 1 if rock[k] == 1 and inside[k] >= ROCK_OPEN else 0
+	var near_core: PackedFloat32Array = _distance(core, false)
+	for k: int in _n:
+		if rock[k] == 0 or near_core[k] <= ROCK_OPEN + 0.5 or _border_d[k] < 0.0:
+			continue
+		counts.fill(0)
+		var ci2: int = k % _nx
+		var cj2: int = k / _nx
+		for b: int in range(maxi(cj2 - 2, 0), mini(cj2 + 2, _nz - 1) + 1):
+			for a: int in range(maxi(ci2 - 2, 0), mini(ci2 + 2, _nx - 1) + 1):
+				var q: int = _typ[b * _nx + a]
+				if q != _t_agua and q != _t_rocha:
+					counts[q] += 1
+		var best: int = _t_grama
+		for c: int in counts.size():
+			if counts[c] > counts[best]:
+				best = c
+		_typ[k] = best
+	for pass_i: int in TYPE_SMOOTH_PASSES:
+		var src: PackedByteArray = _typ.duplicate()
+		for j: int in range(1, _nz - 1):
+			for i: int in range(1, _nx - 1):
+				var k: int = j * _nx + i
+				var t: int = src[k]
+				if t == _t_agua or _border_d[k] < 0.0:
+					continue
+				if src[k - 1] == t and src[k + 1] == t and src[k - _nx] == t and src[k + _nx] == t:
+					continue
+				counts.fill(0)
+				for b: int in range(-1, 2):
+					for a: int in range(-1, 2):
+						var q: int = src[k + b * _nx + a]
+						if q != _t_agua:
+							counts[q] += 1
+				var best: int = t
+				for c: int in counts.size():
+					if counts[c] > counts[best]:
+						best = c
+				if best != t and counts[best] >= TYPE_SMOOTH_MIN:
+					_typ[k] = best
+
+
 # --- 6. field ---------------------------------------------------------------------------------
 
 ## One-hot type field on the cell grid (sample = cell center): type_at at a cell center is the
@@ -889,17 +1921,21 @@ func _ctx(map: TerrainMap) -> SemanticMapGenerator.Ctx:
 	return ctx
 
 
-func _decorate(ctx: SemanticMapGenerator.Ctx, field: TerrainField, open_d: PackedFloat32Array) -> Array[Dictionary]:
+func _decorate(ctx: SemanticMapGenerator.Ctx, field: TerrainField, open_d: PackedFloat32Array, map: TerrainMap) -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	var state: Dictionary = {"cores": {}, "spacing": {}}
-	# Non-walkable cells of each type, near the walkable ground first.
+	# Non-walkable cells of each type (the crossings stay clear).
 	var by_type: Array[PackedInt32Array] = []
 	for t: int in _ids.size():
 		by_type.append(PackedInt32Array())
 	for k: int in _n:
-		if _free[k] == 0:
+		if _free[k] == 0 and _cross[k] == 0:
 			by_type[_typ[k]].append(k)
-	for rule: PlacementRule in _rules.world_rules:
+	# D-117: the semantic rules of the data (rules) read the relief here too, then the world ones.
+	var all: Array[PlacementRule] = []
+	all.append_array(_rules.rules)
+	all.append_array(_rules.world_rules)
+	for rule: PlacementRule in all:
 		if rule == null or rule.assets.is_empty():
 			continue
 		var t: int = _ids.find(rule.terrain)
@@ -909,11 +1945,14 @@ func _decorate(ctx: SemanticMapGenerator.Ctx, field: TerrainField, open_d: Packe
 		for k: int in by_type[t]:
 			if rule.affinity == PlacementRule.WALKABLE and open_d[k] > rule.affinity_distance + 0.5:
 				continue
+			if not _fits(rule, map, _cx(k), _cz(k), k):
+				continue
 			pool.append(k)
 		if pool.is_empty():
 			continue
+		var clump: FastNoiseLite = SemanticMapGenerator._noise(_rng, CLUSTER_FREQUENCY)
 		var want: int = floori(rule.density * float(pool.size()) * CELL * CELL / 100.0)
-		var tries: int = mini(want * TRIES_PER_ITEM, pool.size() * 8)
+		var tries: int = mini(int(float(want * TRIES_PER_ITEM) * (1.0 + CLUSTER_TRIES * rule.cluster)), pool.size() * 8)
 		var placed: int = 0
 		for n: int in tries:
 			if placed >= want or items.size() >= _rules.world_max_instances:
@@ -921,21 +1960,48 @@ func _decorate(ctx: SemanticMapGenerator.Ctx, field: TerrainField, open_d: Packe
 			var k: int = pool[_rng.randi() % pool.size()]
 			var x: float = _snap(_cx(k) + _rng.randf_range(-0.5, 0.5) * CELL)
 			var z: float = _snap(_cz(k) + _rng.randf_range(-0.5, 0.5) * CELL)
-			if _try_item(ctx, field, open_d, state, rule, t, x, z, items):
+			# Clumps: where the density noise is low most tries are dropped.
+			if rule.cluster > 0.0:
+				var dens: float = smoothstep(CLUMP_EDGE.x, CLUMP_EDGE.y, clump.get_noise_2d(x, z))
+				if _rng.randf() > 1.0 - rule.cluster * (1.0 - dens):
+					continue
+			if _try_item(ctx, field, open_d, state, rule, t, x, z, items, map):
 				placed += 1
 	return items
 
 
+## D-117: (x, z) (in cell k) is in the slope, height and water ranges of `rule` (with margins).
+func _fits(rule: PlacementRule, map: TerrainMap, x: float, z: float, k: int) -> bool:
+	# Slope by central differences (as it is measured around the item, across cell edges too).
+	var gx: float = (map.get_ground_height(x + FIT_FD, z) - map.get_ground_height(x - FIT_FD, z)) / (2.0 * FIT_FD)
+	var gz: float = (map.get_ground_height(x, z + FIT_FD) - map.get_ground_height(x, z - FIT_FD)) / (2.0 * FIT_FD)
+	var slope: float = rad_to_deg(atan(sqrt(gx * gx + gz * gz)))
+	if slope < rule.slope_range.x + (RULE_SLOPE_MARGIN if rule.slope_range.x > 0.0 else 0.0) \
+			or slope > rule.slope_range.y - (RULE_SLOPE_MARGIN if rule.slope_range.y < 90.0 else 0.0):
+		return false
+	var span: float = maxf(_relief.y - _relief.x, 0.001)
+	var hn: float = (map.get_ground_height(x, z) - _relief.x) / span
+	if hn < rule.height_range.x + (RULE_HEIGHT_MARGIN if rule.height_range.x > 0.0 else 0.0) \
+			or hn > rule.height_range.y - (RULE_HEIGHT_MARGIN if rule.height_range.y < 1.0 else 0.0):
+		return false
+	var wd: float = _d_wet[k]
+	return wd >= rule.water_distance.x and wd <= rule.water_distance.y
+
+
 func _try_item(ctx: SemanticMapGenerator.Ctx, field: TerrainField, open_d: PackedFloat32Array,
-		state: Dictionary, rule: PlacementRule, t: int, x: float, z: float, items: Array[Dictionary]) -> bool:
+		state: Dictionary, rule: PlacementRule, t: int, x: float, z: float, items: Array[Dictionary], map: TerrainMap) -> bool:
 	var id: String = rule.assets[_rng.randi() % rule.assets.size()]
 	var s: float = _snap(_rng.randf_range(rule.scale_range.x, rule.scale_range.y))
 	var rot: float = _snap(fposmod(_rng.randf_range(rule.yaw_range.x, rule.yaw_range.y), 360.0))
+	var tilt: float = _snap(_rng.randf() * rule.tilt_max_deg)
+	var lean: float = _rng.randf_range(-LEAN_JITTER, LEAN_JITTER)
 	var p: Vector2 = Vector2(x, z)
 	var k: int = _index(x, z)
-	if k < 0 or _free[k] == 1 or _typ[k] != t:
+	if k < 0 or _free[k] == 1 or _cross[k] == 1 or _typ[k] != t:
 		return false
 	if p.length() < _rules.start_clear_radius + 1.0:
+		return false
+	if not _fits(rule, map, x, z, k):
 		return false
 	var spacing: Dictionary = state["spacing"]
 	if not spacing.has(rule.id):
@@ -958,22 +2024,36 @@ func _try_item(ctx: SemanticMapGenerator.Ctx, field: TerrainField, open_d: Packe
 	var core: float = SemanticMapGenerator._core(r)
 	if not SemanticMapGenerator._cores_ok(state["cores"], p, core):
 		return false
-	if rule.affinity != "" and rule.affinity != PlacementRule.WALKABLE:
-		var at: int = field.type_index(rule.affinity)
-		if at < 0 or not SemanticMapGenerator._near_type(field, at, x, z, rule.affinity_distance):
-			return false
-	elif rule.affinity == PlacementRule.WALKABLE and open_d[k] > rule.affinity_distance + 0.5:
+	if rule.affinity == PlacementRule.WALKABLE and open_d[k] > rule.affinity_distance + 0.5:
 		return false
+	# D-117: type affinities (near water...) are the water_distance range on the relief.
 	if SemanticMapGenerator._blocks_camera(ctx, r, top):
 		return false
-	items.append({"m": id, "x": x, "z": z, "y": 0.0, "rot": rot, "scale": s, "t": _ids[t], "rule": rule.id})
+	items.append({"m": id, "x": x, "z": z, "y": _seat(map, x, z), "rot": rot, "scale": s, "t": _ids[t],
+		"rule": rule.id, "tilt": tilt, "tilt_az": _snap(_downhill(map, x, z) + lean)})
 	SemanticMapGenerator._hash_add(hash, SemanticMapGenerator._hash_key(p, rule.min_spacing), p)
 	SemanticMapGenerator._hash_add(state["cores"], SemanticMapGenerator._hash_key(p, SemanticMapGenerator.CORE_HASH), Vector3(p.x, p.y, core))
 	return true
 
 
+## D-117: base height of an item at (x, z): on the ground, sunk a little more on a slope.
+func _seat(map: TerrainMap, x: float, z: float) -> float:
+	var g: float = map.get_ground_height(x, z)
+	var sink: float = minf(SINK_BASE + SINK_SLOPE * tan(deg_to_rad(minf(map.get_slope_deg(x, z), 80.0))), SINK_MAX)
+	return _snap(g - sink)
+
+
+## D-117: azimuth (degrees, from +X toward +Z) the ground goes down at (x, z).
+func _downhill(map: TerrainMap, x: float, z: float) -> float:
+	var gx: float = map.get_ground_height(x + 0.25, z) - map.get_ground_height(x - 0.25, z)
+	var gz: float = map.get_ground_height(x, z + 0.25) - map.get_ground_height(x, z - 0.25)
+	if absf(gx) + absf(gz) < 0.00001:
+		return _rng.randf() * 360.0
+	return fposmod(rad_to_deg(atan2(-gz, -gx)), 360.0)
+
+
 ## Bridge decks (tiles along the crossing) and ford slabs (stepping stones), tag ponte.
-func _crossing_items() -> Array[Dictionary]:
+func _crossing_items(map: TerrainMap) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for c: Dictionary in _crossings:
 		var a3: Vector3 = c["a"]
@@ -992,21 +2072,21 @@ func _crossing_items() -> Array[Dictionary]:
 					var along: float = (float(i) + 0.5) * length / float(rows)
 					var across: float = (float(j) - float(cols - 1) * 0.5) * DECK_TILE
 					var p: Vector2 = a + dir * along + side * across
-					out.append({"m": _rules.bridge_model, "x": _snap(p.x), "z": _snap(p.y), "y": DECK_Y,
-						"rot": rot, "scale": 1.0, "t": TAG_BRIDGE, "rule": CROSS_BRIDGE})
+					out.append({"m": _rules.bridge_model, "x": _snap(p.x), "z": _snap(p.y), "y": _snap(map.get_ground_height(p.x, p.y) + DECK_Y),
+						"rot": rot, "scale": 1.0, "t": TAG_BRIDGE, "rule": CROSS_BRIDGE, "tilt": 0.0})
 		elif _rules.ford_model != "":
 			var steps: int = maxi(floori(length / FORD_STEP), 1)
 			for i: int in steps + 1:
 				var p: Vector2 = a + dir * (float(i) * length / float(steps)) + side * (0.6 if i % 2 == 0 else -0.6)
-				out.append({"m": _rules.ford_model, "x": _snap(p.x), "z": _snap(p.y), "y": FORD_Y,
-					"rot": _snap(fposmod(rot + float(i) * 23.0, 360.0)), "scale": FORD_SCALE, "t": TAG_BRIDGE, "rule": CROSS_FORD})
+				out.append({"m": _rules.ford_model, "x": _snap(p.x), "z": _snap(p.y), "y": _snap(map.get_ground_height(p.x, p.y) + FORD_Y),
+					"rot": _snap(fposmod(rot + float(i) * 23.0, 360.0)), "scale": FORD_SCALE, "t": TAG_BRIDGE, "rule": CROSS_FORD, "tilt": 0.0})
 	return out
 
 
 ## Blockers: rocks and bushes over the blocked cells (not water), each one smaller than its
 ## distance to the nearest walkable cell center (never above a walkable point), big inside
 ## and small at the edge, until every covered cell has one within reach.
-func _blockers(open_d: PackedFloat32Array) -> Array[Dictionary]:
+func _blockers(open_d: PackedFloat32Array, map: TerrainMap) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	_covered.resize(_n)
 	_covered.fill(0)
@@ -1051,7 +2131,7 @@ func _blockers(open_d: PackedFloat32Array) -> Array[Dictionary]:
 				if s_max < s_min:
 					continue
 				var s: float = _snap(_rng.randf_range(maxf(s_min, s_max * 0.8), s_max))
-				out.append({"m": id, "x": _snap(_cx(k)), "z": _snap(_cz(k)), "y": 0.0,
+				out.append({"m": id, "x": _snap(_cx(k)), "z": _snap(_cz(k)), "y": _seat(map, _cx(k), _cz(k)),
 					"rot": _snap(_rng.randf() * 360.0), "scale": s, "t": _ids[_typ[k]], "rule": key})
 				_disc(_pos(k), radius * s * COVER_FRACTION + COVER_REACH, _cover)
 				placed = true

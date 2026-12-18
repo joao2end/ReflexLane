@@ -1,5 +1,6 @@
 extends "res://tests/_support/contract_test.gd"
 const Deco = preload("res://tests/_support/decoracao.gd")
+const ChaoA = preload("res://tests/_support/chao_estilo_a.gd")
 ## D-070 + D-074: o mapa do Kiting vira um terreno modular futurista (D-061/D-062), maior
 ## que a arena antiga (30 x 30 m) e exploravel: caminhos, clareiras, obstaculos e
 ## plataformas elevadas com rampas. A camera segue a heroina dentro dos limites do mapa;
@@ -45,11 +46,17 @@ const MIN_MAP_SIDE: float = 230.0
 const MAX_MAP_SIDE: float = 270.0
 ## D-115: janela de amostragem (meio-lado, m) em volta do inicio; ativa com a heroina no inicio.
 const GEO_HALF: float = 40.0
-## Clareira central: o quadrado antigo (|x|, |z| <= 15) continua plano, livre e em y = 0.
+## Clareira central: o quadrado antigo (|x|, |z| <= 15) continua livre, andavel e suave
+## (D-117: pode ter declive leve, ate start_max_slope_deg; antes era plano em y = 0).
 const OLD_HALF: float = 15.0
 ## Amostragem do mapa: um ponto por metro, no meio do metro (longe das emendas da grade).
 const GRID_STEP: float = 1.0
 const FLOOR_TOL: float = 0.1
+## D-117: pontas de uma travessia de obstaculo na mesma altura (m).
+const SAME_LEVEL_TOL: float = 0.5
+## D-117: folga da medida do declive por diferencas finitas (graus).
+const SLOPE_MEASURE_TOL: float = 1.0
+const RULES_DATA: String = "res://data/terreno/semantico/kiting.tres"
 ## Nada acima disto (m) sobre o chao de um ponto andavel (sem teto, arco ou marquise).
 const OVERHEAD: float = 0.2
 ## Plataforma elevada: chao andavel com altura >= isto.
@@ -92,8 +99,9 @@ const VIS_SAMPLE_EVERY: int = 2
 const WALL_VIS_TOL: float = 0.6
 const WALL_PROBE: float = 4.0
 const WALL_RAY_H: float = 0.5
-## Legibilidade (mesma regra de test_palette.gd).
-const MIN_LUMA_GAP: float = 0.2
+## Legibilidade. Chao (sem emissao): D-125, chao claro do estilo A -> contraste de cor OKLab contra
+## time, alcance e dano (tests/_support/chao_estilo_a.gd); saiu "chao 0,2 mais escuro que o vermelho".
+## Emissao do chao (neon): cinza ou matiz longe do vermelho inimigo (regra de test_palette.gd).
 const MIN_HUE_GAP: float = 0.25
 const GRAY_SAT: float = 0.15
 const FLOOR_NORMAL_Y: float = 0.7
@@ -183,7 +191,13 @@ func _ensure_geo() -> bool:
 			var z: float = b.position.y + (float(j) + 0.5) * GRID_STEP
 			var w: bool = _walk(m, x, z)
 			var h: float = _h(m, x, z) if w else 0.0
-			pts.append({"p": Vector3(x, h, z), "w": w, "h": h})
+			# D-117: declive (graus, diferencas de 0,25 m) na clareira central.
+			var sl: float = 0.0
+			if w and absf(x) <= OLD_HALF + 1.0 and absf(z) <= OLD_HALF + 1.0:
+				var gx: float = (_h(m, x + 0.25, z) - _h(m, x - 0.25, z)) / 0.5
+				var gz: float = (_h(m, x, z + 0.25) - _h(m, x, z - 0.25)) / 0.5
+				sl = rad_to_deg(atan(sqrt(gx * gx + gz * gz)))
+			pts.append({"p": Vector3(x, h, z), "w": w, "h": h, "s": sl})
 			if not w and field != null and str(field.call(&"type_at", x, z)) == "agua":
 				water[Vector2(x, z)] = true
 	var arena_tris: Array[Dictionary] = _triangles(arena)
@@ -206,16 +220,35 @@ func _walkable_pts() -> Array[Dictionary]:
 	return out
 
 
+## D-117: clareira central andavel e suave (declive <= start_max_slope_deg dos dados + folga de
+## medida); antes era andavel e em y = 0.
 func _flat(d: Dictionary) -> bool:
-	return bool(d["w"]) and absf(float(d["h"])) <= FLOOR_TOL
+	return bool(d["w"]) and float(d.get("s", 0.0)) <= _start_max_slope() + SLOPE_MEASURE_TOL
 
 
-## Ponto andavel e plano (y = 0) mais perto de `q` (XZ), ou null.
+## Lido uma vez por teste (falta nos dados = uma falha so, nao uma por ponto).
+var _sms: float = NAN
+
+
+func _start_max_slope() -> float:
+	if not is_nan(_sms):
+		return _sms
+	var r: Resource = load(RULES_DATA) if ResourceLoader.exists(RULES_DATA) else null
+	if r == null or not ("start_max_slope_deg" in r):
+		fail_test("contrato D-117: %s sem start_max_slope_deg" % RULES_DATA)
+		_sms = 0.0
+		return _sms
+	_sms = float(r.get("start_max_slope_deg"))
+	return _sms
+
+
+## Ponto andavel mais perto de `q` (XZ), ou null. D-117: o chao tem relevo; a exigencia de
+## "plano (y = 0)" vinha das plataformas da D-074 e saiu (a camera e medida na altura dela).
 func _nearest_flat(q: Vector3) -> Variant:
 	var best: Variant = null
 	var bd: float = INF
 	for d: Dictionary in _geo.get("pts", []):
-		if not _flat(d):
+		if not bool(d["w"]):
 			continue
 		var p: Vector3 = d["p"]
 		var dd: float = Vector2(p.x - q.x, p.z - q.z).length()
@@ -417,13 +450,12 @@ func _hue_gap(a: Color, b: Color) -> float:
 
 
 func _contrast_problem(c: Color, what: String, emissive: bool) -> String:
+	if not emissive:
+		return "
+".join(ChaoA.contrast_problems(c, what, Palette.ALL))
 	var red: Color = Palette.TIME_INIMIGO
-	if not emissive and red.get_luminance() - c.get_luminance() >= MIN_LUMA_GAP:
-		return ""
 	if c.s < GRAY_SAT:
-		if emissive:
-			return ""
-		return "%s %s: claro demais (luminancia %.2f) para unidades e avisos" % [what, c.to_html(false), c.get_luminance()]
+		return ""
 	if _hue_gap(c, red) < MIN_HUE_GAP:
 		return "%s %s: matiz perto demais do vermelho inimigo" % [what, c.to_html(false)]
 	return ""
@@ -464,7 +496,7 @@ func _sum(tris: Array[Dictionary]) -> Vector3:
 
 # === helpers: travessias de obstaculo e plataforma ===============================================
 
-## Travessias retas A -> B (ambos andaveis em y = 0) passando por um obstaculo do mapa,
+## Travessias retas A -> B (ambos andaveis, na mesma altura, D-117) passando por um obstaculo do mapa,
 ## da mais bloqueada para a menos: [{a, b, dir, blocked, wall}] (wall = 1o ponto bloqueado).
 func _obstacle_crossings(m: Node) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -490,7 +522,9 @@ func _obstacle_crossings(m: Node) -> Array[Dictionary]:
 				var bb: Vector3 = Vector3(o.x, 0.0, o.z) + dir * dist
 				if not (_walk(m, a.x, a.z) and _walk(m, bb.x, bb.z)):
 					continue
-				if absf(_h(m, a.x, a.z)) > FLOOR_TOL or absf(_h(m, bb.x, bb.z)) > FLOOR_TOL:
+				# D-117: o chao tem relevo; antes A e B tinham de estar em y = 0. Agora so na mesma
+				# altura (+-0,5 m), para nao confundir obstaculo com penhasco entre dois niveis.
+				if absf(_h(m, a.x, a.z) - _h(m, bb.x, bb.z)) > SAME_LEVEL_TOL:
 					continue
 				var blocked: float = 0.0
 				var wall: Variant = null
@@ -578,7 +612,7 @@ func test_mapa_e_maior_que_a_arena_antiga() -> void:
 		"o mapa %s deveria conter a clareira central antiga (30 x 30 m)" % b)
 
 
-func test_clareira_central_plana_e_livre() -> void:
+func test_clareira_central_suave_e_livre() -> void:
 	# Compatibilidade: os testes/cenarios antigos do Kiting usam |x|, |z| <= 15.
 	if not await _ensure_geo():
 		return
@@ -592,7 +626,7 @@ func test_clareira_central_plana_e_livre() -> void:
 			bad += 1
 			if example == "":
 				example = str(p)
-	assert_eq(bad, 0, "%d pontos da clareira central nao andaveis ou fora de y = 0 (ex.: %s)" % [bad, example])
+	assert_eq(bad, 0, "%d pontos da clareira central nao andaveis ou com declive acima do suave (D-117; ex.: %s)" % [bad, example])
 
 
 func test_piso_visual_cobre_todo_ponto_andavel_na_altura_certa() -> void:
@@ -870,10 +904,14 @@ func test_chao_legivel_contra_unidades_e_avisos() -> void:
 		if seen.has(key):
 			continue
 		seen[key] = true
-		var p: String = _contrast_problem(col, "chao", false)
-		if p != "":
-			problems.append(p)
-		if mat.emission_enabled and mat.emission_energy_multiplier > 0.0:
+		# D-125: superficie que emite (runa/neon) e julgada pela cor da emissao, que e o que aparece;
+		# o resto pelo contraste de cor do chao claro.
+		var emits: bool = mat.emission_enabled and mat.emission_energy_multiplier > 0.0
+		if not emits:
+			var p: String = _contrast_problem(col, "chao", false)
+			if p != "":
+				problems.append(p)
+		if emits:
 			var pe: String = _contrast_problem(mat.emission, "neon do chao", true)
 			if pe != "":
 				problems.append(pe)

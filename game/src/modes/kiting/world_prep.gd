@@ -30,6 +30,8 @@ const STAGE_END_PROGRESS: PackedFloat32Array = [0.15, 0.65, 0.75, 0.9, 1.0]
 const STARTED_PROGRESS: float = 0.02
 ## Main-thread time (ms) spent baking models in one step (at least one model per step).
 const BAKE_BUDGET_MS: float = 12.0
+## D-129: main-thread time (ms) spent building chunks in one step.
+const CHUNK_BUDGET_MS: float = 14.0
 ## Poll period (us) while waiting for a worker, and how long (ms) one step may wait for it.
 const WAIT_POLL_USEC: int = 1000
 const WAIT_BUDGET_MS: float = 12.0
@@ -43,6 +45,9 @@ static var _running_task: int = -1
 var world: Dictionary = {}
 var chunks: WorldChunks
 var generation_count: int = 0
+## D-129: false for a hand-stepped simulation (BalanceRunner): nothing is drawn, the chunk
+## nodes are not built.
+var build_chunks: bool = true
 ## Seed of the world (resolved with the data when the mode asked for none).
 var map_seed: int = 0
 
@@ -123,10 +128,15 @@ func step(parent: Node3D) -> bool:
 			var ground: Node3D = parent.get_node_or_null(^"Ground") as Node3D
 			if ground != null:
 				ground.visible = false
-			BlendedGround.build_world(parent, world["field"] as TerrainField, _rules)
+			BlendedGround.build_world(parent, world, _rules)
 			_end_stage(STAGE_GROUND)
 		STAGE_CHUNKS:
-			chunks = WorldChunks.attach(parent, world, _library, _rules, _focus)
+			# D-129: every chunk built whole while loading, a few per step.
+			if chunks == null:
+				chunks = WorldChunks.attach(parent, world, _library, _rules, _focus, false)
+				return true
+			if build_chunks and chunks.build_step(CHUNK_BUDGET_MS):
+				return true
 			_end_stage(STAGE_CHUNKS)
 		STAGE_RESOURCES:
 			Vagalumes.attach(parent, (world["map"] as TerrainMap).bounds)  # D-104 pool
@@ -271,6 +281,8 @@ func _load_task() -> void:
 
 func _generate_task() -> void:
 	_task_world = _generate()
+	# D-117: the ground mesh arrays and masks too (CPU only), off the main thread.
+	BlendedGround.prepare_world(_task_world)
 
 
 ## Resolves the seed and runs the generator (models already baked: no RenderingServer reads).

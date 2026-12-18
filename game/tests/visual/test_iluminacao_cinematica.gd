@@ -435,7 +435,11 @@ func check_env(mode: String, m: Node, p: Object, glow_on: bool, fog_on: bool) ->
 		if cam != null:
 			var fwd: Vector3 = -cam.global_transform.basis.z.normalized()
 			var o: Vector3 = cam.global_position
-			var d: float = (-o.y / fwd.y) if absf(fwd.y) > 0.001 else 0.0
+			# D-117: ate o chao da heroina (relevo), nao ate y = 0.
+			var floor_h: float = 0.0
+			if m.has_method(&"get_player") and m.call(&"get_player") != null:
+				floor_h = (m.call(&"get_player") as Node3D).global_position.y
+			var d: float = ((floor_h - o.y) / fwd.y) if absf(fwd.y) > 0.001 else 0.0
 			var tr: float = exp(-e.volumetric_fog_density * d)
 			assert_true(tr >= FOG_MIN_TRANSMITTANCE,
 				"%s: a nevoa nao apaga a area de jogo: transmissao ate o chao %.2f >= %.2f" % [mode, tr, FOG_MIN_TRANSMITTANCE])
