@@ -79,3 +79,13 @@ Escrito pelo agente **testador** antes do código (D-018). Base: `main` 36eda2a 
 - **Balanceamento de Range/Melee com 8 sementes** (antes 5; faixa de 40-80% = 4 a 6 vitórias). Orçamento de arquivo continua 400 s.
 
 - **Ajuste pelo relevo da D-117 (commit 46f8925)**: a fixture dourada `niveis_d136.gd` acompanha os dados rebalanceados (Expert `enemy_move_speed` 3.75; Range `ranged_attack_cooldown` Fácil 1.47 e Médio 1.5675; Melee Fácil `enemy_move_speed` 1.7803 e `enemy_attack_windup` 1.2748; Melee Difícil 1.575 e 1.4379). Motivo: ajuste pelo relevo da D-117, aprovado pela gerência. O Melee Expert `enemy_move_speed` fica em 1.4386 (a mudança para 1.1509 não foi aceita).
+## Emenda D-147 (gerente, com as formações da D-138)
+
+- **Fácil reajustável por submodo**: os números do Fácil (linha do nível e multiplicadores de Range/Melee da coluna dele) saem da fixture dourada. Em `test_dificuldade_d136.gd`, o Fácil é pulado em `test_numeros_dos_niveis_iguais_aos_da_fixture_dourada`, `test_nivel_igual_a_linha_de_calibracao_em_todos_os_campos`, `test_numeros_do_chefe_por_nivel_vem_dos_dados` e nos multiplicadores de `test_submodos_aplicam_os_multiplicadores_do_elo_de_origem` (o Misto continua = nível puro em todos os níveis; `source_elo` do Fácil continua `bronze`).
+- Novo `test_facil_mais_facil_que_medio_em_todo_submodo` (Misto, Range, Melee, números de `KitingSubmodes.level_params`):
+  - nunca mais difícil que o Médio: `player_max_hp`, `player_attack_damage`, `player_attack_range`, `enemy_attack_cooldown` (Fácil ≥ Médio); `enemy_max_hp`, `enemy_attack_damage`, `boss_hp_mult`, `boss_speed_mult` (Fácil ≤ Médio); `boss_windup_mult` (Fácil ≥ Médio);
+  - estritamente mais fácil: `player_max_hp` (>) e `enemy_attack_damage` (<);
+  - `enemy_move_speed < player_move_speed` (D-055) e marcadores de alcance visíveis (D-011);
+  - limites sensatos: todo número da fixture e dos multiplicadores > 0 e entre 0,5× e 2× o mesmo número do Médio no mesmo submodo.
+- Continua valendo `test_inimigos_nunca_ficam_mais_fracos_subindo_de_nivel` (ordem entre os 4 níveis). Médio, Difícil e Expert seguem travados (Melee Difícil/Expert com a emenda acima).
+- **Orçamento de tempo** das suítes de balanceamento: média por partida 2,5 → 3,0 s (`KITING_MEAN_WALL_SECONDS_MAX` em `test_balanceamento.gd`, `MEAN_WALL_SECONDS_MAX` em `_support/balanceamento_submodo.gd`, `test_balanceamento_chefe.gd`, `test_balanceamento_formacoes_d138.gd`) e partida única 2,0 → 2,4 s (`MATCH_WALL_SECONDS_MAX`). `SUITE_WALL_SECONDS_MAX` (700 s) e `FILE_WALL_SECONDS_MAX` (400 s) não mudam.

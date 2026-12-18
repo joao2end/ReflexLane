@@ -49,10 +49,12 @@ const FIRST_SEED: int = 1
 ## suite pelo GUT com outros Godot headless em paralelo: 291 partidas de Kiting em 528 s
 ## (media 1,81 s, pior 2,90 s), mais ~13 s da tabela. D-077: as 24 partidas de Farm
 ## (178 s) sairam; o teto da suite caiu de 900 s para 700 s (~30% de folga).
+## D-147: com as formacoes (D-138) a media subiu para ~2,6 s; teto medio 2,5 -> 3,0 s e de
+## partida unica 2,0 -> 2,4 s.
 ## Uma partida de Kiting de 5 min (o pior caso de custo) fica abaixo disto:
-const MATCH_WALL_SECONDS_MAX: float = 2.0
+const MATCH_WALL_SECONDS_MAX: float = 2.4
 ## Media por partida de Kiting na suite inteira.
-const KITING_MEAN_WALL_SECONDS_MAX: float = 2.5
+const KITING_MEAN_WALL_SECONDS_MAX: float = 3.0
 const SUITE_WALL_SECONDS_MAX: float = 700.0
 
 const KITING_KEYS: PackedStringArray = ["won", "phase", "restarts", "hits", "seconds", "steps"]
