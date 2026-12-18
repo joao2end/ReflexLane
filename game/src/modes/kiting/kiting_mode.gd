@@ -746,7 +746,7 @@ func _spawn_phase() -> void:
 ## The formation of the current phase for `types`: the phase plan, or the scenario's
 ## "formation" on the starting phase when it can form; "" when none forms.
 func _pick_formation(types: Array[String]) -> String:
-	var id: String = EnemyFormations.formation_for_phase(_run.phase, _submode)
+	var id: String = EnemyFormations.plan_formation(_run.phase, _submode, _level)
 	if _forced_formation != "":
 		if EnemyFormations.can_form(_forced_formation, types):
 			id = _forced_formation

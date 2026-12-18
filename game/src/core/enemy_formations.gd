@@ -41,6 +41,16 @@ static var _cached: EnemyFormations
 @export var survivor_wave_units: int = 3
 ## submode -> enemy type of the escort guards (KitingRun.ENEMY_*).
 @export var escort_types: Dictionary = {}
+## Balance by submode and level (data only, D-136 level data untouched):
+## level_plans: submode -> level -> 5 ids, the plan of that submode at that level (missing =
+## phase_plan); same rules as phase_plan (known, compatible, never escolta).
+@export var level_plans: Dictionary = {}
+## submode_tuning: submode -> level -> {key: value}. "hold_max_seconds" and "ranged_stagger_s"
+## replace the global numbers; "engage_together" (1 = on) makes the melee of a formation charge
+## in together; a behavior key ("engage_range") multiplies it in every formation,
+## "<formation>.<behavior key>" ("cerco.close_rate", "escolta.hp_mult") only in that one, and
+## "<formation>.<layout key>" ("cerco.gap_deg") replaces that layout rule.
+@export var submode_tuning: Dictionary = {}
 ## Smallest empty sector (deg) a formation leaves around her, and the room (m) the escape ray
 ## through it keeps from every enemy.
 @export var min_escape_gap_deg: float = 60.0
@@ -99,6 +109,26 @@ static func formation_for_phase(phase: int, submode: String) -> String:
 	var list: Array = plan[submode] as Array
 	var i: int = clampi(phase, 1, list.size()) - 1
 	return str(list[i]) if i >= 0 and i < list.size() else ""
+
+
+## The formation of phase `phase` of `submode` at difficulty `level` (level_plans, else the
+## phase_plan of the submode).
+static func plan_formation(phase: int, submode: String, level: String) -> String:
+	var lp: Dictionary = get_default().level_plans
+	if lp.has(submode) and (lp[submode] as Dictionary).has(level):
+		var list: Array = (lp[submode] as Dictionary)[level] as Array
+		var i: int = clampi(phase, 1, list.size()) - 1
+		if i >= 0 and i < list.size():
+			return str(list[i])
+	return formation_for_phase(phase, submode)
+
+
+## The balance tuning of `submode` at `level` ({} when none).
+static func tuning(submode: String, level: String) -> Dictionary:
+	var st: Dictionary = get_default().submode_tuning
+	if st.has(submode) and (st[submode] as Dictionary).has(level):
+		return (st[submode] as Dictionary)[level] as Dictionary
+	return {}
 
 
 ## The enemy types `types` can stand in formation `id`.

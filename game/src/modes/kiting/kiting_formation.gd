@@ -62,6 +62,7 @@ var arc_speed_mult: float = 1.0
 var channel_seconds: float = 0.0
 var aoe_radius: float = 0.0
 var aoe_cooldown_s: float = 0.0
+var hp_mult: float = 1.0
 
 var _base_speed: float = 0.0
 var _hold_max: float = 0.0
@@ -82,6 +83,7 @@ var _timed_out: bool = false
 var _stagger: float = 0.0
 var _shooter_gate: float = 0.0
 var _tip_busy: bool = false
+var _engage_together: bool = false
 
 
 ## A formation `p_id` for the enemy types `types` (members join with add_member), seen from
@@ -114,6 +116,31 @@ func _init(p_id: String, types: Array[String], p_toward: Vector3, p_radius: floa
 	var b: Dictionary = EnemyFormations.behavior(p_id, level)
 	if b.is_empty():
 		b = EnemyFormations.behavior(p_id, Difficulty.DEFAULT_LEVEL)
+	# Balance of this submode at this level (EnemyFormations.submode_tuning).
+	var tune: Dictionary = EnemyFormations.tuning(p_submode, level)
+	for k: Variant in tune:
+		var key: String = str(k)
+		var v: float = float(tune[k])
+		if key == "hold_max_seconds":
+			_hold_max = v
+		elif key == "ranged_stagger_s":
+			_stagger = v
+		elif key == "engage_together":
+			_engage_together = v > 0.5
+		elif key.contains("."):
+			var parts: PackedStringArray = key.split(".")
+			if parts[0] != p_id or data == null:
+				continue
+			if b.has(parts[1]):
+				b[parts[1]] = float(b[parts[1]]) * v
+			elif data.layout.has(parts[1]):
+				# A layout rule of this submode and level (a copy, the shared data stays).
+				var own: EnemyFormation = data.duplicate() as EnemyFormation
+				own.layout = data.layout.duplicate()
+				own.layout[parts[1]] = v
+				data = own
+		elif b.has(key):
+			b[key] = float(b[key]) * v
 	engage_range = float(b.get("engage_range", 0.0))
 	pace_mult = float(b.get("pace_mult", 1.0))
 	close_rate = float(b.get("close_rate", 0.0))
@@ -130,6 +157,7 @@ func _init(p_id: String, types: Array[String], p_toward: Vector3, p_radius: floa
 	channel_seconds = float(b.get("channel_seconds", 0.0))
 	aoe_radius = float(b.get("aoe_radius", 0.0))
 	aoe_cooldown_s = float(b.get("aoe_cooldown_s", 0.0))
+	hp_mult = float(b.get("hp_mult", 1.0))
 	# The escort's first blast waits aoe_warmup_s after it comes in (the boss arrives first).
 	_aoe_cd = float(b.get("aoe_warmup_s", 0.0))
 	if data != null:
@@ -147,6 +175,9 @@ func add_member(e: KitingEnemy, index: int) -> void:
 	members[index] = e
 	var group: int = 1 if roles[index] == EnemyFormations.ROLE_PINCER_B else 0
 	e.join_formation(self, roles[index], group)
+	# The members come in with this share of their life (behavior "hp_mult", e.g. the escort).
+	if hp_mult > 0.0 and hp_mult < 1.0:
+		e.hp = e.max_hp * hp_mult
 	if data != null:
 		var hero: Vector3 = player.global_position if player.is_inside_tree() else player.position
 		EnemyFormations.write_slots(data, roles, hero if id == EnemyFormations.ESCOLTA else center,
@@ -399,6 +430,15 @@ func _volley_can(e: KitingEnemy, hero: Vector3) -> bool:
 func _engage(e: KitingEnemy) -> void:
 	e.formation_engage()
 	Log.event("formation", "engage", {"id": id, "role": e.formation_role})
+	if not _engage_together or e.enemy_type != KitingRun.ENEMY_MELEE:
+		return
+	# The melee of the formation charge in together (submode_tuning "engage_together").
+	for k: int in members.size():
+		var o: KitingEnemy = _member(k)
+		if _mine(o) and o.formation_state == KitingEnemy.FS_HOLD and o.enemy_type == KitingRun.ENEMY_MELEE \
+				and o.formation_role != EnemyFormations.ROLE_TIP and o.formation_role != EnemyFormations.ROLE_ESCORT:
+			o.formation_engage()
+			Log.event("formation", "engage", {"id": id, "role": o.formation_role})
 
 
 ## The melee line fell: the ranged behind it reposition on their own.

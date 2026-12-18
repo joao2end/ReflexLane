@@ -155,9 +155,10 @@ layout = {
 behavior = {
 "aoe_cooldown_s": 9.0,
 "aoe_radius": 2.0,
-"aoe_warmup_s": 1.0,
+"aoe_warmup_s": 2.0,
 "channel_seconds": 1.8,
 "engage_range": 7.0,
+"hp_mult": 1.0,
 "pace_mult": 0.9
 }
 level_mult = {
@@ -200,3 +201,17 @@ hold_catchup = 1.25
 ranged_spread_deg = 70.0
 ranged_spread_max_s = 2.0
 ranged_stagger_s = 3.0
+level_plans = {
+"misto": {
+"facil": ["cerco", "pinca", "pinca", "cerco", "cunha"]
+}
+}
+submode_tuning = {
+"misto": {
+"facil": {
+"escolta.aoe_cooldown_s": 3.0,
+"escolta.hp_mult": 0.3,
+"ranged_stagger_s": 2.0
+}
+}
+}
