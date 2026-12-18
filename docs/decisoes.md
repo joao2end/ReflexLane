@@ -996,3 +996,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: render
 - Decisão: Refina a D-002/D-063 e a D-123. O jogo passa a abrir com a sincronia vertical ligada no modo mailbox (sem rasgos na imagem, latência quase igual à de sem VSync) e com limite de quadros (o dobro da taxa do monitor, mínimo 120), para a placa de vídeo não ficar em 100% desenhando quadros que não aparecem. Nova opção nas Opções gráficas, ligada por padrão, para voltar ao modo antigo (sem VSync e sem limite). O harness continua medindo sem VSync quando recebe --disable-vsync (perf.ps1).
 - Porquê: medição da D-123: sem VSync e sem limite, o jogo deixava a GPU em 99% (166 W) num monitor de 60 Hz, com rasgos ao mover a câmera e engasgos quando qualquer outra coisa usava a GPU. Usuário aprovou ("A resposta é sim") a proposta de VSync mailbox como padrão, com limite de quadros e opção no menu.
+
+### D-140 · Um agente por funcionalidade, cada um no seu branch; o gerente decide o merge
+- Status: Aceita
+- Data: 2026-12-18
+- Área: processo
+- Decisão: Cada funcionalidade tem o seu próprio agente (testes e implementação continuam separados pela D-018), trabalhando num branch próprio da funcionalidade. Ao terminar, o agente entrega o branch ao gerente, que decide o que juntar no `main` e quando. Substitui o "uma frente por vez" combinado em 2026-12-18 para a implementação; continuam valendo: pular a verificação independente (rl-verificador) em mudanças pequenas e fechar o jogo depois do teste visual. Testes pesados de GPU, capturas e medições de perf/balanceamento rodam em série para não disputar a placa de vídeo.
+- Porquê: pedido do usuário ("separe um agente para cada funcionalidade, cada agente cria uma branch para a funcionalidade e repassa para o gerente quando finalizar; o gerente vai decidir o que mergiar ou não").
