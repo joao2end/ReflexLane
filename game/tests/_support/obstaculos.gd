@@ -11,6 +11,14 @@ const QUATERNIUS_MANIFEST: String = "res://assets/natureza/manifest.json"
 ## Pacotes ja baixados no repositorio (nada de download novo): a origem de todo modelo do mundo.
 const KENNEY_VENDOR: String = "art/vendor/kenney3d/nature-kit"
 const QUATERNIUS_VENDOR: String = "art/vendor/quaternius/nature/fbx"
+## D-154 (rochas e penhascos realistas): rochas escaneadas do Poly Haven (CC0, ja baixadas em
+## art/vendor/polyhaven/models), reduzidas por art/blender/rochas_realistas.py para
+## game/assets/rochas_realistas/<id>.glb + manifest.json. Ids com o prefixo "rr_" (nao colidem com
+## os rock_*/stone_* do Kenney nem com os Rock_* da Quaternius). Contrato: tests/CONTRATO_rochas_d154.md.
+const REALISTIC_DIR: String = "res://assets/rochas_realistas"
+const REALISTIC_MANIFEST: String = "res://assets/rochas_realistas/manifest.json"
+const POLYHAVEN_VENDOR: String = "art/vendor/polyhaven/models"
+const REALISTIC_ID_RE: String = "^rr_[a-z0-9_]+$"
 const RULES_DATA: String = "res://data/terreno/semantico/kiting.tres"
 const LIBRARY: String = "res://data/terreno/modulos.tres"
 const GENERATOR: String = "res://src/core/semantic_map_generator.gd"
@@ -29,16 +37,19 @@ const KEY_FORD: String = "vau"
 const BLOCKER_KEYS: PackedStringArray = ["rocha", "ruina", "bosque", "borda_rocha", "borda_floresta", "canteiro"]
 
 ## Ids permitidos por tipo (regex de ids; D-119). Quaternius = CamelCase, Kenney = snake/camel do kit.
+## D-154: rocha (afloramentos), borda_rocha (penhascos) e as pedras do canteiro passam a ser so as rochas
+## escaneadas (rr_*); os rock_*/stone_*/cliff_* do Kenney e os Rock_*/Rock_Moss_* da Quaternius saem
+## desses tipos. Ruinas, pontes e vaus continuam como estavam (frente da D-153).
 const ALLOWED: Dictionary = {
-	"rocha": ["^rock_large[A-Z]$", "^rock_tall[A-Z]$", "^stone_[A-Za-z]+$", "^Rock_[0-9]+$", "^Rock_Moss_[0-9]+$"],
+	"rocha": ["^rr_[a-z0-9_]+$"],
 	"ruina": ["^statue_(column|columnDamaged|obelisk|block)$", "^stone_[A-Za-z]+$"],
 	"bosque": ["^(CommonTree|PineTree|BirchTree|Willow)_[0-9]+$", "^tree_[A-Za-z]+$", "^(Bush|BushBerries)_[0-9]+$",
 		"^plant_bush[A-Za-z]*$", "^TreeStump[A-Za-z_]*$", "^stump_[A-Za-z]+$", "^WoodLog(_Moss)?$", "^log[A-Za-z]*$"],
-	"borda_rocha": ["^cliff_[A-Za-z_]+$"],
+	"borda_rocha": ["^rr_[a-z0-9_]+$"],
 	"borda_floresta": ["^(CommonTree|PineTree|BirchTree|Willow)_[0-9]+$", "^tree_[A-Za-z]+$", "^(Bush|BushBerries)_[0-9]+$",
 		"^plant_bush[A-Za-z]*$", "^TreeStump[A-Za-z_]*$", "^stump_[A-Za-z]+$"],
-	"canteiro": ["^(Rock|Rock_Moss)_[0-9]+$", "^(Bush|BushBerries)_[0-9]+$", "^Plant_[0-9]+$", "^Flowers$",
-		"^Grass[A-Za-z_0-9]*$", "^TreeStump[A-Za-z_]*$", "^(stone|rock)_small[A-Za-z]*$", "^plant_[A-Za-z]+$",
+	"canteiro": ["^rr_[a-z0-9_]+$", "^(Bush|BushBerries)_[0-9]+$", "^Plant_[0-9]+$", "^Flowers$",
+		"^Grass[A-Za-z_0-9]*$", "^TreeStump[A-Za-z_]*$", "^plant_[A-Za-z]+$",
 		"^stump_[A-Za-z]+$", "^grass[A-Za-z_]*$", "^flower_[a-z]+[A-Z]$"],
 	"ponte": ["^bridge_(stone|wood)[A-Za-z]*$", "^bridge_(center|side)_(stone|wood)[A-Za-z]*$"],
 	"vau": ["^path_stone[A-Za-z]*$", "^stone_smallFlat[A-Z]$", "^rock_smallFlat[A-Z]$"],
@@ -235,6 +246,14 @@ static func quaternius_manifest() -> Dictionary:
 	return d if d is Dictionary else {}
 
 
+## D-154: manifesto das rochas escaneadas ({} se ainda nao existe).
+static func realistic_manifest() -> Dictionary:
+	if not FileAccess.file_exists(REALISTIC_MANIFEST):
+		return {}
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(REALISTIC_MANIFEST))
+	return d if d is Dictionary else {}
+
+
 static func _names(m: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	var models: Variant = m.get("models", [])
@@ -245,12 +264,15 @@ static func _names(m: Dictionary) -> Dictionary:
 	return out
 
 
-## "quaternius" | "kenney" | "" : o id e um .glb baixado (arquivo + entrada no manifesto da pasta).
+## "quaternius" | "kenney" | "polyhaven" | "" : o id e um .glb baixado (arquivo + entrada no manifesto
+## da pasta). "polyhaven" = rocha escaneada da D-154 (assets/rochas_realistas).
 static func source_of(id: String) -> String:
 	if _names(quaternius_manifest()).has(id) and ResourceLoader.exists(QUATERNIUS_DIR.path_join(id + ".glb")):
 		return "quaternius"
 	if _names(kenney_manifest()).has(id) and ResourceLoader.exists(KENNEY_DIR.path_join(id + ".glb")):
 		return "kenney"
+	if _names(realistic_manifest()).has(id) and ResourceLoader.exists(REALISTIC_DIR.path_join(id + ".glb")):
+		return "polyhaven"
 	return ""
 
 
@@ -260,6 +282,8 @@ static func path_of(id: String) -> String:
 			return QUATERNIUS_DIR.path_join(id + ".glb")
 		"kenney":
 			return KENNEY_DIR.path_join(id + ".glb")
+		"polyhaven":
+			return REALISTIC_DIR.path_join(id + ".glb")
 	return ""
 
 

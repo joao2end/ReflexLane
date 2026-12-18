@@ -43,8 +43,9 @@ const RULES_DATA: String = "res://data/terreno/semantico/kiting.tres"
 const LIBRARY: String = "res://data/terreno/modulos.tres"
 const GENERATOR: String = "res://src/core/semantic_map_generator.gd"
 const SEEDS: Array[int] = [1001, 7001]
-## Modelos de pedra (ids da D-119) cujas superficies de pedra usam o shader das rochas.
-const STONE_MODEL_RE: String = "^(rock_|stone_|cliff_|statue_|Rock_|bridge_(side|center)_stone|path_stone)"
+## Modelos de pedra (ids da D-119) cujas superficies de pedra usam o shader das rochas. D-154: as rochas
+## escaneadas (rr_*, assets/rochas_realistas) usam o mesmo shader (com o normal assado do modelo).
+const STONE_MODEL_RE: String = "^(rr_|rock_|stone_|cliff_|statue_|Rock_|bridge_(side|center)_stone|path_stone)"
 ## Modelos com musgo: a superficie de musgo continua com o material do estilo A.
 const MOSS_MODELS: PackedStringArray = ["Rock_Moss_2", "rock_largeA", "rock_tallA"]
 

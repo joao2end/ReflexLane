@@ -34,6 +34,8 @@ Rodar: `.\scripts\test.ps1 -Filter obstaculos`.
 - **Novos**: `bridge_models: PackedStringArray` e `ford_models: PackedStringArray` (>= 3 ids cada). `bridge_model`/`ford_model` (um id so) saem (vazios ou removidos).
 - Ids permitidos por tipo (regex em `tests/_support/obstaculos.gd`):
 
+> **D-154 (2026-12-18):** `rocha`, `borda_rocha` e as pedras do `canteiro` passam a usar só as rochas escaneadas do Poly Haven (`rr_*`, `res://assets/rochas_realistas`); as linhas abaixo valem para os outros tipos. Ver `tests/CONTRATO_rochas_d154.md`.
+
 | Tipo | Quaternius | Kenney |
 | --- | --- | --- |
 | `rocha` | `Rock_<n>`, `Rock_Moss_<n>` | `rock_large?`, `rock_tall?`, `stone_*` |
