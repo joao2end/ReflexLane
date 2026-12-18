@@ -125,6 +125,7 @@ var _caps_font: FontVariation
 
 func _ready() -> void:
 	KeyBindings.new().apply()  # M6: saved controls apply from the main scene on
+	GameCursor.reset_to_default()  # D-155: the game cursor from the first screen on
 	MusicDirector.play_menu_track()  # D-124: the menu theme (crossfade from the match)
 	UiStyle.full_rect(self)
 	var store: ProgressStore = ProgressStore.new()

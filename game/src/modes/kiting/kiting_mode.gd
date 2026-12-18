@@ -162,6 +162,8 @@ var _beat: BeatClock = MusicDirector.get_beat_clock()
 var _camera: CameraFollow
 ## D-143: hit feedback (camera shake, hit-stop).
 var _impact: ImpactFeedback
+## D-155: click marker on the ground and the cursor state of the match.
+var _click_feedback: ClickFeedback
 ## D-093: collectibles on the map (null when scenario_setup "pickups" is false).
 var _pickups_enabled: bool = true
 var _pickup_respawn_override: float = -1.0
@@ -297,6 +299,7 @@ func _ready() -> void:
 	_player.hit_taken.connect(_on_player_hit)
 	_impact.watch_player(_player)  # D-148: shake + red vignette when she takes damage
 	_player.attach_fx(self)
+	_click_feedback = ClickFeedback.attach(self, _player, get_ground_height)  # D-155
 	_hazards = KitingHazards.attach(self, _player, _params, _on_ground)
 	_impacts = ProjectileImpacts.new(KitingProjectile.IMPACT_POOL)
 	add_child(_impacts)
@@ -340,6 +343,11 @@ func get_camera_controller() -> CameraFollow:
 ## D-143: the hit feedback node (camera shake, hit-stop).
 func get_impact() -> ImpactFeedback:
 	return _impact
+
+
+## D-155: the click marker on the ground (mouse orders) and the match cursor state.
+func get_click_feedback() -> ClickFeedback:
+	return _click_feedback
 
 
 ## D-148: red edge vignette shown when the heroine takes damage (below every HUD layer).

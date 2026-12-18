@@ -38,6 +38,9 @@ const MUTE_TEXT: String = "Sem som (mudo)"
 ## D-150: performance metrics file on the player's PC (on by default).
 const METRICS_NAME: String = "Registrar métricas de desempenho"
 const METRICS_HINT: String = "Grava FPS, CPU e GPU em arquivo para achar travadas"
+## D-155: click marker on the ground (on by default).
+const MARKER_NAME: String = "Marcador de clique no chão"
+const MARKER_HINT: String = "Mostra no chão onde cada ordem do mouse foi dada"
 const CREDITS_TEXT: String = "Créditos"
 const CREDITS_DIM_ALPHA: float = 0.85
 const CREDITS_MARGIN: float = 28.0
@@ -55,6 +58,7 @@ var _toggles: Dictionary = {}
 var _sliders: Dictionary = {}
 var _mute: Button
 var _metrics_toggle: CheckButton
+var _marker_toggle: CheckButton
 var _back_button: Button
 var _credits_button: Button
 var _credits_panel: Control
@@ -193,6 +197,7 @@ func _build_audio() -> VBoxContainer:
 	_mute.toggled.connect(_on_mute_toggled)
 	box.add_child(_mute)
 	box.add_child(_build_metrics())
+	box.add_child(_build_marker())
 	_credits_button = UiStyle.button(CREDITS_TEXT, UiStyle.SIZE_BODY, Palette.AGUA_BASE)
 	_credits_button.custom_minimum_size = TOGGLE_SIZE
 	_credits_button.pressed.connect(toggle_credits)
@@ -222,6 +227,34 @@ func _build_metrics() -> VBoxContainer:
 
 func get_metrics_toggle() -> CheckButton:
 	return _metrics_toggle
+
+
+## D-155: the click marker option (CursorSettings, saved at once), an internal child of a slot
+## like the metrics toggle (not a graphics option).
+func _build_marker() -> VBoxContainer:
+	var row: VBoxContainer = VBoxContainer.new()
+	_marker_toggle = _toggle(MARKER_NAME)
+	_marker_toggle.set_pressed_no_signal(CursorSettings.is_marker_enabled())
+	_marker_toggle.toggled.connect(_on_marker_toggled)
+	var slot: Control = Control.new()
+	slot.custom_minimum_size = TOGGLE_SIZE
+	slot.add_child(_marker_toggle, false, Node.INTERNAL_MODE_BACK)
+	UiStyle.full_rect(_marker_toggle)
+	row.add_child(slot)
+	var hint: Label = UiStyle.label(MARKER_HINT, UiStyle.SIZE_SMALL,
+		UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.add_child(hint)
+	return row
+
+
+func get_marker_toggle() -> CheckButton:
+	return _marker_toggle
+
+
+func _on_marker_toggled(on: bool) -> void:
+	CursorSettings.set_marker_enabled(on)
+	CursorSettings.save()
 
 
 func _on_metrics_toggled(on: bool) -> void:

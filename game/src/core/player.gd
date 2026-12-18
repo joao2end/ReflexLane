@@ -25,6 +25,10 @@ signal stunned(seconds: float)
 signal command_issued
 ## D-060: a shield charge absorbed a hit (no hp lost, not counted as a hit).
 signal hit_blocked(kind: String)
+## D-155: a mouse order was accepted (right click or attack-move click): kind "mover" or
+## "ataque", the clicked ground point and the attacked enemy (null without one). Only the mouse
+## orders emit it: command_move/command_attack called directly (bots, simulations) do not.
+signal order_marked(kind: String, point: Vector3, target: Node3D)
 
 const BODY_RADIUS: float = 0.4
 ## Heroine model (D-041, art/blender/assets/heroina.py).
@@ -46,6 +50,9 @@ const ACTION_MOVE: StringName = &"move_command"
 const ACTION_STOP: StringName = &"stop"
 const ACTION_ATTACK_MOVE: StringName = &"attack_move"
 const ACTION_SELECT: StringName = &"select"
+## D-155: kinds of order_marked (ClickFeedback.KIND_MOVE / KIND_ATTACK).
+const ORDER_MOVE: String = "mover"
+const ORDER_ATTACK: String = "ataque"
 const HIT_KIND_AUTO: String = "auto"
 const ACTION_Q: StringName = &"ability_q"
 const ACTION_W: StringName = &"ability_w"
@@ -893,8 +900,10 @@ func _input(event: InputEvent) -> void:
 	var target: Unit = _pick_target(point)
 	if target != null:
 		command_attack(target)
+		order_marked.emit(ORDER_ATTACK, point, target)
 	else:
 		command_move(point)
+		order_marked.emit(ORDER_MOVE, point, null)
 	get_viewport().set_input_as_handled()
 
 
@@ -912,8 +921,21 @@ func _handle_select(event: InputEvent) -> void:
 	var point: Vector3 = hit
 	_attack_move_armed = false
 	PerfProbe.mark_input(ACTION_MOVE)
+	var target: Unit = _pick_target_within(point, INF)  # the enemy D-053 will pick
 	command_attack_move(point)
+	order_marked.emit(ORDER_ATTACK, point, target)
 	get_viewport().set_input_as_handled()
+
+
+## D-155: the enemy the right click at `screen_pos` would attack (same rule as the click), or
+## null (inactive player, no ground under the cursor, no enemy near it). Drives the cursor.
+func pick_target_at_screen(screen_pos: Vector2) -> Unit:
+	if not _active:
+		return null
+	var hit: Variant = _ground_point(screen_pos)
+	if hit == null:
+		return null
+	return _pick_target(hit as Vector3)
 
 
 ## Q/W/E/R/D/F keys (D-004, D-032, D-069), aimed at the cursor. Returns true if handled.
