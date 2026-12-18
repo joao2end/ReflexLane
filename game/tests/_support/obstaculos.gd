@@ -248,6 +248,17 @@ static func vendor_exists(id: String, repo_root: String) -> bool:
 			if not FileAccess.file_exists(base.path_join(str(s)).path_join("LICENSE.txt")) 					and not FileAccess.file_exists(base.path_join("models").path_join(str(s)).path_join("LICENSE.txt")):
 				return false
 		return true
+	# D-154: rocha escaneada (rr_*): a origem ("source", pasta) tem LICENSE.txt em art/vendor/polyhaven/models.
+	var r: Variant = _names(realistic_manifest()).get(id, null)
+	if r is Dictionary:
+		var rsrc: Variant = (r as Dictionary).get("sources", (r as Dictionary).get("source", ""))
+		var rlist: Array = rsrc as Array if rsrc is Array else [rsrc]
+		if rlist.is_empty():
+			return false
+		for s: Variant in rlist:
+			if str(s) == "" or not FileAccess.file_exists(repo_root.path_join(POLYHAVEN_MODELS_VENDOR).path_join(str(s)).path_join("LICENSE.txt")):
+				return false
+		return true
 	var e: Variant = _names(estruturas_manifest()).get(id, null)
 	if not (e is Dictionary):
 		return false
