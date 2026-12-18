@@ -1,31 +1,40 @@
 class_name AbilitySlot
 extends Panel
-## One slot of the ability bar (D-044): the key (read from the Input Map), a dark
-## overlay proportional to the cooldown left and the seconds left, rounded up.
-## The label text only changes when the integer second changes (no per-frame strings).
+## One slot of the ability bar (D-044, D-137 look): a round moss slot with the ability icon in
+## the heroine's greens (D-121/D-137), a cream "ready" ring, the cooldown as a dark radial sweep
+## over the icon (with a cream arc of the progress) and the seconds left rounded up, and the key
+## (read from the Input Map) on a small chip at the bottom. The ability name stays in a hidden
+## Label (less text on screen, D-137). The label text only changes when the integer second
+## changes and the ring only when the ready state flips (no per-frame objects, D-002).
 
-const SIZE: Vector2 = Vector2(148.0, 92.0)
-const KEY_FONT_SIZE: int = 28
-const SECONDS_FONT_SIZE: int = 36
+## Logical px at 1080 (the prévia: 54 px at 720).
+const SIZE: Vector2 = Vector2(81.0, 81.0)
+const KEY_FONT_SIZE: int = 18
+const SECONDS_FONT_SIZE: int = 30
+const SECONDS_OUTLINE: int = 6
 const NAME_FONT_SIZE: int = 18
-const BORDER_WIDTH: int = 2
-const CORNER_RADIUS: int = 6
-const KEY_MARGIN: Vector2 = Vector2(6.0, 2.0)
-const NAME_MARGIN: float = 4.0
-const OVERLAY_ALPHA: float = 0.72
-## Full cooldown shown in the top-right corner (augments change it, D-060).
+## Ready ring width and the slot's corner radius (a circle).
+const BORDER_WIDTH: int = 3
+const CORNER_RADIUS: int = 41
+## Key chip: top edge this far down the slot (it overlaps the ring at the bottom), padding, radius.
+const KEY_TOP: float = 67.0
+const KEY_PAD: Vector2 = Vector2(5.0, 0.0)
+const KEY_CORNER: int = 6
+## Full cooldown (shown by get_duration_text; hidden on screen, D-137).
 const DURATION_NODE: String = "Duration"
 const DURATION_FONT_SIZE: int = 18
-const DURATION_MARGIN: Vector2 = Vector2(6.0, 4.0)
 ## Below this the duration shows one decimal ("2.1s"); from it, whole seconds ("21s").
 const DURATION_DECIMAL_LIMIT: float = 10.0
 const DURATION_EPSILON: float = 0.0001
+## Sweep darkness and the progress arc width.
+const SWEEP_ALPHA: float = 0.6
+const ARC_WIDTH: float = 4.0
 
-## D-121: icon box (inside the slot, clear of the key, name and duration labels).
-const ICON_SIZE: float = 58.0
-const ICON_TOP: float = 4.0
+## D-121: icon box (centered in the slot, clear of the key chip).
+const ICON_SIZE: float = 50.0
 const ICON_NODE: String = "Icone"
 const OVERLAY_NODE: String = "Recarga"
+const ARC_NODE: String = "AnelRecarga"
 const ICONS_DATA: String = "res://data/icones_habilidades.tres"
 
 static var _default_icons: AbilityIcons
@@ -39,13 +48,17 @@ var _shown_second: int = 0
 var _key_label: Label
 var _name_label: Label
 var _seconds_label: Label
-var _overlay: ColorRect
+var _overlay: TextureProgressBar
+var _arc: TextureProgressBar
+var _box: StyleBoxFlat
+var _shown_ready: bool = true
 var _duration_label: Label
 var _shown_duration: float = -1.0
 
 
 ## Builds the slot for `slot` of `player`; `action` names its Input Map action, `title` the ability.
 static func create(player: Player, slot: String, action: StringName, title: String, ability_id: String = "") -> AbilitySlot:
+	var t: HudTheme = HudTheme.get_default()
 	var s: AbilitySlot = AbilitySlot.new()
 	s._ability_id = ability_id
 	s.name = "Slot_" + slot
@@ -54,57 +67,78 @@ static func create(player: Player, slot: String, action: StringName, title: Stri
 	s._key_text = key_text(action, slot.to_upper())
 	s.custom_minimum_size = SIZE
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = Palette.PEDRA_CHAO
-	box.border_color = Palette.TIME_ALIADO
-	box.set_border_width_all(BORDER_WIDTH)
-	box.set_corner_radius_all(CORNER_RADIUS)
-	s.add_theme_stylebox_override(&"panel", box)
-	s._name_label = _label(title, NAME_FONT_SIZE, Palette.NEUTRO_CLARO)
-	s._name_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	s._name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	s._name_label.offset_top = -NAME_FONT_SIZE - NAME_MARGIN * 2.0
-	s._name_label.offset_bottom = -NAME_MARGIN
+	s._box = StyleBoxFlat.new()
+	s._box.bg_color = HudTheme.with_alpha(t.slot, t.slot_alpha)
+	s._box.set_border_width_all(BORDER_WIDTH)
+	s._box.set_corner_radius_all(CORNER_RADIUS)
+	s._box.corner_detail = 16
+	s._box.anti_aliasing = true
+	s.add_theme_stylebox_override(&"panel", s._box)
+	s._show_ready(true)
+	s._name_label = _label(title, NAME_FONT_SIZE, t.texto)
+	s._name_label.visible = false
 	s.add_child(s._name_label)
 	s._icon = TextureRect.new()
 	s._icon.name = ICON_NODE
 	s._icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	s._icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	s._icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	s._icon.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	s._icon.set_anchors_preset(Control.PRESET_CENTER)
 	s._icon.offset_left = -ICON_SIZE * 0.5
 	s._icon.offset_right = ICON_SIZE * 0.5
-	s._icon.offset_top = ICON_TOP
-	s._icon.offset_bottom = ICON_TOP + ICON_SIZE
+	s._icon.offset_top = -ICON_SIZE * 0.5
+	s._icon.offset_bottom = ICON_SIZE * 0.5
 	s.add_child(s._icon)
 	s._apply_icon(null)
-	s._overlay = ColorRect.new()
-	s._overlay.name = OVERLAY_NODE
-	s._overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var dark: Color = Palette.NEUTRO_ESCURO
-	dark.a = OVERLAY_ALPHA
-	s._overlay.color = dark
-	s._overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	s._overlay.anchor_bottom = 0.0
+	s._overlay = _radial(OVERLAY_NODE, HudTheme.disc(int(SIZE.x)), HudTheme.with_alpha(t.sombra, SWEEP_ALPHA),
+			TextureProgressBar.FILL_COUNTER_CLOCKWISE)
 	s.add_child(s._overlay)
-	s._key_label = _label(s._key_text, KEY_FONT_SIZE, Palette.AGUA_ACENTO)
-	s._key_label.position = KEY_MARGIN
+	s._arc = _radial(ARC_NODE, HudTheme.disc(int(SIZE.x), ARC_WIDTH), HudTheme.with_alpha(t.anel_pronto, t.anel_pronto_alpha),
+			TextureProgressBar.FILL_CLOCKWISE)
+	s.add_child(s._arc)
+	s._key_label = _label(s._key_text, KEY_FONT_SIZE, t.texto)
+	s._key_label.name = "Tecla"
+	s._key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	s._key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	s._key_label.add_theme_constant_override(&"outline_size", 0)
+	var chip: StyleBoxFlat = t.panel_box(KEY_CORNER, KEY_PAD)
+	chip.bg_color = HudTheme.with_alpha(t.painel, t.slot_alpha)
+	s._key_label.add_theme_stylebox_override(&"normal", chip)
+	s._key_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	s._key_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	s._key_label.offset_top = KEY_TOP
+	s._key_label.offset_bottom = KEY_TOP
 	s.add_child(s._key_label)
-	s._seconds_label = _label("", SECONDS_FONT_SIZE, Palette.CRISTAL_BASE)
+	s._seconds_label = _label("", SECONDS_FONT_SIZE, t.texto)
+	s._seconds_label.add_theme_constant_override(&"outline_size", SECONDS_OUTLINE)
 	s._seconds_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	s._seconds_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s._seconds_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	s.add_child(s._seconds_label)
-	s._duration_label = _label("", DURATION_FONT_SIZE, Palette.NEUTRO_CLARO)
+	s._duration_label = _label("", DURATION_FONT_SIZE, t.texto_suave)
 	s._duration_label.name = DURATION_NODE
-	s._duration_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	s._duration_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	s._duration_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	s._duration_label.offset_right = -DURATION_MARGIN.x
-	s._duration_label.offset_top = DURATION_MARGIN.y
+	s._duration_label.visible = false
 	s.add_child(s._duration_label)
 	s._refresh_duration()
 	return s
+
+
+## A radial TextureProgressBar over the whole slot (0..1), hidden while the ability is ready.
+static func _radial(node_name: String, tex: Texture2D, tint: Color, mode: int) -> TextureProgressBar:
+	var b: TextureProgressBar = TextureProgressBar.new()
+	b.name = node_name
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.texture_progress = tex
+	b.nine_patch_stretch = true
+	b.tint_progress = tint
+	b.fill_mode = mode
+	b.min_value = 0.0
+	b.max_value = 1.0
+	b.step = 0.0
+	b.value = 0.0
+	b.visible = false
+	b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return b
 
 
 static func _label(text: String, size: int, color: Color) -> Label:
@@ -113,8 +147,9 @@ static func _label(text: String, size: int, color: Color) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override(&"font_size", size)
 	l.add_theme_color_override(&"font_color", color)
-	l.add_theme_color_override(&"font_outline_color", Palette.NEUTRO_ESCURO)
-	l.add_theme_constant_override(&"outline_size", 4)
+	var t: HudTheme = HudTheme.get_default()
+	l.add_theme_color_override(&"font_outline_color", t.sombra)
+	l.add_theme_constant_override(&"outline_size", t.contorno_texto)
 	return l
 
 
@@ -159,7 +194,7 @@ func _apply_icon(icons: AbilityIcons) -> void:
 			_default_icons = load(ICONS_DATA) as AbilityIcons
 		src = _default_icons
 	if src != null:
-		_icon.texture = src.get_texture(_ability_id)
+		_icon.texture = HudTheme.get_default().ramp_icon(src.get_texture(_ability_id))
 
 
 func get_key_label() -> String:
@@ -218,8 +253,24 @@ func _remaining() -> float:
 	return _player.cooldown_remaining(slot_id) if _player != null else 0.0
 
 
+## Ready: the cream ring; recharging: the ring goes dark (the sweep and the arc show the rest).
+func _show_ready(is_ok: bool) -> void:
+	_shown_ready = is_ok
+	var t: HudTheme = HudTheme.get_default()
+	_box.border_color = HudTheme.with_alpha(t.anel_pronto, t.anel_pronto_alpha) if is_ok \
+			else HudTheme.with_alpha(t.sombra, t.sombra_alpha)
+	if _overlay != null:
+		_overlay.visible = not is_ok
+		_arc.visible = not is_ok
+
+
 func _process(_delta: float) -> void:
-	_overlay.anchor_bottom = get_cooldown_ratio()
+	var ratio: float = get_cooldown_ratio()
+	var is_ok: bool = ratio <= 0.0
+	if is_ok != _shown_ready:
+		_show_ready(is_ok)
+	_overlay.value = ratio
+	_arc.value = 1.0 - ratio
 	_refresh_duration()
 	var r: float = _remaining()
 	var sec: int = int(ceil(r)) if r > 0.0 else 0

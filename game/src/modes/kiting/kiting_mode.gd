@@ -72,8 +72,12 @@ const CAMERA_EDGE_MARGIN: float = 8.0
 ## Fixed seed of the Survivor spawn points (same map, same run, same places; D-115: in the
 ## same ring around her as the phases).
 const SURVIVOR_SPAWN_SEED: int = 96
-## How often (s) the Survivor HUD clock is redrawn.
-const SURVIVOR_HUD_PERIOD: float = 0.25
+## D-137: texts of the top panel (the rest comes from the run: phase, clock, level).
+const SURVIVOR_TITLE: String = "Survivor"
+const SURVIVOR_KILLS: String = "Abates %d"
+const STATE_WON_TEXT: String = "Venceu"
+const STATE_TIME_UP_TEXT: String = "Tempo esgotado"
+const STATE_DEFEAT: String = "Derrota"
 ## D-105: flight look of the goo (D-073).
 const GOO_VFX_STYLES: PackedInt32Array = [ProjectileVfx.STYLE_GOO]
 ## D-134: a ranged boss spawns toward the phase start once she stands this far (m) from it.
@@ -113,7 +117,6 @@ var _goo_acc: float = 0.0
 var _stunner_acc: float = 0.0
 var _spawn_rng: RandomNumberGenerator
 var _spawned: int = 0
-var _hud_left: float = 0.0
 var _player_start: Vector3 = Vector3.ZERO
 var _custom_enemy_positions: Array[Vector3] = []
 var _custom_enemy_types: Array[String] = []
@@ -128,7 +131,8 @@ var _run: KitingRun
 ## Shared with Player.targets: mutate in place, never reassign.
 var _enemies: Array[Unit] = []
 var _break_left: float = -1.0
-var _hud: Label
+## D-137: the top panel of the HUD (phase, clock, level; the boss bar grows in it).
+var _hud: KitingTopHud
 ## Projectiles in flight (children of Projectiles) and the free ones kept for reuse.
 var _projectiles: Array[KitingProjectile] = []
 var _projectile_pool: Array[KitingProjectile] = []
@@ -270,7 +274,7 @@ func _ready() -> void:
 	_make_reach()  # D-123
 	_player.terrain = _map
 	_player.footstep_field = _terrain_field  # D-118: footsteps by ground type
-	_hud = Arena.build_hud(self)
+	_hud = KitingTopHud.attach(self)
 	_ability_hud = AbilityHud.build(self, _player, AbilityHud.CAMERA_LOCK_HINT)
 	_dying_root = Node3D.new()
 	_dying_root.name = "Dying"
@@ -286,7 +290,7 @@ func _ready() -> void:
 	_impact = ImpactFeedback.attach(self, _camera)
 	_player.configure(_params)
 	_build_prewarm(_player.position)
-	_boss_hud = KitingBossHud.attach(self)
+	_boss_hud = KitingBossHud.attach(self, _hud)
 	_player.targets = _enemies
 	_player.hit_taken.connect(_on_player_hit)
 	_impact.watch_player(_player)  # D-148: shake + red vignette when she takes damage
@@ -673,6 +677,7 @@ func _physics_process(delta: float) -> void:
 	if _paused or not _run.is_running():
 		return
 	_run.tick(delta)
+	_tick_hud_clock()
 	MusicDirector.follow_match_time(_run.clock.elapsed)
 	MusicDirector.set_intensity(MusicDirector.intensity_for(_enemies.size()))
 	_tick_projectiles(delta)
@@ -1318,7 +1323,7 @@ func _tick_survivor_boss() -> void:
 # --- D-096 Survivor -------------------------------------------------------------
 
 ## Spawns one enemy every spawn_interval_s of the current level while fewer than
-## max_alive are alive; redraws the HUD clock.
+## max_alive are alive.
 func _tick_survivor(delta: float) -> void:
 	if not _run.is_running():
 		return
@@ -1330,10 +1335,6 @@ func _tick_survivor(delta: float) -> void:
 	if _since_spawn >= float(lv["spawn_interval_s"]) and regulars < int(lv["max_alive"]):
 		if _spawn_survivor_enemy(lv):
 			_since_spawn = 0.0
-	_hud_left -= delta
-	if _hud_left <= 0.0:
-		_hud_left = SURVIVOR_HUD_PERIOD
-		_update_hud()
 
 
 ## One enemy of level `lv` outside the sight; false when no spawn point was found.
@@ -1566,21 +1567,26 @@ func _on_run_ended(state: String) -> void:
 func _update_hud() -> void:
 	if _hud == null or _run == null:
 		return
+	_tick_hud_clock()
 	if _run.is_survivor():
-		var secs: int = int(_run.clock.elapsed)
-		_hud.text = "Survivor  |  Tempo %d:%02d  |  Abates %d  |  Vida %d%s" % [
-			secs / 60, secs % 60, _kills, ceili(_player.hp),
-			"  -  DERROTA" if _run.state == KitingRun.STATE_DEAD else ""]
+		_hud.set_line(SURVIVOR_TITLE, SURVIVOR_KILLS % _kills)
+		_hud.set_state(STATE_DEFEAT if _run.state == KitingRun.STATE_DEAD else "")
 		return
+	_hud.set_line("Fase %d/%d" % [_run.phase, KitingRun.LAST_PHASE], Flow.level_name(_level))
 	var status: String = ""
 	match _run.state:
 		KitingRun.STATE_WON:
-			status = "  -  VENCEU"
+			status = STATE_WON_TEXT
 		KitingRun.STATE_TIME_UP:
-			status = "  -  TEMPO ESGOTADO"
-	var title: String = "Kiting" if _submode == KitingRun.SUBMODE_MISTO else "Kiting " + Flow.submode_name(_submode)
-	_hud.text = "%s  %s  |  Fase %d/%d  |  Acertos %d  |  Reinicios %d%s" % [
-		title, Flow.level_name(_level), _run.phase, KitingRun.LAST_PHASE, _run.hits_taken, _run.phase_restarts, status]
+			status = STATE_TIME_UP_TEXT
+	_hud.set_state(status)
+
+
+## D-137: the top clock (m:ss): time left of the match, or the time survived in the Survivor.
+func _tick_hud_clock() -> void:
+	if _hud == null or _run == null:
+		return
+	_hud.set_seconds(_run.clock.elapsed if _run.is_survivor() else ceilf(_run.clock.remaining()))
 
 
 ## --- D-047: menu / result navigation -----------------------------------------
