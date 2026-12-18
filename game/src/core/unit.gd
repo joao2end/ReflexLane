@@ -35,9 +35,13 @@ var _knock_to: Vector3 = Vector3.ZERO
 var _knock_total: float = 0.0
 var _knock_elapsed: float = 0.0
 var _knock_stun: float = 0.0
+## D-143: white flash: start (Time.get_ticks_usec, wall time) and length in seconds.
+var _flash_start_us: int = 0
+var _flash_total: float = 0.0
 
 
 func _ready() -> void:
+	set_process(false)
 	_build_visuals()
 	_build_health_bar()
 	hp = max_hp
@@ -48,6 +52,8 @@ func take_damage(amount: float, by_player: bool) -> bool:
 	if _dead or amount <= 0.0:
 		return false
 	hp = maxf(hp - amount, 0.0)
+	if by_player:
+		_start_flash()
 	damaged.emit(amount, by_player)
 	if hp <= 0.0:
 		_dead = true
@@ -66,6 +72,43 @@ func take_damage(amount: float, by_player: bool) -> bool:
 
 func is_dead() -> bool:
 	return _dead
+
+
+## D-143: flash strength now, 0..1 (1 right after a player hit, fading to 0 in wall time).
+func get_flash_amount() -> float:
+	if _flash_total <= 0.0:
+		return 0.0
+	return clampf(get_flash_left() / _flash_total, 0.0, 1.0)
+
+
+func get_flash_left() -> float:
+	if _flash_total <= 0.0:
+		return 0.0
+	var elapsed: float = float(Time.get_ticks_usec() - _flash_start_us) / 1000000.0
+	return clampf(_flash_total - elapsed, 0.0, _flash_total)
+
+
+func _start_flash() -> void:
+	var p: ImpactParams = ImpactParams.get_params()
+	if p.flash_seconds <= 0.0 or p.flash_strength <= 0.0:
+		return
+	_flash_total = p.flash_seconds
+	_flash_start_us = Time.get_ticks_usec()
+	_apply_flash()
+	set_process(true)
+
+
+func _apply_flash() -> void:
+	if _model != null:
+		_model.set_flash(get_flash_amount() * ImpactParams.get_params().flash_strength)
+
+
+## Only runs while a flash is fading (set_process is off otherwise).
+func _process(_delta: float) -> void:
+	_apply_flash()
+	if get_flash_left() <= 0.0:
+		_flash_total = 0.0
+		set_process(false)
 
 
 ## Animated model of this unit (D-072), or null.
@@ -102,6 +145,8 @@ func knock_back(dest: Vector3, seconds: float, stun_seconds: float) -> void:
 ## Back to the start of a phase (D-037) for a living unit its mode places again
 ## instead of building a new one (D-002): full hp, no crowd control, model idle.
 func reset_state() -> void:
+	_flash_total = 0.0
+	_apply_flash()
 	hp = max_hp
 	_stun_left = 0.0
 	_knock_total = 0.0

@@ -53,6 +53,7 @@ const MOVE_EPSILON: float = 0.002
 const DEFAULT_CLIP_SECONDS: float = 0.5
 const RING_WIDTH: float = 0.07
 const RING_HEIGHT: float = 0.015
+const FLASH_PARAM: StringName = &"flash_amount"
 const MODEL_NODE: String = "Model"
 const RING_NODE: String = "TeamRing"
 
@@ -248,6 +249,13 @@ func play_death() -> float:
 
 func is_dead() -> bool:
 	return _dead
+
+
+## D-143: hit flash amount (0..1) on every mesh (per-instance shader uniform of the unit
+## rim overlay; nothing is allocated).
+func set_flash(amount: float) -> void:
+	for g: GeometryInstance3D in _meshes:
+		g.set_instance_shader_parameter(FLASH_PARAM, amount)
 
 
 ## D-134: a pooled unit back from its death (ring shown, body up again), idle.

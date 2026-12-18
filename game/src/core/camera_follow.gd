@@ -9,6 +9,9 @@ extends Node
 ## center_camera (space, D-033) centers on the player while held; on release the focus
 ## stays where it is. The focus never leaves `bounds` shrunk by `margin`.
 ## Runs on physics frames (the player moves there too). No allocation per frame.
+## D-143: shake() adds a short, small shake through Camera3D.h_offset/v_offset (position and
+## focus stay untouched), driven in _process by wall time; GraphicsSettings.CAMERA_SHAKE off
+## means no shake at all (turning it off mid-shake clears it at once).
 
 const ACTION_CENTER: StringName = &"center_camera"
 const ACTION_TOGGLE: StringName = &"toggle_camera_lock"
@@ -28,6 +31,12 @@ var _dragging: bool = false
 var _test_pointer: bool = false
 var _pointer: Vector2 = Vector2.ZERO
 var _pointer_view: Vector2 = Vector2.ZERO
+var _shake_amp: float = 0.0
+var _shake_total: float = 0.0
+var _shake_active: bool = false
+var _shake_start_us: int = 0
+var _shake_hz: float = 0.0
+var _shake_offset: Vector2 = Vector2.ZERO
 
 
 ## Adds the controller under `parent`. `home` is the ground point the camera frames now
@@ -48,6 +57,61 @@ static func attach(parent: Node, cam: Camera3D, follow: Node3D, home: Vector3, b
 	parent.add_child(c)
 	c.snap()
 	return c
+
+
+func _ready() -> void:
+	var s: GraphicsSettings = GraphicsSettings.shared()
+	if not s.changed.is_connected(_on_setting_changed):
+		s.changed.connect(_on_setting_changed)
+
+
+func _on_setting_changed(key: String, enabled: bool) -> void:
+	if key == GraphicsSettings.CAMERA_SHAKE and not enabled:
+		cancel_shake()
+
+
+## D-143: starts (or restarts, never adds up) a shake of at most `amplitude` meters.
+func shake(amplitude: float, seconds: float, frequency_hz: float) -> void:
+	if amplitude <= 0.0 or seconds <= 0.0 or _cam == null:
+		return
+	if not GraphicsSettings.shared().is_enabled(GraphicsSettings.CAMERA_SHAKE):
+		return
+	_shake_amp = amplitude
+	_shake_total = seconds
+	_shake_active = true
+	_shake_start_us = Time.get_ticks_usec()
+	_shake_hz = frequency_hz
+
+
+func is_shaking() -> bool:
+	return _shake_active
+
+
+func get_shake_offset() -> Vector2:
+	return _shake_offset
+
+
+func cancel_shake() -> void:
+	_shake_active = false
+	_shake_offset = Vector2.ZERO
+	if _cam != null:
+		_cam.h_offset = 0.0
+		_cam.v_offset = 0.0
+
+
+func _process(_delta: float) -> void:
+	if not _shake_active:
+		return
+	# Wall time (not frame delta): the shake lasts the same however fast frames run.
+	var t: float = float(Time.get_ticks_usec() - _shake_start_us) / 1000000.0
+	if t >= _shake_total:
+		cancel_shake()
+		return
+	# Fading envelope; a unit vector times it keeps |offset| <= amplitude.
+	var env: float = _shake_amp * (1.0 - t / _shake_total)
+	_shake_offset = Vector2.from_angle(t * _shake_hz * TAU * 1.7) * env
+	_cam.h_offset = _shake_offset.x
+	_cam.v_offset = _shake_offset.y
 
 
 func is_locked() -> bool:

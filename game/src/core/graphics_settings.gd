@@ -17,7 +17,11 @@ const MOTION_BLUR: String = "motion_blur"
 const GLOW: String = "glow"
 const VOLUMETRIC_FOG: String = "volumetric_fog"
 const VSYNC: String = "vsync"
-const KEYS: Array[String] = [SUN_SHADOWS, SKY, DOF, MOTION_BLUR, GLOW, VOLUMETRIC_FOG, VSYNC]
+## D-143: short camera shake on a hit (feel option, not a graphics quality setting).
+const CAMERA_SHAKE: String = "camera_shake"
+const KEYS: Array[String] = [SUN_SHADOWS, SKY, DOF, MOTION_BLUR, GLOW, VOLUMETRIC_FOG, VSYNC, CAMERA_SHAKE]
+## Keys that are not graphics quality (a "minimum quality" check must skip them).
+const NON_QUALITY_KEYS: Array[String] = [VSYNC, CAMERA_SHAKE]
 ## D-139: with VSync on, the frame cap is FACTOR x the monitor refresh rate (never below MIN).
 const FRAME_CAP_FACTOR: int = 2
 const FRAME_CAP_MIN: int = 120
