@@ -219,7 +219,8 @@ submode_tuning = {
 "escolta.engage_range": 0.4
 },
 "expert": {
-"escolta.engage_range": 0.4
+"escolta.engage_range": 0.4,
+"escolta.radius": 6.0
 },
 "facil": {
 "escolta.engage_range": 0.4
