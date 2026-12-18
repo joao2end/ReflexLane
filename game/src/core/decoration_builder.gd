@@ -10,6 +10,9 @@ extends RefCounted
 ## (props glow by emission). Contract: tests/CONTRATO_cenario_detalhes.md.
 
 const NATURE_DIR: String = "res://assets/natureza"
+## D-119: the Kenney Nature Kit pipeline (art/blender/natureza_kenney.py), same lookup by id.
+const KENNEY_DIR: String = "res://assets/natureza_kenney"
+const MODEL_DIRS: PackedStringArray = [NATURE_DIR, KENNEY_DIR]
 const META_MODEL: StringName = &"modelo"
 const ROOT_NAME: String = "Decoracao"
 const FIELD_ITEMS: String = "items"
@@ -113,13 +116,22 @@ static func _buffer(xfs: Array) -> PackedFloat32Array:
 	return out
 
 
+## Path of the downloaded model `id` (Quaternius or Kenney pipeline), "" if neither has it.
+static func model_path(id: String) -> String:
+	for dir: String in MODEL_DIRS:
+		var path: String = dir.path_join(id + ".glb")
+		if ResourceLoader.exists(path):
+			return path
+	return ""
+
+
 ## Baked mesh of a library module (prop) or of a nature model (null if neither).
 static func model_mesh(id: String, library: TerrainLibrary) -> ArrayMesh:
 	var m: TerrainModule = library.get_module(id) if library != null else null
 	if m != null and m.scene != null:
 		return TerrainBuilder.bake(m.scene)["mesh"] as ArrayMesh
-	var path: String = NATURE_DIR.path_join(id + ".glb")
-	if not ResourceLoader.exists(path):
+	var path: String = model_path(id)
+	if path == "":
 		return null
 	var ps: PackedScene = load(path) as PackedScene
 	return TerrainBuilder.bake(ps)["mesh"] as ArrayMesh if ps != null else null

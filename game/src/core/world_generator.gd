@@ -99,14 +99,28 @@ const BLOCKER_SCALE: Vector2 = Vector2(0.55, 3.2)
 const BLOCKER_MAX_TOP: float = 1.6
 const BLOCKER_MIN_TOP: float = 0.6
 const BLOCKER_EDGE_SCALE: float = 1.35
-const COVER_FRACTION: float = 0.7
-const COVER_REACH: float = 0.7
-## Bridge deck (piso tiles, 2 m) height and ford slab spacing/scale.
+## D-119: a cell counts as covered when the blocker footprint reaches this close (m) to its
+## sides; the footprint minus EDGE_SHRINK m never touches a walkable cell; a blocker that does not
+## fit shrinks by BLOCKER_SHRINK (BLOCKER_TURNS turns tried) and ends at a random fraction
+## BLOCKER_JITTER..1 of the scale that fits.
+const COVER_INSET: float = 0.08
+const EDGE_SHRINK: float = 0.34
+const BLOCKER_SHRINK: float = 0.88
+const BLOCKER_TURNS: int = 2
+const BLOCKER_JITTER: float = 0.9
+const BLOCKER_PICKS: int = 2
+## Border strips (not an obstacle the heroine reads up close): covered within this fraction of
+## the blocker radius (fewer pieces, D-002).
+const BORDER_COVER: float = 1.0
+## Bridge deck: walk height over the deck plane, length of one piece (m, the Kenney pieces are
+## baked 2 m long), the width they are baked at and the height of their deck over the base;
+## ford stepping stones: height and spacing.
 const DECK_Y: float = 0.12
 const DECK_TILE: float = 2.0
+const BRIDGE_WIDTH: float = 6.0
+const BRIDGE_DECK_TOP: float = 0.4
 const FORD_Y: float = 0.03
 const FORD_STEP: float = 1.3
-const FORD_SCALE: float = 0.45
 const SNAP: float = 0.001
 const CACHE_MAX: int = 12
 # --- D-117 relief (m unless noted) ---
@@ -202,7 +216,7 @@ const FIT_FD: float = 0.25
 const RULE_HEIGHT_MARGIN: float = 0.01
 const SINK_BASE: float = 0.04
 const SINK_SLOPE: float = 0.12
-const SINK_MAX: float = 0.22
+const SINK_MAX: float = 0.18
 ## Lean direction: downhill, give or take this (degrees).
 const LEAN_JITTER: float = 40.0
 ## Relief passes (rescaling the noise span) and the tolerance (m) on the walkable range.
@@ -232,11 +246,16 @@ const CC_FORD: int = 3
 static var _cache: Dictionary = {}
 static var _cache_order: Array[String] = []
 static var _model_info: Dictionary = {}
+## The library the cached worlds were made with (their model ids resolve against it): held so it
+## stays in the resource cache while the worlds do (a load() of it is then a cache hit).
+static var _library_held: TerrainLibrary = null
 
 
 ## {seed, start, map, field, items, blockers, obstacles, crossings} (+ "grid" for the mode).
 static func generate(rules: SemanticMapRules, library: TerrainLibrary, seed: int) -> Dictionary:
 	var key: String = "%d|%d" % [rules.get_instance_id(), seed]
+	if library != null:
+		_library_held = library
 	if _cache.has(key):
 		return _cache[key]
 	var g: WorldGenerator = WorldGenerator.new()
@@ -1938,6 +1957,14 @@ func _decorate(ctx: SemanticMapGenerator.Ctx, field: TerrainField, open_d: Packe
 	for rule: PlacementRule in all:
 		if rule == null or rule.assets.is_empty():
 			continue
+		# D-119 (complemento): only downloaded models in the open world; the procedural modules of
+		# the library (crystals, reeds, rune posts, ruin pieces) stay for the D-107 sample layout.
+		var assets: PackedStringArray = PackedStringArray()
+		for id: String in rule.assets:
+			if _library == null or _library.get_module(id) == null:
+				assets.append(id)
+		if assets.is_empty():
+			continue
 		var t: int = _ids.find(rule.terrain)
 		if t < 0:
 			continue
@@ -1965,7 +1992,7 @@ func _decorate(ctx: SemanticMapGenerator.Ctx, field: TerrainField, open_d: Packe
 				var dens: float = smoothstep(CLUMP_EDGE.x, CLUMP_EDGE.y, clump.get_noise_2d(x, z))
 				if _rng.randf() > 1.0 - rule.cluster * (1.0 - dens):
 					continue
-			if _try_item(ctx, field, open_d, state, rule, t, x, z, items, map):
+			if _try_item(ctx, field, open_d, state, rule, assets, t, x, z, items, map):
 				placed += 1
 	return items
 
@@ -1989,8 +2016,9 @@ func _fits(rule: PlacementRule, map: TerrainMap, x: float, z: float, k: int) -> 
 
 
 func _try_item(ctx: SemanticMapGenerator.Ctx, field: TerrainField, open_d: PackedFloat32Array,
-		state: Dictionary, rule: PlacementRule, t: int, x: float, z: float, items: Array[Dictionary], map: TerrainMap) -> bool:
-	var id: String = rule.assets[_rng.randi() % rule.assets.size()]
+		state: Dictionary, rule: PlacementRule, assets: PackedStringArray, t: int, x: float, z: float,
+		items: Array[Dictionary], map: TerrainMap) -> bool:
+	var id: String = assets[_rng.randi() % assets.size()]
 	var s: float = _snap(_rng.randf_range(rule.scale_range.x, rule.scale_range.y))
 	var rot: float = _snap(fposmod(_rng.randf_range(rule.yaw_range.x, rule.yaw_range.y), 360.0))
 	var tilt: float = _snap(_rng.randf() * rule.tilt_max_deg)
@@ -2052,9 +2080,13 @@ func _downhill(map: TerrainMap, x: float, z: float) -> float:
 	return fposmod(rad_to_deg(atan2(-gz, -gx)), 360.0)
 
 
-## Bridge decks (tiles along the crossing) and ford slabs (stepping stones), tag ponte.
+## D-119: bridges (downloaded deck pieces along the crossing: an end piece at each end, middle
+## pieces between them, one family per bridge) and fords (downloaded stepping stones), tag ponte.
 func _crossing_items(map: TerrainMap) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var families: Dictionary = _bridge_families()
+	var fam_keys: Array = families.keys()
+	fam_keys.sort()
 	for c: Dictionary in _crossings:
 		var a3: Vector3 = c["a"]
 		var b3: Vector3 = c["b"]
@@ -2064,22 +2096,46 @@ func _crossing_items(map: TerrainMap) -> Array[Dictionary]:
 		var dir: Vector2 = (b - a) / maxf(length, 0.001)
 		var side: Vector2 = Vector2(-dir.y, dir.x)
 		var rot: float = _snap(fposmod(rad_to_deg(atan2(-dir.y, dir.x)), 360.0))
-		if str(c["kind"]) == CROSS_BRIDGE and _rules.bridge_model != "":
+		if str(c["kind"]) == CROSS_BRIDGE and not fam_keys.is_empty():
+			var fam: Dictionary = families[fam_keys[_rng.randi() % fam_keys.size()]]
 			var rows: int = maxi(ceili(length / DECK_TILE), 1)
-			var cols: int = maxi(floori(float(c["width"]) / DECK_TILE), 1)
+			var s: float = _snap(clampf(float(c["width"]) / BRIDGE_WIDTH, 0.8, 1.2))
 			for i: int in rows:
-				for j: int in cols:
-					var along: float = (float(i) + 0.5) * length / float(rows)
-					var across: float = (float(j) - float(cols - 1) * 0.5) * DECK_TILE
-					var p: Vector2 = a + dir * along + side * across
-					out.append({"m": _rules.bridge_model, "x": _snap(p.x), "z": _snap(p.y), "y": _snap(map.get_ground_height(p.x, p.y) + DECK_Y),
-						"rot": rot, "scale": 1.0, "t": TAG_BRIDGE, "rule": CROSS_BRIDGE, "tilt": 0.0})
-		elif _rules.ford_model != "":
+				var end: bool = i == 0 or i == rows - 1
+				var id: String = str(fam["side"] if end and fam["side"] != "" else fam["center"])
+				var along: float = (float(i) + 0.5) * length / float(rows)
+				var p: Vector2 = a + dir * along
+				# The end piece faces out at both ends (the far one turned around).
+				var r: float = rot if i < rows - 1 or rows == 1 else _snap(fposmod(rot + 180.0, 360.0))
+				out.append({"m": id, "x": _snap(p.x), "z": _snap(p.y),
+					"y": _snap(map.get_ground_height(p.x, p.y) + DECK_Y - BRIDGE_DECK_TOP * s),
+					"rot": r, "scale": s, "t": TAG_BRIDGE, "rule": CROSS_BRIDGE, "tilt": 0.0})
+		elif str(c["kind"]) != CROSS_BRIDGE and not _rules.ford_models.is_empty():
 			var steps: int = maxi(floori(length / FORD_STEP), 1)
 			for i: int in steps + 1:
 				var p: Vector2 = a + dir * (float(i) * length / float(steps)) + side * (0.6 if i % 2 == 0 else -0.6)
-				out.append({"m": _rules.ford_model, "x": _snap(p.x), "z": _snap(p.y), "y": _snap(map.get_ground_height(p.x, p.y) + FORD_Y),
-					"rot": _snap(fposmod(rot + float(i) * 23.0, 360.0)), "scale": FORD_SCALE, "t": TAG_BRIDGE, "rule": CROSS_FORD, "tilt": 0.0})
+				var id: String = _rules.ford_models[_rng.randi() % _rules.ford_models.size()]
+				out.append({"m": id, "x": _snap(p.x), "z": _snap(p.y), "y": _snap(map.get_ground_height(p.x, p.y) + FORD_Y),
+					"rot": _snap(_rng.randf() * 360.0), "scale": _snap(_rng.randf_range(_rules.ford_scale.x, _rules.ford_scale.y)),
+					"t": TAG_BRIDGE, "rule": CROSS_FORD, "tilt": 0.0})
+	return out
+
+
+## Bridge families of the data: {family: {"side": id, "center": id}} from the ids of
+## bridge_models ("bridge_side_<family>", "bridge_center_<family>", or a one-piece id).
+func _bridge_families() -> Dictionary:
+	var out: Dictionary = {}
+	for id: String in _rules.bridge_models:
+		var fam: String = id
+		var part: String = "center"
+		if id.contains("_side_"):
+			fam = id.get_slice("_side_", 1)
+			part = "side"
+		elif id.contains("_center_"):
+			fam = id.get_slice("_center_", 1)
+		if not out.has(fam):
+			out[fam] = {"side": "", "center": id}
+		(out[fam] as Dictionary)[part] = id
 	return out
 
 
@@ -2115,34 +2171,146 @@ func _blockers(open_d: PackedFloat32Array, map: TerrainMap) -> Array[Dictionary]
 				_covered[k] = 1
 				continue
 			var room: float = minf(open_d[k] / CHAMFER_SAFE - FREE_GAP, BLOCKER_MAX_RADIUS)
+			var c: Vector2 = _pos(k)
 			var placed: bool = false
+			# D-119: of the first BLOCKER_PICKS models that fit, the one with the biggest footprint
+			# (covers the blocked ground with fewer, bigger models; thin columns only as accents). The
+			# border takes the first that fits (every cliff piece shows up).
+			var best: Dictionary = {}
+			var picks: int = 0
+			var want: int = 1 if (_reg[k] == REG_BORDER_ROCK or _reg[k] == REG_BORDER_FOREST) else BLOCKER_PICKS
 			var start: int = _rng.randi() % models.size()
 			for m: int in models.size():
 				var id: String = models[(start + m) % models.size()]
-				var info: Dictionary = _model(id)
-				if not bool(info["ok"]):
+				var fit: Dictionary = _fit_blocker(id, c, room, open_d[k])
+				if fit.is_empty():
 					continue
-				var radius: float = float(info["radius"])
-				var height: float = (info["aabb"] as AABB).end.y
-				var s_max: float = minf(minf(room / maxf(radius, 0.01), BLOCKER_SCALE.y), BLOCKER_MAX_TOP / maxf(height, 0.01))
-				if open_d[k] < 2.0:
-					s_max = minf(s_max, BLOCKER_EDGE_SCALE)
-				var s_min: float = maxf(BLOCKER_SCALE.x, BLOCKER_MIN_TOP / maxf(height, 0.01))
-				if s_max < s_min:
-					continue
-				var s: float = _snap(_rng.randf_range(maxf(s_min, s_max * 0.8), s_max))
-				out.append({"m": id, "x": _snap(_cx(k)), "z": _snap(_cz(k)), "y": _seat(map, _cx(k), _cz(k)),
-					"rot": _snap(_rng.randf() * 360.0), "scale": s, "t": _ids[_typ[k]], "rule": key})
-				_disc(_pos(k), radius * s * COVER_FRACTION + COVER_REACH, _cover)
+				if best.is_empty() or float(fit["area"]) > float(best["area"]):
+					best = fit
+				picks += 1
+				if picks >= want:
+					break
+			if not best.is_empty():
+				var it: Dictionary = {"m": best["id"], "x": _snap(c.x), "z": _snap(c.y), "y": _seat(map, c.x, c.y),
+					"rot": _snap(float(best["rot"])), "scale": best["scale"], "t": _ids[_typ[k]], "rule": key}
+				out.append(it)
+				if want == 1:
+					# Border: a loose cover (the reach of the blocker), fewer and bigger pieces.
+					_disc(c, float(_model(str(best["id"]))["radius"]) * float(best["scale"]) * BORDER_COVER, _cover)
+				else:
+					_cover_box(it, best["aabb"] as AABB)
+				_covered[k] = 1
 				placed = true
-				break
 			if not placed:
 				_covered[k] = 1
 	return out
 
 
+## D-119: the biggest scale (a random fraction BLOCKER_JITTER..1 of it) and turn at which model `id`
+## at `c` keeps its footprint off the walkable cells: {id, scale, rot, aabb, area} or {} if none.
+## Inside the clear radius `room` it always does; past it the box is checked against the cells.
+func _fit_blocker(id: String, c: Vector2, room: float, open: float) -> Dictionary:
+	var info: Dictionary = _model(id)
+	if not bool(info["ok"]):
+		return {}
+	var aabb: AABB = info["aabb"]
+	var radius: float = float(info["radius"])
+	var height: float = aabb.end.y
+	var s_hi: float = minf(BLOCKER_SCALE.y, BLOCKER_MAX_TOP / maxf(height, 0.01))
+	if open < 2.0:
+		s_hi = minf(s_hi, BLOCKER_EDGE_SCALE)
+	var s_min: float = maxf(BLOCKER_SCALE.x, BLOCKER_MIN_TOP / maxf(height, 0.01))
+	if s_hi < s_min:
+		return {}
+	var rot: float = _rng.randf() * 360.0
+	var safe: float = minf(s_hi, room / maxf(radius, 0.01))
+	var s: float = -1.0
+	if safe >= s_hi:
+		s = s_hi
+	else:
+		for turn: int in BLOCKER_TURNS:
+			var t: float = s_hi
+			while t > maxf(safe, s_min):
+				if _box_clear(c, rot, t, aabb):
+					s = t
+					break
+				t *= BLOCKER_SHRINK
+			if s > 0.0:
+				break
+			rot = fposmod(rot + 45.0, 360.0)
+		if s < 0.0 and safe >= s_min:
+			s = safe
+	if s < s_min:
+		return {}
+	s = maxf(_snap(s * _rng.randf_range(BLOCKER_JITTER, 1.0)), s_min)
+	return {"id": id, "scale": s, "rot": rot, "aabb": aabb, "area": aabb.size.x * aabb.size.z * s * s}
+
+
 func _cover(k: int, _d: float) -> void:
 	_covered[k] = 1
+
+
+## D-119: marks covered the cells that lie (almost: COVER_INSET m from their sides) under the
+## footprint of `it` (the local box of its model, turned and scaled like the game draws it).
+func _cover_box(it: Dictionary, aabb: AABB) -> void:
+	var s: float = maxf(float(it["scale"]), 0.0001)
+	var inv: Basis = Basis(Vector3.UP, deg_to_rad(float(it["rot"]))).scaled(Vector3(s, s, s)).inverse()
+	var c: Vector2 = Vector2(float(it["x"]), float(it["z"]))
+	var r: float = Vector2(maxf(absf(aabb.position.x), absf(aabb.end.x)), maxf(absf(aabb.position.z), absf(aabb.end.z))).length() * s + CELL
+	var h: float = CELL * 0.5 - COVER_INSET
+	var i0: int = maxi(floori((c.x - r - _rect.position.x) / CELL), 0)
+	var i1: int = mini(floori((c.x + r - _rect.position.x) / CELL), _nx - 1)
+	var j0: int = maxi(floori((c.y - r - _rect.position.y) / CELL), 0)
+	var j1: int = mini(floori((c.y + r - _rect.position.y) / CELL), _nz - 1)
+	for j: int in range(j0, j1 + 1):
+		var z: float = _rect.position.y + (float(j) + 0.5) * CELL
+		for i: int in range(i0, i1 + 1):
+			var x: float = _rect.position.x + (float(i) + 0.5) * CELL
+			var inside: bool = true
+			for corner: Vector2 in [Vector2(-h, -h), Vector2(h, -h), Vector2(-h, h), Vector2(h, h)]:
+				var l: Vector3 = inv * Vector3(x + corner.x - c.x, 0.0, z + corner.y - c.y)
+				if l.x < aabb.position.x or l.x > aabb.end.x or l.z < aabb.position.z or l.z > aabb.end.z:
+					inside = false
+					break
+			if inside:
+				_covered[j * _nx + i] = 1
+
+
+## D-119: the footprint of a model at `c` (turned `rot` degrees, scale `s`), minus EDGE_SHRINK m on
+## each side, touches no walkable cell (separating axes of the turned box and each cell square).
+func _box_clear(c: Vector2, rot: float, s: float, aabb: AABB) -> bool:
+	var a: float = deg_to_rad(rot)
+	# Basis(UP, a) maps local X to (cos a, -sin a) and local Z to (sin a, cos a) on (x, z).
+	var u: Vector2 = Vector2(cos(a), -sin(a))
+	var v: Vector2 = Vector2(sin(a), cos(a))
+	var lo: Vector2 = Vector2(aabb.position.x * s + EDGE_SHRINK, aabb.position.z * s + EDGE_SHRINK)
+	var hi: Vector2 = Vector2(aabb.end.x * s - EDGE_SHRINK, aabb.end.z * s - EDGE_SHRINK)
+	if lo.x >= hi.x or lo.y >= hi.y:
+		return true
+	var mid: Vector2 = c + u * (lo.x + hi.x) * 0.5 + v * (lo.y + hi.y) * 0.5
+	var ex: float = (hi.x - lo.x) * 0.5
+	var ez: float = (hi.y - lo.y) * 0.5
+	var rx: float = absf(u.x) * ex + absf(v.x) * ez
+	var rz: float = absf(u.y) * ex + absf(v.y) * ez
+	var i0: int = maxi(floori((mid.x - rx - _rect.position.x) / CELL), 0)
+	var i1: int = mini(floori((mid.x + rx - _rect.position.x) / CELL), _nx - 1)
+	var j0: int = maxi(floori((mid.y - rz - _rect.position.y) / CELL), 0)
+	var j1: int = mini(floori((mid.y + rz - _rect.position.y) / CELL), _nz - 1)
+	var hc: float = CELL * 0.5
+	for j: int in range(j0, j1 + 1):
+		for i: int in range(i0, i1 + 1):
+			if _free[j * _nx + i] != 1:
+				continue
+			var d: Vector2 = Vector2(_rect.position.x + (float(i) + 0.5) * CELL, _rect.position.y + (float(j) + 0.5) * CELL) - mid
+			# Axes of the box (the cell's own axes are covered by the bounds above, nearly).
+			if absf(d.dot(u)) > ex + hc * (absf(u.x) + absf(u.y)):
+				continue
+			if absf(d.dot(v)) > ez + hc * (absf(v.x) + absf(v.y)):
+				continue
+			if absf(d.x) > rx + hc or absf(d.y) > rz + hc:
+				continue
+			return false
+	return true
 
 
 ## {ok, aabb, radius (circumscribed XZ radius of the AABB around the origin)} of a model.

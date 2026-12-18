@@ -19,8 +19,8 @@ const META_CHUNKS: String = "_chunk_buffers"
 const FLOATS: int = DecorationBuilder.FLOATS_PER_XFORM
 ## The focus is re-evaluated after it moved this much (m).
 const FOCUS_EPS: float = 0.5
-## Models whose blockers cast shadows (rocks; bushes stay flat-lit, half the draws).
-const BLOCKER_SHADOWS: bool = true
+## D-119: blockers cast shadows only for the models marked in the data (AssetModule.cast_shadow:
+## the tall rocks, statues and trees); low rocks, bushes and cliffs stay flat-lit (half the draws).
 
 ## D-117: the camera focus is on the plane at this node's height (the heroine); null = y 0.
 var follow: Node3D = null
@@ -223,7 +223,7 @@ func _build_chunk(layer: int, k: int) -> void:
 	(_nodes[layer] as Array)[k] = node
 	for id: Variant in ids:
 		var buf: PackedFloat32Array = (bufs[id] as Dictionary)[k]
-		var shadow: bool = BLOCKER_SHADOWS if layer == 0 else _shadows.has(id)
+		var shadow: bool = _shadows.has(id)
 		var mmi: MultiMeshInstance3D = DecorationBuilder.place(node, str(id), [], _library, {DecorationBuilder.OPT_SHADOWS: shadow})
 		if mmi == null:
 			continue
