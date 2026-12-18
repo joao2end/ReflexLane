@@ -109,6 +109,37 @@ const BLOCKER_SHRINK: float = 0.88
 const BLOCKER_TURNS: int = 2
 const BLOCKER_JITTER: float = 0.9
 const BLOCKER_PICKS: int = 2
+## D-154: the scanned rocks (rule rocha) are heavy in triangles, so fewer and bigger ones cover
+## the blocked ground. For an uncovered cell the first rock that fits is tried at the cell and
+## ROCK_SHIFTS m around it (ROCK_DIRS directions; on the fill only toward the inside, +- ROCK_FAN rad)
+## with its box still holding the cell, unless the rock at the cell already covers ROCK_GOOD_GAIN
+## uncovered cells; the one covering the most uncovered cells wins, and ROCK_PICKS models are tried at
+## that center. A rock covering fewer than ROCK_MIN_GAIN uncovered cells (ROCK_FILL_MIN_GAIN on the
+## rocky fill between the obstacles) is left out (the edge of the outcrop shows its rocky ground), but
+## only inside a sizable outcrop (some cell within ROCK_DEEP_REACH cells is ROCK_DEEP_OPEN m from the
+## walkable ground): a small one is covered whole. The shifted centers try sizes ROCK_QUICK_SHRINK
+## apart. Past ROCK_DEEP_FROM m from the walkable ground the top may rise ROCK_DEEP_GAIN m per m, up
+## to ROCK_MAX_TOP (the camera sees over them there).
+const ROCK_SHIFTS: PackedFloat32Array = [0.9]
+const ROCK_DIRS: int = 8
+const ROCK_FAN: float = 0.7
+const ROCK_GOOD_GAIN: int = 4
+const ROCK_PICKS: int = 2
+const ROCK_MIN_GAIN: int = 4
+const ROCK_FILL_MIN_GAIN: int = 9
+const ROCK_DEEP_REACH: int = 3
+const ROCK_DEEP_OPEN: float = 2.2
+const ROCK_QUICK_SHRINK: float = 0.75
+const ROCK_DEEP_FROM: float = 2.5
+const ROCK_DEEP_GAIN: float = 0.35
+const ROCK_MAX_TOP: float = 2.3
+## D-154: the scanned cliffs of the border are wide walls: each one covers a little past its reach
+## (fewer pieces of the heavier models along the border).
+const ROCK_BORDER_COVER: float = 1.3
+## D-154: rocks and cliffs sit on the lowest ground under the middle of their footprint (this
+## fraction of it, 3 x 3 samples), never more than ROCK_SEAT_MAX m under the ground at their origin.
+const ROCK_SEAT_FRAC: float = 0.5
+const ROCK_SEAT_MAX: float = 0.28
 ## Border strips (not an obstacle the heroine reads up close): covered within this fraction of
 ## the blocker radius (fewer pieces, D-002).
 const BORDER_COVER: float = 1.0
@@ -2178,25 +2209,47 @@ func _blockers(open_d: PackedFloat32Array, map: TerrainMap) -> Array[Dictionary]
 			# border takes the first that fits (every cliff piece shows up).
 			var best: Dictionary = {}
 			var picks: int = 0
-			var want: int = 1 if (_reg[k] == REG_BORDER_ROCK or _reg[k] == REG_BORDER_FOREST) else BLOCKER_PICKS
+			var picks_max: int = ROCK_PICKS if key == KIND_ROCK else BLOCKER_PICKS
+			var want: int = 1 if (_reg[k] == REG_BORDER_ROCK or _reg[k] == REG_BORDER_FOREST) else picks_max
 			var start: int = _rng.randi() % models.size()
+			var rock: bool = key == KIND_ROCK or _reg[k] == REG_BORDER_ROCK
 			for m: int in models.size():
 				var id: String = models[(start + m) % models.size()]
-				var fit: Dictionary = _fit_blocker(id, c, room, open_d[k])
+				var fit: Dictionary = {}
+				if key == KIND_ROCK:
+					# D-154: the first rock that fits picks the center; the next ones are tried there.
+					var centers: PackedVector2Array = PackedVector2Array([best["c"]]) if not best.is_empty() \
+						else _rock_centers(k, open_d)
+					fit = _fit_rock(id, k, open_d, centers)
+				else:
+					fit = _fit_blocker(id, c, room, open_d[k])
 				if fit.is_empty():
 					continue
-				if best.is_empty() or float(fit["area"]) > float(best["area"]):
+				if best.is_empty() or _better(fit, best):
 					best = fit
 				picks += 1
 				if picks >= want:
 					break
+			# D-154: a rock that would cover only a sliver of uncovered ground is left out (the edge
+			# of the outcrop shows its rocky ground; the triangles go to the bigger rocks).
+			var min_gain: int = ROCK_FILL_MIN_GAIN if _reg[k] == REG_FILL else ROCK_MIN_GAIN
+			if key == KIND_ROCK and not best.is_empty() and int(best["gain"]) < min_gain \
+					and (_reg[k] == REG_FILL or _deep_near(open_d, k)):
+				# On the fill the ground under the rock left out is done too (generation time).
+				if _reg[k] == REG_FILL:
+					_box_cells(best["c"], float(best["rot"]), float(best["scale"]), best["aabb"] as AABB, true)
+				best = {}
 			if not best.is_empty():
-				var it: Dictionary = {"m": best["id"], "x": _snap(c.x), "z": _snap(c.y), "y": _seat(map, c.x, c.y),
+				var bc: Vector2 = best.get("c", c)
+				var it: Dictionary = {"m": best["id"], "x": _snap(bc.x), "z": _snap(bc.y), "y": _seat(map, bc.x, bc.y),
 					"rot": _snap(float(best["rot"])), "scale": best["scale"], "t": _ids[_typ[k]], "rule": key}
+				if rock:
+					it["y"] = _seat_rock(map, it, best["aabb"] as AABB)
 				out.append(it)
 				if want == 1:
 					# Border: a loose cover (the reach of the blocker), fewer and bigger pieces.
-					_disc(c, float(_model(str(best["id"]))["radius"]) * float(best["scale"]) * BORDER_COVER, _cover)
+					var cover: float = ROCK_BORDER_COVER if _reg[k] == REG_BORDER_ROCK else BORDER_COVER
+					_disc(c, float(_model(str(best["id"]))["radius"]) * float(best["scale"]) * cover, _cover)
 				else:
 					_cover_box(it, best["aabb"] as AABB)
 				_covered[k] = 1
@@ -2209,14 +2262,15 @@ func _blockers(open_d: PackedFloat32Array, map: TerrainMap) -> Array[Dictionary]
 ## D-119: the biggest scale (a random fraction BLOCKER_JITTER..1 of it) and turn at which model `id`
 ## at `c` keeps its footprint off the walkable cells: {id, scale, rot, aabb, area} or {} if none.
 ## Inside the clear radius `room` it always does; past it the box is checked against the cells.
-func _fit_blocker(id: String, c: Vector2, room: float, open: float) -> Dictionary:
+func _fit_blocker(id: String, c: Vector2, room: float, open: float, max_top: float = BLOCKER_MAX_TOP,
+		quick: bool = false) -> Dictionary:
 	var info: Dictionary = _model(id)
 	if not bool(info["ok"]):
 		return {}
 	var aabb: AABB = info["aabb"]
 	var radius: float = float(info["radius"])
 	var height: float = aabb.end.y
-	var s_hi: float = minf(BLOCKER_SCALE.y, BLOCKER_MAX_TOP / maxf(height, 0.01))
+	var s_hi: float = minf(BLOCKER_SCALE.y, max_top / maxf(height, 0.01))
 	if open < 2.0:
 		s_hi = minf(s_hi, BLOCKER_EDGE_SCALE)
 	var s_min: float = maxf(BLOCKER_SCALE.x, BLOCKER_MIN_TOP / maxf(height, 0.01))
@@ -2228,13 +2282,14 @@ func _fit_blocker(id: String, c: Vector2, room: float, open: float) -> Dictionar
 	if safe >= s_hi:
 		s = s_hi
 	else:
+		# D-154: the rock candidates try coarser sizes (generation time, D-002).
 		for turn: int in BLOCKER_TURNS:
 			var t: float = s_hi
 			while t > maxf(safe, s_min):
 				if _box_clear(c, rot, t, aabb):
 					s = t
 					break
-				t *= BLOCKER_SHRINK
+				t *= ROCK_QUICK_SHRINK if quick else BLOCKER_SHRINK
 			if s > 0.0:
 				break
 			rot = fposmod(rot + 45.0, 360.0)
@@ -2246,6 +2301,101 @@ func _fit_blocker(id: String, c: Vector2, room: float, open: float) -> Dictionar
 	return {"id": id, "scale": s, "rot": rot, "aabb": aabb, "area": aabb.size.x * aabb.size.z * s * s}
 
 
+## D-154: the best fit of rock `id` for the uncovered cell `k` over the candidate `centers` (see
+## ROCK_SHIFTS): the one covering the most still uncovered blocked cells (then the bigger).
+## {id, scale, rot, aabb, area, c, gain} or {}.
+func _fit_rock(id: String, k: int, open_d: PackedFloat32Array, centers: PackedVector2Array) -> Dictionary:
+	var c: Vector2 = _pos(k)
+	var best: Dictionary = {}
+	for p: Vector2 in centers:
+		# A rock at the cell that already covers plenty is kept (generation time, D-002).
+		if p != c and int(best.get("gain", -1)) >= ROCK_GOOD_GAIN:
+			break
+		var k2: int = _index(p.x, p.y)
+		if k2 < 0 or (_blk[k2] != SOLID and _blk[k2] != BED) or REG_KEYS[_reg[k2]] != KIND_ROCK:
+			continue
+		# A center closer to the walkable ground than the cell itself never fits a bigger rock.
+		if p != c and open_d[k2] < open_d[k]:
+			continue
+		var open: float = open_d[k2]
+		var room: float = minf(open / CHAMFER_SAFE - FREE_GAP, BLOCKER_MAX_RADIUS)
+		var top: float = clampf(BLOCKER_MAX_TOP + ROCK_DEEP_GAIN * (open - ROCK_DEEP_FROM), BLOCKER_MAX_TOP, ROCK_MAX_TOP)
+		var fit: Dictionary = _fit_blocker(id, p, room, open, top, true)
+		if fit.is_empty():
+			continue
+		if p != c and not _box_holds(p, float(fit["rot"]), float(fit["scale"]), fit["aabb"] as AABB, c):
+			continue
+		fit["c"] = p
+		fit["gain"] = _box_cells(p, float(fit["rot"]), float(fit["scale"]), fit["aabb"] as AABB, false)
+		if best.is_empty() or _better(fit, best):
+			best = fit
+	return best
+
+
+## D-119: the bigger footprint wins; D-154: for the rocks, the one covering more uncovered cells.
+static func _better(a: Dictionary, b: Dictionary) -> bool:
+	if a.has("gain") and b.has("gain") and int(a["gain"]) != int(b["gain"]):
+		return int(a["gain"]) > int(b["gain"])
+	return float(a["area"]) > float(b["area"])
+
+
+## D-154: candidate rock centers for cell `k`: the cell and ROCK_SHIFTS all around it; on the rocky
+## fill, only toward the inside of the blocked ground (the rise of the open distance, +- ROCK_FAN rad).
+func _rock_centers(k: int, open_d: PackedFloat32Array) -> PackedVector2Array:
+	var c: Vector2 = _pos(k)
+	var out: PackedVector2Array = PackedVector2Array([c])
+	var i: int = k % _nx
+	var j: int = k / _nx
+	var g: Vector2 = Vector2(open_d[j * _nx + mini(i + 1, _nx - 1)] - open_d[j * _nx + maxi(i - 1, 0)],
+		open_d[mini(j + 1, _nz - 1) * _nx + i] - open_d[maxi(j - 1, 0) * _nx + i])
+	var angles: PackedFloat32Array = PackedFloat32Array()
+	if g.length() > 0.01 and _reg[k] == REG_FILL:
+		var a0: float = g.angle()
+		angles = PackedFloat32Array([a0, a0 - ROCK_FAN, a0 + ROCK_FAN])
+	else:
+		for a: int in ROCK_DIRS:
+			angles.append(TAU * float(a) / float(ROCK_DIRS))
+	for sh: float in ROCK_SHIFTS:
+		for t: float in angles:
+			out.append(c + Vector2(cos(t), sin(t)) * sh)
+	return out
+
+
+## D-154: some cell within ROCK_DEEP_REACH cells of `k` is ROCK_DEEP_OPEN m or more from the walkable
+## ground (a sizable outcrop: its edge may show bare rocky ground; a small one is covered whole).
+func _deep_near(open_d: PackedFloat32Array, k: int) -> bool:
+	var i: int = k % _nx
+	var j: int = k / _nx
+	for jj: int in range(maxi(j - ROCK_DEEP_REACH, 0), mini(j + ROCK_DEEP_REACH, _nz - 1) + 1):
+		for ii: int in range(maxi(i - ROCK_DEEP_REACH, 0), mini(i + ROCK_DEEP_REACH, _nx - 1) + 1):
+			if open_d[jj * _nx + ii] >= ROCK_DEEP_OPEN:
+				return true
+	return false
+
+
+## D-154: the box of a model at `c` (turned `rot`, scale `s`) holds the point `p` (inset COVER_INSET).
+func _box_holds(c: Vector2, rot: float, s: float, aabb: AABB, p: Vector2) -> bool:
+	var inv: Basis = Basis(Vector3.UP, deg_to_rad(rot)).scaled(Vector3(s, s, s)).inverse()
+	var l: Vector3 = inv * Vector3(p.x - c.x, 0.0, p.y - c.y)
+	var e: float = COVER_INSET / maxf(s, 0.0001)
+	return l.x >= aabb.position.x + e and l.x <= aabb.end.x - e and l.z >= aabb.position.z + e and l.z <= aabb.end.z - e
+
+
+## D-154: base height of a rock or cliff: the lowest ground under the middle of its footprint
+## (nothing floats on a slope), at most ROCK_SEAT_MAX m under the ground at its origin.
+func _seat_rock(map: TerrainMap, it: Dictionary, aabb: AABB) -> float:
+	var xf: Transform3D = DecorationBuilder.item_transform(it)
+	var lo: float = INF
+	for i: int in 3:
+		for j: int in 3:
+			var lp: Vector3 = aabb.get_center() + Vector3((float(i) - 1.0) * aabb.size.x * ROCK_SEAT_FRAC * 0.5, 0.0,
+				(float(j) - 1.0) * aabb.size.z * ROCK_SEAT_FRAC * 0.5)
+			var wp: Vector3 = xf * Vector3(lp.x, 0.0, lp.z)
+			lo = minf(lo, map.get_ground_height(wp.x, wp.z))
+	var g: float = map.get_ground_height(float(it["x"]), float(it["z"]))
+	return _snap(maxf(minf(float(it["y"]), lo - SINK_BASE), g - ROCK_SEAT_MAX))
+
+
 func _cover(k: int, _d: float) -> void:
 	_covered[k] = 1
 
@@ -2253,27 +2403,40 @@ func _cover(k: int, _d: float) -> void:
 ## D-119: marks covered the cells that lie (almost: COVER_INSET m from their sides) under the
 ## footprint of `it` (the local box of its model, turned and scaled like the game draws it).
 func _cover_box(it: Dictionary, aabb: AABB) -> void:
-	var s: float = maxf(float(it["scale"]), 0.0001)
-	var inv: Basis = Basis(Vector3.UP, deg_to_rad(float(it["rot"]))).scaled(Vector3(s, s, s)).inverse()
-	var c: Vector2 = Vector2(float(it["x"]), float(it["z"]))
+	_box_cells(Vector2(float(it["x"]), float(it["z"])), float(it["rot"]), float(it["scale"]), aabb, true)
+
+
+## The cells under the box of a model at `c` (turned `rot`, scale `s`): marks them covered (`mark`)
+## or counts the blocked ones still uncovered (D-154).
+func _box_cells(c: Vector2, rot: float, scale: float, aabb: AABB, mark: bool) -> int:
+	var s: float = maxf(scale, 0.0001)
+	var inv: Basis = Basis(Vector3.UP, deg_to_rad(rot)).scaled(Vector3(s, s, s)).inverse()
 	var r: float = Vector2(maxf(absf(aabb.position.x), absf(aabb.end.x)), maxf(absf(aabb.position.z), absf(aabb.end.z))).length() * s + CELL
-	var h: float = CELL * 0.5 - COVER_INSET
+	# Marking: the whole cell (inset) under the box; counting (D-154): the cell center under it.
+	var h: float = CELL * 0.5 - COVER_INSET if mark else 0.0
 	var i0: int = maxi(floori((c.x - r - _rect.position.x) / CELL), 0)
 	var i1: int = mini(floori((c.x + r - _rect.position.x) / CELL), _nx - 1)
 	var j0: int = maxi(floori((c.y - r - _rect.position.y) / CELL), 0)
 	var j1: int = mini(floori((c.y + r - _rect.position.y) / CELL), _nz - 1)
+	var n: int = 0
 	for j: int in range(j0, j1 + 1):
 		var z: float = _rect.position.y + (float(j) + 0.5) * CELL
 		for i: int in range(i0, i1 + 1):
+			var kk: int = j * _nx + i
+			if not mark and (_covered[kk] == 1 or (_blk[kk] != SOLID and _blk[kk] != BED)):
+				continue
 			var x: float = _rect.position.x + (float(i) + 0.5) * CELL
 			var inside: bool = true
-			for corner: Vector2 in [Vector2(-h, -h), Vector2(h, -h), Vector2(-h, h), Vector2(h, h)]:
+			for corner: Vector2 in ([Vector2(-h, -h), Vector2(h, -h), Vector2(-h, h), Vector2(h, h)] if mark else [Vector2.ZERO]):
 				var l: Vector3 = inv * Vector3(x + corner.x - c.x, 0.0, z + corner.y - c.y)
 				if l.x < aabb.position.x or l.x > aabb.end.x or l.z < aabb.position.z or l.z > aabb.end.z:
 					inside = false
 					break
 			if inside:
-				_covered[j * _nx + i] = 1
+				if mark:
+					_covered[kk] = 1
+				n += 1
+	return n
 
 
 ## D-119: the footprint of a model at `c` (turned `rot` degrees, scale `s`), minus EDGE_SHRINK m on

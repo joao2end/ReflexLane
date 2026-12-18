@@ -14,7 +14,9 @@ const NATURE_DIR: String = "res://assets/natureza"
 const KENNEY_DIR: String = "res://assets/natureza_kenney"
 ## D-153: bridges, fords and ruins made from the Poly Haven photos/scans (art/blender/estruturas.py).
 const ESTRUTURAS_DIR: String = "res://assets/estruturas"
-const MODEL_DIRS: PackedStringArray = [NATURE_DIR, KENNEY_DIR, ESTRUTURAS_DIR]
+## D-154: the scanned Poly Haven rocks (art/blender/rochas_realistas.py), ids rr_*.
+const REALISTIC_ROCKS_DIR: String = "res://assets/rochas_realistas"
+const MODEL_DIRS: PackedStringArray = [NATURE_DIR, KENNEY_DIR, ESTRUTURAS_DIR, REALISTIC_ROCKS_DIR]
 const META_MODEL: StringName = &"modelo"
 const ROOT_NAME: String = "Decoracao"
 const FIELD_ITEMS: String = "items"
