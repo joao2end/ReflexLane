@@ -1,5 +1,6 @@
 extends "res://tests/_support/contract_test.gd"
 const Deco = preload("res://tests/_support/decoracao.gd")
+const ChaoA = preload("res://tests/_support/chao_estilo_a.gd")
 ## D-070 + D-074: o mapa do Kiting vira um terreno modular futurista (D-061/D-062), maior
 ## que a arena antiga (30 x 30 m) e exploravel: caminhos, clareiras, obstaculos e
 ## plataformas elevadas com rampas. A camera segue a heroina dentro dos limites do mapa;
@@ -98,8 +99,9 @@ const VIS_SAMPLE_EVERY: int = 2
 const WALL_VIS_TOL: float = 0.6
 const WALL_PROBE: float = 4.0
 const WALL_RAY_H: float = 0.5
-## Legibilidade (mesma regra de test_palette.gd).
-const MIN_LUMA_GAP: float = 0.2
+## Legibilidade. Chao (sem emissao): D-125, chao claro do estilo A -> contraste de cor OKLab contra
+## time, alcance e dano (tests/_support/chao_estilo_a.gd); saiu "chao 0,2 mais escuro que o vermelho".
+## Emissao do chao (neon): cinza ou matiz longe do vermelho inimigo (regra de test_palette.gd).
 const MIN_HUE_GAP: float = 0.25
 const GRAY_SAT: float = 0.15
 const FLOOR_NORMAL_Y: float = 0.7
@@ -448,13 +450,12 @@ func _hue_gap(a: Color, b: Color) -> float:
 
 
 func _contrast_problem(c: Color, what: String, emissive: bool) -> String:
+	if not emissive:
+		return "
+".join(ChaoA.contrast_problems(c, what, Palette.ALL))
 	var red: Color = Palette.TIME_INIMIGO
-	if not emissive and red.get_luminance() - c.get_luminance() >= MIN_LUMA_GAP:
-		return ""
 	if c.s < GRAY_SAT:
-		if emissive:
-			return ""
-		return "%s %s: claro demais (luminancia %.2f) para unidades e avisos" % [what, c.to_html(false), c.get_luminance()]
+		return ""
 	if _hue_gap(c, red) < MIN_HUE_GAP:
 		return "%s %s: matiz perto demais do vermelho inimigo" % [what, c.to_html(false)]
 	return ""
@@ -903,10 +904,14 @@ func test_chao_legivel_contra_unidades_e_avisos() -> void:
 		if seen.has(key):
 			continue
 		seen[key] = true
-		var p: String = _contrast_problem(col, "chao", false)
-		if p != "":
-			problems.append(p)
-		if mat.emission_enabled and mat.emission_energy_multiplier > 0.0:
+		# D-125: superficie que emite (runa/neon) e julgada pela cor da emissao, que e o que aparece;
+		# o resto pelo contraste de cor do chao claro.
+		var emits: bool = mat.emission_enabled and mat.emission_energy_multiplier > 0.0
+		if not emits:
+			var p: String = _contrast_problem(col, "chao", false)
+			if p != "":
+				problems.append(p)
+		if emits:
 			var pe: String = _contrast_problem(mat.emission, "neon do chao", true)
 			if pe != "":
 				problems.append(pe)
