@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-139 VSync mailbox e limite de quadros",
-    "locked_at":  "2026-12-17T21:53:46",
+    "item":  "D-139 apos merge",
+    "locked_at":  "2026-12-17T22:19:21",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "7F49C4C889EEDEDB9D484EDC2BA89D88D697A9E56FE2AD9940138EFA445EEF9D",
                   "game/tests/_support/arma_d126.gd":  "5D6892D635D544A679C5890C34021789BF15A36A4C156FB466AA5CD4D99E0934",
@@ -212,7 +212,7 @@
                   "game/tests/visual/test_dia_noite.gd":  "048B69FB732D0C2872574F6F5C32F9E818FFA53DA888E1704E4E4310F162197B",
                   "game/tests/visual/test_estilo_b_kiting.gd":  "397C785D58975A93A2DED3B3E381917A05F493041E8C4B754B01E735135ABD97",
                   "game/tests/visual/test_estilo_b_obstaculos.gd":  "B9FD78CFAD717C43FFAD34B1B4BA060E10BA5D495C17570BC15E6C20F69E610D",
-                  "game/tests/visual/test_iluminacao_cinematica.gd":  "75C547D13E6DA8ED69EB22AE0EB5184639C68BD2157D510A97AED21F9067878C",
+                  "game/tests/visual/test_iluminacao_cinematica.gd":  "4F73139350093EC25150A6A768E95E2FBE5EC2EDAA5F518DFC840C525FB7489A",
                   "game/tests/visual/test_iluminacao_efeitos.gd":  "3B28B115F5244E384B1E82963C6142D03DE1091AF778AA458B6839731D650476",
                   "game/tests/visual/test_motion_blur_velocidade.gd":  "1A5024684EB174E2F5676F5B675AC41641B5E78BF9A975278F567CF7DC037A0C",
                   "game/tests/visual/test_projeteis_impacto.gd":  "3195F4AB3FE065A8B2FD8330E4B30C460DD1E685048330017C2B4160FCD5AA86",
