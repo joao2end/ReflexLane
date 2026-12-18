@@ -53,6 +53,12 @@ static var _cached: EnemyFormations
 @export var spawn_snap_m: float = 2.4
 ## Holding enemies walk up to this many times the formation pace to catch their slot.
 @export var hold_catchup: float = 1.25
+## A shooter leaving a one-sided formation (barreira, cunha) first fans out this far (deg)
+## around her, for at most this long (s), so the shots do not all come along her escape line.
+@export var ranged_spread_deg: float = 70.0
+@export var ranged_spread_max_s: float = 2.0
+## The shooters of one formation leave it (and open fire) one after the other, this far apart (s).
+@export var ranged_stagger_s: float = 1.5
 
 
 static func get_default() -> EnemyFormations:

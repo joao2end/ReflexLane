@@ -1331,8 +1331,8 @@ func _spawn_survivor_enemy(lv: Dictionary) -> bool:
 	var kind: String = _wave_types[k] if k < _wave_types.size() else KitingRun.ENEMY_MELEE
 	var at: Variant = null
 	if _formation != null:
-		var slots: Array = EnemyFormations.layout_slots(_formation.id, _wave_types, _player.global_position,
-				_wave_toward, _formation_radius())
+		var slots: Array = EnemyFormations.layout_slots(_formation.id, _wave_types, _formation.center,
+				_formation.toward, _formation.radius, _formation.closing)
 		if k < slots.size():
 			at = _snap_spawn(slots[k] as Vector3, _player.global_position, true)
 	if at == null:

@@ -13,7 +13,7 @@ const GLOW_NODE: String = "CargaBrilho"
 const CIRCLE_NODE: String = "CirculoCanalizacao"
 ## Glow: sphere radius (m) at full charge, size at the start (fraction), lift over the body
 ## middle, emission energy and alpha.
-const GLOW_RADIUS: float = 0.55
+const GLOW_RADIUS: float = 0.42
 const GLOW_START: float = 0.25
 const GLOW_LIFT: float = 0.55
 const GLOW_ENERGY: float = 3.0

@@ -403,6 +403,12 @@ func formation_engage() -> void:
 	_end_telegraph()
 	_path.clear()
 	_repath_left = 0.0
+	_on_leave_formation()
+
+
+## Hook: it just left its formation to fight on its own (a shooter may fan out first).
+func _on_leave_formation() -> void:
+	pass
 
 
 ## Back to holding its slot (an escort she left behind).
@@ -419,6 +425,7 @@ func formation_reposition() -> void:
 	_end_telegraph()
 	_path.clear()
 	_repath_left = 0.0
+	_on_leave_formation()
 
 
 ## Wedge tip: crouches and charges `seconds` (growing glow), then dashes along `dir`.
@@ -499,10 +506,16 @@ func _hold_slot(delta: float) -> void:
 	_model.pose_lean = -GUARD_LEAN_DEG if guard else 0.0
 	_model.pose_crouch = GUARD_CROUCH if guard else 0.0
 	_model.locomotion_speed = clampf(_hold_speed / maxf(move_speed, 0.001), PACE_ANIM_MIN, PACE_ANIM_MAX)
-	if d > SLOT_EPSILON:
+	if d > SLOT_EPSILON and not _holds_range():
 		_walk_to(_slot, minf(_hold_speed * delta, d), delta)
 	else:
 		_model.face(_player.global_position - global_position)
+
+
+## A shooter holding its slot never walks closer to her than its attack range (it shoots from
+## there, like out of formation); the melee always may.
+func _holds_range() -> bool:
+	return false
 
 
 func _begin_dash() -> void:

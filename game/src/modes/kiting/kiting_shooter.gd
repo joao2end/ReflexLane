@@ -19,6 +19,10 @@ const TELEGRAPH_WIDTH: float = 0.12
 const TELEGRAPH_HEIGHT: float = 0.03 # unused since D-131
 const TELEGRAPH_ALPHA: float = 0.55
 const TINT_ALPHA: float = 0.35
+## D-138: the fan-out point stands at this fraction of the attack range; closer than this (m) it
+## has arrived.
+const SPREAD_RANGE_FRACTION: float = 0.85
+const SPREAD_ARRIVED_M: float = 0.3
 ## D-105: a small glowing emblem floating over the head tells the ranged types apart at the
 ## Kiting camera distance (shooter: void diamond, Gosmento: goo drop, Atordoador: magenta ring).
 const EMBLEM_NODE: String = "Emblem"
@@ -36,6 +40,9 @@ var attack_range: float = 5.0
 var windup: float = 0.7
 var projectile_speed: float = 8.0
 var projectile_radius: float = 0.3
+## D-138: fanning out of a one-sided formation (target point, seconds left).
+var _spread_to: Vector3 = Vector3.ZERO
+var _spread_left: float = 0.0
 
 
 func configure(p: EloParams, player: Player) -> void:
@@ -149,6 +156,9 @@ func _unit_physics(delta: float) -> void:
 	if in_formation_control():
 		_formation_physics(delta)
 		return
+	if _spread_left > 0.0:
+		_spread_step(delta)
+		return
 	if dist > attack_range + RANGE_EPSILON:
 		_chase(minf(move_speed * delta, dist - attack_range), delta)
 	else:
@@ -175,6 +185,53 @@ func start_volley(seconds: float) -> void:
 	_windup_left = seconds
 	_model.play_attack(seconds / ATTACK_HIT_FRACTION)
 	_log_attack_start()
+
+
+## D-138: leaving a formation that came from one side (barrier, wedge), a shooter first fans out
+## to her flank (ranged_spread_deg around her, at its range) before it starts shooting, so the
+## shots do not all come along her escape line; it gives up after ranged_spread_max_s.
+func _on_leave_formation() -> void:
+	if formation_id != EnemyFormations.BARREIRA and formation_id != EnemyFormations.CUNHA:
+		return
+	var table: EnemyFormations = EnemyFormations.get_default()
+	var her: Vector3 = _player.global_position
+	var v: Vector3 = global_position - her
+	v.y = 0.0
+	if v.length_squared() < 0.0001:
+		return
+	var sgn: float = 1.0 if (get_index() % 2 == 0) else -1.0
+	var a: float = atan2(v.z, v.x) + deg_to_rad(table.ranged_spread_deg) * sgn
+	var r: float = attack_range * SPREAD_RANGE_FRACTION
+	_spread_to = Vector3(her.x + cos(a) * r, her.y, her.z + sin(a) * r)
+	_spread_left = table.ranged_spread_max_s
+
+
+func reset_state() -> void:
+	super.reset_state()
+	_spread_left = 0.0
+
+
+func _spread_step(delta: float) -> void:
+	_spread_left -= delta
+	var to: Vector3 = _spread_to - global_position
+	to.y = 0.0
+	var d: float = to.length()
+	if d <= SPREAD_ARRIVED_M:
+		_spread_left = 0.0
+		return
+	_walk_to(_spread_to, minf(move_speed * delta, d), delta)
+
+
+## D-138: holding a formation slot, it stops once she is inside its attack range (and the slot
+## would take it closer to her).
+func _holds_range() -> bool:
+	var to_her: Vector3 = _player.global_position - global_position
+	to_her.y = 0.0
+	if to_her.length() > attack_range:
+		return false
+	var to_slot: Vector3 = _slot - global_position
+	to_slot.y = 0.0
+	return to_slot.dot(to_her) > 0.0
 
 
 ## D-138: can join a volley now (alive, not already winding up, attack ready).

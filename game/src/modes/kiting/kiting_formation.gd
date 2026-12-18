@@ -41,6 +41,8 @@ var toward: Vector3 = Vector3(1.0, 0.0, 0.0)
 var radius: float = 13.0
 var closing: float = 0.0
 var elapsed: float = 0.0
+## The point its slots are laid around (follows her at the formation pace).
+var center: Vector3 = Vector3.ZERO
 
 ## Behavior numbers at the level of the match (EnemyFormations.behavior).
 var engage_range: float = 0.0
@@ -76,6 +78,9 @@ var _aoe_cd: float = 0.0
 var _had_guards: bool = false
 var _broken: bool = false
 var _timed_out: bool = false
+var _stagger: float = 0.0
+var _shooter_gate: float = 0.0
+var _tip_busy: bool = false
 
 
 ## A formation `p_id` for the enemy types `types` (members join with add_member), seen from
@@ -88,6 +93,7 @@ func _init(p_id: String, types: Array[String], p_toward: Vector3, p_radius: floa
 	submode = p_submode
 	player = p_player
 	anchor = p_anchor
+	center = p_anchor
 	var t: Vector3 = Vector3(p_toward.x, 0.0, p_toward.z)
 	toward0 = t.normalized() if t.length_squared() > 0.000001 else Vector3(1.0, 0.0, 0.0)
 	toward = toward0
@@ -103,6 +109,7 @@ func _init(p_id: String, types: Array[String], p_toward: Vector3, p_radius: floa
 	var table: EnemyFormations = EnemyFormations.get_default()
 	_hold_max = table.hold_max_seconds
 	_catchup = table.hold_catchup
+	_stagger = table.ranged_stagger_s
 	var b: Dictionary = EnemyFormations.behavior(p_id, level)
 	if b.is_empty():
 		b = EnemyFormations.behavior(p_id, Difficulty.DEFAULT_LEVEL)
@@ -138,7 +145,8 @@ func add_member(e: KitingEnemy, index: int) -> void:
 	var group: int = 1 if roles[index] == EnemyFormations.ROLE_PINCER_B else 0
 	e.join_formation(self, roles[index], group)
 	if data != null:
-		EnemyFormations.write_slots(data, roles, player.global_position if player.is_inside_tree() else player.position,
+		var hero: Vector3 = player.global_position if player.is_inside_tree() else player.position
+		EnemyFormations.write_slots(data, roles, hero if id == EnemyFormations.ESCOLTA else center,
 				toward, radius, closing, slots)
 	e.set_formation_slot(slots[index], _hold_speed())
 
@@ -180,8 +188,10 @@ func tick(delta: float) -> void:
 		return
 	elapsed += delta
 	var hero: Vector3 = player.global_position
+	_advance_center(delta, hero)
 	_advance(delta, hero)
-	EnemyFormations.write_slots(data, roles, hero, toward, radius, closing, slots)
+	var base: Vector3 = hero if id == EnemyFormations.ESCOLTA else center
+	EnemyFormations.write_slots(data, roles, base, toward, radius, closing, slots)
 	var speed: float = _hold_speed()
 	var timeout: bool = elapsed >= _hold_max and id != EnemyFormations.ESCOLTA
 	var guards: int = 0
@@ -199,8 +209,10 @@ func tick(delta: float) -> void:
 		_break_line()
 	if timeout and not _timed_out:
 		_timed_out = true
+		# The barrier's back rank keeps firing in volleys while its line stands.
 		for e: KitingEnemy in members:
-			if _mine(e) and e.formation_state == KitingEnemy.FS_HOLD:
+			if _mine(e) and e.formation_state == KitingEnemy.FS_HOLD and e.formation_role != EnemyFormations.ROLE_VOLLEY \
+					and e.enemy_type == KitingRun.ENEMY_MELEE:
 				_engage(e)
 	_tick_members(delta, hero, channeling)
 	if id == EnemyFormations.BARREIRA:
@@ -227,7 +239,9 @@ func _advance(delta: float, hero: Vector3) -> void:
 					_step_left = step_distance
 					_pause_left = step_pause_s
 		EnemyFormations.CUNHA:
-			radius = maxf(radius - pace * delta, stop)
+			# The wedge waits behind its tip while the tip charges and dashes.
+			if not _tip_busy:
+				radius = maxf(radius - pace * delta, stop)
 		EnemyFormations.PINCA:
 			radius = maxf(radius - pace * delta, stop)
 			_half = maxf(_half - pace * arc_speed_mult * delta / maxf(radius, 1.0), _half1)
@@ -240,10 +254,25 @@ func _advance(delta: float, hero: Vector3) -> void:
 				if radius > 0.001:
 					toward = v / radius
 			return
-	_advance_facing(delta, hero)
+	_advance_facing(delta, center)
 
 
-## Turns `toward` (at most TOWARD_TURN_DEG_S) to the members still holding, seen from her.
+## The point the formation is laid around follows her at the formation pace: she outruns it,
+## and walking at it brings her closer to its enemies (it never backs away from her).
+func _advance_center(delta: float, hero: Vector3) -> void:
+	if _tip_busy and id == EnemyFormations.CUNHA:
+		return
+	var v: Vector3 = Vector3(hero.x - center.x, 0.0, hero.z - center.z)
+	var d: float = v.length()
+	var mv: float = pace_mult * _base_speed * delta
+	if d <= mv or d < 0.0001:
+		center = hero
+	else:
+		center = Vector3(center.x + v.x / d * mv, hero.y, center.z + v.z / d * mv)
+
+
+## Turns `toward` (at most TOWARD_TURN_DEG_S) to the members still holding, seen from `hero`
+## (the formation center).
 func _advance_facing(delta: float, hero: Vector3) -> void:
 	var c: Vector3 = Vector3.ZERO
 	var n: int = 0
@@ -268,6 +297,8 @@ func _advance_facing(delta: float, hero: Vector3) -> void:
 ## Each holding member: does she come close enough to break the hold?
 func _tick_members(delta: float, hero: Vector3, channeling: bool) -> void:
 	_aoe_cd = maxf(_aoe_cd - delta, 0.0)
+	_shooter_gate = maxf(_shooter_gate - delta, 0.0)
+	var tip_busy: bool = false
 	for i: int in members.size():
 		var e: KitingEnemy = members[i]
 		if not _mine(e):
@@ -288,13 +319,31 @@ func _tick_members(delta: float, hero: Vector3, channeling: bool) -> void:
 				_aoe_cd = aoe_cooldown_s + channel_seconds
 				e.start_channel(Vector3(hero.x, e.global_position.y, hero.z), channel_seconds)
 			continue
-		if e.formation_state != KitingEnemy.FS_HOLD or d > engage_range:
+		if r == EnemyFormations.ROLE_TIP and e.formation_state != KitingEnemy.FS_HOLD:
+			tip_busy = e.formation_state != KitingEnemy.FS_ENGAGE
+		if e.formation_state != KitingEnemy.FS_HOLD:
 			continue
+		# A shooter (outside the barrier's volley rank) leaves the formation once she is in its
+		# range: it does not wait for her at the melee engage distance.
+		var reach: float = engage_range
+		var shooter: bool = not melee and r != EnemyFormations.ROLE_VOLLEY
+		if shooter:
+			reach = maxf(engage_range, (e as KitingShooter).attack_range)
+		if d > reach and not (_timed_out and shooter):
+			continue
+		# The shooters of one formation open fire one after the other (ranged_stagger_s apart),
+		# never all at once from every side.
+		if shooter:
+			if _shooter_gate > 0.0:
+				continue
+			_shooter_gate = _stagger
 		if r == EnemyFormations.ROLE_TIP:
 			if not player.is_stealthed():
 				e.start_charge(hero - p, charge_seconds)
+				tip_busy = true
 		elif r != EnemyFormations.ROLE_VOLLEY:
 			_engage(e)
+	_tip_busy = tip_busy
 
 
 ## Barrier volley: when she is in range of the back rank, the ready shooters wind up together
