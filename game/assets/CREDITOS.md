@@ -42,3 +42,16 @@ Todas do Poly Haven (https://polyhaven.com), CC0; detalhes em `texturas/chao/CRE
 - **Aerial Rocks 01** — Rob Tuytel. Topos das pedras e penhascos.
 - **Aerial Rocks 02** — Rob Tuytel. Topos das pedras e penhascos.
 - **Defense Wall 02** — Rob Tuytel. Pedra lavrada das ruínas e estátuas.
+
+## Pontes, vaus e ruínas (D-153)
+
+Todas do Poly Haven (https://polyhaven.com), CC0; detalhes em `texturas/estruturas/CREDITOS.md`. Modelos gerados por `art/blender/estruturas.py` em `estruturas/`.
+
+- **Old Planks 02** — Rob Tuytel. Tábuas, vigas e guarda-corpo das pontes de madeira.
+- **Brown Planks 05** — Rob Tuytel. Segunda família de pontes de tábuas.
+- **Mossy Stone Wall** — Amal Kumar. Tabuleiro e mureta das pontes de pedra.
+- **Stone 01** — Dario Barresi. Pedra escaneada dos vaus.
+- **Namaqualand Stones 01** — Greg Zaal. Pedras escaneadas dos vaus.
+- **Rock 07** — Jenelle van Heerden. Pedra escaneada dos vaus.
+- **Rock 09** — Jenelle van Heerden. Pedra escaneada dos vaus.
+- Ruínas lavradas (coluna, coluna quebrada, obelisco, muro e bloco): **Defense Wall 02** pelo shader das rochas (D-151).
