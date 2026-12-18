@@ -83,7 +83,7 @@ var _timed_out: bool = false
 var _stagger: float = 0.0
 var _shooter_gate: float = 0.0
 var _tip_busy: bool = false
-var _engage_together: bool = false
+var _block_engaged: bool = false
 
 
 ## A formation `p_id` for the enemy types `types` (members join with add_member), seen from
@@ -126,8 +126,6 @@ func _init(p_id: String, types: Array[String], p_toward: Vector3, p_radius: floa
 			_hold_max = v
 		elif key == "ranged_stagger_s":
 			_stagger = v
-		elif key == "engage_together":
-			_engage_together = v > 0.5
 		elif key.contains("."):
 			var parts: PackedStringArray = key.split(".")
 			if parts[0] != p_id or data == null:
@@ -389,6 +387,7 @@ func _tick_members(delta: float, hero: Vector3, channeling: bool) -> void:
 			if not player.is_stealthed():
 				e.start_charge(hero - p, charge_seconds)
 				tip_busy = true
+				_engage_block()
 		elif r != EnemyFormations.ROLE_VOLLEY:
 			_engage(e)
 	_tip_busy = tip_busy
@@ -434,15 +433,33 @@ func _volley_can(e: KitingEnemy, hero: Vector3) -> bool:
 func _engage(e: KitingEnemy) -> void:
 	e.formation_engage()
 	Log.event("formation", "engage", {"id": id, "role": e.formation_role})
-	if not _engage_together or e.enemy_type != KitingRun.ENEMY_MELEE:
+	_engage_block()
+
+
+## D-146 complement: the formation engages as a block. Once a member engages (or the tip starts
+## its charge), every member still holding goes in too, each with its own warning: the wedge
+## tip crouches and glows before its dash, the barrier's back rank keeps firing in volleys while
+## its line stands, the escort's ranged guards channel their area at their own pace.
+func _engage_block() -> void:
+	if _block_engaged:
 		return
-	# The melee of the formation charge in together (submode_tuning "engage_together").
+	_block_engaged = true
+	var hero: Vector3 = player.global_position
 	for k: int in members.size():
 		var o: KitingEnemy = _member(k)
-		if _mine(o) and o.formation_state == KitingEnemy.FS_HOLD and o.enemy_type == KitingRun.ENEMY_MELEE \
-				and o.formation_role != EnemyFormations.ROLE_TIP and o.formation_role != EnemyFormations.ROLE_ESCORT:
-			o.formation_engage()
-			Log.event("formation", "engage", {"id": id, "role": o.formation_role})
+		if not _mine(o) or o.formation_state != KitingEnemy.FS_HOLD:
+			continue
+		var r: String = o.formation_role
+		if r == EnemyFormations.ROLE_VOLLEY:
+			continue
+		if r == EnemyFormations.ROLE_ESCORT and o.enemy_type != KitingRun.ENEMY_MELEE:
+			continue
+		if r == EnemyFormations.ROLE_TIP:
+			if not player.is_stealthed():
+				o.start_charge(hero - o.global_position, charge_seconds)
+			continue
+		o.formation_engage()
+		Log.event("formation", "engage", {"id": id, "role": r})
 
 
 ## The melee line fell: the ranged behind it reposition on their own.

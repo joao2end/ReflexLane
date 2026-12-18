@@ -46,8 +46,7 @@ static var _cached: EnemyFormations
 ## phase_plan); same rules as phase_plan (known, compatible, never escolta).
 @export var level_plans: Dictionary = {}
 ## submode_tuning: submode -> level -> {key: value}. "hold_max_seconds" and "ranged_stagger_s"
-## replace the global numbers; "engage_together" (1 = on) makes the melee of a formation charge
-## in together; a behavior key ("engage_range") multiplies it in every formation,
+## replace the global numbers; a behavior key ("engage_range") multiplies it in every formation,
 ## "<formation>.<behavior key>" ("cerco.close_rate", "escolta.hp_mult") only in that one, and
 ## "<formation>.<layout key>" ("cerco.gap_deg") replaces that layout rule.
 @export var submode_tuning: Dictionary = {}
