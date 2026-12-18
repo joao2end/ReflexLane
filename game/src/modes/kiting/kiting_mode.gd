@@ -168,6 +168,8 @@ var _day_night_start: float = 0.0
 ## D-144: pooled effect lights and the light query (LightField) built on them.
 var _dyn_lights: DynamicLights
 var _light_field: LightField
+## D-141: enemies concealed by the light (node "OcultacaoLuz").
+var _concealment: KitingConcealment
 ## D-134: bosses built when the match loads (one per boss type of the submode; out of the tree
 ## until they spawn, back to it after), the one on the field, its HUD and, in the Survivor, the
 ## clock time (s) of the next boss.
@@ -275,6 +277,7 @@ func _ready() -> void:
 	_day_night = DayNightClock.attach(self, get_node_or_null(SceneEnvironment.NODE_NAME) as SceneEnvironment,
 			hero_light, _day_night_start, func() -> bool: return not _paused and _run.is_running())
 	_build_dynamic_lights(hero_light)  # D-144
+	_build_concealment(hero_light)  # D-141
 	# D-093/D-096: the map collectibles exist in every submode, the Survivor included.
 	if _pickups_enabled:
 		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
@@ -336,6 +339,24 @@ func _build_dynamic_lights(hero_light: OmniLight3D) -> void:
 	_player.get_fx().set_lights(_dyn_lights)
 	_player.ability_cast.connect(_on_ability_light)
 	_dyn_lights.warm_up()
+
+
+## D-141: the enemy concealment by light (node "OcultacaoLuz").
+func get_light_concealment() -> KitingConcealment:
+	return _concealment
+
+
+## D-141/D-144: the lights that reveal enemies (heroine's light + mirrored effect lights).
+func get_light_registry() -> LightRegistry:
+	return _concealment.get_registry() if _concealment != null else null
+
+
+## D-141: builds the concealment, mirrors the effect lights into its registry and prewarms
+## the faded (transparent) path of the enemy details.
+func _build_concealment(hero_light: OmniLight3D) -> void:
+	_concealment = KitingConcealment.attach(self, _enemies, _player, hero_light.omni_range, _day_night)
+	_dyn_lights.bind_registry(_concealment.get_registry())
+	KitingConcealment.prewarm_transparent(get_node_or_null(Prewarm.NODE_NAME) as Node3D, _prewarm_list)
 
 
 func _on_ability_light(slot: String) -> void:

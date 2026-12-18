@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LightConcealmentParams" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/light_concealment_params.gd" id="1_params"]
+
+[resource]
+script = ExtResource("1_params")
+lit_level = 0.6
+dark_level = 0.2
+min_visibility = 0.08
+day_ambient = 1.0
+night_ambient = 0.05
+hero_light_intensity = 1.0
+falloff_start = 0.35
+fade_seconds = 0.3
+telegraph_min_visibility = 0.75
