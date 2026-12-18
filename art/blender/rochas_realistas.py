@@ -45,18 +45,20 @@ MATERIAL = "rr_scan_rock"
 ## (id, source, glTF node, kind, nominal height m, target triangles). Kinds: "rocha" (outcrops,
 ## 400-2500 tris, 0.6-3.5 m), "penhasco" (border cliffs, 800-3000 tris, 2-8 m), "pedra" (small
 ## stones of the margins, beds and outcrop edges, 150-500 tris, 0.12-0.9 m). The game scales the
-## blockers so their top stays low (camera), so the wide flat scans cover the most ground per draw.
+## blockers so their top stays low (camera), so the wide flat scans cover the most ground per draw;
+## the flatter scans of the outcrops are "pedra" (fewer triangles: the Arena3D budget, D-002).
 MODELS = [
     ("rr_rock_face_01", "rock_face_01", "rock_face_01", "penhasco", 2.4, 820),
     ("rr_rock_face_02", "rock_face_02", "rock_face_02", "penhasco", 2.4, 820),
     ("rr_boulder_01_penhasco", "boulder_01", "boulder_01", "penhasco", 2.2, 820),
     ("rr_boulder_01", "boulder_01", "boulder_01", "rocha", 1.0, 404),
-    ("rr_namaqualand_boulders_01_a", "namaqualand_boulders_01", "namaqualand_rocks_01_a", "rocha", 0.7, 404),
-    ("rr_namaqualand_boulders_01_b", "namaqualand_boulders_01", "namaqualand_rocks_01_b", "rocha", 0.7, 404),
+    ("rr_namaqualand_boulders_01_a", "namaqualand_boulders_01", "namaqualand_rocks_01_a", "pedra", 0.7, 170),
+    ("rr_namaqualand_boulders_01_b", "namaqualand_boulders_01", "namaqualand_rocks_01_b", "pedra", 0.7, 170),
+    ("rr_rock_moss_set_01_rock01", "rock_moss_set_01", "rock_moss_set_01_rock01", "rocha", 1.4, 404),
     ("rr_rock_moss_set_01_rock03", "rock_moss_set_01", "rock_moss_set_01_rock03", "rocha", 1.1, 404),
     ("rr_rock_moss_set_01_rock06", "rock_moss_set_01", "rock_moss_set_01_rock06", "rocha", 1.2, 404),
-    ("rr_rock_moss_set_02_rock10", "rock_moss_set_02", "rock_moss_set_02_rock10", "rocha", 0.75, 404),
-    ("rr_rock_moss_set_02_rock12", "rock_moss_set_02", "rock_moss_set_02_rock12", "rocha", 0.75, 404),
+    ("rr_rock_moss_set_02_rock10", "rock_moss_set_02", "rock_moss_set_02_rock10", "pedra", 0.75, 170),
+    ("rr_rock_moss_set_02_rock12", "rock_moss_set_02", "rock_moss_set_02_rock12", "pedra", 0.75, 170),
     ("rr_rock_07", "rock_07", "rock_07", "pedra", 0.5, 200),
     ("rr_rock_09", "rock_09", "rock_09_LOD0", "pedra", 0.3, 200),
     ("rr_stone_01", "stone_01", "stone_01", "pedra", 0.4, 180),
@@ -133,7 +135,15 @@ def mean_luma(path):
 def write_import(path, normal):
     """Texture import settings (D-002: VRAM compressed with mipmaps; normal maps flagged)."""
     imp = path + ".import"
+    want = {"compress/mode": "2", "compress/normal_map": "1" if normal else "2", "mipmaps/generate": "true",
+            "detect_3d/compress_to": "0"}
     if os.path.exists(imp):
+        # Keep Godot's file (uid), but make sure the settings are ours (an editor reimport may reset them).
+        with open(imp, encoding="utf-8") as f:
+            lines = f.read().split("\n")
+        lines = [k + "=" + want[k] if "=" in ln and (k := ln.split("=", 1)[0]) in want else ln for ln in lines]
+        with open(imp, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(lines))
         return
     with open(imp, "w", encoding="utf-8", newline="\n") as f:
         f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\n')

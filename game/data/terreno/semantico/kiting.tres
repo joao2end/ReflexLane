@@ -845,7 +845,7 @@ blocker_models = {
 "borda_floresta": PackedStringArray("Bush_2", "Bush_1", "plant_bushLarge"),
 "borda_rocha": PackedStringArray("rr_rock_face_01", "rr_rock_face_02", "rr_boulder_01_penhasco"),
 "canteiro": PackedStringArray("plant_bush", "Bush_2", "rr_namaqualand_rocks_01_a"),
-"rocha": PackedStringArray("rr_rock_moss_set_02_rock10", "rr_rock_moss_set_01_rock03", "rr_boulder_01", "rr_namaqualand_boulders_01_a", "rr_namaqualand_boulders_01_b", "rr_rock_moss_set_01_rock06", "rr_rock_moss_set_02_rock12", "rr_rock_09", "rr_rock_07"),
+"rocha": PackedStringArray("rr_rock_moss_set_02_rock10", "rr_rock_moss_set_01_rock03", "rr_boulder_01", "rr_namaqualand_boulders_01_a", "rr_namaqualand_boulders_01_b", "rr_rock_moss_set_02_rock12", "rr_rock_09", "rr_rock_07"),
 "ruina": PackedStringArray("stone_largeB", "ruina_lavrada_coluna", "stone_largeC", "ruina_lavrada_coluna_quebrada", "ruina_lavrada_muro", "stone_tallC", "ruina_lavrada_obelisco", "ruina_lavrada_bloco", "stone_largeA")
 }
 blocker_border_depth = 2.5
