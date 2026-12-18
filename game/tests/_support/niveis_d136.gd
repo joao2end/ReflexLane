@@ -1,24 +1,29 @@
 extends RefCounted
-## D-136: numeros esperados dos 4 niveis, copiados de game/data/elos.tres e
-## Ajuste pelo relevo da D-117, aprovado pela gerencia (commit 46f8925): Expert enemy_move_speed 3.75, Range ranged_attack_cooldown Facil/Medio, Melee Facil/Dificil (move_speed e windup). Melee Expert enemy_move_speed fica 1.4386.
-## game/data/kiting_submodos.tres em 2026-12-17 (main 36eda2a, antes da troca de elos).
-## Fixture dourada: "numeros identicos" = os niveis nao podem mudar nenhum destes valores.
+## D-136: numeros dos 4 niveis (copiados de game/data/elos.tres e game/data/kiting_submodos.tres).
+## Ampliacao da D-147 (2026-12-18, branch d138/formacoes, commit c4e255a): os niveis deixam de ser
+## travados nestes valores. A tabela virou REFERENCIA: os testes so exigem a ordem entre niveis
+## consecutivos e que cada numero fique entre 0,5x e 2x o valor daqui no mesmo nivel e submodo
+## (limites sensatos). Atualizada para os dados de c4e255a (Facil: dano 54, vida do inimigo 190;
+## Range/Melee Facil: dano x0.963, vida do inimigo x1.0526; Melee Expert: velocidade x1.4764,
+## recarga x0.7). Historico: ajuste do relevo da D-117 (commit 46f8925).
 ## Nao e dado do jogo (o jogo le game/data/dificuldades.tres e elos.tres).
 
 const SOURCE_ROW: Dictionary = {"facil": "bronze", "medio": "ouro", "dificil": "diamante", "expert": "desafiante"}
 
-## nivel -> {campo: valor} (so os campos gravados em elos.tres; os demais seguem o padrao do recurso).
+## nivel -> {campo: valor} (campos gravados em elos.tres, mais enemy_attack_windup, que usa o padrao
+## do recurso, 0.25, e e multiplicado no Melee).
 const BASE: Dictionary = {
 	"facil": {
 		"vision_radius": 12.0,
 		"player_max_hp": 750.0,
-		"player_attack_damage": 52.0,
+		"player_attack_damage": 54.0,
 		"player_attack_range": 5.5,
 		"player_attack_cooldown": 0.75,
 		"player_move_speed": 4.945,
-		"enemy_max_hp": 200.0,
+		"enemy_max_hp": 190.0,
 		"enemy_attack_damage": 20.0,
 		"enemy_move_speed": 2.8,
+		"enemy_attack_windup": 0.25,
 		"enemy_attack_cooldown": 1.6,
 		"ranged_attack_range": 7.0,
 		"ranged_projectile_speed": 17.39,
@@ -56,6 +61,7 @@ const BASE: Dictionary = {
 		"enemy_max_hp": 200.0,
 		"enemy_attack_damage": 30.0,
 		"enemy_move_speed": 3.15,
+		"enemy_attack_windup": 0.25,
 		"enemy_attack_cooldown": 1.4,
 		"ranged_attack_range": 7.0,
 		"ranged_projectile_speed": 17.39,
@@ -93,6 +99,7 @@ const BASE: Dictionary = {
 		"enemy_max_hp": 200.0,
 		"enemy_attack_damage": 49.05,
 		"enemy_move_speed": 3.515,
+		"enemy_attack_windup": 0.25,
 		"enemy_attack_cooldown": 1.085,
 		"ranged_attack_range": 7.0,
 		"ranged_projectile_speed": 17.48,
@@ -130,6 +137,7 @@ const BASE: Dictionary = {
 		"enemy_max_hp": 200.0,
 		"enemy_attack_damage": 70.0,
 		"enemy_move_speed": 3.75,
+		"enemy_attack_windup": 0.25,
 		"enemy_attack_cooldown": 0.8,
 		"ranged_attack_range": 7.0,
 		"ranged_projectile_speed": 18.38,
@@ -160,6 +168,7 @@ const BASE: Dictionary = {
 }
 
 ## submodo -> campo -> nivel -> multiplicador (colunas bronze/ouro/diamante/desafiante da tabela de 10).
+## Campo ausente = multiplicador 1.
 const SUBMODE_MULT: Dictionary = {
 	"range": {
 		"ranged_attack_cooldown": {"facil": 1.47, "medio": 1.5675, "dificil": 1.76, "expert": 1.8},
@@ -170,10 +179,15 @@ const SUBMODE_MULT: Dictionary = {
 		"goo_puddle_seconds": {"facil": 2, "medio": 2, "dificil": 2, "expert": 2},
 		"stun_projectile_speed": {"facil": 1.2, "medio": 1.4, "dificil": 1.4, "expert": 1.3},
 		"ranged_projectile_speed": {"facil": 1.25, "medio": 1.25, "dificil": 1.25, "expert": 1.12},
+		"player_attack_damage": {"facil": 0.963, "medio": 1.0, "dificil": 1.0, "expert": 1.0},
+		"enemy_max_hp": {"facil": 1.0526, "medio": 1.0, "dificil": 1.0, "expert": 1.0},
 	},
 	"melee": {
 		"player_move_speed": {"facil": 1.3145, "medio": 1.2428, "dificil": 1.1818, "expert": 1.1861},
-		"enemy_move_speed": {"facil": 1.7803, "medio": 1.6351, "dificil": 1.575, "expert": 1.4386},
+		"enemy_move_speed": {"facil": 1.7803, "medio": 1.6351, "dificil": 1.575, "expert": 1.4764},
 		"enemy_attack_windup": {"facil": 1.2748, "medio": 0.9825, "dificil": 1.4379, "expert": 1.2838},
+		"enemy_attack_cooldown": {"facil": 1.0, "medio": 1.0, "dificil": 1.0, "expert": 0.7},
+		"player_attack_damage": {"facil": 0.963, "medio": 1.0, "dificil": 1.0, "expert": 1.0},
+		"enemy_max_hp": {"facil": 1.0526, "medio": 1.0, "dificil": 1.0, "expert": 1.0},
 	},
 }
