@@ -114,8 +114,9 @@ func _init(p_id: String, types: Array[String], p_toward: Vector3, p_radius: floa
 	_catchup = table.hold_catchup
 	_stagger = table.ranged_stagger_s
 	var b: Dictionary = EnemyFormations.behavior(p_id, level)
-	if b.is_empty():
-		b = EnemyFormations.behavior(p_id, Difficulty.DEFAULT_LEVEL)
+	if b.is_empty() and data != null:
+		# Unknown level: the neutral base numbers (never another level's tuning).
+		b = data.behavior.duplicate()
 	# Balance of this submode at this level (EnemyFormations.submode_tuning).
 	var tune: Dictionary = EnemyFormations.tuning(p_submode, level)
 	for k: Variant in tune:
@@ -297,7 +298,10 @@ func _advance(delta: float, hero: Vector3) -> void:
 				if radius > 0.001:
 					toward = v / radius
 			return
-	_advance_facing(delta, center)
+	# The ring has no front: it keeps its facing (turning it to its own middle would make the
+	# whole ring spin when the gap is narrow).
+	if id != EnemyFormations.CERCO:
+		_advance_facing(delta, center)
 
 
 ## The point the formation is laid around follows her at the formation pace: she outruns it,

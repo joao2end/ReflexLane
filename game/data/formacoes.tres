@@ -208,9 +208,6 @@ level_plans = {
 }
 submode_tuning = {
 "misto": {
-"dificil": {
-"ranged_stagger_s": 2.0
-},
 "facil": {
 "escolta.aoe_cooldown_s": 3.0,
 "escolta.hp_mult": 0.3,
@@ -223,8 +220,7 @@ submode_tuning = {
 },
 "expert": {
 "escolta.engage_range": 0.4,
-"escolta.radius": 6.0,
-"ranged_stagger_s": 4.0
+"escolta.radius": 6.0
 },
 "facil": {
 "escolta.engage_range": 0.4
