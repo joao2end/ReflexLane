@@ -1,7 +1,7 @@
 class_name PickupSet
 extends Resource
 ## D-093: the Kiting collectibles (res://data/coletaveis_kiting.tres): the 6 items, the list
-## of items lying on the map and the timings. Same numbers in every elo.
+## of items lying on the map and the timings. Same numbers in every difficulty level.
 ## D-115: no fixed points; the items lie scattered around the heroine (scatter_distance m from
 ## her, scatter_spacing m apart), come back around where she is now and are brought back
 ## near her when one lies farther than recall_distance. Contract: tests/CONTRATO_coletaveis_kiting.md,

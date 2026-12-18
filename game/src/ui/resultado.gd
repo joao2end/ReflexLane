@@ -1,6 +1,6 @@
 extends Control
-## Result screen (D-009, D-036, D-047, D-077: Kiting, D-114): overlay shown by a mode when the match
-## ends, with the elo earned and the numbers behind it. setup() before the tree.
+## Result screen (D-009, D-047, D-077: Kiting, D-114, D-136): overlay shown by a mode when the match
+## ends, with the difficulty level played and the numbers of the match (no rating). setup() before the tree.
 
 signal scene_requested(next: Node)
 
@@ -22,7 +22,6 @@ var auto_navigate: bool = true
 
 var _result: Dictionary = {}
 var _again_button: Button
-var _next_button: Button
 
 
 func setup(result: Dictionary) -> void:
@@ -33,13 +32,14 @@ func get_result() -> Dictionary:
 	return _result
 
 
-func get_rating() -> String:
-	return str(_result.get("rating", ""))
+## D-136: the difficulty level played ("" for the Survivor).
+func get_level() -> String:
+	return str(_result.get("level_played", ""))
 
 
-## Same mode, elo, duration (D-094) and Kiting submode (D-096) again.
+## Same mode, level (D-136), duration (D-094) and Kiting submode (D-096) again.
 func play_again() -> void:
-	var next: Node = Flow.build_mode(str(_result.get("mode", "")), str(_result.get("elo_played", "")),
+	var next: Node = Flow.build_mode(str(_result.get("mode", "")), get_level(),
 		Flow.play_extra(str(_result.get("mode", "")), float(_result.get("duration_s", 0.0)), _submode()))
 	_request(next)
 
@@ -51,24 +51,6 @@ func _submode() -> String:
 
 func _is_survivor() -> bool:
 	return MatchResult.is_survivor(_result)
-
-
-## D-054: elo unlocked by this result ("" unless a won Kiting below the top).
-func get_next_elo() -> String:
-	if str(_result.get("mode", "")) != MatchResult.MODE_KITING or str(_result.get("state", "")) != "won":
-		return ""
-	return ProgressStore.next_elo(str(_result.get("elo_played", "")))
-
-
-## D-054: plays Kiting at the next elo; null (and no navigation) when there is none.
-func next_elo() -> Node:
-	var elo: String = get_next_elo()
-	if elo == "":
-		return null
-	var next: Node = Flow.build_mode(MatchResult.MODE_KITING, elo,
-		Flow.play_extra(MatchResult.MODE_KITING, float(_result.get("duration_s", 0.0)), _submode()))
-	_request(next)
-	return next
 
 
 func go_to_menu() -> void:
@@ -84,8 +66,7 @@ func _request(next: Node) -> void:
 func _ready() -> void:
 	UiStyle.full_rect(self)
 	_build()
-	var main_button: Button = _next_button if _next_button != null else _again_button
-	main_button.grab_focus.call_deferred()
+	_again_button.grab_focus.call_deferred()
 
 
 func _build() -> void:
@@ -117,22 +98,17 @@ func _build() -> void:
 		mode_text = "%s  ·  %s" % [mode_text, Flow.submode_name(sub)]
 	var seconds: float = float(_result.get("seconds", 0.0))
 	if _is_survivor():
-		# D-096: no elo; time survived, kills and the record.
+		# D-096: no level; time survived, kills and the record.
 		col.add_child(UiStyle.label(mode_text, UiStyle.SIZE_SMALL, muted))
 		_survivor_body(col, seconds, muted)
 	else:
-		col.add_child(UiStyle.label("%s  ·  jogado no elo %s" % [
-			mode_text, Flow.elo_name(str(_result.get("elo_played", "")))], UiStyle.SIZE_SMALL, muted))
-		_rated_body(col, mode, seconds, muted)
+		col.add_child(UiStyle.label("%s  ·  Dificuldade %s" % [mode_text, Flow.level_name(get_level())],
+			UiStyle.SIZE_BODY, Palette.CRISTAL_BASE))
+		_match_body(col, mode, seconds)
 
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override(&"separation", TILE_GAP)
-	if get_next_elo() != "":
-		_next_button = UiStyle.button("Próximo elo", UiStyle.SIZE_BODY, Palette.CRISTAL_BASE)
-		_next_button.custom_minimum_size = BUTTON_SIZE
-		_next_button.pressed.connect(_on_next_pressed)
-		buttons.add_child(_next_button)
 	_again_button = UiStyle.button("Jogar de novo", UiStyle.SIZE_BODY, Palette.PLANTA_BASE)
 	_again_button.custom_minimum_size = BUTTON_SIZE
 	_again_button.pressed.connect(play_again)
@@ -145,18 +121,13 @@ func _build() -> void:
 	col.add_child(UiStyle.label("Enter: escolher   ·   Esc: menu", UiStyle.SIZE_SMALL, muted))
 
 
-## Elo earned and the numbers behind it (Kiting Misto/Range/Melee).
-func _rated_body(col: Container, mode: String, seconds: float, muted: Color) -> void:
-	var elo_box: VBoxContainer = VBoxContainer.new()
-	elo_box.add_child(UiStyle.label("Seu elo", UiStyle.SIZE_BODY, muted))
-	elo_box.add_child(UiStyle.label(Flow.elo_name(get_rating()), UiStyle.SIZE_TITLE, Palette.CRISTAL_BASE))
-	col.add_child(elo_box)
-
+## The numbers of the match (Kiting Misto/Range/Melee).
+func _match_body(col: Container, mode: String, seconds: float) -> void:
 	var tiles: HBoxContainer = _tiles_row(col)
 	if mode == MatchResult.MODE_KITING:
 		_tile(tiles, "%d/%d" % [int(_result.get("phases_cleared", 0)), Rules.KITING_MAX_ENEMIES], "Fases vencidas")
 		_tile(tiles, str(int(_result.get("restarts", 0))), "Reinícios")
-		_tile(tiles, "%d min" % roundi(float(_result.get("duration_s", EloScore.KITING_BASE_SECONDS)) / SECONDS_PER_MINUTE), "Duração")
+		_tile(tiles, "%d min" % roundi(float(_result.get("duration_s", Rules.MAX_MATCH_SECONDS)) / SECONDS_PER_MINUTE), "Duração")
 	_tile(tiles, _clock_text(seconds), "Tempo")
 
 
@@ -184,10 +155,6 @@ func _tiles_row(col: Container) -> HBoxContainer:
 
 func _title() -> String:
 	return str(STATE_TITLES.get(str(_result.get("state", "")), DEFAULT_TITLE))
-
-
-func _on_next_pressed() -> void:
-	next_elo()
 
 
 ## Value on top, caption below (reads "4 / Reinícios").

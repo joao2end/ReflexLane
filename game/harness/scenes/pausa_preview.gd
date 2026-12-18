@@ -6,7 +6,7 @@ const FRAMES_BEFORE_PAUSE: int = 20
 
 
 func _ready() -> void:
-	var mode: Node = Flow.build_mode("kiting", "bronze")
+	var mode: Node = Flow.build_mode("kiting", "facil")
 	mode.set(&"auto_navigate", false)
 	add_child(mode)
 	for i: int in FRAMES_BEFORE_PAUSE:

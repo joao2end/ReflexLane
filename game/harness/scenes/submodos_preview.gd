@@ -43,7 +43,7 @@ func _ready() -> void:
 		add_child(menu)
 		menu.call(&"select_submode", _case.trim_prefix(MENU_PREFIX))
 	elif _case == "survivor" or _case == "survivor_stress":
-		_mode = Flow.build_mode("kiting", "ouro", {"submode": "survivor"})
+		_mode = Flow.build_mode("kiting", "medio", {"submode": "survivor"})
 		_mode.set(&"auto_navigate", false)
 		add_child(_mode)
 		(_mode.call(&"get_player") as Player).grant_invulnerability(1.0e6)

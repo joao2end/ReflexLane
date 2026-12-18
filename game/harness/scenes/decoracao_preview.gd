@@ -26,7 +26,7 @@ func _ready() -> void:
 	for e: Array in ENEMIES:
 		enemies.append([float(pos[0]) + float(e[0]), 0.0, float(pos[2]) + float(e[2])])
 	cfg.merge({"player_pos": pos, "enemies": enemies, "enemies_passive": true})
-	var mode: Node = Flow.build_mode("kiting", "bronze", cfg)
+	var mode: Node = Flow.build_mode("kiting", "facil", cfg)
 	mode.set(&"auto_navigate", false)
 	add_child(mode)
 	if OS.get_cmdline_user_args().has(ARG_NOFOG):

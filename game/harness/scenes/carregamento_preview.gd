@@ -9,7 +9,7 @@ var _screen: Node
 
 
 func _ready() -> void:
-	var mode: Node = Flow.build_mode("kiting", "bronze", {"map_seed": 4242})
+	var mode: Node = Flow.build_mode("kiting", "facil", {"map_seed": 4242})
 	_screen = (load(Flow.LOADING_SCENE) as PackedScene).instantiate()
 	_screen.set(&"auto_navigate", false)
 	_screen.call(&"setup", mode)

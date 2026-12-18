@@ -19,7 +19,7 @@ const COL_GAP: int = 18
 const PANEL_ALPHA: float = 0.8
 const DIM_ALPHA: float = 0.6
 const TEXT_CONFIRM: String = "Sair para o menu?"
-const TEXT_CONFIRM_BODY: String = "A partida será abandonada e não conta para o elo."
+const TEXT_CONFIRM_BODY: String = "A partida será abandonada e não conta para o histórico."
 ## D-122: closing the game from the pause.
 const TEXT_EXIT_GAME: String = "Sair do jogo"
 const TEXT_EXIT_CONFIRM: String = "Sair do jogo?"

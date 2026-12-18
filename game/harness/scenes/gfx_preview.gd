@@ -37,7 +37,7 @@ func _ready() -> void:
 		g.set_enabled(k, all_on and not off.has(k))
 	print("GFX_PREVIEW ", mode, " ", g.get_all())
 	ProgressStore.set_default_path(PROGRESS_FILE)
-	var node: Node = Flow.build_mode(mode, "ouro")
+	var node: Node = Flow.build_mode(mode, "medio")
 	node.set(&"auto_navigate", false)
 	add_child(node)
 	if cast == "w":

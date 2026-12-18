@@ -22,7 +22,7 @@ func _ready() -> void:
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
 	ProgressStore.set_default_path(PROGRESS_FILE)
-	_mode = Flow.build_mode("kiting", "ouro", {"pickups": false, "day_night_start": 30.0})
+	_mode = Flow.build_mode("kiting", "medio", {"pickups": false, "day_night_start": 30.0})
 	_mode.set(&"auto_navigate", false)
 	add_child(_mode)
 	_run.call_deferred()

@@ -23,7 +23,7 @@ func _ready() -> void:
 			_case = a.trim_prefix("--case=")
 	var enemies: Array = [{"pos": [6.0, 0, -2.5], "type": "goo"}, {"pos": [-5.5, 0, -3.0], "type": "stunner"},
 		{"pos": [4.0, 0, 4.5], "type": "ranged"}, [-4.0, 0, 4.0]]
-	_mode = Flow.build_mode("kiting", "ouro", {
+	_mode = Flow.build_mode("kiting", "medio", {
 		"player_pos": [HERO.x, HERO.y, HERO.z], "enemies_passive": true, "enemies": enemies, "pickups": false,
 	})
 	_mode.set(&"auto_navigate", false)

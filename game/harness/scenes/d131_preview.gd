@@ -20,7 +20,7 @@ func _ready() -> void:
 	if _case == "shoot":
 		enemies = [{"pos": [5.0, 0, -2.0], "type": "ranged"}, {"pos": [-5.0, 0, -2.5], "type": "stunner"},
 			{"pos": [1.0, 0, 5.5], "type": "goo"}]
-	_mode = Flow.build_mode("kiting", "ouro", {
+	_mode = Flow.build_mode("kiting", "medio", {
 		"player_pos": [0.0, 0.0, 0.0], "enemies_passive": _case != "shoot", "enemies": enemies, "pickups": false,
 	})
 	_mode.set(&"auto_navigate", false)

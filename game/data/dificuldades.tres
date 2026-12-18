@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="DifficultyLevels" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/core/difficulty_levels.gd" id="1_levels"]
+[ext_resource type="Script" path="res://src/core/difficulty_level.gd" id="2_level"]
+
+[sub_resource type="Resource" id="Level_facil"]
+script = ExtResource("2_level")
+id = "facil"
+display_name = "Fácil"
+source_elo = "bronze"
+covers_elos = PackedStringArray("ferro", "bronze", "prata")
+
+[sub_resource type="Resource" id="Level_medio"]
+script = ExtResource("2_level")
+id = "medio"
+display_name = "Médio"
+source_elo = "ouro"
+covers_elos = PackedStringArray("ouro", "platina")
+
+[sub_resource type="Resource" id="Level_dificil"]
+script = ExtResource("2_level")
+id = "dificil"
+display_name = "Difícil"
+source_elo = "diamante"
+covers_elos = PackedStringArray("esmeralda", "diamante", "mestre")
+
+[sub_resource type="Resource" id="Level_expert"]
+script = ExtResource("2_level")
+id = "expert"
+display_name = "Expert"
+source_elo = "desafiante"
+covers_elos = PackedStringArray("grao_mestre", "desafiante")
+
+[resource]
+script = ExtResource("1_levels")
+entries = Array[ExtResource("2_level")]([SubResource("Level_facil"), SubResource("Level_medio"), SubResource("Level_dificil"), SubResource("Level_expert")])

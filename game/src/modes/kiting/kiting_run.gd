@@ -42,7 +42,8 @@ const HIT_RESTARTS_PHASE: bool = true
 ## D-024: phase n has n enemies; clearing the phase with the max count wins.
 const LAST_PHASE: int = Rules.KITING_MAX_ENEMIES
 
-var elo: String
+## D-136: difficulty level played (Difficulty.levels()).
+var level: String
 ## D-096: one of SUBMODES (unknown = misto).
 var submode: String = SUBMODE_MISTO
 var phase: int = 1
@@ -55,9 +56,9 @@ var clock: MatchClock = MatchClock.new()
 var _boss_stage: bool = false
 
 
-func _init(p_elo: String = "bronze", start_phase: int = 1, duration_s: float = Rules.MAX_MATCH_SECONDS,
+func _init(p_level: String = Difficulty.DEFAULT_LEVEL, start_phase: int = 1, duration_s: float = Rules.MAX_MATCH_SECONDS,
 		p_submode: String = SUBMODE_MISTO) -> void:
-	elo = p_elo
+	level = p_level
 	submode = p_submode if SUBMODES.has(p_submode) else SUBMODE_MISTO
 	# D-096: the Survivor clock never runs out (elapsed = seconds survived).
 	clock.duration = INF if is_survivor() else duration_s

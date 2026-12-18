@@ -34,7 +34,7 @@ const ANIM_CAST_Q: StringName = &"cast_q"
 const PICK_RADIUS: float = 1.2
 ## Health bar height above the player's feet (m); the heroine is ~1.8 m tall.
 const BAR_HEIGHT: float = 2.15
-## D-039 indicator: ring at the attack range shown while A is armed (always, any elo:
+## D-039 indicator: ring at the attack range shown while A is armed (always, any difficulty level:
 ## it is control feedback, not a range marker of D-026).
 const ATTACK_MOVE_RING_WIDTH: float = 0.12
 const ATTACK_MOVE_RING_HEIGHT: float = 0.03
@@ -175,7 +175,7 @@ var _footsteps: Footsteps
 ## AttackMoveIndicator) may show; applied live and kept across configure().
 var show_range_indicators: bool = true:
 	set = _set_show_range_indicators
-## D-011/D-026: what the elo says about the RangeMarker (combined with show_range_indicators).
+## D-011/D-026: what the difficulty level (its calibration row) says about the RangeMarker (combined with show_range_indicators).
 var _elo_range_marker: bool = true
 ## D-093: weapon id when no collectible weapon is equipped.
 const DEFAULT_WEAPON_ID: String = "padrao"
@@ -988,7 +988,7 @@ func _set_hp(value: float) -> void:
 
 func _set_attack_move_armed(armed: bool) -> void:
 	_attack_move_armed = armed
-	# D-131: the max-range circle shows only while A is armed (at every elo).
+	# D-131: the max-range circle shows only while A is armed (at every difficulty level).
 	if _marker != null:
 		_marker.visible = armed and show_range_indicators
 	if _attack_move_ring != null:

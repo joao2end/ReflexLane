@@ -1,5 +1,6 @@
 extends Control
-## Main menu (D-047, D-010, D-077): choose the mode (Kiting, D-114) and the elo, then "Jogar".
+## Main menu (D-047, D-010, D-077): choose the mode (Kiting, D-114) and the difficulty level
+## (D-136: Facil, Medio, Dificil, Expert; the last choice is remembered in the save), then "Jogar".
 ## Navigation contract in tests/CONTRATO_menu_resultado.md.
 ## D-122: live 3D background (menu_fundo.tscn) behind a translucent panel holding the title
 ## and the buttons, and "Sair" (closes the game after "Sair do jogo?"; Esc cancels).
@@ -8,7 +9,6 @@ extends Control
 signal scene_requested(next: Node)
 
 const DEFAULT_MODE: String = "kiting"
-const DEFAULT_ELO: String = "bronze"
 const CONTROLS_SCENE: String = "res://src/ui/controles.tscn"
 const OPTIONS_SCENE: String = "res://src/ui/opcoes.tscn"
 const CONTROLS_BUTTON_SIZE: Vector2 = Vector2(250.0, 60.0)
@@ -36,9 +36,8 @@ const DURATION_BUTTON_SIZE: Vector2 = Vector2(150.0, 60.0)
 const SUBMODES: Array[String] = ["misto", "range", "melee", "survivor"]
 const DEFAULT_SUBMODE: String = "misto"
 const SUBMODE_BUTTON_SIZE: Vector2 = Vector2(190.0, 60.0)
-const ELO_COLUMNS: int = 5
 const MODE_BUTTON_SIZE: Vector2 = Vector2(296.0, 76.0)
-const ELO_BUTTON_SIZE: Vector2 = Vector2(220.0, 60.0)
+const LEVEL_BUTTON_SIZE: Vector2 = Vector2(190.0, 60.0)
 const PLAY_BUTTON_SIZE: Vector2 = Vector2(420.0, 84.0)
 const SECTION_GAP: int = 16
 const ROW_GAP: int = 16
@@ -46,16 +45,16 @@ const ROW_GAP: int = 16
 var auto_navigate: bool = true
 
 var _mode: String = DEFAULT_MODE
-var _elo: String = DEFAULT_ELO
+var _level: String = Difficulty.DEFAULT_LEVEL
 var _mode_buttons: Dictionary = {}
-var _elo_buttons: Dictionary = {}
+var _level_buttons: Dictionary = {}
 var _duration: int = DEFAULT_DURATION
 var _duration_buttons: Dictionary = {}
 var _duration_box: Control
 var _submode: String = DEFAULT_SUBMODE
 var _submode_buttons: Dictionary = {}
 var _submode_box: Control
-var _elo_box: Control
+var _level_box: Control
 var _play_button: Button
 var _background: Node
 var _panel: PanelContainer
@@ -74,9 +73,7 @@ func _ready() -> void:
 	var store: ProgressStore = ProgressStore.new()
 	_duration = store.kiting_minutes()
 	_submode = store.kiting_submode()
-	var highest: String = store.highest_elo()
-	if highest != "":
-		_elo = highest
+	_level = store.kiting_level()
 	_build()
 	_refresh()
 	_play_button.grab_focus.call_deferred()
@@ -93,15 +90,17 @@ func get_mode() -> String:
 	return _mode
 
 
-func select_elo(elo: String) -> void:
-	if not Rules.ELOS.has(elo):
+## D-136: picks the difficulty level and saves it right away (unknown ids are ignored).
+func select_level(id: String) -> void:
+	if not Difficulty.has_level(id):
 		return
-	_elo = elo
+	_level = id
+	ProgressStore.new().set_kiting_level(id)
 	_refresh()
 
 
-func get_elo() -> String:
-	return _elo
+func get_level() -> String:
+	return _level
 
 
 ## D-094: picks the Kiting training length and saves it right away.
@@ -133,7 +132,7 @@ func get_submode() -> String:
 func start() -> Node:
 	var extra: Dictionary = Flow.play_extra(_mode, float(_duration) * 60.0,
 		_submode if _mode == "kiting" else "")
-	var next: Node = Flow.build_mode(_mode, _elo, extra)
+	var next: Node = Flow.build_mode(_mode, _level, extra)
 	scene_requested.emit(next)
 	if auto_navigate:
 		Flow.go_to(self, next)
@@ -258,23 +257,21 @@ func _build() -> void:
 	_duration_box.add_child(durations)
 	col.add_child(_duration_box)
 
-	_elo_box = VBoxContainer.new()
-	_elo_box.add_theme_constant_override(&"separation", SECTION_GAP)
-	_elo_box.add_child(UiStyle.label("Elo", UiStyle.SIZE_HEADING))
-	var grid: GridContainer = GridContainer.new()
-	grid.columns = ELO_COLUMNS
-	grid.add_theme_constant_override(&"h_separation", ROW_GAP)
-	grid.add_theme_constant_override(&"v_separation", ROW_GAP)
-	var elo_group: ButtonGroup = ButtonGroup.new()
-	for elo: String in Rules.ELOS:
-		var b: Button = UiStyle.button(Flow.elo_name(elo), UiStyle.SIZE_BODY, Palette.CRISTAL_BASE, true)
-		b.button_group = elo_group
-		b.custom_minimum_size = ELO_BUTTON_SIZE
-		b.pressed.connect(select_elo.bind(elo))
-		grid.add_child(b)
-		_elo_buttons[elo] = b
-	_elo_box.add_child(grid)
-	col.add_child(_elo_box)
+	_level_box = VBoxContainer.new()
+	_level_box.add_child(UiStyle.label("Dificuldade", UiStyle.SIZE_HEADING))
+	var levels: HBoxContainer = HBoxContainer.new()
+	levels.alignment = BoxContainer.ALIGNMENT_CENTER
+	levels.add_theme_constant_override(&"separation", ROW_GAP)
+	var level_group: ButtonGroup = ButtonGroup.new()
+	for id: String in Difficulty.levels():
+		var b: Button = UiStyle.button(Flow.level_name(id), UiStyle.SIZE_BODY, Palette.CRISTAL_BASE, true)
+		b.button_group = level_group
+		b.custom_minimum_size = LEVEL_BUTTON_SIZE
+		b.pressed.connect(select_level.bind(id))
+		levels.add_child(b)
+		_level_buttons[id] = b
+	_level_box.add_child(levels)
+	col.add_child(_level_box)
 
 	_play_button = UiStyle.button("Jogar", UiStyle.SIZE_HEADING, Palette.PLANTA_BASE)
 	_play_button.custom_minimum_size = PLAY_BUTTON_SIZE
@@ -437,15 +434,15 @@ func _on_options_pressed() -> void:
 func _refresh() -> void:
 	for mode: String in _mode_buttons:
 		(_mode_buttons[mode] as Button).set_pressed_no_signal(mode == _mode)
-	for elo: String in _elo_buttons:
-		(_elo_buttons[elo] as Button).set_pressed_no_signal(elo == _elo)
+	for id: String in _level_buttons:
+		(_level_buttons[id] as Button).set_pressed_no_signal(id == _level)
 	for minutes: int in _duration_buttons:
 		(_duration_buttons[minutes] as Button).set_pressed_no_signal(minutes == _duration)
 	for id: String in _submode_buttons:
 		(_submode_buttons[id] as Button).set_pressed_no_signal(id == _submode)
 	var kiting: bool = _mode == "kiting"
-	# D-096: the Survivor has neither a duration nor an elo.
+	# D-096: the Survivor has neither a duration nor a difficulty level.
 	var survivor: bool = kiting and _submode == KitingRun.SUBMODE_SURVIVOR
 	_submode_box.visible = kiting
 	_duration_box.visible = kiting and not survivor
-	_elo_box.visible = not survivor
+	_level_box.visible = not survivor

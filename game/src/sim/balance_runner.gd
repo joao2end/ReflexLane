@@ -1,10 +1,10 @@
 class_name BalanceRunner
 extends RefCounted
 ## D-029/D-055/D-077: plays the Kiting mode with a bot, synchronously and at the
-## game's fixed physics step, to measure win rate per elo
+## game's fixed physics step, to measure win rate per difficulty level (D-136)
 ## (tests/CONTRATO_balanceamento.md). Tool code: never runs in the normal game.
-## The modes read their own numbers (Difficulty.params via scenario_setup "elo");
-## this runner never touches game/data/elos.tres.
+## The modes read their own numbers (scenario_setup "level"; a calibration row id goes as the
+## legacy "elo" key); this runner never touches the data files.
 ## D-115: each match is played in the open world of map_seed = map_seeds[seed % size]: only 2
 ## fixed worlds (less noise; the match seed still drives the bot). A world is
 ## generated once and cached by the generator, so the suite keeps its time; the result carries
@@ -14,19 +14,24 @@ const KITING_SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 ## The terrain library the Kiting mode builds its world with (kiting_mode.gd LIBRARY_PATH).
 const KITING_LIBRARY_PATH: String = "res://data/terreno/modulos.tres"
 const MS_PER_SECOND: float = 1000.0
-## Typical reaction (ms) of a player of each elo (D-055, CONTRATO_balanceamento.md),
-## written in seconds.
+## Typical reaction (ms) of a player of each calibration row (D-055, CONTRATO_balanceamento.md),
+## written in seconds (arsenal/boss/monster tests still play the rows).
 const TYPICAL_REACTION_MS: Dictionary = {
 	"ferro": 0.45 * MS_PER_SECOND, "bronze": 0.40 * MS_PER_SECOND, "prata": 0.35 * MS_PER_SECOND,
 	"ouro": 0.30 * MS_PER_SECOND, "platina": 0.26 * MS_PER_SECOND, "esmeralda": 0.23 * MS_PER_SECOND,
 	"diamante": 0.20 * MS_PER_SECOND, "mestre": 0.18 * MS_PER_SECOND,
 	"grao_mestre": 0.16 * MS_PER_SECOND, "desafiante": 0.14 * MS_PER_SECOND,
 }
+## D-136: typical reaction (ms) of a player of each difficulty level (= its calibration row).
+const LEVEL_REACTION_MS: Dictionary = {
+	"facil": 0.40 * MS_PER_SECOND, "medio": 0.30 * MS_PER_SECOND,
+	"dificil": 0.20 * MS_PER_SECOND, "expert": 0.14 * MS_PER_SECOND,
+}
 const TYPICAL_ACCURACY: float = 0.9
 const PERFECT_REACTION_MS: float = 0.0
 const PERFECT_ACCURACY: float = 1.0
-## Elo steps above the own elo used by the "+2" column.
-const HARDER_STEPS: int = 2
+## Level steps above the own level used by the "+1" column.
+const HARDER_STEPS: int = 1
 ## Perfect bot seeds used by table_text at most (the balance test uses 2).
 const TABLE_PERFECT_SEEDS: int = 2
 ## Simulated matches save here, never over the player's real save (D-054).
@@ -56,10 +61,11 @@ var _saved_path: String = ""
 
 
 ## D-096: `submode` goes to the mode's scenario_setup ("misto" = today's Kiting); the bot
-## never knows the elo nor the submode.
-func run_kiting(parent: Node, elo: String, reaction_ms: float, accuracy: float, seed: int,
+## never knows the level nor the submode. `level` is a difficulty level or, for the arsenal/boss
+## tests, a calibration row id.
+func run_kiting(parent: Node, level: String, reaction_ms: float, accuracy: float, seed: int,
 		submode: String = "misto") -> Dictionary:
-	var mode: Node = _start(KITING_SCENE, parent, elo, submode, map_seed_for(seed))
+	var mode: Node = _start(KITING_SCENE, parent, level, submode, map_seed_for(seed))
 	var bot: KitingBot = KitingBot.new(reaction_ms, accuracy, seed)
 	bot.attach(mode)
 	var run: KitingRun = mode.call(&"get_run") as KitingRun
@@ -92,45 +98,50 @@ func map_seed_for(seed: int) -> int:
 	return map_seeds[posmod(seed, map_seeds.size())]
 
 
-## Win rate of the typical bot in its own elo and two above and of the perfect bot,
-## one line per requested elo.
-func table_text(parent: Node, seeds: int, elos: PackedStringArray = Rules.ELOS) -> String:
+## Win rate of the typical bot in its own level and one above and of the perfect bot,
+## one line per requested level (empty = all of Difficulty.levels()).
+func table_text(parent: Node, seeds: int, levels: PackedStringArray = PackedStringArray()) -> String:
 	var n: int = maxi(seeds, 1)
+	var all: PackedStringArray = Difficulty.levels()
+	if levels.is_empty():
+		levels = all
 	var lines: PackedStringArray = []
-	lines.append("elo | reacao_ms | vitoria_propria | vitoria_+2 | vitoria_perfeito")
-	for elo: String in elos:
-		var i: int = Rules.ELOS.find(elo)
+	lines.append("nivel | reacao_ms | vitoria_propria | vitoria_+1 | vitoria_perfeito")
+	for level: String in levels:
+		var i: int = all.find(level)
 		if i < 0:
 			continue
-		var ms: float = roundf(float(TYPICAL_REACTION_MS[elo]))
-		var own: float = _rate(parent, elo, ms, TYPICAL_ACCURACY, n)
+		var ms: float = roundf(float(LEVEL_REACTION_MS[level]))
+		var own: float = _rate(parent, level, ms, TYPICAL_ACCURACY, n)
 		var up_txt: String = "-"
-		if i + HARDER_STEPS < Rules.ELOS.size():
-			up_txt = "%d%%" % roundi(_rate(parent, Rules.ELOS[i + HARDER_STEPS], ms, TYPICAL_ACCURACY, n) * 100.0)
-		var perfect: float = _rate(parent, elo, PERFECT_REACTION_MS, PERFECT_ACCURACY, mini(n, TABLE_PERFECT_SEEDS))
+		if i + HARDER_STEPS < all.size():
+			up_txt = "%d%%" % roundi(_rate(parent, all[i + HARDER_STEPS], ms, TYPICAL_ACCURACY, n) * 100.0)
+		var perfect: float = _rate(parent, level, PERFECT_REACTION_MS, PERFECT_ACCURACY, mini(n, TABLE_PERFECT_SEEDS))
 		lines.append("%s | %d | %d%% | %s | %d%%" % [
-			elo, int(ms), roundi(own * 100.0), up_txt, roundi(perfect * 100.0)])
+			level, int(ms), roundi(own * 100.0), up_txt, roundi(perfect * 100.0)])
 	return "\n".join(lines)
 
 
-func _rate(parent: Node, elo: String, reaction_ms: float, accuracy: float, seeds: int) -> float:
+func _rate(parent: Node, level: String, reaction_ms: float, accuracy: float, seeds: int) -> float:
 	var won: int = 0
 	for s: int in seeds:
-		if bool(run_kiting(parent, elo, reaction_ms, accuracy, 1 + s)["won"]):
+		if bool(run_kiting(parent, level, reaction_ms, accuracy, 1 + s)["won"]):
 			won += 1
 	return float(won) / float(seeds)
 
 
 # --- stepping ------------------------------------------------------------------
 
-func _start(scene_path: String, parent: Node, elo: String, submode: String = "misto", map_seed: int = 0) -> Node:
+func _start(scene_path: String, parent: Node, level: String, submode: String = "misto", map_seed: int = 0) -> Node:
 	_hold_world_resources()
 	_saved_path = ProgressStore.get_default_path()
 	ProgressStore.set_default_path(SIM_SAVE_PATH)
 	var packed: PackedScene = load(scene_path) as PackedScene
 	var mode: Node = packed.instantiate()
 	# D-093: the validated balance table is played without the map collectibles.
-	mode.call(&"scenario_setup", {"elo": elo, "submode": submode, "pickups": false, "map_seed": map_seed})
+	var cfg: Dictionary = {"submode": submode, "pickups": false, "map_seed": map_seed}
+	cfg["level" if Difficulty.has_level(level) else "elo"] = level
+	mode.call(&"scenario_setup", cfg)
 	mode.set(&"auto_navigate", false)
 	# The runner drives the physics step; the engine must not run it again.
 	mode.process_mode = Node.PROCESS_MODE_DISABLED
