@@ -1,0 +1,341 @@
+[gd_resource type="Resource" script_class="Arsenal" load_steps=27 format=3]
+
+[ext_resource type="Script" path="res://src/core/arsenal.gd" id="1_arsenal"]
+[ext_resource type="Script" path="res://src/core/weapon_def.gd" id="2_weapon"]
+[ext_resource type="Script" path="res://src/core/armor_def.gd" id="3_armor"]
+[ext_resource type="Script" path="res://src/core/mission_def.gd" id="4_mission"]
+[ext_resource type="Resource" path="res://data/kit_jogavel.tres" id="5_kit"]
+
+[sub_resource type="Resource" id="jato_agua"]
+script = ExtResource("2_weapon")
+id = "jato_agua"
+kind = "arma"
+name = "Jato d'Água"
+icon = "JAT"
+color = Color(0.184, 0.839, 0.784, 1)
+sound = "pickup_weapon"
+shape = "capsule"
+
+[sub_resource type="Resource" id="arco_longo"]
+script = ExtResource("2_weapon")
+id = "arco_longo"
+kind = "arma"
+name = "Arco Longo"
+icon = "ARC"
+color = Color(0.42, 0.827, 0.353, 1)
+sound = "pickup_weapon"
+shape = "capsule"
+range_mult = 1.4
+attack_speed_mult = 0.85
+
+[sub_resource type="Resource" id="besta_rapida"]
+script = ExtResource("2_weapon")
+id = "besta_rapida"
+kind = "arma"
+name = "Besta Rápida"
+icon = "BST"
+color = Color(0.949, 0.71, 0.267, 1)
+sound = "pickup_weapon"
+shape = "prism"
+attack_speed_mult = 1.5
+damage_mult = 0.7
+
+[sub_resource type="Resource" id="canhao_mare"]
+script = ExtResource("2_weapon")
+id = "canhao_mare"
+kind = "arma"
+name = "Canhão da Maré"
+icon = "CNH"
+color = Color(0.937, 0.31, 0.816, 1)
+sound = "pickup_weapon"
+shape = "sphere"
+attack_speed_mult = 0.8
+damage_mult = 1.4
+projectile_speed_mult = 0.55
+aoe_radius = 2.0
+
+[sub_resource type="Resource" id="disco_bumerangue"]
+script = ExtResource("2_weapon")
+id = "disco_bumerangue"
+kind = "arma"
+name = "Disco Bumerangue"
+icon = "DSC"
+color = Color(0.85, 0.7, 0.45, 1)
+sound = "pickup_weapon"
+shape = "torus"
+attack_speed_mult = 0.85
+damage_mult = 0.65
+pierce = true
+returns = true
+pierce_width = 0.6
+
+[sub_resource type="Resource" id="orbe_ricochete"]
+script = ExtResource("2_weapon")
+id = "orbe_ricochete"
+kind = "arma"
+name = "Orbe Ricochete"
+icon = "ORB"
+color = Color(0.66, 0.45, 0.95, 1)
+sound = "pickup_weapon"
+shape = "sphere"
+damage_mult = 0.9
+bounces = 3
+bounce_radius = 4.5
+bounce_damage_mult = 0.7
+bounce_bonus_per_level = 1
+
+[sub_resource type="Resource" id="lanca_geada"]
+script = ExtResource("2_weapon")
+id = "lanca_geada"
+kind = "arma"
+name = "Lança de Geada"
+icon = "LNC"
+color = Color(0.65, 0.88, 1, 1)
+sound = "pickup_weapon"
+shape = "cone"
+slow_factor = 0.7
+slow_seconds = 1.5
+
+[sub_resource type="Resource" id="traje_mare"]
+script = ExtResource("3_armor")
+id = "traje_mare"
+name = "Traje da Maré"
+color = Color(0.184, 0.839, 0.784, 1)
+slot_names = {
+"e": "Escudo da Maré",
+"passive": "Ressaca",
+"q": "Deslize",
+"r": "Hora da Cheia",
+"w": "Correnteza"
+}
+slot_icons = {
+"e": "escudo_mare",
+"q": "deslize",
+"r": "hora_cheia",
+"w": "correnteza"
+}
+params = {}
+kit = ExtResource("5_kit")
+
+[sub_resource type="Resource" id="armadura_vento"]
+script = ExtResource("3_armor")
+id = "armadura_vento"
+name = "Armadura do Vento"
+color = Color(0.8, 0.92, 0.6, 1)
+slot_names = {
+"e": "Esquiva",
+"passive": "Sopro",
+"q": "Rajada",
+"r": "Ventania",
+"w": "Vendaval"
+}
+slot_icons = {
+"e": "esquiva",
+"q": "rajada",
+"r": "ventania",
+"w": "vendaval"
+}
+params = {
+"e_cooldown": 8.0,
+"e_immune_seconds": 0.4,
+"e_step_distance": 1.6,
+"passive_cdr_seconds": 1.0,
+"q_charge_seconds": 5.0,
+"q_charges": 2,
+"q_distance": 4.0,
+"q_seconds": 0.3,
+"r_cooldown": 45.0,
+"r_cooldown_mult": 0.5,
+"r_seconds": 6.0,
+"r_trail_seconds": 2.5,
+"r_trail_slow_factor": 0.7,
+"r_trail_width": 1.2,
+"w_cooldown": 12.0,
+"w_seconds": 2.5,
+"w_speed_mult": 1.6
+}
+
+[sub_resource type="Resource" id="armadura_pedra"]
+script = ExtResource("3_armor")
+id = "armadura_pedra"
+name = "Armadura de Pedra"
+color = Color(0.62, 0.47, 0.32, 1)
+slot_names = {
+"e": "Espelho de Pedra",
+"passive": "Pele de Rocha",
+"q": "Investida",
+"r": "Muralha",
+"w": "Couraça"
+}
+slot_icons = {
+"e": "espelho_pedra",
+"q": "investida",
+"r": "muralha",
+"w": "couraca"
+}
+params = {
+"e_cooldown": 10.0,
+"e_reflect_damage_mult": 1.0,
+"e_reflect_seconds": 3.0,
+"passive_hit_cooldown": 20.0,
+"q_charge_distance": 2.5,
+"q_charge_seconds": 0.25,
+"q_cooldown": 6.0,
+"q_push_distance": 3.0,
+"q_push_seconds": 0.25,
+"q_push_width": 1.2,
+"r_cooldown": 50.0,
+"r_hp_mult": 1.2,
+"r_seconds": 8.0,
+"w_cooldown": 12.0,
+"w_damage_taken_mult": 0.6,
+"w_seconds": 3.0
+}
+
+[sub_resource type="Resource" id="armadura_relampago"]
+script = ExtResource("3_armor")
+id = "armadura_relampago"
+name = "Armadura do Relâmpago"
+color = Color(0.98, 0.8, 0.25, 1)
+slot_names = {
+"e": "Para-raios",
+"passive": "Sobrecarga",
+"q": "Centelha",
+"r": "Tempestade",
+"w": "Corrente Elétrica"
+}
+slot_icons = {
+"e": "para_raios",
+"q": "centelha",
+"r": "tempestade",
+"w": "corrente_eletrica"
+}
+params = {
+"e_bolt_damage_mult": 1.0,
+"e_cooldown": 10.0,
+"e_shield_seconds": 2.0,
+"passive_aoe_damage_mult": 0.6,
+"passive_aoe_radius": 2.5,
+"passive_hits": 3,
+"q_blink_distance": 3.0,
+"q_cooldown": 6.0,
+"r_cooldown": 50.0,
+"r_seconds": 6.0,
+"r_stun_seconds": 0.3,
+"w_chain_count": 2,
+"w_chain_damage_mult": 0.5,
+"w_chain_radius": 4.0,
+"w_cooldown": 12.0,
+"w_seconds": 4.0
+}
+
+[sub_resource type="Resource" id="m_abates_50"]
+script = ExtResource("4_mission")
+id = "abates_50"
+name = "Caçadora"
+description = "Derrote 50 inimigos."
+stat = "kills"
+target = 50.0
+reward = "arco_longo"
+reward_kind = "arma"
+
+[sub_resource type="Resource" id="m_fase_3"]
+script = ExtResource("4_mission")
+id = "fase_3"
+name = "Rumo à terceira"
+description = "Vença a fase 3 em qualquer submodo."
+stat = "phase_won_any"
+target = 3.0
+reward = "besta_rapida"
+reward_kind = "arma"
+
+[sub_resource type="Resource" id="m_quase_40"]
+script = ExtResource("4_mission")
+id = "quase_40"
+name = "Por um fio"
+description = "Deixe 40 projéteis passarem a menos de 1 m sem acertar."
+stat = "near_misses"
+target = 40.0
+reward = "armadura_vento"
+reward_kind = "armadura"
+
+[sub_resource type="Resource" id="m_bloqueios_30"]
+script = ExtResource("4_mission")
+id = "bloqueios_30"
+name = "Barreira d'água"
+description = "Bloqueie 30 projéteis com o E."
+stat = "e_blocks"
+target = 30.0
+reward = "canhao_mare"
+reward_kind = "arma"
+
+[sub_resource type="Resource" id="m_survivor_3min"]
+script = ExtResource("4_mission")
+id = "survivor_3min"
+name = "Resistente"
+description = "Sobreviva 3 minutos no Survivor."
+stat = "survivor_seconds"
+target = 180.0
+reward = "armadura_pedra"
+reward_kind = "armadura"
+
+[sub_resource type="Resource" id="m_fase_sem_acerto"]
+script = ExtResource("4_mission")
+id = "fase_sem_acerto"
+name = "Intocável"
+description = "Vença uma fase sem levar nenhum acerto."
+stat = "flawless_phases"
+target = 1.0
+reward = "disco_bumerangue"
+reward_kind = "arma"
+
+[sub_resource type="Resource" id="m_abates_300"]
+script = ExtResource("4_mission")
+id = "abates_300"
+name = "Caçadora implacável"
+description = "Derrote 300 inimigos."
+stat = "kills"
+target = 300.0
+reward = "armadura_relampago"
+reward_kind = "armadura"
+
+[sub_resource type="Resource" id="m_melee_fase_5"]
+script = ExtResource("4_mission")
+id = "melee_fase_5"
+name = "Dança das lâminas"
+description = "Vença a fase 5 no Melee."
+stat = "phase_won_melee"
+target = 5.0
+reward = "orbe_ricochete"
+reward_kind = "arma"
+
+[sub_resource type="Resource" id="m_range_fase_5"]
+script = ExtResource("4_mission")
+id = "range_fase_5"
+name = "Chuva de fogo"
+description = "Vença a fase 5 no Range (+1 ricochete do Orbe)."
+stat = "phase_won_range"
+target = 5.0
+reward = "orbe_ricochete"
+reward_kind = "melhoria"
+
+[sub_resource type="Resource" id="m_survivor_6min"]
+script = ExtResource("4_mission")
+id = "survivor_6min"
+name = "Inquebrável"
+description = "Sobreviva 6 minutos no Survivor."
+stat = "survivor_seconds"
+target = 360.0
+reward = "lanca_geada"
+reward_kind = "arma"
+
+[resource]
+script = ExtResource("1_arsenal")
+weapons = Array[ExtResource("2_weapon")]([SubResource("jato_agua"), SubResource("arco_longo"), SubResource("besta_rapida"), SubResource("canhao_mare"), SubResource("disco_bumerangue"), SubResource("orbe_ricochete"), SubResource("lanca_geada")])
+armors = Array[ExtResource("3_armor")]([SubResource("traje_mare"), SubResource("armadura_vento"), SubResource("armadura_pedra"), SubResource("armadura_relampago")])
+missions = Array[ExtResource("4_mission")]([SubResource("m_abates_50"), SubResource("m_fase_3"), SubResource("m_quase_40"), SubResource("m_bloqueios_30"), SubResource("m_survivor_3min"), SubResource("m_fase_sem_acerto"), SubResource("m_abates_300"), SubResource("m_melee_fase_5"), SubResource("m_range_fase_5"), SubResource("m_survivor_6min")])
+default_armor = "traje_mare"
+default_weapon = "jato_agua"
+max_weapons = 2
+near_miss_distance = 1.0
+toast_seconds = 4.0

@@ -44,6 +44,11 @@ var style: int = VFX_STYLE
 
 ## D-117: the ground it follows (null = flat at y = 0).
 var terrain: TerrainMap = null
+## D-116: smallest ground distance (m) to the heroine's centre so far (near miss), where it was
+## fired from (Relampago E bolt) and whether a Pedra E shield sent it back (it then hurts enemies).
+var closest: float = INF
+var origin: Vector3 = Vector3.ZERO
+var reflected: bool = false
 var _dir: Vector3 = Vector3.FORWARD
 var _traveled: float = 0.0
 var _max_travel: float = 0.0
@@ -127,6 +132,9 @@ func _start(from: Vector3, aim: Vector3, radius: float, p_speed: float, p_damage
 	source = shooter
 	_max_travel = MAX_TRAVEL_FACTOR * reach
 	_traveled = 0.0
+	closest = INF
+	origin = from
+	reflected = false
 	position = Vector3(from.x, _ground(from.x, from.z) + GROUND_LIFT, from.z)
 	var d: Vector3 = Vector3(aim.x - from.x, 0.0, aim.z - from.z)
 	_dir = d.normalized() if d.length_squared() > 0.0 else Vector3.FORWARD
@@ -139,6 +147,15 @@ func _start(from: Vector3, aim: Vector3, radius: float, p_speed: float, p_damage
 ## Size of the fireball (x the ProjectileVfx base size): its core matches the hit radius.
 func vfx_size() -> float:
 	return hit_radius / ProjectileVfx.CORE_RADIUS
+
+
+## D-116 Pedra E: flies back the way it came, now hurting the first enemy it touches.
+func reflect(new_damage: float) -> void:
+	reflected = true
+	damage = new_damage
+	_dir = -_dir
+	_traveled = 0.0
+	_vfx.aim(_dir)
 
 
 ## Moves along the straight line; returns false once it flew its max distance.

@@ -16,6 +16,8 @@ const ACTION_NAMES: Dictionary = {
 	"ability_r": "Habilidade R (Hora da Cheia)",
 	"spell_d": "Feitiço D (Flash)",
 	"spell_f": "Feitiço F (Curar)",
+	"weapon_1": "Arma 1",
+	"weapon_2": "Arma 2",
 	"stop": "Parar",
 	"center_camera": "Centralizar câmera (segurar)",
 	"toggle_camera_lock": "Travar/soltar câmera",

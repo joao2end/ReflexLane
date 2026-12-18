@@ -20,6 +20,9 @@ const KEY_ACTIONS: Dictionary = {
 	"ability_r": KEY_R,
 	"spell_d": KEY_D,
 	"spell_f": KEY_F,
+	## D-116: 1 and 2 switch between the two weapons of the loadout.
+	"weapon_1": KEY_1,
+	"weapon_2": KEY_2,
 	## D-033: S stops the champion; space (held) centers the camera on it.
 	"stop": KEY_S,
 	"center_camera": KEY_SPACE,
