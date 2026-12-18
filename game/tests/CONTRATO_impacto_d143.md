@@ -49,3 +49,6 @@ Zerar `hit_stop_*`, `flash_seconds`, `shake_*` desliga o efeito correspondente (
 ## Dúvidas para o usuário
 - Se o hit-stop também deve congelar a heroina/partículas (hoje o contrato congela só a animação do inimigo atingido).
 - Tremor deslocado via `h_offset/v_offset` desloca o ponto de mira na tela em até a amplitude (<= 0,3 m); o mouse-picking não é compensado.
+
+## Emenda D-148 (2026-12-18)
+O tremor de câmera **não** acontece mais ao acertar um inimigo: "Um acerto dispara: flash, `camera.shake(...)` e hit-stop" passa a ser "flash e hit-stop" (o hit-stop continua ao acertar). O tremor agora vem do dano que a heroína recebe, junto com uma vinheta vermelha nas bordas; ver `tests/CONTRATO_dano_d148.md` e `tests/kiting/test_dano_d148.gd`. Em `test_impacto_d143.gd`: `test_tremor_curto_leve_e_nao_mexe_na_camera_da_simulacao` virou `test_acerto_no_inimigo_nao_treme_a_camera`; os testes de tremor disparados por acerto foram para a D-148; `test_cancel_shake_zera` usa `shake()` direto.

@@ -1,6 +1,8 @@
 extends "res://tests/_support/progress_test.gd"
-## D-143: feedback de impacto ao acertar um inimigo: flash branco curto no inimigo atingido,
-## tremor de camera curto e leve, e hit-stop de 2 a 3 quadros. O hit-stop e so de apresentacao
+## D-143: feedback de impacto ao acertar um inimigo: flash branco curto no inimigo atingido
+## e hit-stop de 2 a 3 quadros. D-148 (emenda): o tremor de camera NAO acontece mais ao acertar;
+## ele passa ao dano que a heroina recebe (tests/kiting/test_dano_d148.gd), onde ficaram os
+## testes de tremor que antes eram disparados por acerto. O hit-stop e so de apresentacao
 ## (nao muda a simulacao nem o balanceamento por robos); o tremor tem opcao para desligar nas
 ## Opcoes (chave "camera_shake" de GraphicsSettings, salva em [graficos]). Valores em dados
 ## (res://data/impacto.tres). D-002: nenhuma alocacao por quadro.
@@ -334,7 +336,9 @@ func test_flash_acontece_com_o_tremor_desligado() -> void:
 
 # === tremor de camera =====================================================================
 
-func test_tremor_curto_leve_e_nao_mexe_na_camera_da_simulacao() -> void:
+func test_acerto_no_inimigo_nao_treme_a_camera() -> void:
+	# D-148 (emenda a D-143): o tremor sai do acerto e vai para o dano que a heroina recebe
+	# (tests/kiting/test_dano_d148.gd). Acertar inimigos nunca treme a camera.
 	var r: Resource = _params()
 	if r == null:
 		return
@@ -344,56 +348,20 @@ func test_tremor_curto_leve_e_nao_mexe_na_camera_da_simulacao() -> void:
 		return
 	var cam: Node = w["cam"]
 	var c3: Camera3D = w["camera3d"]
-	var amp: float = float(r.get("shake_amplitude"))
 	assert_false(bool(cam.call(&"is_shaking")), "parada: sem tremor")
-	assert_eq(cam.call(&"get_shake_offset"), Vector2.ZERO, "parada: deslocamento zero")
-	var rest_pos: Vector3 = c3.global_position
 	_hit(w["a"])
-	assert_true(bool(cam.call(&"is_shaking")), "acerto da heroina: a camera treme")
-	var max_len: float = 0.0
-	var moved_pos: float = 0.0
-	var t0: int = Time.get_ticks_msec()
-	while float(Time.get_ticks_msec() - t0) / 1000.0 < float(r.get("shake_seconds")) * 0.9:
-		await wait_process_frames(1)
-		var off: Vector2 = cam.call(&"get_shake_offset") as Vector2
-		max_len = maxf(max_len, off.length())
-		assert_lte(off.length(), amp + EPS, "o tremor nunca passa da amplitude dos dados")
-		assert_almost_eq(c3.h_offset, off.x, EPS, "o tremor vai no h_offset da Camera3D (nao na posicao)")
-		assert_almost_eq(c3.v_offset, off.y, EPS, "o tremor vai no v_offset da Camera3D")
-		moved_pos = maxf(moved_pos, c3.global_position.distance_to(rest_pos))
-	assert_gt(max_len, 0.0, "houve deslocamento de verdade durante o tremor")
-	assert_lt(moved_pos, 0.05, "a posicao da camera (seguimento/foco) nao muda por causa do tremor")
-	await _wait_wall(float(r.get("shake_seconds")) + WALL_MARGIN)
-	assert_false(bool(cam.call(&"is_shaking")), "o tremor acaba (curto)")
-	assert_eq(cam.call(&"get_shake_offset"), Vector2.ZERO, "deslocamento volta a zero")
-	assert_eq(c3.h_offset, 0.0, "h_offset volta a 0")
-	assert_eq(c3.v_offset, 0.0, "v_offset volta a 0")
-
-
-func test_tremor_nao_acumula_em_multiplos_acertos() -> void:
-	var r: Resource = _params()
-	if r == null:
-		return
-	_seed_settings()
-	var w: Dictionary = await _setup()
-	if w.is_empty():
-		return
-	var cam: Node = w["cam"]
-	var amp: float = float(r.get("shake_amplitude"))
+	assert_false(bool(cam.call(&"is_shaking")), "D-148: acerto da heroina nao treme a camera")
+	assert_true(bool((w["fb"] as Object).call(&"is_hit_stop_active")), "o hit-stop da D-143 continua ao acertar")
 	var t0: int = Time.get_ticks_msec()
 	var frames: int = 0
 	while float(Time.get_ticks_msec() - t0) / 1000.0 < float(r.get("shake_seconds")) * 2.0:
 		_hit(w["a"] if frames % 2 == 0 else w["b"])
 		await wait_process_frames(1)
 		frames += 1
-		assert_lte((cam.call(&"get_shake_offset") as Vector2).length(), amp + EPS,
-			"acertos seguidos nao somam amplitude (<= amplitude dos dados)")
-	var last_hit: int = Time.get_ticks_msec()
-	await _wait_wall(float(r.get("shake_seconds")) + WALL_MARGIN)
-	assert_lt(float(Time.get_ticks_msec() - last_hit) / 1000.0, float(r.get("shake_seconds")) + 3.0 * WALL_MARGIN,
-		"sanidade do relogio")
-	assert_false(bool(cam.call(&"is_shaking")), "no maximo shake_seconds depois do ultimo acerto: parou")
-
+		assert_false(bool(cam.call(&"is_shaking")), "D-148: acertos seguidos nunca tremem (quadro %d)" % frames)
+		assert_eq(cam.call(&"get_shake_offset"), Vector2.ZERO, "deslocamento sempre zero ao acertar")
+		assert_eq(c3.h_offset, 0.0, "h_offset 0 ao acertar")
+		assert_eq(c3.v_offset, 0.0, "v_offset 0 ao acertar")
 
 func test_tremor_desligado_nas_opcoes_nao_mexe_a_camera() -> void:
 	_seed_settings({SHAKE_KEY: false})
@@ -413,40 +381,18 @@ func test_tremor_desligado_nas_opcoes_nao_mexe_a_camera() -> void:
 	assert_false(bool(cam.call(&"is_shaking")), "nem pela chamada direta shake()")
 
 
-func test_desligar_no_meio_do_tremor_zera_na_hora() -> void:
-	_seed_settings({SHAKE_KEY: true})
-	var w: Dictionary = await _setup()
-	if w.is_empty():
-		return
-	var sh: Object = _shared()
-	if sh == null:
-		return
-	var cam: Node = w["cam"]
-	_hit(w["a"])
-	await wait_process_frames(1)
-	assert_true(bool(cam.call(&"is_shaking")), "treme com a opcao ligada")
-	sh.call(&"set_enabled", SHAKE_KEY, false)
-	assert_false(bool(cam.call(&"is_shaking")), "desligar a opcao para o tremor na mesma chamada")
-	assert_eq(cam.call(&"get_shake_offset"), Vector2.ZERO, "deslocamento zero na hora")
-	assert_eq((w["camera3d"] as Camera3D).h_offset, 0.0, "h_offset zero na hora")
-	sh.call(&"set_enabled", SHAKE_KEY, true)
-	_hit(w["b"])
-	assert_true(bool(cam.call(&"is_shaking")), "religada: volta a tremer no proximo acerto")
-
-
 func test_cancel_shake_zera() -> void:
 	_seed_settings()
 	var w: Dictionary = await _setup()
 	if w.is_empty():
 		return
 	var cam: Node = w["cam"]
-	_hit(w["a"])
+	# D-148: o acerto nao treme mais; o tremor e disparado direto pela API da camera.
+	cam.call(&"shake", 0.1, 0.2, 30.0)
+	assert_true(bool(cam.call(&"is_shaking")), "shake() direto com a opcao ligada treme")
 	cam.call(&"cancel_shake")
 	assert_false(bool(cam.call(&"is_shaking")), "cancel_shake() para o tremor")
 	assert_eq(cam.call(&"get_shake_offset"), Vector2.ZERO)
-
-
-# === hit-stop =============================================================================
 
 func test_hit_stop_dura_o_numero_de_quadros_dos_dados() -> void:
 	var r: Resource = _params()
