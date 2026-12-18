@@ -221,3 +221,7 @@ Os números das armas da D-093 continuam os mesmos (só mudaram de arquivo).
 8. O bot de balanceamento não usa habilidades (como hoje): as armaduras só pesam pela passiva e pelos números; se o usuário quiser que o bot use Q/W/E/R, isso é uma mudança no bot com outro contrato.
 9. `menu.start()` continua abrindo o Kiting direto (com a montagem salva); só o botão "Jogar" passa pela montagem.
 10. Os números sem valor no plano (recargas, distâncias da Pedra, raios do Relâmpago etc.) são propostas do testador com faixa larga; o implementador escolhe dentro da faixa.
+
+## Nota (2026-12-18): testes ajustados por decisões posteriores
+- **D-137 (HUD limpo)**: o nome da habilidade saiu da tela e fica no `Label` escondido do slot. `check_hud_names` (`tests/_support/arsenal.gd`, usado pelos testes de HUD do Vento, da Pedra e do Relâmpago) e `test_hud_do_traje_com_os_nomes_de_hoje` passam a conferir o texto dos Labels do slot (visíveis ou não, via `slot_label_text`) e o `get_ability_id()` igual ao `slot_icons` da armadura, sem exigir visibilidade. O D continua "Flash".
+- **D-138 (formações)**: `test_inimigo_lento_anda_mais_devagar_de_verdade` tira o inimigo único da formação (`leave_formation()` e `_formation = null` no modo) para ele perseguir e a razão lento/normal valer 70%; a mensagem usa `%%` (o `%` solto quebrava a formatação).
