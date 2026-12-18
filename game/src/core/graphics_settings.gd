@@ -79,6 +79,16 @@ static func display_override_by_cmdline(args: PackedStringArray) -> bool:
 	return args.has(DISABLE_VSYNC_ARG)
 
 
+## The engine consumes `--disable-vsync`, so OS.get_cmdline_args() never has it. Rebuilds it:
+## headless (tests, probes) or a project that asks for VSync but starts with it disabled.
+static func startup_args() -> PackedStringArray:
+	var args: PackedStringArray = OS.get_cmdline_args()
+	var asked: bool = int(ProjectSettings.get_setting("display/window/vsync/vsync_mode", 0)) != 0
+	if DisplayServer.get_name() == "headless" 			or (asked and DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED):
+		args.append(DISABLE_VSYNC_ARG)
+	return args
+
+
 ## Called once at game start. Returns false (and touches nothing) with --disable-vsync.
 static func apply_startup(args: PackedStringArray, refresh_hz: float) -> bool:
 	if display_override_by_cmdline(args):
