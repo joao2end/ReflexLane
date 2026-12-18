@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="ParticulasParams" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/particulas_params.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+efeitos = {
+"q_respingo": {
+"amount": 14, "color": Color(0.28, 0.72, 0.88, 1), "damping": 1.0, "gravity": -9.0, "lifetime": 0.45,
+"radius": 0.25, "size": 0.16, "spread": 70.0, "tipo": "respingo", "up": 0.4, "vel_max": 4.0, "vel_min": 2.0
+},
+"q_gotas": {
+"amount": 10, "color": Color(0.62, 0.9, 1.0, 0.9), "damping": 0.5, "gravity": -9.0, "lifetime": 0.55,
+"radius": 0.3, "size": 0.07, "spread": 60.0, "tipo": "gotas", "up": 0.5, "vel_max": 3.5, "vel_min": 1.5
+},
+"w_gotas": {
+"amount": 8, "color": Color(0.62, 0.9, 1.0, 0.9), "damping": 0.5, "gravity": -8.0, "lifetime": 0.6,
+"radius": 0.5, "size": 0.07, "spread": 75.0, "tipo": "gotas", "up": 0.1, "vel_max": 2.2, "vel_min": 0.8
+},
+"w_nevoa": {
+"amount": 6, "color": Color(0.55, 0.85, 0.95, 0.35), "damping": 1.0, "gravity": 0.3, "lifetime": 1.2,
+"radius": 0.45, "size": 0.55, "spread": 60.0, "tipo": "nevoa", "up": 0.1, "vel_max": 0.5, "vel_min": 0.15
+},
+"e_respingo": {
+"amount": 14, "color": Color(0.28, 0.72, 0.88, 1), "damping": 1.0, "gravity": -8.0, "lifetime": 0.5,
+"radius": 0.9, "size": 0.16, "spread": 80.0, "tipo": "respingo", "up": 0.7, "vel_max": 3.8, "vel_min": 2.0
+},
+"e_nevoa": {
+"amount": 8, "color": Color(0.55, 0.85, 0.95, 0.35), "damping": 1.0, "gravity": 0.2, "lifetime": 1.2,
+"radius": 0.8, "size": 0.6, "spread": 90.0, "tipo": "nevoa", "up": 0.5, "vel_max": 0.6, "vel_min": 0.2
+},
+"r_gotas": {
+"amount": 8, "color": Color(0.62, 0.9, 1.0, 0.9), "damping": 0.5, "gravity": -8.0, "lifetime": 0.6,
+"radius": 0.55, "size": 0.07, "spread": 70.0, "tipo": "gotas", "up": 0.2, "vel_max": 2.4, "vel_min": 0.8
+},
+"r_nevoa": {
+"amount": 6, "color": Color(0.55, 0.85, 0.95, 0.35), "damping": 1.0, "gravity": 0.3, "lifetime": 1.2,
+"radius": 0.5, "size": 0.5, "spread": 60.0, "tipo": "nevoa", "up": 0.1, "vel_max": 0.5, "vel_min": 0.15
+},
+"impacto_respingo": {
+"amount": 10, "color": Color(0.28, 0.72, 0.88, 1), "damping": 1.0, "gravity": -9.0, "lifetime": 0.4,
+"radius": 0.15, "size": 0.14, "spread": 75.0, "tipo": "respingo", "up": 0.3, "vel_max": 4.0, "vel_min": 2.0
+},
+"impacto_gotas": {
+"amount": 8, "color": Color(0.62, 0.9, 1.0, 0.9), "damping": 0.5, "gravity": -9.0, "lifetime": 0.5,
+"radius": 0.2, "size": 0.06, "spread": 65.0, "tipo": "gotas", "up": 0.4, "vel_max": 3.5, "vel_min": 1.5
+},
+"impacto_poeira": {
+"amount": 6, "color": Color(0.46, 0.4, 0.32, 0.6), "damping": 2.0, "gravity": -0.2, "lifetime": 0.6,
+"radius": 0.2, "size": 0.13, "spread": 80.0, "tipo": "poeira", "up": 0.2, "vel_max": 1.6, "vel_min": 0.6
+},
+"passo_poeira": {
+"amount": 5, "color": Color(0.46, 0.4, 0.32, 0.6), "damping": 2.0, "gravity": -0.2, "lifetime": 0.5,
+"radius": 0.12, "size": 0.09, "spread": 80.0, "tipo": "poeira", "up": 0.1, "vel_max": 0.9, "vel_min": 0.3
+}
+}
+orcamento_total = 120
+simples_fator = 0.5
+simples_sem_nevoa = true

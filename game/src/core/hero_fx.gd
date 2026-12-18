@@ -142,6 +142,7 @@ var _flash_from: Node3D
 var _flash_to: Node3D
 var _heal_fx: Node3D
 var _impacts: ProjectileImpacts
+var _particles: ParticleFx
 var _r_on: bool = false
 var _r_time: float = 0.0
 var _flash_left: float = 0.0
@@ -225,6 +226,7 @@ func _init(player: Player) -> void:
 	_impacts = ProjectileImpacts.new(IMPACT_POOL)
 	_impacts.name = "Impacts"
 	effects_root.add_child(_impacts)
+	_particles = ParticleFx.new(effects_root)  # D-142
 	_w_ring = _ring_fx("WCurrent", W_RING_RADIUS, W_RING_WIDTH, _w_mat)
 	_wake_left.resize(W_WAKE_POOL)
 	_wake_left.fill(0.0)
@@ -316,6 +318,11 @@ func _muzzle_now() -> Vector3:
 	return hand * (_hand.global_transform.affine_inverse() * _muzzle.global_position)
 
 
+## D-142: the GPU particle emitters.
+func get_particles() -> ParticleFx:
+	return _particles
+
+
 func get_weapon_style() -> int:
 	return _weapon_style
 
@@ -326,6 +333,7 @@ func clear() -> void:
 		_finish(s)
 	show_r(false)
 	_impacts.clear()
+	_particles.stop_all()
 	_flash_left = 0.0
 	_heal_left = 0.0
 	_flash_from.visible = false
@@ -358,6 +366,7 @@ func active_shots() -> int:
 
 func show_r(on: bool) -> void:
 	_r_on = on
+	_particles.start_continuous(&"r", on, _player.global_position)
 	_r_time = 0.0
 	_r_fx.visible = on
 	if on:
@@ -398,6 +407,7 @@ func heal() -> void:
 ## left behind keep shrinking after it ends).
 func show_w(on: bool) -> void:
 	_w_on = on
+	_particles.start_continuous(&"w", on, _player.global_position)
 	_w_ring.visible = on
 	_w_spawn_left = 0.0
 	if on:
@@ -411,6 +421,8 @@ func is_w_shown() -> bool:
 ## D-105: the water bubble of the Kiting E shield.
 func show_shield(on: bool) -> void:
 	_shield_on = on
+	if on:
+		_particles.burst_ability(&"e", _player.global_position)
 	_shield_time = 0.0
 	_shield_fx.visible = on
 	if on:
@@ -486,6 +498,7 @@ func tick(delta: float) -> void:
 	_tick_shield_and_stun(delta)
 	_tick_trail(delta)
 	_tick_glow(delta)
+	_particles.tick(delta, _player.global_position)
 
 
 ## D-132: the trail follows her feet and emits only while her ground speed is above the
@@ -593,6 +606,7 @@ func _advance(s: Shot, delta: float) -> void:
 		if _player.can_process():
 			_impacts.spawn(t.global_position, s.style,
 				_vfx_size(s) * IMPACT_SIZE_FACTOR * ProjectileVfx.impact_size_of(s.style))
+			_particles.burst_impact(t.global_position)
 		_finish(s)
 		_player._shot_arrived(s.kind, t, s.damage, s.proc)
 		return
