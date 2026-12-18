@@ -1032,3 +1032,10 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: visual
 - Decisão: Pontos de luz que acendem e apagam junto com as habilidades e projéteis (cor do efeito, curta duração, pool fixo com limite de luzes simultâneas), e que entram no cálculo de visibilidade da D-141 (um projétil ou habilidade revela inimigos próximos).
 - Porquê: pedido do usuário (aprovou o item 7, ligado ao pedido de sombras).
+
+### D-145 · Menu principal mais moderno, na estética do jogo
+- Status: Aceita
+- Data: 2026-12-18
+- Área: ui
+- Decisão: Redesenho do menu principal na mesma linguagem visual do HUD da D-137 (painéis translúcidos verde-musgo, texto creme, contorno terra, cantos suaves, ícones verdes da heroína, sem neon nem ciano/roxo saturado), sobre o fundo vivo da clareira (D-122) com a heroína em destaque. Hierarquia mais limpa: título com identidade do jogo, escolhas de submodo, duração e dificuldade (D-136) como seletores compactos, "Jogar" em destaque e os botões secundários (Histórico, Controles, Opções, Sair) discretos. Legível em 1280×720 e 1920×1080 e navegável por teclado como hoje. Prévia visual para o usuário aprovar antes de implementar.
+- Porquê: pedido do usuário ("o menu do jogo seja mais moderno e combine com o conteúdo do jogo").
