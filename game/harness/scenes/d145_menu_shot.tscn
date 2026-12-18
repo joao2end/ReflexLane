@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://harness/scenes/d145_menu_shot.gd" id="1_shot"]
+
+[node name="D145MenuShot" type="Node"]
+script = ExtResource("1_shot")

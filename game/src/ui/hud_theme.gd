@@ -92,6 +92,37 @@ func label(text: String, size: int, color: Color = texto) -> Label:
 	return l
 
 
+## D-145: rounded box of `bg` with an optional `border` of `border_w` px and the given padding.
+func box(bg: Color, radius: int, border: Color = texto, border_w: int = 0,
+		pad: Vector2 = Vector2(14.0, 6.0)) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = flat_box(bg, radius)
+	sb.corner_detail = 10
+	if border_w > 0:
+		sb.border_color = border
+		sb.set_border_width_all(border_w)
+	sb.content_margin_left = pad.x
+	sb.content_margin_right = pad.x
+	sb.content_margin_top = pad.y
+	sb.content_margin_bottom = pad.y
+	return sb
+
+
+## D-145: keyboard focus ring (cream outline, no fill) drawn `gap` px outside the control.
+func focus_ring(radius: int, width: int = 3, gap: float = 4.0) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = box(with_alpha(texto, 0.0), radius + int(gap), texto, width)
+	sb.draw_center = false
+	sb.set_expand_margin_all(gap)
+	return sb
+
+
+## D-145: soft dark drop shadow under text that sits straight on the 3D scene.
+func text_shadow(c: Control, alpha: float = 0.6, offset_y: int = 2, outline: int = 2) -> void:
+	c.add_theme_color_override(&"font_shadow_color", with_alpha(sombra, alpha))
+	c.add_theme_constant_override(&"shadow_offset_x", 0)
+	c.add_theme_constant_override(&"shadow_offset_y", offset_y)
+	c.add_theme_constant_override(&"shadow_outline_size", outline)
+
+
 ## 0..1 -> along the icon ramp (shadow .. highlight).
 func ramp(t: float) -> Color:
 	var n: int = icone_rampa.size() - 1
