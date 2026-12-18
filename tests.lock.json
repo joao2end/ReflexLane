@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-136 relevo + D-147 (rebase d138: uniao das travas)",
-    "locked_at":  "2026-12-18T04:31:35",
+    "item":  "D-147 após rebase no relevo",
+    "locked_at":  "2026-12-18T06:06:23",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "7F49C4C889EEDEDB9D484EDC2BA89D88D697A9E56FE2AD9940138EFA445EEF9D",
                   "game/tests/_support/arma_d126.gd":  "5D6892D635D544A679C5890C34021789BF15A36A4C156FB466AA5CD4D99E0934",
@@ -72,7 +72,7 @@
                   "game/tests/CONTRATO_controles_remap.md":  "A9F2823AAFA412854598D6EC8CC72D123A916E61D325535E8406A83A1692F52E",
                   "game/tests/CONTRATO_d131_trajeto_alcance.md":  "E1703FBDE31ED6775CB89EED5722A5823F9D713EF9F89B357ABB722405F1345E",
                   "game/tests/CONTRATO_dia_noite.md":  "16F960B66EE8D8AA3F3F052CE93B0F60E1AFE7D0B767ABEAB3EA29F2EC712335",
-                  "game/tests/CONTRATO_dificuldade_d136.md":  "464F0B8E7B67AED29B03FC33D8F3ADE6848EDCE95B8086F684FC38FCC8363BE3",
+                  "game/tests/CONTRATO_dificuldade_d136.md":  "32B554FE302E8026507F0ACC9EE84459EC1C2E4A28EDF6900B43B68F5F4F4816",
                   "game/tests/CONTRATO_duracao_kiting.md":  "C1CCBF0534B8C0C9741FA35B26549811AFDA1B5E44B22EE868F250B44F72E8F7",
                   "game/tests/CONTRATO_estilo_b.md":  "D202B66C805D634869887BEFD92656EA7524CDDCE89A431C7C20D9D46EC7AC44",
                   "game/tests/CONTRATO_formacoes_d138.md":  "D9A2996649384D9A1DFB7761F5CB405734451548594EFE25D21D33368483267B",
