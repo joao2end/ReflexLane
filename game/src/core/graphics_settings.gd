@@ -16,12 +16,18 @@ const DOF: String = "dof"
 const MOTION_BLUR: String = "motion_blur"
 const GLOW: String = "glow"
 const VOLUMETRIC_FOG: String = "volumetric_fog"
-const KEYS: Array[String] = [SUN_SHADOWS, SKY, DOF, MOTION_BLUR, GLOW, VOLUMETRIC_FOG]
+const VSYNC: String = "vsync"
+const KEYS: Array[String] = [SUN_SHADOWS, SKY, DOF, MOTION_BLUR, GLOW, VOLUMETRIC_FOG, VSYNC]
+## D-139: with VSync on, the frame cap is FACTOR x the monitor refresh rate (never below MIN).
+const FRAME_CAP_FACTOR: int = 2
+const FRAME_CAP_MIN: int = 120
+const DISABLE_VSYNC_ARG: String = "--disable-vsync"
 const TRUE_TEXT: String = "true"
 const FALSE_TEXT: String = "false"
 
 static var _default_path: String = ""
 static var _shared: GraphicsSettings
+static var _display_hz: float = 0.0
 
 var _path: String = ""
 var _values: Dictionary = {}
@@ -49,6 +55,56 @@ static func shared() -> GraphicsSettings:
 	if _shared == null:
 		_shared = GraphicsSettings.new()
 	return _shared
+
+
+## D-139: frame cap for a monitor refresh rate; invalid rates (0, negative, NAN, INF) give the minimum.
+static func frame_cap(refresh_hz: float) -> int:
+	if not is_finite(refresh_hz) or refresh_hz <= 0.0:
+		return FRAME_CAP_MIN
+	return maxi(FRAME_CAP_MIN, roundi(FRAME_CAP_FACTOR * refresh_hz))
+
+
+## D-139: VSync mailbox + frame cap when enabled; no VSync and no cap when disabled.
+static func apply_display(enabled: bool, refresh_hz: float) -> void:
+	if enabled:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
+		Engine.max_fps = frame_cap(refresh_hz)
+	else:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
+
+
+## `--disable-vsync` (harness measurements, D-123) leaves the display as it is.
+static func display_override_by_cmdline(args: PackedStringArray) -> bool:
+	return args.has(DISABLE_VSYNC_ARG)
+
+
+## The engine consumes `--disable-vsync`, so OS.get_cmdline_args() never has it. Rebuilds it:
+## headless (tests, probes) or a project that asks for VSync but starts with it disabled.
+static func startup_args() -> PackedStringArray:
+	var args: PackedStringArray = OS.get_cmdline_args()
+	var asked: bool = int(ProjectSettings.get_setting("display/window/vsync/vsync_mode", 0)) != 0
+	if DisplayServer.get_name() == "headless" 			or (asked and DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED):
+		args.append(DISABLE_VSYNC_ARG)
+	return args
+
+
+## Called once at game start. Returns false (and touches nothing) with --disable-vsync.
+static func apply_startup(args: PackedStringArray, refresh_hz: float) -> bool:
+	if display_override_by_cmdline(args):
+		return false
+	_display_hz = refresh_hz
+	var s: GraphicsSettings = shared()
+	apply_display(s.is_enabled(VSYNC), refresh_hz)
+	var cb: Callable = Callable(GraphicsSettings, "_on_display_changed")
+	if not s.changed.is_connected(cb):
+		s.changed.connect(cb)
+	return true
+
+
+static func _on_display_changed(key: String, enabled: bool) -> void:
+	if key == VSYNC:
+		apply_display(enabled, _display_hz)
 
 
 func _init(path: String = "") -> void:

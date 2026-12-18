@@ -252,8 +252,8 @@ func test_chaves_novas_glow_e_nevoa_ligadas_por_padrao() -> void:
 	if s == null or not need_static(s, "defaults"):
 		return
 	var d: Dictionary = s.call(&"defaults") as Dictionary
-	assert_eq(d.size(), ALL_KEYS.size(),
-		"D-076: 6 opcoes graficas (as 4 do D-063 + glow + volumetric_fog), vieram %s" % [d.keys()])
+	assert_eq(d.size(), ALL_KEYS.size() + 1,
+		"D-076 + D-139: 7 opcoes graficas (as 4 do D-063 + glow + volumetric_fog + vsync), vieram %s" % [d.keys()])
 	for k: String in ALL_KEYS:
 		assert_eq(d.get(k, null), true, "%s ligado por padrao (o padrao cabe no orcamento, D-076)" % k)
 	var keys: Variant = s.get(&"KEYS")
@@ -283,7 +283,7 @@ func test_tela_de_opcoes_tem_as_chaves_novas() -> void:
 	if o == null or not need_method(o, "get_toggle"):
 		return
 	var all: Array = all_of(o, func(n: Node) -> bool: return n is CheckButton)
-	assert_eq(all.size(), ALL_KEYS.size(), "um CheckButton por opcao (6)")
+	assert_eq(all.size(), ALL_KEYS.size() + 1, "um CheckButton por opcao (7: as 6 de D-063/D-076 + vsync da D-139)")
 	for k: String in NEW_KEYS:
 		var b: CheckButton = o.call(&"get_toggle", k) as CheckButton
 		if b == null:

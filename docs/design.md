@@ -18,6 +18,8 @@ Reflex Lane é um treinador de mecânicas de MOBA para uso pessoal. Ele isola ha
 - Godot 4.7.2, GDScript, Windows (D-001). Renderer Forward+.
 - Câmera isométrica fixa sobre a arena (D-003).
 
+- Vídeo (D-139): abre com VSync mailbox e limite de quadros (dobro da taxa do monitor, mínimo 120); opção nas Opções gráficas para desligar.
+
 ## Controles (D-004)
 
 | Tecla | Ação |
