@@ -16,6 +16,8 @@ extends Node
 const ACTION_CENTER: StringName = &"center_camera"
 const ACTION_TOGGLE: StringName = &"toggle_camera_lock"
 const ACTION_DRAG: StringName = &"camera_drag"
+## D-148: fraction of the shake spent ramping up to the peak.
+const SHAKE_ATTACK: float = 0.1
 
 var _cam: Camera3D
 var _follow: Node3D
@@ -83,6 +85,22 @@ func shake(amplitude: float, seconds: float, frequency_hz: float) -> void:
 	_shake_hz = frequency_hz
 
 
+## D-148: size (m) the running shake still has at `t` seconds; 0 when not shaking. A short
+## attack (SHAKE_ATTACK of the duration) keeps the first frames from jumping straight to the peak.
+func shake_envelope_at(t: float) -> float:
+	if not _shake_active or _shake_total <= 0.0 or t >= _shake_total:
+		return 0.0
+	var attack: float = _shake_total * SHAKE_ATTACK
+	return _shake_amp * (1.0 - t / _shake_total) * minf(1.0, t / attack)
+
+
+## D-148: what the running shake still has now (so repeated hits never restart a weaker one).
+func get_shake_amplitude() -> float:
+	if not _shake_active:
+		return 0.0
+	return _shake_amp * (1.0 - float(Time.get_ticks_usec() - _shake_start_us) / 1000000.0 / _shake_total)
+
+
 func is_shaking() -> bool:
 	return _shake_active
 
@@ -107,8 +125,8 @@ func _process(_delta: float) -> void:
 	if t >= _shake_total:
 		cancel_shake()
 		return
-	# Fading envelope; a unit vector times it keeps |offset| <= amplitude.
-	var env: float = _shake_amp * (1.0 - t / _shake_total)
+	# Fading envelope with a very short attack; a unit vector times it keeps |offset| <= amplitude.
+	var env: float = shake_envelope_at(t)
 	_shake_offset = Vector2.from_angle(t * _shake_hz * TAU * 1.7) * env
 	_cam.h_offset = _shake_offset.x
 	_cam.v_offset = _shake_offset.y

@@ -289,6 +289,7 @@ func _ready() -> void:
 	_boss_hud = KitingBossHud.attach(self)
 	_player.targets = _enemies
 	_player.hit_taken.connect(_on_player_hit)
+	_impact.watch_player(_player)  # D-148: shake + red vignette when she takes damage
 	_player.attach_fx(self)
 	_hazards = KitingHazards.attach(self, _player, _params, _on_ground)
 	_impacts = ProjectileImpacts.new(KitingProjectile.IMPACT_POOL)
@@ -331,6 +332,11 @@ func get_camera_controller() -> CameraFollow:
 ## D-143: the hit feedback node (camera shake, hit-stop).
 func get_impact() -> ImpactFeedback:
 	return _impact
+
+
+## D-148: red edge vignette shown when the heroine takes damage (below every HUD layer).
+func get_damage_vignette() -> DamageVignette:
+	return _impact.get_vignette() if _impact != null else null
 
 
 ## D-093: the collectibles of the map (node "Pickups"), or null without them.
