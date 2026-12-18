@@ -25,3 +25,6 @@ art/vendor/quaternius/medieval_weapons/*.zip
 art/vendor/quaternius/medieval_weapons/pacote/
 art/vendor/quaternius/fantasy_props_megakit/*.zip
 art/vendor/quaternius/fantasy_props_megakit/pacote/
+
+# D-150: commit gravado pelo export.ps1 no build (lido pelo coletor de metricas)
+game/build_commit.txt

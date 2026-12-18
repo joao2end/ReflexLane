@@ -10,7 +10,7 @@ $log = Join-Path (New-OutDir 'logs') (($Name -replace '/', '_') + '.jsonl')
 $a = @()
 if (-not $Watch) { $a += '--headless' }
 $a += @('--fixed-fps', '60', '--path', $GameDir, 'res://harness/scenario/scenario_player.tscn', '--',
-        "--scenario=res://tests/scenarios/$Name.json", "--shots=$shots", "--log-out=$log")
+        "--scenario=res://tests/scenarios/$Name.json", "--shots=$shots", "--log-out=$log", '--metricas=off')
 $code = if ($Watch -and -not $Visible) { Invoke-Hidden $godot $a } else { Invoke-Tool $godot $a }
 Write-Host "Log: $log  Shots: $shots"
 exit $code

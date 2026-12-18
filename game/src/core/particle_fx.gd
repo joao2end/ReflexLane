@@ -98,6 +98,15 @@ func burst_step(at: Vector3) -> void:
 	_fire_all(STEP_IDS, at)
 
 
+## D-150: emitters running now (metrics context; not per frame).
+func emitting_count() -> int:
+	var n: int = 0
+	for id: String in _emitters:
+		if (_emitters[id] as GPUParticles3D).emitting:
+			n += 1
+	return n
+
+
 ## W / R emit while the ability lasts.
 func start_continuous(slot: StringName, on: bool, at: Vector3) -> void:
 	var nodes: Array[GPUParticles3D] = _w_nodes if slot == &"w" else _r_nodes
@@ -154,6 +163,7 @@ class Holder extends Node:
 # --- internals -----------------------------------------------------------------------
 
 func _fire_all(ids: PackedStringArray, at: Vector3) -> void:
+	Metricas.add_count(MetricsRecorder.C_EFFECTS_STARTED)  # D-150
 	for id: String in ids:
 		var n: GPUParticles3D = _emitters[id] as GPUParticles3D
 		if _quality == QUALITY_SIMPLE and str(n.get_meta("tipo")) == TIPO_NEVOA:

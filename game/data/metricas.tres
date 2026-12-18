@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MetricsParams" format=3]
+
+[ext_resource type="Script" path="res://src/core/metrics_params.gd" id="1_metricas"]
+
+[resource]
+script = ExtResource("1_metricas")
+interval_s = 1.0
+flush_interval_s = 5.0
+hitch_min_ms = 33.3
+hitch_median_factor = 2.5
+slow_frame_ms = 33.3
+severe_frame_ms = 50.0
+frame_capacity = 4096
+max_hitch_lines_per_interval = 20
+max_events_per_interval = 32
+max_files = 30
+max_file_bytes = 8000000
+max_total_bytes = 100000000
+dir = "user://logs/metricas"

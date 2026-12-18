@@ -145,6 +145,8 @@ func update_focus(f: Vector2) -> void:
 			continue
 		var on: bool = _scratch[k] == 1
 		_stats["activations" if on else "deactivations"] += 1
+		if on:
+			Metricas.add_count(MetricsRecorder.C_CHUNKS_ACTIVATED)  # D-150
 		for layer: int in _nodes.size():
 			var n: Node3D = (_nodes[layer] as Array)[k]
 			if n != null:
@@ -220,6 +222,7 @@ func _build_chunk(layer: int, k: int) -> void:
 	node.visible = _active_set[k] == 1
 	_roots[layer].add_child(node)
 	_count_node()
+	Metricas.add_count(MetricsRecorder.C_CHUNKS_BUILT)  # D-150
 	(_nodes[layer] as Array)[k] = node
 	for id: Variant in ids:
 		var buf: PackedFloat32Array = (bufs[id] as Dictionary)[k]

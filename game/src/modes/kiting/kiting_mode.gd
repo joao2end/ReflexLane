@@ -95,6 +95,8 @@ var auto_navigate: bool = true
 var _result: Dictionary = {}
 var _result_screen: Node
 var _paused: bool = false
+## D-150: the day period last reported to the metrics recorder.
+var _metrics_period: StringName = &""
 var _pause_menu: PauseMenu
 
 ## D-136: difficulty level played.
@@ -315,6 +317,8 @@ func _ready() -> void:
 				_pickup_respawn_override, _map_seed)
 	_build_boss_pool()
 	Log.event("kiting", "started", {"level": _level, "phase": _run.phase, "submode": _submode})
+	Metricas.set_context_source(self)  # D-150
+	_metrics_period = _day_night.get_phase()
 	MusicDirector.play_playlist()  # D-124: once per match (not on phase restarts)
 	if _run.is_survivor():
 		_custom_enemy_positions.clear()
@@ -396,7 +400,9 @@ func _build_concealment(hero_light: OmniLight3D) -> void:
 
 
 func _on_ability_light(slot: String) -> void:
+	Metricas.note_event(MetricsRecorder.EV_ABILITY, slot)  # D-150
 	if can_process():
+		Metricas.add_count(MetricsRecorder.C_EFFECTS_STARTED)
 		_dyn_lights.flash(StringName("ability_" + slot), _player.global_position)
 
 
@@ -472,9 +478,14 @@ func _build_map() -> void:
 ## One bounded step of the world preparation (generator on a worker thread, scene parts
 ## on the main thread); true while there is work left. Never regenerates once ready.
 func prepare_step() -> bool:
+	if _prep == null:
+		Metricas.note_event(MetricsRecorder.EV_LOADING, "inicio")  # D-150
 	var prep: KitingWorldPrep = _ensure_prep()
+	var was_done: bool = prep.is_done()
 	var more: bool = prep.step(self)
 	_take_prep()
+	if not more and not was_done:
+		Metricas.note_event(MetricsRecorder.EV_LOADING, "fim")
 	return more
 
 
@@ -610,6 +621,37 @@ func get_music_time() -> float:
 	return _run.clock.elapsed
 
 
+## D-150: what the match is doing, for the metrics recorder (built only when an interval
+## closes or on a hitch, never per frame).
+func get_metrics_context() -> Dictionary:
+	var alive: int = 0
+	for e: Unit in _enemies:
+		if is_instance_valid(e) and not e.is_dead():
+			alive += 1
+	var boss_alive: bool = _boss != null and is_instance_valid(_boss) and not _boss.is_dead()
+	var shots: int = _projectiles.size()
+	if _hazards != null:
+		shots += _hazards.get_throws().size() + _hazards.get_puddles().size()
+	var particles: int = 0
+	if _player != null and _player.get_fx() != null and _player.get_fx().get_particles() != null:
+		particles = _player.get_fx().get_particles().emitting_count()
+	var hero: Vector3 = _player.global_position if _player != null and _player.is_inside_tree() else Vector3.ZERO
+	return {
+		"cena": "kiting", "submodo": _submode, "nivel": _level,
+		"fase": _run.phase if _run != null else 0,
+		"estado": _run.state if _run != null else "",
+		"pausado": _paused,
+		"tempo_partida_s": float(_run.clock.elapsed) if _run != null else 0.0,
+		"inimigos": alive, "chefe": boss_alive, "formacao": get_formation_id(),
+		"projeteis": shots, "particulas": particles,
+		"luzes_dinamicas": _dyn_lights.get_active_count() if _dyn_lights != null else 0,
+		"chunks_ativos": get_active_chunks().size(),
+		"hora_do_dia": float(_day_night.get_time_of_day()) if _day_night != null else 0.0,
+		"periodo": String(_day_night.get_phase()) if _day_night != null else "",
+		"heroi": [hero.x, hero.z],
+	}
+
+
 func get_projectiles() -> Array[KitingProjectile]:
 	return _projectiles
 
@@ -621,6 +663,7 @@ func get_params() -> EloParams:
 
 ## D-105: a goo from `from` that lands on `to` after goo_flight_seconds (the Gosmento's path).
 func fire_goo(from: Vector3, to: Vector3, by: String = "test") -> Node3D:
+	Metricas.add_count(MetricsRecorder.C_PROJECTILES_FIRED)  # D-150
 	return _hazards.throw_goo(from, to, by)
 
 
@@ -633,6 +676,7 @@ func fire_stun(from: Vector3, to: Vector3, by: String = "test") -> Node3D:
 	_projectiles.append(pr)
 	_light_projectile(pr)
 	Log.event("combat", "stun_fired", {"by": by})
+	Metricas.add_count(MetricsRecorder.C_PROJECTILES_FIRED)  # D-150
 	Sfx.play("stun_shot", from)
 	return pr
 
@@ -678,6 +722,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_run.tick(delta)
 	_tick_hud_clock()
+	var period: StringName = _day_night.get_phase()
+	if period != _metrics_period:
+		_metrics_period = period
+		Metricas.note_event(MetricsRecorder.EV_DAYTIME, String(period))  # D-150
 	MusicDirector.follow_match_time(_run.clock.elapsed)
 	MusicDirector.set_intensity(MusicDirector.intensity_for(_enemies.size()))
 	_tick_projectiles(delta)
@@ -748,6 +796,7 @@ func _spawn_phase() -> void:
 	_place_enemies()
 	_fog.sync()
 	Log.event("kiting", "phase_started", {"phase": _run.phase, "enemies": n})
+	Metricas.note_event(MetricsRecorder.EV_PHASE_START, str(_run.phase))  # D-150
 	Sfx.play("phase_start")
 	_update_hud()
 
@@ -861,6 +910,7 @@ func _start_phase_formation() -> void:
 
 func _announce_formation(f: KitingFormation, phase: int, sub: String) -> void:
 	Log.event("formation", "start", {"id": f.id, "phase": phase, "submode": sub, "units": f.members.size()})
+	Metricas.note_event(MetricsRecorder.EV_FORMATION, f.id)  # D-150
 	formation_started.emit(f.id)
 
 
@@ -919,6 +969,7 @@ func _spawn_escort(b: KitingEnemy) -> void:
 		_enemies_root.add_child(e)
 		e.reset_physics_interpolation()
 		_enemies.append(e)
+		Metricas.add_count(MetricsRecorder.C_ENEMIES_SPAWNED)  # D-150
 		e.leave_formation()
 		_escort.add_member(e, i)
 	_announce_formation(_escort, _run.phase, _submode)
@@ -1130,6 +1181,7 @@ func _place_enemies() -> void:
 		_enemies_root.add_child(e)
 		e.reset_physics_interpolation()
 		_enemies.append(e)
+		Metricas.add_count(MetricsRecorder.C_ENEMIES_SPAWNED)  # D-150
 	for e: KitingEnemy in _spare:
 		e.queue_free()
 	_spare.clear()
@@ -1261,6 +1313,8 @@ func _spawn_boss(kind: String, rng: RandomNumberGenerator) -> void:
 	_escort_pending = b
 	_fog.sync()
 	var phase: int = 0 if _run.is_survivor() else _run.phase
+	Metricas.add_count(MetricsRecorder.C_ENEMIES_SPAWNED)  # D-150
+	Metricas.note_event(MetricsRecorder.EV_BOSS_SPAWN, kind)
 	Log.event("boss", "spawn", {"phase": phase, "type": kind, "submode": _submode, "x": pos.x, "z": pos.z,
 		"hp": b.max_hp})
 	_boss_hud.show_boss(b.boss_name)
@@ -1282,6 +1336,7 @@ func _on_boss_died(by_player: bool) -> void:
 		_formation = null
 	_boss_hud.hide_boss()
 	var phase: int = 0 if _run.is_survivor() else _run.phase
+	Metricas.note_event(MetricsRecorder.EV_BOSS_DEATH, b.enemy_type)  # D-150
 	Log.event("boss", "defeated", {"phase": phase, "type": b.enemy_type, "submode": _submode,
 		"by_player": by_player})
 	boss_defeated.emit(b)
@@ -1368,6 +1423,7 @@ func _spawn_survivor_enemy(lv: Dictionary) -> bool:
 	_enemies.append(e)
 	if _formation != null:
 		_formation.add_member(e, k)
+	Metricas.add_count(MetricsRecorder.C_ENEMIES_SPAWNED)  # D-150
 	Log.event("kiting", "survivor_spawn", {"type": kind, "alive": _enemies.size(), "t": _run.clock.elapsed})
 	return true
 
@@ -1455,6 +1511,7 @@ func _on_shooter_fired(from: Vector3, aim: Vector3, shooter: KitingShooter) -> v
 	_projectiles.append(pr)
 	_light_projectile(pr)
 	Log.event("combat", "projectile_fired", {"by": pr.source})
+	Metricas.add_count(MetricsRecorder.C_PROJECTILES_FIRED)  # D-150
 	Sfx.play("enemy_shot", from)
 	# D-080/D-124: the shot is a beat of the track (the grid point it lands on, in match time).
 	var gt: float = MusicDirector.get_grid_time()
@@ -1502,6 +1559,7 @@ func _tick_projectiles(delta: float) -> void:
 ## D-144: a monster shot in flight carries a light.
 func _light_projectile(pr: KitingProjectile) -> void:
 	if can_process():
+		Metricas.add_count(MetricsRecorder.C_EFFECTS_STARTED)  # D-150
 		_dyn_lights.follow(&"projectile_enemy", pr)
 
 
@@ -1540,6 +1598,7 @@ func _on_phase_restarted(phase: int) -> void:
 	_player.grant_invulnerability(RESTART_GRACE_SECONDS)
 	_place_enemies()
 	_fog.sync()
+	Metricas.note_event(MetricsRecorder.EV_PHASE_RESTART, str(phase))  # D-150
 	Log.event("kiting", "phase_restarted", {
 		"phase": phase, "enemies": _enemies.size(), "restarts": _run.phase_restarts,
 	})
@@ -1631,6 +1690,7 @@ func pause() -> void:
 		_pause_menu.quit_confirmed.connect(back_to_menu)
 	_paused = true
 	_pause_menu.engage(self)
+	Metricas.note_event(MetricsRecorder.EV_PAUSE, "on")  # D-150
 
 
 func resume() -> void:
@@ -1638,6 +1698,7 @@ func resume() -> void:
 		return
 	_paused = false
 	_pause_menu.release()
+	Metricas.note_event(MetricsRecorder.EV_PAUSE, "off")  # D-150
 
 
 func _can_pause() -> bool:

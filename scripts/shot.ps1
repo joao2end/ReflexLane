@@ -19,7 +19,7 @@ $tmp = Join-Path $dir "_$Name"
 if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
 New-Item -ItemType Directory -Path $tmp | Out-Null
 
-$user = @() + $ExtraArgs
+$user = @() + $ExtraArgs + @('--metricas=off')  # D-150: captures never fill the player metrics folder
 if ($Asset) { $user += "--asset=res://assets/models/$Asset.glb" }
 if ($Anim) { $user += "--anim=$Anim" }
 

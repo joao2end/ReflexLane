@@ -35,6 +35,9 @@ const VOLUME_NAMES: Dictionary = {
 	AudioSettings.SFX: "Volume dos efeitos",
 }
 const MUTE_TEXT: String = "Sem som (mudo)"
+## D-150: performance metrics file on the player's PC (on by default).
+const METRICS_NAME: String = "Registrar métricas de desempenho"
+const METRICS_HINT: String = "Grava FPS, CPU e GPU em arquivo para achar travadas"
 const CREDITS_TEXT: String = "Créditos"
 const CREDITS_DIM_ALPHA: float = 0.85
 const CREDITS_MARGIN: float = 28.0
@@ -51,6 +54,7 @@ var auto_navigate: bool = true
 var _toggles: Dictionary = {}
 var _sliders: Dictionary = {}
 var _mute: Button
+var _metrics_toggle: CheckButton
 var _back_button: Button
 var _credits_button: Button
 var _credits_panel: Control
@@ -188,11 +192,36 @@ func _build_audio() -> VBoxContainer:
 	_mute.set_pressed_no_signal(a.is_muted())
 	_mute.toggled.connect(_on_mute_toggled)
 	box.add_child(_mute)
+	box.add_child(_build_metrics())
 	_credits_button = UiStyle.button(CREDITS_TEXT, UiStyle.SIZE_BODY, Palette.AGUA_BASE)
 	_credits_button.custom_minimum_size = TOGGLE_SIZE
 	_credits_button.pressed.connect(toggle_credits)
 	box.add_child(_credits_button)
 	return box
+
+
+## D-150: the metrics option (MetricsSettings, saved at once) with its hint.
+func _build_metrics() -> VBoxContainer:
+	var row: VBoxContainer = VBoxContainer.new()
+	_metrics_toggle = _toggle(METRICS_NAME)
+	_metrics_toggle.set_pressed_no_signal(MetricsSettings.shared().is_enabled())
+	_metrics_toggle.toggled.connect(_on_metrics_toggled)
+	row.add_child(_metrics_toggle)
+	var hint: Label = UiStyle.label(METRICS_HINT, UiStyle.SIZE_SMALL,
+		UiStyle.with_alpha(Palette.NEUTRO_CLARO, UiStyle.MUTED_ALPHA))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.add_child(hint)
+	return row
+
+
+func get_metrics_toggle() -> CheckButton:
+	return _metrics_toggle
+
+
+func _on_metrics_toggled(on: bool) -> void:
+	var m: MetricsSettings = MetricsSettings.shared()
+	m.set_enabled(on)
+	m.save()
 
 
 ## D-124: the music credits (CC-BY attribution), closed until the "Créditos" button.
