@@ -131,6 +131,7 @@ func step(parent: Node3D) -> bool:
 			if ground != null:
 				ground.visible = false
 			BlendedGround.build_world(parent, world, _rules)
+			WaterSurface.build(parent, world)  # D-156: the water surface (Agua3D)
 			_end_stage(STAGE_GROUND)
 		STAGE_CHUNKS:
 			# D-129: every chunk built whole while loading, a few per step.
@@ -282,7 +283,8 @@ static func _texture_sets() -> Array:
 
 func _data_paths() -> PackedStringArray:
 	# D-151: the photo layers of the ground and the rocks load off the main thread too.
-	return [_library_path, _rules_path, Flow.RESULT_SCENE, GroundLayersParams.PATH, RockTextureParams.PATH]
+	return [_library_path, _rules_path, Flow.RESULT_SCENE, GroundLayersParams.PATH, RockTextureParams.PATH,
+		WaterParams.PATH]
 
 
 ## Collects the threaded loads (blocks only if one is still running: finish()).
@@ -303,6 +305,7 @@ func _generate_task() -> void:
 	_task_world = _generate()
 	# D-117: the ground mesh arrays and masks too (CPU only), off the main thread.
 	BlendedGround.prepare_world(_task_world)
+	WaterSurface.prepare(_task_world)  # D-156: the water mesh arrays
 
 
 ## Resolves the seed and runs the generator (models already baked: no RenderingServer reads).
