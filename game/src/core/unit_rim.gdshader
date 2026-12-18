@@ -12,11 +12,17 @@ uniform float rim_strength = 0.55;
 // Higher = thinner rim.
 uniform float rim_power = 2.6;
 uniform vec4 tint_color : source_color = vec4(0.0, 0.0, 0.0, 0.0);
+// D-143: hit flash, set per unit (instance uniform: no material per unit). x = amount (0..1,
+// already scaled by the flash strength), the color is flash_color.
+instance uniform float flash_amount = 0.0;
+uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
 void fragment() {
 	float f = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), rim_power);
 	float rim = f * rim_strength;
 	vec3 col = mix(tint_color.rgb, rim_color.rgb, rim / max(rim + tint_color.a, 0.0001));
+	float a = clamp(rim + tint_color.a, 0.0, 1.0);
+	col = mix(col, flash_color.rgb, flash_amount);
 	ALBEDO = col;
-	ALPHA = clamp(rim + tint_color.a, 0.0, 1.0);
+	ALPHA = max(a, flash_amount);
 }

@@ -146,6 +146,8 @@ var _fog: FogOfWar
 var _beat: BeatClock = MusicDirector.get_beat_clock()
 ## D-086: the camera controller.
 var _camera: CameraFollow
+## D-143: hit feedback (camera shake, hit-stop).
+var _impact: ImpactFeedback
 ## D-093: collectibles on the map (null when scenario_setup "pickups" is false).
 var _pickups_enabled: bool = true
 var _pickup_respawn_override: float = -1.0
@@ -250,6 +252,7 @@ func _ready() -> void:
 	_player.reset_physics_interpolation()
 	# D-086: LoL-style camera (locked follow by default, Y frees it), no fixed clearing view.
 	_camera = CameraFollow.attach(self, cam, _player, Vector3.ZERO, _map.bounds, CAMERA_EDGE_MARGIN)
+	_impact = ImpactFeedback.attach(self, _camera)
 	_player.configure(_params)
 	_build_prewarm(_player.position)
 	_boss_hud = KitingBossHud.attach(self)
@@ -290,6 +293,11 @@ func get_player() -> Player:
 ## D-086: the node that drives the camera (lock/free, edge pan, drag).
 func get_camera_controller() -> CameraFollow:
 	return _camera
+
+
+## D-143: the hit feedback node (camera shake, hit-stop).
+func get_impact() -> ImpactFeedback:
+	return _impact
 
 
 ## D-093: the collectibles of the map (node "Pickups"), or null without them.
@@ -761,6 +769,7 @@ func _new_enemy(kind: String) -> KitingEnemy:
 			e = KitingEnemy.new()
 	e.configure(_params, _player)
 	e.died.connect(_on_enemy_died.bind(e))
+	_impact.watch(e)
 	e.passive = _enemies_passive
 	e.terrain = _map
 	e.beat = _beat

@@ -10,6 +10,7 @@ const SHADER: Shader = preload("res://src/core/unit_rim.gdshader")
 const COLOR_PARAM: StringName = &"rim_color"
 const STRENGTH_PARAM: StringName = &"rim_strength"
 const TINT_PARAM: StringName = &"tint_color"
+const FLASH_COLOR_PARAM: StringName = &"flash_color"
 
 ## Shared overlays by key (team html + tint html).
 static var _overlays: Dictionary = {}
@@ -36,6 +37,7 @@ static func overlay(team: Color, tint: Color = Color.TRANSPARENT) -> ShaderMater
 	m.set_shader_parameter(COLOR_PARAM, c)
 	m.set_shader_parameter(STRENGTH_PARAM, GraphicsParams.get_params().rim_amount)
 	m.set_shader_parameter(TINT_PARAM, tint)
+	m.set_shader_parameter(FLASH_COLOR_PARAM, ImpactParams.get_params().flash_color)  # D-143
 	m.resource_name = "rim_" + key
 	_overlays[key] = m
 	return m
