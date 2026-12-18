@@ -65,8 +65,9 @@ KIND_ROLES = {
     "planta": {"*": "leaf"},
     "flor": {"*": "leaf", "colorYellow": "petal"},
 }
-## Roles whose closed volumes cull back faces (thin plant cards stay double sided).
-OPEN_KINDS = ("planta", "flor")
+## Kinds whose faces stay double sided (thin plant cards and the leaf cards of the bushes); the
+## closed volumes (rocks, statues, cliffs, bridges, trunks) cull back faces.
+OPEN_KINDS = ("planta", "flor", "arbusto")
 
 ## name, kind, scale (kit units -> m; a 3-tuple is X (length), Y (width), Z (height) of Blender)
 ## and, optionally, the most triangles (decimated above it: blockers drawn by the hundreds).
@@ -103,8 +104,7 @@ MODELS = [
     ("stone_smallFlatB", "vau", 2.6),
     ("stone_smallFlatC", "vau", 2.6),
     # Groves, beds and the wet margins.
-    ("plant_bushLarge", "arbusto", 3.0, 44),
-    ("plant_bushDetailed", "arbusto", 2.6, 56),
+    ("plant_bushLarge", "arbusto", 3.0),
     ("plant_bush", "arbusto", 3.0),
     ("stump_oldTall", "toco", 2.2),
     ("grass_leafsLarge", "planta", 2.6, 56),

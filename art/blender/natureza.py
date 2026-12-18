@@ -46,8 +46,8 @@ MODELS = [
     ("PineTree_2", "arvore", 1.3),
     ("PineTree_4", "arvore", 1.35),
     ("BirchTree_2", "arvore", 1.2),
-    ("Bush_1", "arbusto", 1.0),
-    ("Bush_2", "arbusto", 1.0),
+    ("Bush_1", "arbusto", 1.0, 150),    # D-119: blockers of the groves, drawn by the hundreds
+    ("Bush_2", "arbusto", 1.0, 120),
     ("BushBerries_1", "arbusto", 1.0),  # 892 tris: decimated
     ("Rock_1", "pedra", 1.0),
     ("Rock_3", "pedra", 1.1),
@@ -178,7 +178,7 @@ def tri_count(obj):
     return len(obj.data.loop_triangles)
 
 
-def build_one(name, kind, scale):
+def build_one(name, kind, scale, max_tris=0):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     src_rel = f"{SOURCE_DIR}/{name}.fbx"
     bpy.ops.import_scene.fbx(filepath=os.path.join(ROOT, src_rel))
@@ -202,7 +202,7 @@ def build_one(name, kind, scale):
     # No vertex colors (the game reads albedo: legibility rule of the decoration tests).
     for attr in list(obj.data.color_attributes):
         obj.data.color_attributes.remove(attr)
-    budget = BUDGET[kind]
+    budget = min(BUDGET[kind], max_tris) if max_tris else BUDGET[kind]
     tris = tri_count(obj)
     if tris > budget:
         mod = obj.modifiers.new("decimate", "DECIMATE")
@@ -290,12 +290,13 @@ def main():
             old = {m["name"]: m for m in json.load(f).get("models", [])}
     models = []
     errors = []
-    for name, kind, scale in MODELS:
+    for spec in MODELS:
+        name, kind, scale = spec[:3]
         if args.only and name != args.only:
             if name in old:
                 models.append(old[name])
             continue
-        entry, errs = build_one(name, kind, scale)
+        entry, errs = build_one(name, kind, scale, spec[3] if len(spec) > 3 else 0)
         models.append(entry)
         errors += errs
         print("NATUREZA", json.dumps(entry))

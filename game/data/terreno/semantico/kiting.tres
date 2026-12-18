@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SemanticMapRules" load_steps=86 format=3]
+[gd_resource type="Resource" script_class="SemanticMapRules" load_steps=85 format=3]
 
 [ext_resource type="Script" path="res://src/core/semantic_map_rules.gd" id="rules"]
 [ext_resource type="Script" path="res://src/core/terrain_type.gd" id="type"]
@@ -235,11 +235,6 @@ tags = PackedStringArray("penhasco")
 [sub_resource type="Resource" id="k_plant_bushLarge"]
 script = ExtResource("asset")
 id = "plant_bushLarge"
-tags = PackedStringArray("arbusto")
-
-[sub_resource type="Resource" id="k_plant_bushDetailed"]
-script = ExtResource("asset")
-id = "plant_bushDetailed"
 tags = PackedStringArray("arbusto")
 
 [sub_resource type="Resource" id="k_plant_bush"]
@@ -697,7 +692,7 @@ max_top = 2.4
 [resource]
 script = ExtResource("rules")
 terrain_types = Array[ExtResource("type")]([SubResource("t_laje"), SubResource("t_grama"), SubResource("t_trilha"), SubResource("t_clareira"), SubResource("t_rocha"), SubResource("t_agua"), SubResource("t_floresta")])
-assets = Array[ExtResource("asset")]([SubResource("a_CommonTree_3"), SubResource("a_PineTree_2"), SubResource("a_PineTree_4"), SubResource("a_CommonTree_4"), SubResource("a_Bush_1"), SubResource("a_Bush_2"), SubResource("a_Grass"), SubResource("a_Grass_Short"), SubResource("a_Rock_1"), SubResource("a_Rock_3"), SubResource("a_Rock_Moss_2"), SubResource("a_Flowers"), SubResource("a_Plant_5"), SubResource("a_junco"), SubResource("a_cristal_violeta"), SubResource("a_ruina_coluna"), SubResource("a_ruina_arco"), SubResource("a_poste_runa"), SubResource("a_piso_liso"), SubResource("a_piso_fundo"), SubResource("k_rock_largeA"), SubResource("k_rock_tallA"), SubResource("k_stone_largeA"), SubResource("k_stone_largeB"), SubResource("k_stone_largeC"), SubResource("k_stone_tallA"), SubResource("k_stone_tallB"), SubResource("k_stone_tallC"), SubResource("k_Rock_5"), SubResource("k_statue_column"), SubResource("k_statue_columnDamaged"), SubResource("k_statue_obelisk"), SubResource("k_cliff_large_stone"), SubResource("k_cliff_stone"), SubResource("k_cliff_half_stone"), SubResource("k_cliff_top_stone"), SubResource("k_plant_bushLarge"), SubResource("k_plant_bushDetailed"), SubResource("k_plant_bush"), SubResource("k_stump_oldTall"), SubResource("k_grass_leafsLarge"), SubResource("k_plant_flatTall"), SubResource("k_Grass_2"), SubResource("k_bridge_side_stone"), SubResource("k_bridge_center_stone"), SubResource("k_bridge_side_wood"), SubResource("k_bridge_center_wood"), SubResource("k_path_stone"), SubResource("k_path_stoneCircle"), SubResource("k_stone_smallFlatA"), SubResource("k_stone_smallFlatB"), SubResource("k_stone_smallFlatC")])
+assets = Array[ExtResource("asset")]([SubResource("a_CommonTree_3"), SubResource("a_PineTree_2"), SubResource("a_PineTree_4"), SubResource("a_CommonTree_4"), SubResource("a_Bush_1"), SubResource("a_Bush_2"), SubResource("a_Grass"), SubResource("a_Grass_Short"), SubResource("a_Rock_1"), SubResource("a_Rock_3"), SubResource("a_Rock_Moss_2"), SubResource("a_Flowers"), SubResource("a_Plant_5"), SubResource("a_junco"), SubResource("a_cristal_violeta"), SubResource("a_ruina_coluna"), SubResource("a_ruina_arco"), SubResource("a_poste_runa"), SubResource("a_piso_liso"), SubResource("a_piso_fundo"), SubResource("k_rock_largeA"), SubResource("k_rock_tallA"), SubResource("k_stone_largeA"), SubResource("k_stone_largeB"), SubResource("k_stone_largeC"), SubResource("k_stone_tallA"), SubResource("k_stone_tallB"), SubResource("k_stone_tallC"), SubResource("k_Rock_5"), SubResource("k_statue_column"), SubResource("k_statue_columnDamaged"), SubResource("k_statue_obelisk"), SubResource("k_cliff_large_stone"), SubResource("k_cliff_stone"), SubResource("k_cliff_half_stone"), SubResource("k_cliff_top_stone"), SubResource("k_plant_bushLarge"), SubResource("k_plant_bush"), SubResource("k_stump_oldTall"), SubResource("k_grass_leafsLarge"), SubResource("k_plant_flatTall"), SubResource("k_Grass_2"), SubResource("k_bridge_side_stone"), SubResource("k_bridge_center_stone"), SubResource("k_bridge_side_wood"), SubResource("k_bridge_center_wood"), SubResource("k_path_stone"), SubResource("k_path_stoneCircle"), SubResource("k_stone_smallFlatA"), SubResource("k_stone_smallFlatB"), SubResource("k_stone_smallFlatC")])
 rules = Array[ExtResource("rule")]([SubResource("r_arvores_ilha"), SubResource("r_plantas_ilha"), SubResource("r_flores_clareira"), SubResource("r_grama_clareira"), SubResource("r_arvores_rio"), SubResource("r_arbustos_grama"), SubResource("r_tufos_grama"), SubResource("r_pedras_margem"), SubResource("r_juncos_rio"), SubResource("r_ruinas_laje"), SubResource("r_cristais_laje"), SubResource("r_postes_trilha")])
 map_seed = -1
 max_generation_ms = 50.0
@@ -724,10 +719,10 @@ max_world_generation_ms = 3000.0
 max_path_ms = 12.0
 world_rules = Array[ExtResource("rule")]([SubResource("w_arvores_canteiro"), SubResource("w_plantas_canteiro"), SubResource("w_arvores_bosque"), SubResource("w_arbustos_bosque"), SubResource("w_plantas_bosque"), SubResource("w_plantas_rocha"), SubResource("w_arvores_rocha"), SubResource("w_ruinas"), SubResource("w_cristais"), SubResource("w_grama_ruina")])
 blocker_models = {
-"bosque": PackedStringArray("plant_bushLarge", "plant_bushDetailed", "plant_bush", "stump_oldTall"),
-"borda_floresta": PackedStringArray("plant_bushDetailed", "plant_bushLarge", "plant_bush"),
+"bosque": PackedStringArray("Bush_2", "Bush_1", "plant_bushLarge", "stump_oldTall"),
+"borda_floresta": PackedStringArray("Bush_2", "Bush_1", "plant_bushLarge"),
 "borda_rocha": PackedStringArray("cliff_large_stone", "cliff_stone", "cliff_half_stone", "cliff_top_stone"),
-"canteiro": PackedStringArray("plant_bush", "plant_bushLarge", "Rock_Moss_2", "Rock_1"),
+"canteiro": PackedStringArray("plant_bush", "Bush_2", "Rock_Moss_2", "Rock_1"),
 "rocha": PackedStringArray("stone_largeA", "stone_largeB", "stone_largeC", "stone_tallA", "stone_tallB", "rock_largeA", "rock_tallA", "Rock_1", "Rock_3", "Rock_Moss_2"),
 "ruina": PackedStringArray("stone_largeB", "statue_column", "stone_largeC", "statue_columnDamaged", "stone_tallC", "statue_obelisk", "stone_largeA")
 }
