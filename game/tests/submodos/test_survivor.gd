@@ -620,7 +620,7 @@ func test_historico_mostra_survivor_e_recorde() -> void:
 	assert_true(has_re(text, "2 abates"), "abates da partida")
 	assert_true(has_re(text, "recorde"), "mostra o recorde")
 	assert_true(has_re(text, "2:05"), "recorde 2:05")
-	assert_eq(ints(h.call(&"get_series")).size(), 1, "so a partida com elo entra no grafico")
+	assert_eq((h.call(&"get_entries") as Array).size(), 3, "D-136: as 3 linhas aparecem (sem grafico de nota)")
 
 
 # --- coletaveis (D-093) ------------------------------------------------------------

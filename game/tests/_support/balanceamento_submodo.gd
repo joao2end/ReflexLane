@@ -4,7 +4,7 @@ extends "res://tests/_support/contract_test.gd"
 ## D-136: mesmas regras do Misto (tests/CONTRATO_balanceamento.md), agora por NIVEL: bot tipico
 ## vence o proprio nivel em 40-80%, vence menos o nivel acima, e a escada de 4 niveis e monotona
 ## para o bot tipico do Medio; o bot perfeito vence o Expert.
-## Custo: 5 sementes por submodo (o Misto usa 10), documentado no contrato.
+## Custo: 8 sementes por submodo (o Misto usa 10; subiu de 5 por ruido, D-136), documentado no contrato.
 
 const RUNNER: String = "res://src/sim/balance_runner.gd"
 
@@ -18,8 +18,8 @@ const BAND_MIN: float = 0.4
 const BAND_MAX: float = 0.8
 const HARDER_STEPS: int = 1
 const MONOTONIC_BOT_LEVEL: String = "medio"
-## 5 sementes: a faixa 40-80% aceita 2, 3 ou 4 vitorias.
-const SUBMODE_SEEDS: int = 5
+## 8 sementes: a faixa 40-80% aceita 4, 5 ou 6 vitorias.
+const SUBMODE_SEEDS: int = 8
 const PERFECT_SEEDS: int = 2
 const FIRST_SEED: int = 1
 const KITING_KEYS: PackedStringArray = ["won", "phase", "restarts", "hits", "seconds", "steps", "submode"]

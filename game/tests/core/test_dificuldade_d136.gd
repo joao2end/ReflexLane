@@ -21,6 +21,8 @@ const ELO_TO_LEVEL: Dictionary = {
 	"grao_mestre": "expert", "desafiante": "expert",
 }
 const EPS: float = 0.0001
+## Campos do Melee (Dificil e Expert) liberados para reajuste de balanceamento.
+const MELEE_RETUNABLE: PackedStringArray = ["enemy_move_speed", "enemy_attack_windup", "enemy_attack_cooldown"]
 
 
 func _diff() -> GDScript:
@@ -190,9 +192,18 @@ func test_submodos_aplicam_os_multiplicadores_do_elo_de_origem() -> void:
 				return
 			var mult: Dictionary = GOLD.SUBMODE_MULT[submode]
 			for field: String in mult:
+				# Manager (D-136): no Melee, Dificil e Expert podem ser reajustados (so a ordem e testada abaixo).
+				if submode == "melee" and MELEE_RETUNABLE.has(field) and (level == "dificil" or level == "expert"):
+					continue
 				var base: float = float(misto.get(field))
 				assert_almost_eq(float(p.get(field)), base * float(mult[field][level]), maxf(base, 1.0) * 0.0005,
 					"%s %s.%s = nivel x multiplicador do elo de origem" % [submode, level, field])
+	# Melee: Expert nunca mais facil que Dificil (velocidade do inimigo >=, windup <=).
+	var md: Object = sm.call(&"level_params", "dificil", "melee") as Object
+	var me: Object = sm.call(&"level_params", "expert", "melee") as Object
+	if md != null and me != null:
+		assert_gte(float(me.get("enemy_move_speed")), float(md.get("enemy_move_speed")), "Melee: velocidade do inimigo Expert >= Dificil")
+		assert_lte(float(me.get("enemy_attack_windup")), float(md.get("enemy_attack_windup")), "Melee: windup Expert <= Dificil")
 	assert_null(sm.call(&"level_params", "bronze", "range"), "nome de elo nao e nivel")
 	assert_null(sm.call(&"level_params", "lendario", "misto"))
 

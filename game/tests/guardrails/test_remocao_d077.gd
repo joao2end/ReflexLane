@@ -345,7 +345,7 @@ func test_save_antigo_com_modos_removidos_carrega_sem_quebrar() -> void:
 		return
 	assert_eq((st.call(&"history", "kiting") as Array).size(), 1)
 	assert_eq((st.call(&"history", "reflexo") as Array).size(), 1, "D-114: o registro antigo do Reflexo fica no arquivo")
-	assert_eq(str(st.call(&"level_of", (st.call(&"history", "kiting") as Array)[0])), "medio", "D-136: o registro antigo (ouro) aparece como Medio")
+	assert_eq(str(st.call(&"level_of", (st.call(&"history", "kiting") as Array)[0])), "facil", "D-136: o registro antigo (elo_played prata) aparece como Facil")
 	var rec: Dictionary = st.call(&"append", kiting_result("facil", "time_up", 2, 0, 300.0)) as Dictionary
 	assert_false(rec.is_empty(), "da para gravar por cima de um save antigo")
 	var again: Object = new_store(p)
@@ -364,7 +364,7 @@ func test_historico_so_lista_o_kiting() -> void:
 	var s: Node = spawn_nav(HISTORY)
 	if s == null:
 		return
-	for meth: String in ["select_mode", "get_mode", "get_entries", "get_series"]:
+	for meth: String in ["select_mode", "get_mode", "get_entries"]:
 		if not need_method(s, meth):
 			return
 	await wait_physics_frames(2)

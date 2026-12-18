@@ -70,3 +70,10 @@ Escrito pelo agente **testador** antes do código (D-018). Base: `main` 36eda2a 
 - Também ainda a limpar fora de `game/tests/`: `harness/scenes/historico_preview.gd`, `harness/scenes/d125_ciclo.gd`, `src/sim/balance_tool.gd`, docs (`docs/design.md`) e os textos "elo" em comentários.
 - Riscos de balanceamento: com 5 sementes (Range/Melee), "o nível acima vence menos" é estrito; se o ruído empatar, reajuste os dados da linha de origem, não o teste.
 - Testes de arsenal (`test_montagem`, `test_missoes_progresso` etc.) já estavam vermelhos na base por falta da D-116; aqui só foram atualizados para a nova API.
+
+## Emendas (pedido do gerente, depois do implementador)
+
+- **Histórico sem `get_series()`**: `test_remocao_d077` e `test_survivor` não exigem mais `get_series`; conferem as linhas de `get_entries()` e o texto.
+- **Save antigo na `test_remocao_d077`**: o nível vem de `elo_played` (prata = Fácil), não de `rating`.
+- **Melee Difícil e Expert reajustáveis**: no Melee, `enemy_move_speed`, `enemy_attack_windup` e `enemy_attack_cooldown` das colunas Difícil (diamante) e Expert (desafiante) deixam de ser travados na fixture; o teste exige só a ordem: velocidade do inimigo Expert >= Difícil e windup Expert <= Difícil. O resto (inclusive `player_move_speed` do Melee e tudo de Range/Misto) segue travado.
+- **Balanceamento de Range/Melee com 8 sementes** (antes 5; faixa de 40-80% = 4 a 6 vitórias). Orçamento de arquivo continua 400 s.

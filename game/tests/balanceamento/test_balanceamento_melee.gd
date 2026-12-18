@@ -1,6 +1,6 @@
 extends "res://tests/_support/balanceamento_submodo.gd"
 ## D-096: balanceamento por bots do Kiting Melee (so corpo a corpo), com as mesmas regras do
-## Misto (D-029/D-055). 5 sementes. Contrato: tests/CONTRATO_submodos_kiting.md.
+## Misto (D-029/D-055). 8 sementes (D-136). Contrato: tests/CONTRATO_submodos_kiting.md.
 
 const SUBMODE: String = "melee"
 
