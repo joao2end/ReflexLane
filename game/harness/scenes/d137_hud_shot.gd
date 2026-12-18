@@ -46,7 +46,7 @@ func _run() -> void:
 	var dn: Node = _mode.call(&"get_day_night")
 	await _play(60)
 	_player.call(&"equip_weapon", _item("canhao_mare"))
-	_player.call(&"start_buff", _item("velocidade"), 30.0)
+	_player.call(&"add_upgrade", _item("velocidade"))
 	_player.call(&"cast_r")
 	_player.call(&"cast_heal")
 	_player.set(&"hp", float(_player.get(&"max_hp")) * 0.72)

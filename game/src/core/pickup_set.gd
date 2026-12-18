@@ -29,8 +29,8 @@ const DEFAULT_WEAPON_ID: String = "jato_agua"
 @export var blink_seconds: float = 3.0
 ## Ground distance (m) heroine-item that collects it.
 @export var pickup_radius: float = 1.2
-## D-093: buffs last 20 s (picking one again renews it, never stacks).
-@export var buff_seconds: float = 20.0
+## D-157: upgrades every boss destroyed by the heroine drops, always (no chance roll).
+@export var boss_drop_count: int = 1
 ## HUD name of the weapon she starts with (no item).
 @export var default_weapon_name: String = ""
 ## HUD icon text of the default weapon.

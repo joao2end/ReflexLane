@@ -38,6 +38,8 @@ const TABLE_PERFECT_SEEDS: int = 2
 const SIM_SAVE_PATH: String = "user://sim_balance_progresso.json"
 ## Extra steps allowed past the 5 minutes before the runner gives up (safety).
 const EXTRA_STEPS: int = 120
+## D-157: the upgrades counted in the result ("upgrades").
+const UPGRADE_IDS: PackedStringArray = ["velocidade", "ataque", "recarga"]
 
 ## D-115: the 2 fixed worlds of the balance (typical worlds, picked by sweeping seeds).
 const MAP_SEED_A: int = 4
@@ -58,6 +60,12 @@ var _dirty: bool = true
 var _removed: Array = []
 ## Save path in use before the match (restored after it).
 var _saved_path: String = ""
+## D-157: true plays with the drops on and auto collect (upgrades apply the moment they drop);
+## false (default) is the validated table without items.
+var drops: bool = false
+## D-157: match clock (s) at each upgrade stack of the current match.
+var _upgrade_times: Array[float] = []
+var _run_clock: KitingRun = null
 
 
 ## D-096: `submode` goes to the mode's scenario_setup ("misto" = today's Kiting); the bot
@@ -69,6 +77,10 @@ func run_kiting(parent: Node, level: String, reaction_ms: float, accuracy: float
 	var bot: KitingBot = KitingBot.new(reaction_ms, accuracy, seed)
 	bot.attach(mode)
 	var run: KitingRun = mode.call(&"get_run") as KitingRun
+	var player: Player = mode.call(&"get_player") as Player
+	_upgrade_times.clear()
+	_run_clock = run
+	player.upgrade_added.connect(_on_upgrade_added)
 	var delta: float = _delta()
 	var max_steps: int = _max_steps()
 	var steps: int = 0
@@ -86,9 +98,18 @@ func run_kiting(parent: Node, level: String, reaction_ms: float, accuracy: float
 		"submode": str(mode.call(&"get_submode")),
 		"map_seed": int(mode.call(&"get_map_seed")),
 		"kills": int(mode.call(&"get_kills")),
+		"upgrades": {},
+		"upgrade_times": _upgrade_times.duplicate(),
 	}
+	for id: String in UPGRADE_IDS:
+		(out["upgrades"] as Dictionary)[id] = player.get_upgrade_stacks(id)
+	_run_clock = null
 	_finish(mode, parent)
 	return out
+
+
+func _on_upgrade_added(_id: String, _stacks: int) -> void:
+	_upgrade_times.append(_run_clock.clock.elapsed if _run_clock != null else 0.0)
 
 
 ## D-115: world of the match `seed` (one of map_seeds).
@@ -140,6 +161,12 @@ func _start(scene_path: String, parent: Node, level: String, submode: String = "
 	var mode: Node = packed.instantiate()
 	# D-093: the validated balance table is played without the map collectibles.
 	var cfg: Dictionary = {"submode": submode, "pickups": false, "map_seed": map_seed}
+	if drops:
+		# D-157: drops on, every upgrade picked the moment it drops (the bot never knows items);
+		# only the default weapon is unlocked in the simulation, so only upgrades drop.
+		cfg["pickups"] = true
+		cfg["pickup_auto_collect"] = true
+		cfg["unlocked_weapons"] = [PickupSet.DEFAULT_WEAPON_ID]
 	cfg["level" if Difficulty.has_level(level) else "elo"] = level
 	mode.call(&"scenario_setup", cfg)
 	mode.set(&"auto_navigate", false)

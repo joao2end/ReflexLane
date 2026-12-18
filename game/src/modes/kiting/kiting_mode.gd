@@ -20,7 +20,9 @@ extends Node3D
 ## D-093: pickups (bool, default true: collectible weapons/buffs, KitingPickups; false = none,
 ## e.g. BalanceRunner). D-133: they drop from the enemies the heroine destroys; tests only:
 ## pickup_drop_chance (float, replaces every drop chance), pickup_lifetime_seconds (float) and
-## unlocked_weapons (Array of weapon ids; missing = the save's, D-127/D-116).
+## unlocked_weapons (Array of weapon ids; missing = the save's, D-127/D-116). D-157:
+## pickup_auto_collect (bool, tests and the balance bot only: upgrades apply the moment they
+## drop); bosses destroyed by the heroine always drop upgrades.
 ## The pickups exist in every submode (D-096), the Survivor included.
 ## D-107: map_seed (int, fixes the seed of the semantic map; else the data's map_seed, and
 ## with -1 a new seed every match).
@@ -170,6 +172,7 @@ var _click_feedback: ClickFeedback
 var _pickups_enabled: bool = true
 var _pickup_lifetime_override: float = -1.0
 var _pickup_chance_override: float = -1.0
+var _pickup_auto_collect: bool = false
 ## D-127: weapon ids that may drop (null = read the save).
 var _unlocked_weapons: Variant = null
 var _pickups: KitingPickups
@@ -240,6 +243,7 @@ func scenario_setup(cfg: Dictionary) -> void:
 	_pickups_enabled = bool(cfg.get("pickups", true))
 	_pickup_lifetime_override = float(cfg.get("pickup_lifetime_seconds", -1.0))
 	_pickup_chance_override = float(cfg.get("pickup_drop_chance", -1.0))
+	_pickup_auto_collect = bool(cfg.get("pickup_auto_collect", false))
 	_unlocked_weapons = cfg.get("unlocked_weapons", null)
 	if cfg.has("map_seed"):
 		_seed_override = maxi(int(cfg["map_seed"]), 0)
@@ -324,7 +328,8 @@ func _ready() -> void:
 	# D-093/D-096: the map collectibles exist in every submode, the Survivor included.
 	if _pickups_enabled:
 		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
-				_weapons_that_drop(), _map_seed, _pickup_lifetime_override, _pickup_chance_override)
+				_weapons_that_drop(), _map_seed, _pickup_lifetime_override, _pickup_chance_override,
+				_pickup_auto_collect)
 	_build_boss_pool()
 	Log.event("kiting", "started", {"level": _level, "phase": _run.phase, "submode": _submode})
 	Metricas.set_context_source(self)  # D-150
@@ -1356,6 +1361,8 @@ func _on_boss_died(by_player: bool) -> void:
 	_enemies.erase(b)
 	if by_player:
 		_kills += 1
+	if _pickups != null:
+		_pickups.on_boss_died(b, by_player)  # D-157: guaranteed upgrades
 	b.reparent(_dying_root)
 	_dismiss_escort()  # D-138: the escort leaves with its boss
 	if not _run.is_survivor():
@@ -1621,7 +1628,7 @@ func _on_phase_restarted(phase: int) -> void:
 	_hazards.clear()
 	_break_left = -1.0
 	_player.reset_to(_phase_player_position)
-	# D-093: default weapon again, buffs over (the items on the map stay as they are).
+	# D-093: default weapon again (D-157: the upgrade stacks stay; the items on the floor too).
 	_player.reset_pickups()
 	_player.grant_invulnerability(RESTART_GRACE_SECONDS)
 	_place_enemies()

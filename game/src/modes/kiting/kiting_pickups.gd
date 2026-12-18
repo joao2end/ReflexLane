@@ -9,12 +9,14 @@ extends Node3D
 ## Buffs and the weapons already unlocked (D-127/D-116) can drop; locked weapons never do.
 ## Same map seed and same deaths in the same order, same items at the same spots (own RNG).
 ## Walking over one (ground distance <= pickup_radius) applies it to the heroine (weapon: one
-## at a time, the hand shows its model; buff: buff_seconds, renewed when picked again).
+## at a time, the hand shows its model; D-157 upgrade: one more permanent stack). D-157: a boss
+## destroyed by her always drops boss_drop_count upgrades (never a weapon), taking the slot of
+## the item closest to vanishing when the floor is full.
 ## Each slot is a piece (D-120: the CC0 model of the item, node with meta "modelo"; D-127: a
 ## weapon on the floor uses the very model the hand holds; the rest a glowing primitive)
 ## with a glow halo, floating and spinning over a ring on the floor, with a small hop when it
 ## drops, drawn only inside the heroine's sight (fog of war, D-075/D-078). Also owns the
-## pickup HUD (weapon name/icon, buff timers). Contract: tests/CONTRATO_coletaveis_kiting.md.
+## pickup HUD (weapon name/icon, D-157 upgrade stacks). Contract: tests/CONTRATO_coletaveis_kiting.md.
 ## D-002: the pool (max_items slots, each with one piece per item that can drop) is built
 ## once; dropping, collecting and expiring only toggle visibility, and the per-frame updates
 ## allocate nothing.
@@ -76,7 +78,9 @@ const HUD_ICON_SIZE: Vector2 = Vector2(42.0, 30.0)
 const HUD_ICON_PAD: Vector2 = Vector2(6.0, 0.0)
 const HUD_DOT_SIZE: Vector2 = Vector2(12.0, 12.0)
 const HUD_GAP: int = 9
-const HUD_SECONDS_SUFFIX: String = " s"
+## D-157: upgrade row text (name, stacks, bonus %) and the cap mark.
+const HUD_UPGRADE_FORMAT: String = "%s x%d  +%d%%"
+const HUD_UPGRADE_MAX: String = "  máx"
 const HUD_ICON_CORNER: int = 8
 
 ## Shared resources: one emissive material per item id and one mesh per shape.
@@ -96,11 +100,17 @@ var _lifetime: float = 20.0
 var _blink: float = 3.0
 ## < 0: the chances of the data.
 var _chance_override: float = -1.0
+## D-157 (tests and the balance bot only): upgrades are applied the moment they drop.
+var _auto_collect: bool = false
 ## Two streams (chance roll, item roll): interleaving both in one RNG correlates them.
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _item_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Items that can drop: every buff, and the unlocked weapons other than the default one.
 var _buff_pool: Array[PickupItem] = []
+## Shuffle bag over _buff_pool (indices): every upgrade drops once per round, in a seeded
+## order, so no upgrade is starved or repeated in long streaks.
+var _bag: PackedInt32Array = PackedInt32Array()
+var _bag_left: int = 0
 var _weapon_pool: Array[PickupItem] = []
 ## Per slot (pool of max_items): item lying there (null = free), point, timers, nodes.
 var _items: Array[PickupItem] = []
@@ -127,10 +137,10 @@ var _weapon_icon: Label
 var _weapon_icon_box: StyleBoxFlat
 var _shown_weapon: PickupItem = null
 var _buff_items: Array[PickupItem] = []
-var _buff_labels: Array[Label] = []
-var _buff_rows: Array[Control] = []
-var _buff_box: Control
-var _buff_shown: PackedInt32Array = PackedInt32Array()
+var _up_labels: Array[Label] = []
+var _up_rows: Array[Control] = []
+var _up_box: Control
+var _up_shown: PackedInt32Array = PackedInt32Array()
 
 
 ## Builds the empty pool of `set` under `mode` (node "Pickups", direct child). `unlocked` =
@@ -138,7 +148,7 @@ var _buff_shown: PackedInt32Array = PackedInt32Array()
 ## replaces lifetime_seconds and `chance_override` >= 0 replaces every drop chance (tests only).
 static func attach(mode: Node, set: PickupSet, player: Player, fog: FogOfWar, run: KitingRun,
 		map: TerrainMap, unlocked: Array, map_seed: int = 0, lifetime_override: float = -1.0,
-		chance_override: float = -1.0) -> KitingPickups:
+		chance_override: float = -1.0, auto_collect: bool = false) -> KitingPickups:
 	var pk: KitingPickups = KitingPickups.new()
 	pk.name = NODE_NAME
 	pk._set = set
@@ -151,6 +161,7 @@ static func attach(mode: Node, set: PickupSet, player: Player, fog: FogOfWar, ru
 	pk._lifetime = lifetime_override if lifetime_override > 0.0 else set.lifetime_seconds
 	pk._blink = minf(set.blink_seconds, pk._lifetime * 0.5)
 	pk._chance_override = chance_override
+	pk._auto_collect = auto_collect
 	pk._radius = set.pickup_radius
 	for it: PickupItem in set.items:
 		if it == null:
@@ -159,6 +170,7 @@ static func attach(mode: Node, set: PickupSet, player: Player, fog: FogOfWar, ru
 			pk._buff_pool.append(it)
 		elif it.id != PickupSet.DEFAULT_WEAPON_ID and unlocked.has(it.id):
 			pk._weapon_pool.append(it)
+	pk._bag.resize(pk._buff_pool.size())
 	pk._build()
 	pk._build_hud()
 	mode.add_child(pk)
@@ -271,10 +283,9 @@ func _update_hud() -> void:
 	if w != _shown_weapon:
 		_show_weapon(w)
 	for k: int in _buff_items.size():
-		var left: float = _player.get_buff_time_left(_buff_items[k].id)
-		var secs: int = ceili(left) if left > 0.0 else 0
-		if secs != _buff_shown[k]:
-			_show_buff(k, secs)
+		var stacks: int = _player.get_upgrade_stacks(_buff_items[k].id)
+		if stacks != _up_shown[k]:
+			_show_upgrade(k, stacks)
 
 
 # --- D-133: drop / collect / expire --------------------------------------------------
@@ -292,7 +303,32 @@ func on_enemy_died(e: Node3D, by_player: bool) -> void:
 	var it: PickupItem = _roll_item()
 	if it != null:
 		var at: Vector3 = e.global_position
-		_drop(it, at.x, at.z)
+		_drop(it, at.x, at.z, false)
+
+
+## D-157: a boss destroyed by the heroine always drops boss_drop_count upgrades (no chance
+## roll, never a weapon) where it died; with the floor full each one takes the slot of the item
+## closest to vanishing.
+func on_boss_died(e: Node3D, by_player: bool) -> void:
+	if not by_player or e == null or _buff_pool.is_empty() or _items.is_empty():
+		return
+	var at: Vector3 = e.global_position
+	for k: int in maxi(_set.boss_drop_count, 0):
+		var it: PickupItem = _next_upgrade()
+		if _active >= _items.size():
+			_expire(_oldest_slot())
+		_drop(it, at.x, at.z, true)
+
+
+## Slot whose item has the least lifetime left.
+func _oldest_slot() -> int:
+	var best: int = 0
+	var left: float = INF
+	for i: int in _items.size():
+		if _available[i] == 1 and _life_left[i] < left:
+			left = _life_left[i]
+			best = i
+	return best
 
 
 ## Drops item `item_id` at (x, z) (same snapping and log as a real drop, no chance roll).
@@ -303,7 +339,7 @@ func drop_item(item_id: String, x: float, z: float) -> int:
 		return -1
 	if it.is_weapon() and not _weapon_pool.has(it):
 		return -1
-	return _drop(it, x, z)
+	return _drop(it, x, z, false)
 
 
 ## A buff, or (weapon_drop_share of the time, when some unlocked weapon can drop) a weapon.
@@ -312,10 +348,25 @@ func _roll_item() -> PickupItem:
 		return _weapon_pool[_item_rng.randi_range(0, _weapon_pool.size() - 1)]
 	if _buff_pool.is_empty():
 		return null
-	return _buff_pool[_item_rng.randi_range(0, _buff_pool.size() - 1)]
+	return _next_upgrade()
 
 
-func _drop(it: PickupItem, x: float, z: float) -> int:
+## Next upgrade of the shuffle bag (refilled and reshuffled when empty; no allocation).
+func _next_upgrade() -> PickupItem:
+	if _bag_left <= 0:
+		for k: int in _bag.size():
+			_bag[k] = k
+		for k: int in range(_bag.size() - 1, 0, -1):
+			var j: int = _item_rng.randi_range(0, k)
+			var t: int = _bag[k]
+			_bag[k] = _bag[j]
+			_bag[j] = t
+		_bag_left = _bag.size()
+	_bag_left -= 1
+	return _buff_pool[_bag[_bag_left]]
+
+
+func _drop(it: PickupItem, x: float, z: float, boss: bool) -> int:
 	var i: int = -1
 	for k: int in _items.size():
 		if _available[k] == 0:
@@ -338,7 +389,9 @@ func _drop(it: PickupItem, x: float, z: float) -> int:
 	var v: Node3D = _visuals[i]
 	v.position = q
 	v.reset_physics_interpolation()
-	Log.event(LOG_CAT, "dropped", {"id": it.id, "kind": it.kind, "index": i, "x": q.x, "z": q.z})
+	Log.event(LOG_CAT, "dropped", {"id": it.id, "kind": it.kind, "index": i, "x": q.x, "z": q.z, "boss": boss})
+	if _auto_collect and not it.is_weapon():
+		_collect(i)
 	return i
 
 
@@ -367,7 +420,7 @@ func _collect(i: int) -> void:
 	if it.is_weapon():
 		_player.equip_weapon(it)
 	else:
-		_player.start_buff(it, _set.buff_seconds)
+		_player.add_upgrade(it)
 	Sfx.play(it.sound, q)
 
 
@@ -661,7 +714,9 @@ static func _ring() -> TorusMesh:
 # --- HUD -----------------------------------------------------------------------------
 
 ## Bottom-left (D-137): one small moss panel with the weapon (color chip + "ARMA" + name) and,
-## above it, one timer per active buff (a dot of the item color + name and seconds, in cream).
+## above it (D-157, "UpgradeStacks"), one row per upgrade with stacks: a dot of the item color
+## + name, stacks and current bonus in cream ("máx" at the cap). Rows change only when a stack
+## is added or reset.
 func _build_hud() -> void:
 	var t: HudTheme = HudTheme.get_default()
 	var layer: CanvasLayer = CanvasLayer.new()
@@ -688,18 +743,19 @@ func _build_hud() -> void:
 	col.add_theme_constant_override(&"separation", HUD_GAP)
 	col.alignment = BoxContainer.ALIGNMENT_END
 	panel.add_child(col)
-	var timers: VBoxContainer = VBoxContainer.new()
-	timers.name = "BuffTimers"
-	timers.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	timers.add_theme_constant_override(&"separation", 2)
-	timers.visible = false
-	col.add_child(timers)
-	_buff_box = timers
+	var stacks: VBoxContainer = VBoxContainer.new()
+	stacks.name = "UpgradeStacks"
+	stacks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stacks.add_theme_constant_override(&"separation", 2)
+	stacks.visible = false
+	col.add_child(stacks)
+	_up_box = stacks
 	for it: PickupItem in _set.items:
 		if it.is_weapon():
 			continue
 		var row: HBoxContainer = HBoxContainer.new()
-		row.name = "BuffRow_" + it.id
+		row.name = "Upgrade_" + it.id
+		row.set_meta(&"upgrade_id", it.id)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override(&"separation", HUD_GAP)
 		row.visible = false
@@ -710,13 +766,13 @@ func _build_hud() -> void:
 		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		dot.add_theme_stylebox_override(&"panel", t.flat_box(it.color, roundi(HUD_DOT_SIZE.y * 0.5)))
 		row.add_child(dot)
-		var l: Label = _hud_label("Buff_" + it.id, HUD_FONT_SIZE)
+		var l: Label = _hud_label("UpgradeText_" + it.id, HUD_FONT_SIZE)
 		row.add_child(l)
-		timers.add_child(row)
+		stacks.add_child(row)
 		_buff_items.append(it)
-		_buff_labels.append(l)
-		_buff_rows.append(row)
-		_buff_shown.append(0)
+		_up_labels.append(l)
+		_up_rows.append(row)
+		_up_shown.append(0)
 	var wrow: HBoxContainer = HBoxContainer.new()
 	wrow.name = "Weapon"
 	wrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -768,13 +824,18 @@ func _show_weapon(w: PickupItem) -> void:
 		_weapon_icon_box.bg_color = w.color
 
 
-func _show_buff(k: int, secs: int) -> void:
-	_buff_shown[k] = secs
-	var l: Label = _buff_labels[k]
-	_buff_rows[k].visible = secs > 0
-	if secs > 0:
-		l.text = _buff_items[k].name + "  " + str(secs) + HUD_SECONDS_SUFFIX
+## D-157: "Velocidade x2  +9%" (and "máx" at the cap); hidden without stacks.
+func _show_upgrade(k: int, stacks: int) -> void:
+	_up_shown[k] = stacks
+	var it: PickupItem = _buff_items[k]
+	_up_rows[k].visible = stacks > 0
+	if stacks > 0:
+		var bonus: float = it.bonus_for(stacks)
+		var txt: String = HUD_UPGRADE_FORMAT % [it.name, stacks, roundi(bonus * 100.0)]
+		if bonus >= it.stack_cap - 0.0001:
+			txt += HUD_UPGRADE_MAX
+		_up_labels[k].text = txt
 	var any: bool = false
-	for row: Control in _buff_rows:
+	for row: Control in _up_rows:
 		any = any or row.visible
-	_buff_box.visible = any
+	_up_box.visible = any
