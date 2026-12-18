@@ -542,7 +542,7 @@ func _build_prewarm(at: Vector3) -> void:
 	Prewarm.add_all(list, KitingHazards.shared_materials())
 	Prewarm.add_all(list, _player.get_fx().shield_and_stun_materials())
 	Prewarm.add_all(list, KitingProjectile.shared_materials())
-	Prewarm.add_all(list, TerrainPiece.shared_materials())
+	# D-119: no procedural terrain piece (terreno_* materials) in the open world any more.
 	Prewarm.add_all(list, KitingEnemy.boss_materials())  # D-134: the boss mark
 	# D-129: the materials of every chunk model (a chunk shown while walking never compiles).
 	if _chunks != null:

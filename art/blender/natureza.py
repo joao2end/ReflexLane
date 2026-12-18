@@ -2,10 +2,9 @@
 
 Reads the chosen FBX from art/vendor/quaternius/nature/fbx, and for each model: joins the
 meshes, normalizes the scale (meters, base at y = 0), decimates when over the budget of its
-kind, retints the materials for the reading of the game (D-019: slightly desaturated, cool
-friendly, nothing near the enemy/damage red, no very light color) and, D-104 (estilo B,
-ruinas bioluminescentes), recolors them to moonlight: foliage (green) x MOON_FOLIAGE_V of its
-value with the hue pulled toward petrol blue, the rest darker. Exports
+kind, retints the materials to the estilo A "Clareira low-poly" (D-125, D-119 complemento de
+2026-12-18: natural greens, light gray stone, brown wood toward yellow, no cyan/violet, nothing
+near the enemy/damage red, no very light color; matte, no emission). Exports
 game/assets/natureza/<name>.glb plus game/assets/natureza/manifest.json (look, source, kind,
 triangles, materials, height, budget, and the color audit of every material: original FBX
 color and final .glb color, sRGB). Edit the MODELS table here, never the .glb.
@@ -65,27 +64,43 @@ MODELS = [
     ("WoodLog", "planta", 0.9),
 ]
 
-## Retint (sRGB, the values Godot shows as albedo_color). Enemy/damage red sits at hue ~0;
-## the test keeps saturated colors >= 0.1 of hue away: everything within RED_BAND of red moves.
-RED_BAND = 0.135
-WOOD_HUE = 0.135         # brown -> olive tan (dark reds/browns: bark, stumps, mushrooms)
-WOOD_MAX_SAT = 0.32
-PETAL_HUE = 0.76         # bright reds/pinks (berries, petals) -> violet
-YELLOW_HUE = 0.14        # bright orange-yellows (petals, wheat) -> golden yellow
-SAT_SCALE = 0.85         # slightly desaturated (calm background, D-019)
-GREEN_HUE_SHIFT = 0.025  # greens lean a little to teal (cool lighting friendly)
-MAX_LUMA = 0.62          # nothing near the light floor marks / effects
-## D-104 moonlight recolor (manifest "look": "luar"). Foliage = original hue in
-## [FOLIAGE_HUE_LO, FOLIAGE_HUE_HI] with saturation >= FOLIAGE_MIN_SAT.
-LOOK = "luar"
-FOLIAGE_HUE_LO = 0.17
-FOLIAGE_HUE_HI = 0.45
-FOLIAGE_MIN_SAT = 0.2
-MOON_FOLIAGE_V = 0.58    # foliage value x this (D-104: green x 0.45..0.7)
-MOON_TEAL_SHIFT = 0.1    # foliage hue pulled toward petrol blue...
-MOON_MAX_HUE = 0.55      # ...never past this hue
-MOON_V = 0.72            # everything else (bark, rocks, petals): darker under the moon
-MOON_SAT = 0.9           # and a bit less saturated
+## Retint (sRGB, the values Godot shows as albedo_color) to the estilo A "Clareira low-poly"
+## (D-125; the D-104 moonlight recolor "luar" left with it): by the family of the material name
+## (same families as tests/_support/obstaculos.gd). Foliage = natural green, a bit brighter than the
+## kit; stone = light warm gray; wood/earth = brown pulled toward yellow (hue >= WOOD_HUE_MIN, far
+## from the enemy/damage red); the rest (petals, berries, birch bark) keeps its value, never cyan
+## or violet, never near the red, never too light.
+LOOK = "clareira"
+FOLIAGE_V_GAIN = 1.2
+FOLIAGE_V = (0.34, 0.7)
+FOLIAGE_SAT = (0.3, 0.6)
+STONE = (0.12, 0.06, 0.64)       # hue, saturation, value
+WOOD_HUE = 0.13
+WOOD_HUE_MIN = 0.12
+WOOD_SAT = (0.25, 0.45)
+WOOD_V = (0.36, 0.66)
+PETAL_HUE = 0.13                 # berries, pink and cyan petals -> warm yellow / cream
+PETAL_SAT = (0.3, 0.5)
+RED_GAP = 0.12                   # saturated colors keep this hue gap from red
+VIVID_SAT = 0.3                  # cyan/violet at or above this saturation turn into petals
+MAX_LUMA = 0.74
+
+
+def family(mat_name):
+    low = mat_name.lower()
+    for k in ("fall", "autumn", "snow", "dead"):
+        if k in low:
+            return "outro"
+    for k in ("leaf", "green", "grass", "plant", "bush", "moss"):
+        if k in low:
+            return "folhagem"
+    for k in ("stone", "rock", "cliff"):
+        if k in low:
+            return "pedra"
+    for k in ("wood", "bark", "dirt", "stump", "log", "trunk"):
+        if k in low:
+            return "madeira"
+    return "outro"
 
 
 def parse():
@@ -111,30 +126,32 @@ def hex_srgb(r, g, b):
     return "#%02x%02x%02x" % tuple(int(round(max(0.0, min(1.0, c)) * 255.0)) for c in (r, g, b))
 
 
-def retint(rgb_linear):
+def clamp(x, lo_hi):
+    return max(lo_hi[0], min(lo_hi[1], x))
+
+
+def retint(rgb_linear, mat_name):
     """Linear FBX color -> (linear final color, original sRGB hex, final sRGB hex)."""
     r, g, b = (lin_to_srgb(max(0.0, min(1.0, c))) for c in rgb_linear)
     original = hex_srgb(r, g, b)
     h, s, v = colorsys.rgb_to_hsv(r, g, b)
-    oh, os_, ov = h, s, v
-    foliage = os_ >= FOLIAGE_MIN_SAT and FOLIAGE_HUE_LO <= oh <= FOLIAGE_HUE_HI
-    red_gap = min(h, 1.0 - h)
-    if s >= 0.15 and red_gap < RED_BAND:
-        if v < 0.6:
-            h, s = WOOD_HUE, min(s, WOOD_MAX_SAT)
-        elif 0.06 <= h < 0.5:
-            h = YELLOW_HUE
-        else:
-            h = PETAL_HUE
-    elif 0.18 <= h <= 0.42:
-        h += GREEN_HUE_SHIFT
-    s *= SAT_SCALE * MOON_SAT
-    # D-104 moonlight: foliage darker and toward petrol blue, the rest just darker.
-    if foliage:
-        h = min(oh + MOON_TEAL_SHIFT, MOON_MAX_HUE)
-        v = ov * MOON_FOLIAGE_V
+    fam = family(mat_name)
+    if fam == "folhagem":
+        h = clamp(h, (0.2, 0.36))
+        s = clamp(s * 1.15, FOLIAGE_SAT)
+        v = clamp(v * FOLIAGE_V_GAIN, FOLIAGE_V)
+    elif fam == "pedra":
+        h, s, v = STONE
+    elif fam == "madeira" or "mushroom" in mat_name.lower():
+        h = WOOD_HUE if min(h, 1.0 - h) < WOOD_HUE_MIN or h > 0.17 else max(h, WOOD_HUE_MIN)
+        s = clamp(s, WOOD_SAT)
+        v = clamp(v, WOOD_V)
     else:
-        v *= MOON_V
+        vivid = s >= VIVID_SAT and (0.45 <= h <= 0.56 or 0.68 <= h <= 0.86)
+        if vivid or (s >= 0.15 and min(h, 1.0 - h) < RED_GAP) or h > 0.86:
+            h = PETAL_HUE
+            s = clamp(s, PETAL_SAT)
+            v = max(v, 0.7)
     r, g, b = colorsys.hsv_to_rgb(h, s, v)
     lum = luma(r, g, b)
     if lum > MAX_LUMA:
@@ -206,7 +223,7 @@ def build_one(name, kind, scale):
         b = principled(m)
         if b is not None:
             col = b.inputs["Base Color"].default_value
-            lin, original, final = retint(col[:3])
+            lin, original, final = retint(col[:3], slot.material.name.split('.')[0])
             col[0], col[1], col[2] = lin
             col[3] = 1.0
             if m.name not in [c["material"] for c in colors]:
@@ -257,6 +274,14 @@ def build_one(name, kind, scale):
     return entry, errors
 
 
+def write_manifest(f, manifest):
+    """Compact manifest (one model per line): the tests parse it once per model id they check."""
+    head = {k: v for k, v in manifest.items() if k != "models"}
+    f.write(json.dumps(head, ensure_ascii=False)[:-1] + ', "models": [\n')
+    f.write(",\n".join(json.dumps(m, ensure_ascii=False, separators=(",", ":")) for m in manifest["models"]))
+    f.write("\n]}\n")
+
+
 def main():
     args = parse()
     old = {}
@@ -283,8 +308,7 @@ def main():
         "models": models,
     }
     with open(MANIFEST, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(manifest, f, indent=2, ensure_ascii=False)
-        f.write("\n")
+        write_manifest(f, manifest)
     for e in errors:
         print("NATUREZA ERRO:", e)
     if errors:

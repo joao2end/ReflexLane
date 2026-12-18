@@ -239,9 +239,10 @@ func _list_models() -> void:
 	for m: TerrainModule in _library.modules:
 		if m != null and m.id != "":
 			_models.append(m.id)
-	for f: String in ResourceLoader.list_directory(DecorationBuilder.NATURE_DIR):
-		if f.get_extension() == "glb":
-			_models.append(f.get_basename())
+	for dir: String in DecorationBuilder.MODEL_DIRS:
+		for f: String in ResourceLoader.list_directory(dir):
+			if f.get_extension() == "glb":
+				_models.append(f.get_basename())
 	_models_total = _models.size()
 
 
@@ -250,8 +251,8 @@ func _bake_some(budget_ms: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	while not _models.is_empty():
 		var id: String = _models.pop_back()
-		var nature: String = DecorationBuilder.NATURE_DIR.path_join(id + ".glb")
-		if _library.get_module(id) == null and ResourceLoader.exists(nature):
+		var nature: String = DecorationBuilder.model_path(id)
+		if _library.get_module(id) == null and nature != "":
 			_held.append(load(nature))
 		DecorationBuilder.model_mesh(id, _library)
 		if float(Time.get_ticks_usec() - t0) / 1000.0 >= budget_ms:

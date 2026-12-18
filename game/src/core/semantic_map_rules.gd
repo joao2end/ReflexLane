@@ -131,12 +131,16 @@ const KITING_PATH: String = "res://data/terreno/semantico/kiting.tres"
 @export var world_rules: Array[PlacementRule] = []
 @export var world_max_instances: int = 9000
 ## Blockers (Arena3D): models per region kind (rocha, ruina, bosque, borda_rocha,
-## borda_floresta) as "id" lists, and the depth (m) of border covered from the walkable edge.
+## borda_floresta, canteiro) as "id" lists of downloaded models (D-119: Quaternius / Kenney),
+## and the depth (m) of border covered from the walkable edge.
 @export var blocker_models: Dictionary = {}
 @export var blocker_border_depth: float = 4.0
-## Bridge and ford models (tag ponte: they lie on the walkable crossing).
-@export var bridge_model: String = ""
-@export var ford_model: String = ""
+## D-119: bridge and ford models (tag ponte: they lie on the walkable crossing). Bridges: the
+## ids with "_side_" are the end pieces, "_center_" the middle ones (one family per bridge).
+@export var bridge_models: PackedStringArray = PackedStringArray()
+@export var ford_models: PackedStringArray = PackedStringArray()
+## D-119: scale range of the ford stepping stones.
+@export var ford_scale: Vector2 = Vector2(0.8, 1.25)
 
 @export_group("Relevo")
 ## D-117: relief of the world. Height span (m) of the walkable ground: [min, max] (the
