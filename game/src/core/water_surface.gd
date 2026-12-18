@@ -30,6 +30,8 @@ const TANGENT_SPAN: int = 2
 ## A cell whose ground is this much above the water is under a bridge deck.
 const DECK_GAP: float = 0.05
 const BIG: float = 1.0e6
+## A ford far from the listed river courses takes the flow of the nearest one within this (m).
+const FORD_AXIS_REACH: float = 24.0
 const CHAMFER_DIAG: float = 1.41421356
 const META_AXIS: String = "_water_axis"
 const META_FIELD: String = "_water_field"
@@ -68,7 +70,7 @@ static func sample(world: Dictionary, x: float, z: float) -> Dictionary:
 		if not near.is_empty():
 			flow = near[1]
 		else:
-			near = _nearest_axis(world, Vector2(x, z), BIG)
+			near = _nearest_axis(world, Vector2(x, z), FORD_AXIS_REACH)
 			flow = near[1] if not near.is_empty() else Vector2.RIGHT
 	return {"kind": kind, "level": level, "depth": depth, "flow": flow, "speed": speed}
 
@@ -253,7 +255,7 @@ static func prepare(world: Dictionary) -> Array:
 			var flow: Vector2 = Vector2.RIGHT
 			if still < 0.5:
 				if near.is_empty():
-					near = _nearest_axis(world, Vector2(x, z), BIG)
+					near = _nearest_axis(world, Vector2(x, z), FORD_AXIS_REACH)
 				flow = near[1] if not near.is_empty() else Vector2.RIGHT
 			verts.append(Vector3(x, wl[k], z))
 			uvs.append(flow)
@@ -426,22 +428,30 @@ static func _nearest_axis(world: Dictionary, p: Vector2, r: float) -> Array:
 	var tan: Vector2 = Vector2.ZERO
 	var k0: Vector2i = Vector2i(floori(p.x / HASH_CELL), floori(p.y / HASH_CELL))
 	var ring: int = 0
-	var max_ring: int = ceili(minf(r, 400.0) / HASH_CELL)
+	var max_ring: int = ceili(r / HASH_CELL)
+	var keys: Array[Vector2i] = []
 	while ring <= max_ring:
-		for dj: int in range(-ring, ring + 1):
+		# The cells of this ring (its perimeter).
+		keys.clear()
+		if ring == 0:
+			keys.append(k0)
+		else:
 			for di: int in range(-ring, ring + 1):
-				if maxi(absi(di), absi(dj)) != ring:
-					continue
-				var key: Vector2i = k0 + Vector2i(di, dj)
-				if not h.has(key):
-					continue
-				var e: Array = h[key]
-				var ps: PackedVector2Array = e[0]
-				for i: int in ps.size():
-					var d: float = p.distance_squared_to(ps[i])
-					if d < best:
-						best = d
-						tan = (e[1] as PackedVector2Array)[i]
+				keys.append(k0 + Vector2i(di, -ring))
+				keys.append(k0 + Vector2i(di, ring))
+			for dj: int in range(-ring + 1, ring):
+				keys.append(k0 + Vector2i(-ring, dj))
+				keys.append(k0 + Vector2i(ring, dj))
+		for key: Vector2i in keys:
+			if not h.has(key):
+				continue
+			var e: Array = h[key]
+			var ps: PackedVector2Array = e[0]
+			for i: int in ps.size():
+				var d: float = p.distance_squared_to(ps[i])
+				if d < best:
+					best = d
+					tan = (e[1] as PackedVector2Array)[i]
 		# Every point in a farther ring is at least ring * HASH_CELL away.
 		if best < INF and sqrt(best) <= float(ring) * HASH_CELL:
 			break

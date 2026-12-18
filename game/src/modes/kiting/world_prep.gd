@@ -120,6 +120,8 @@ func step(parent: Node3D) -> bool:
 		STAGE_GENERATE:
 			if _task < 0:
 				_wait_running()
+				# D-156: the water data (its noise textures) loads here on the main thread; the task reads it.
+				WaterParams.get_default()
 				_task = WorkerThreadPool.add_task(_generate_task, false, "Kiting world")
 				_running_task = _task
 				return true
@@ -283,8 +285,7 @@ static func _texture_sets() -> Array:
 
 func _data_paths() -> PackedStringArray:
 	# D-151: the photo layers of the ground and the rocks load off the main thread too.
-	return [_library_path, _rules_path, Flow.RESULT_SCENE, GroundLayersParams.PATH, RockTextureParams.PATH,
-		WaterParams.PATH]
+	return [_library_path, _rules_path, Flow.RESULT_SCENE, GroundLayersParams.PATH, RockTextureParams.PATH]
 
 
 ## Collects the threaded loads (blocks only if one is still running: finish()).
