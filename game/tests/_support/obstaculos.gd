@@ -8,6 +8,12 @@ const QUATERNIUS_DIR: String = "res://assets/natureza"
 const KENNEY_DIR: String = "res://assets/natureza_kenney"
 const KENNEY_MANIFEST: String = "res://assets/natureza_kenney/manifest.json"
 const QUATERNIUS_MANIFEST: String = "res://assets/natureza/manifest.json"
+## D-152: vegetacao realista gerada dos modelos/texturas do Poly Haven ja baixados (art/vendor/polyhaven).
+const VEG_DIR: String = "res://assets/vegetacao_realista"
+const VEG_MANIFEST: String = "res://assets/vegetacao_realista/manifest.json"
+const POLYHAVEN_VENDOR: String = "art/vendor/polyhaven"
+## Ids da vegetacao realista (D-152): prefixo veg_.
+const VEG_ID: String = "^veg_[a-z0-9_]+$"
 ## Pacotes ja baixados no repositorio (nada de download novo): a origem de todo modelo do mundo.
 const KENNEY_VENDOR: String = "art/vendor/kenney3d/nature-kit"
 const QUATERNIUS_VENDOR: String = "art/vendor/quaternius/nature/fbx"
@@ -44,13 +50,14 @@ const ALLOWED: Dictionary = {
 	"rocha": ["^rr_[a-z0-9_]+$"],
 	"ruina": ["^statue_(column|columnDamaged|obelisk|block)$", "^stone_[A-Za-z]+$"],
 	"bosque": ["^(CommonTree|PineTree|BirchTree|Willow)_[0-9]+$", "^tree_[A-Za-z]+$", "^(Bush|BushBerries)_[0-9]+$",
-		"^plant_bush[A-Za-z]*$", "^TreeStump[A-Za-z_]*$", "^stump_[A-Za-z]+$", "^WoodLog(_Moss)?$", "^log[A-Za-z]*$"],
+		"^plant_bush[A-Za-z]*$", "^TreeStump[A-Za-z_]*$", "^stump_[A-Za-z]+$", "^WoodLog(_Moss)?$", "^log[A-Za-z]*$",
+		VEG_ID],
 	"borda_rocha": ["^rr_[a-z0-9_]+$"],
 	"borda_floresta": ["^(CommonTree|PineTree|BirchTree|Willow)_[0-9]+$", "^tree_[A-Za-z]+$", "^(Bush|BushBerries)_[0-9]+$",
-		"^plant_bush[A-Za-z]*$", "^TreeStump[A-Za-z_]*$", "^stump_[A-Za-z]+$"],
+		"^plant_bush[A-Za-z]*$", "^TreeStump[A-Za-z_]*$", "^stump_[A-Za-z]+$", VEG_ID],
 	"canteiro": ["^rr_[a-z0-9_]+$", "^(Bush|BushBerries)_[0-9]+$", "^Plant_[0-9]+$", "^Flowers$",
 		"^Grass[A-Za-z_0-9]*$", "^TreeStump[A-Za-z_]*$", "^plant_[A-Za-z]+$",
-		"^stump_[A-Za-z]+$", "^grass[A-Za-z_]*$", "^flower_[a-z]+[A-Z]$"],
+		"^stump_[A-Za-z]+$", "^grass[A-Za-z_]*$", "^flower_[a-z]+[A-Z]$", VEG_ID],
 	"ponte": ["^bridge_(stone|wood)[A-Za-z]*$", "^bridge_(center|side)_(stone|wood)[A-Za-z]*$"],
 	"vau": ["^path_stone[A-Za-z]*$", "^stone_smallFlat[A-Z]$", "^rock_smallFlat[A-Z]$"],
 }
@@ -215,9 +222,24 @@ static func manifest_problems_a(m: Dictionary, dir: String, only: Dictionary = {
 
 ## O id vem de um pacote ja baixado no repositorio: Kenney Nature Kit (.glb) ou Quaternius
 ## Ultimate Nature (.fbx), em art/vendor. `repo_root` = raiz do repositorio (caminho do sistema).
+## D-152: ou um modelo da vegetacao realista cujas origens ("sources" no manifesto) sao pastas do Poly
+## Haven ja baixadas (art/vendor/polyhaven/<id> ou art/vendor/polyhaven/models/<id>).
 static func vendor_exists(id: String, repo_root: String) -> bool:
-	return FileAccess.file_exists(repo_root.path_join(KENNEY_VENDOR).path_join(id + ".glb")) \
-		or FileAccess.file_exists(repo_root.path_join(QUATERNIUS_VENDOR).path_join(id + ".fbx"))
+	if FileAccess.file_exists(repo_root.path_join(KENNEY_VENDOR).path_join(id + ".glb")) \
+			or FileAccess.file_exists(repo_root.path_join(QUATERNIUS_VENDOR).path_join(id + ".fbx")):
+		return true
+	var e: Variant = _names(veg_manifest()).get(id, null)
+	if not (e is Dictionary):
+		return false
+	var srcs: Variant = (e as Dictionary).get("sources", [])
+	if not (srcs is Array) or (srcs as Array).is_empty():
+		return false
+	for s: Variant in srcs:
+		var base: String = repo_root.path_join(POLYHAVEN_VENDOR)
+		if not FileAccess.file_exists(base.path_join(str(s)).path_join("LICENSE.txt")) \
+				and not FileAccess.file_exists(base.path_join("models").path_join(str(s)).path_join("LICENSE.txt")):
+			return false
+	return true
 
 static var _boxes: Dictionary = {}
 static var _worlds: Dictionary = {}
@@ -254,6 +276,13 @@ static func realistic_manifest() -> Dictionary:
 	return d if d is Dictionary else {}
 
 
+static func veg_manifest() -> Dictionary:
+	if not FileAccess.file_exists(VEG_MANIFEST):
+		return {}
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(VEG_MANIFEST))
+	return d if d is Dictionary else {}
+
+
 static func _names(m: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	var models: Variant = m.get("models", [])
@@ -264,8 +293,9 @@ static func _names(m: Dictionary) -> Dictionary:
 	return out
 
 
-## "quaternius" | "kenney" | "polyhaven" | "" : o id e um .glb baixado (arquivo + entrada no manifesto
-## da pasta). "polyhaven" = rocha escaneada da D-154 (assets/rochas_realistas).
+## "quaternius" | "kenney" | "polyhaven" | "vegetacao" | "" : o id e um .glb baixado/gerado (arquivo + entrada
+## no manifesto da pasta). "polyhaven" = rocha escaneada da D-154 (assets/rochas_realistas);
+## "vegetacao" = vegetacao realista da D-152 (Poly Haven).
 static func source_of(id: String) -> String:
 	if _names(quaternius_manifest()).has(id) and ResourceLoader.exists(QUATERNIUS_DIR.path_join(id + ".glb")):
 		return "quaternius"
@@ -273,6 +303,8 @@ static func source_of(id: String) -> String:
 		return "kenney"
 	if _names(realistic_manifest()).has(id) and ResourceLoader.exists(REALISTIC_DIR.path_join(id + ".glb")):
 		return "polyhaven"
+	if _names(veg_manifest()).has(id) and ResourceLoader.exists(VEG_DIR.path_join(id + ".glb")):
+		return "vegetacao"
 	return ""
 
 
@@ -284,6 +316,8 @@ static func path_of(id: String) -> String:
 			return KENNEY_DIR.path_join(id + ".glb")
 		"polyhaven":
 			return REALISTIC_DIR.path_join(id + ".glb")
+		"vegetacao":
+			return VEG_DIR.path_join(id + ".glb")
 	return ""
 
 

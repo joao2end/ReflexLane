@@ -39,11 +39,12 @@ func _manifest() -> Dictionary:
 
 
 ## Ids que os dados do mundo usam (blocker_models, bridge_models, ford_models, world_rules), por pacote:
-## {"kenney": {id: true}, "quaternius": {id: true}, "polyhaven": {id: true}}. D-154: as rochas escaneadas
-## (assets/rochas_realistas, origem "polyhaven") entram como terceiro pacote; a cor delas vem da textura
-## e e auditada em tests/arte/test_rochas_realistas_d154.gd, nao pelas cores lisas deste arquivo.
+## {"kenney": {id: true}, "quaternius": {id: true}, "polyhaven": {id: true}, "vegetacao": {id: true}}.
+## D-154: as rochas escaneadas (assets/rochas_realistas, origem "polyhaven") e D-152: a vegetacao realista
+## (origem "vegetacao") tem cor vinda da textura fotografica, auditada em tests/arte/test_rochas_realistas_d154.gd
+## e tests/arte/test_vegetacao_d152.gd, nao pelas cores lisas deste arquivo.
 func _used_ids() -> Dictionary:
-	var out: Dictionary = {"kenney": {}, "quaternius": {}, "polyhaven": {}}
+	var out: Dictionary = {"kenney": {}, "quaternius": {}, "polyhaven": {}, "vegetacao": {}}
 	var r: Resource = Obs.rules()
 	if r == null:
 		return out

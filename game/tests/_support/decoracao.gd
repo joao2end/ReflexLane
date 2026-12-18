@@ -4,6 +4,10 @@ extends RefCounted
 
 const NATURE_DIR: String = "res://assets/natureza"
 const NATURE_MANIFEST: String = "res://assets/natureza/manifest.json"
+## D-152: vegetacao realista (Poly Haven, art/blender/vegetacao_realista.py). Conta como natureza junto
+## com a da Quaternius (nature_models): os modelos de vegetacao low-poly sairam do mundo aberto.
+const VEG_DIR: String = "res://assets/vegetacao_realista"
+const VEG_MANIFEST: String = "res://assets/vegetacao_realista/manifest.json"
 ## Meta opcional de uma MultiMeshInstance3D/MeshInstance3D da decoracao com o id do modelo
 ## (sem ela vale o nome do no).
 const META_MODEL: String = "modelo"
@@ -21,14 +25,24 @@ static func manifest() -> Dictionary:
 	return d if d is Dictionary else {}
 
 
-## {nome do modelo: entrada do manifesto}.
+## Manifesto da vegetacao realista da D-152 ({} se faltar ou for invalido).
+static func veg_manifest() -> Dictionary:
+	if not FileAccess.file_exists(VEG_MANIFEST):
+		return {}
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(VEG_MANIFEST))
+	return d if d is Dictionary else {}
+
+
+## {nome do modelo: entrada do manifesto}: Quaternius (D-084) + vegetacao realista (D-152; mesmos campos
+## "name" e "kind").
 static func nature_models() -> Dictionary:
 	var out: Dictionary = {}
-	var models: Variant = manifest().get("models", [])
-	if models is Array:
-		for v: Variant in models:
-			if v is Dictionary and str((v as Dictionary).get("name", "")) != "":
-				out[str((v as Dictionary)["name"])] = v
+	for m: Dictionary in [manifest(), veg_manifest()]:
+		var models: Variant = m.get("models", [])
+		if models is Array:
+			for v: Variant in models:
+				if v is Dictionary and str((v as Dictionary).get("name", "")) != "":
+					out[str((v as Dictionary)["name"])] = v
 	return out
 
 
