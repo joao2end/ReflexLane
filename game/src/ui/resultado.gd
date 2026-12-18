@@ -38,9 +38,13 @@ func get_level() -> String:
 
 
 ## Same mode, level (D-136), duration (D-094) and Kiting submode (D-096) again.
+## D-116: and the same loadout (armor + weapons of the result, upgrade levels of the save).
 func play_again() -> void:
-	var next: Node = Flow.build_mode(str(_result.get("mode", "")), get_level(),
-		Flow.play_extra(str(_result.get("mode", "")), float(_result.get("duration_s", 0.0)), _submode()))
+	var extra: Dictionary = Flow.play_extra(str(_result.get("mode", "")), float(_result.get("duration_s", 0.0)),
+		_submode())
+	if _result.has("armor") or _result.has("weapons"):
+		extra.merge(Flow.loadout_extra(str(_result.get("armor", "")), _result.get("weapons", []) as Array), true)
+	var next: Node = Flow.build_mode(str(_result.get("mode", "")), get_level(), extra)
 	_request(next)
 
 

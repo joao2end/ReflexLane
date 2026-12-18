@@ -187,10 +187,28 @@ func get_submode() -> String:
 	return _submode
 
 
+## Opens the match right away with the saved loadout (D-116; "Jogar" goes through the montagem).
 func start() -> Node:
 	var extra: Dictionary = Flow.play_extra(_mode, float(_duration) * 60.0,
 		_submode if _mode == "kiting" else "")
+	if _mode == "kiting":
+		var lo: Dictionary = ProgressStore.new().loadout()
+		extra.merge(Flow.loadout_extra(str(lo.get("armor", "")), lo.get("weapons", []) as Array), true)
 	var next: Node = Flow.build_mode(_mode, _level, extra)
+	scene_requested.emit(next)
+	if auto_navigate:
+		Flow.go_to(self, next)
+	return next
+
+
+## D-116: "Jogar" opens the montagem (armor + weapons) with the menu's choices.
+func open_loadout() -> Node:
+	var setup: Dictionary = {"level": _level, "submode": _submode}
+	if _submode != KitingRun.SUBMODE_SURVIVOR:
+		setup["duration_s"] = float(_duration) * 60.0
+	var next: Node = Flow.build_loadout(setup)
+	if next != null:
+		next.set(&"auto_navigate", auto_navigate)  # navigates like the menu that opened it
 	scene_requested.emit(next)
 	if auto_navigate:
 		Flow.go_to(self, next)
@@ -686,7 +704,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_play_pressed() -> void:
-	start()
+	open_loadout()
 
 
 func _on_history_pressed() -> void:
