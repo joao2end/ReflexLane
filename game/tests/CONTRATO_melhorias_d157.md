@@ -83,8 +83,8 @@ Sem eventos `buff_start`/`buff_end`. Nenhum tempo descendo para as melhorias.
 - `var drops: bool = false`. Falso: tudo como hoje (`"pickups": false`, as suítes travadas não mudam). Verdadeiro: o `_start` passa `"pickups": true, "pickup_auto_collect": true` (o save da simulação só tem a arma padrão, então só caem melhorias).
 - O resultado de `run_kiting` ganha `"upgrades"` (`{velocidade, ataque, recarga}` → pilhas no fim; zeros sem drops) e `"upgrade_times"` (segundos do relógio da partida em que cada pilha entrou, em ordem; um por pilha).
 - **Curva** (`test_2`): robô típico do Médio (300 ms, 90%), Misto/Range/Melee, 8 sementes cada. Ritmo = pilhas / minutos jogados. Bônus esperado de cada atributo aos 5 min (`ritmo × 5 / 3` pilhas na fórmula) entre **35% e 80% do teto**; pelas pilhas de cada atributo, entre 25% e 90%; no 1º minuto (pilhas com tempo < 60 s, média por partida / 3) no máximo **35% do teto**. Justificativa: perceptível numa partida média, sem chegar ao máximo; o máximo fica para partidas longas e com muitos abates. Medição de hoje (sem quedas): ≈ 8 abates/min fora do Survivor (20–52 abates em 140–300 s), 1 chefe por fase. Com a proposta (teto ~6 pilhas), a faixa pede ≈ 0,8–2,4 melhorias por minuto: com `boss_drop_count = 1` a chance dos comuns fica perto de 8–15% (dentro dos 5–35% da D-133).
-- **Faixas** (`test_3`, `test_4`): com as quedas, robô típico vence o próprio nível em 40–80% nos 4 níveis × 3 submodos (8 sementes), robô perfeito vence o Expert nos 3 submodos (2 sementes). Se sair da faixa, o implementador reajusta os dados das melhorias/quedas (D-157) ou os da D-147, nunca os testes.
-- Orçamento: média ≤ 3,0 s por partida (D-147), arquivo < 400 s.
+- **Faixas** (`test_3`, `test_4`): com as quedas, robô típico vence o próprio nível em **35–90%** (complemento do gerente, 2026-12-18; as suítes sem itens seguem em 40–80%) nos 4 níveis × 3 submodos (8 sementes), o robô de um nível não vence o nível acima mais que o próprio (`test_3b`), robô perfeito vence o Expert nos 3 submodos (2 sementes). Se sair da faixa, o implementador reajusta os dados das melhorias/quedas (D-157) ou os da D-147, nunca os testes.
+- Orçamento: média ≤ 3,0 s por partida (D-147), arquivo < 650 s (~180 partidas).
 
 ## 8. HUD (D-137)
 
@@ -124,3 +124,7 @@ Mantido sem mudança: itens no chão, arma no chão com o modelo da mão, armas 
 3. A curva é medida com coleta automática (pior caso): o jogador real pega menos, então fica abaixo dela.
 4. O HUD mostra o bônus em % e o número de pilhas; a forma exata (ícone, `×N`, `+9%`) é do implementador, na linguagem da D-137.
 5. Os números propostos são ponto de partida: o implementador pode mexer dentro das faixas do §2 para fechar a curva e as faixas dos robôs.
+
+## Complemento (gerente, 2026-12-18): faixa com quedas
+
+As melhorias permanentes existem para deixar a heroína mais forte ao longo da partida, então com as quedas ligadas a faixa de vitórias do robô típico no próprio nível passa a **35–90%** (antes 40–80%), mantendo a ordem entre níveis (`test_3b`) e o perfeito vencendo o Expert. As suítes sem itens não mudam (40–80%). Medição do implementador: Misto 75/63/63/63%, Range 88/88/63/100%, Melee 100/63/50/100%; o Expert com 100% no Range e no Melee continua fora do teto de 90%, e o implementador ajusta os dados (nunca os testes).

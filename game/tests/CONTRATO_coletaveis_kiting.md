@@ -254,3 +254,7 @@ O pool (`max_items` vagas, cada uma com o modelo/forma de cada item que pode ocu
 ## D-157 (melhorias permanentes na partida)
 
 Os 3 aprimoramentos (`velocidade`, `ataque`, `recarga`) deixam de durar 20 s: cada coleta soma uma pilha permanente na partida, com retorno decrescente e teto por atributo; os chefes soltam melhorias garantidas; reiniciar a fase mantém as pilhas. **O que este contrato diz sobre `buff_seconds`, `start_buff`, `get_buff_time_left`, renovação, `buff_start`/`buff_end` e `BuffTimers` está SUBSTITUÍDO** por `tests/CONTRATO_melhorias_d157.md` (inclui a tabela dos testes travados deste arquivo que mudaram).
+
+## Complemento D-157/D-133 (gerente, 2026-12-18): testes que esperavam itens no início
+
+`tests/kiting/test_itens_modelos_d120.gd` (3 testes) e `tests/kiting/test_relevo_jogo.gd` (`test_coletaveis_ficam_no_chao_longe_da_origem`) esperavam os aprimoramentos espalhados no mapa no início, o que contradiz a D-133 (itens só caem de inimigos). Agora o cenário solta os itens com `drop_item` (vida longa via `pickup_lifetime_seconds`) e só então confere modelo, anel, brilho, giro e altura do chão. O de relevo solta no ponto alto achado, com a heroína na origem.
