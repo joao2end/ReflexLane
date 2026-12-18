@@ -23,3 +23,7 @@ Pacotes de origem:
 | `itens/potion_velocidade.glb` | Velocidade (poção azul) | Fantasy Props MegaKit (Potion_1, líquido azul) | CC0 |
 | `itens/potion_furia.glb` | Fúria (poção vermelha) | Fantasy Props MegaKit (Potion_2) | CC0 |
 | `itens/scroll_recarga.glb` | Recarga (pergaminho) | Fantasy Props MegaKit (Scroll_1, fita violeta) | CC0 |
+
+## Textura do chão (D-149)
+
+- **Coast Sand Rocks 02** — Rob Tuytel, Poly Haven (https://polyhaven.com), CC0. Chão do mundo aberto; detalhes em `texturas/chao/CREDITOS.md`.

@@ -48,9 +48,10 @@ const META_MASKS: String = "_ground_masks"
 const NOISE_SCALE: float = 0.03
 const NOISE_WARP: float = 0.0
 const WARP_OFFSET: Vector2 = Vector2(0.37, 0.71)
-## D-117 baked relief shading: strength (per unit of n.L above flat) and its range.
-const SHADE_STRENGTH: float = 1.3
-const SHADE_RANGE: Vector2 = Vector2(0.55, 1.3)
+## D-117 baked relief shading: strength (per unit of n.L above flat) and its range. D-149: softer
+## (the photo brings its own light and shade; the night needs a narrower albedo range).
+const SHADE_STRENGTH: float = 0.85
+const SHADE_RANGE: Vector2 = Vector2(0.7, 1.2)
 ## On cliffs (past the walkable slope) the shading fades: exposed rock keeps its color.
 const CLIFF_CALM: Vector2 = Vector2(30.0, 40.0)
 ## Luma weights (Rec. 709) and the headroom over the brightest walkable type color.
@@ -58,8 +59,14 @@ const LUMA_W: Vector3 = Vector3(0.2126, 0.7152, 0.0722)
 const LUMA_HEADROOM: float = 0.07
 const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
+## D-149: 32-bit hash constants of the bombing cells (the shader's cell_hash).
+const HASH_K: PackedInt64Array = [2376512323, 3625334849, 2146121005, 2221713035]
+const MASK32: int = 0xFFFFFFFF
+
 static var _noise_tex: Texture2D
 static var _noise_img: Image
+## D-149: CPU copy of the albedo map (decompressed, level 0) for the ground_color mirror.
+static var _tex_img: Image
 
 
 ## Builds Chao3D under `parent` for `layout` and the types of `field` (colors from `rules`).
@@ -111,12 +118,121 @@ static func build_world(parent: Node3D, world: Dictionary, rules: SemanticMapRul
 		mat.set_shader_parameter(&"rock_color", world.get("rock_color", Color.GRAY))
 		mat.set_shader_parameter(&"edge_sharpness", float(look.get("edge_sharpness", rules.edge_sharpness)))
 		mat.set_shader_parameter(&"shade_dir", look.get("shade_dir", rules.relief_shade_dir.normalized()))
+		mat.set_shader_parameter(&"shade_strength", SHADE_STRENGTH)
+		mat.set_shader_parameter(&"shade_range", SHADE_RANGE)
 		mat.set_shader_parameter(&"luma_floor", float(look.get("min_luma", rules.min_ground_luma)))
 		mat.set_shader_parameter(&"luma_cap", float(look.get("max_luma", 1.0)))
+		_bind_texture(mat, GroundTextureParams.get_default())
 		field.set_meta(META_MATERIAL, mat)
 	mi.material_override = field.get_meta(META_MATERIAL) as ShaderMaterial
 	root.add_child(mi)
 	return root
+
+
+## D-149: binds the photographic ground texture and its numbers (data) to the world material.
+static func _bind_texture(mat: ShaderMaterial, tp: GroundTextureParams) -> void:
+	if tp == null or tp.albedo_texture == null:
+		return
+	mat.set_shader_parameter(&"ground_texture", true)
+	mat.set_shader_parameter(&"tex_albedo", tp.albedo_texture)
+	mat.set_shader_parameter(&"tex_normal", tp.normal_texture)
+	mat.set_shader_parameter(&"tex_roughness", tp.roughness_texture)
+	mat.set_shader_parameter(&"tex_tile_m", tp.tile_m)
+	mat.set_shader_parameter(&"tex_cell_m", tp.cell_m)
+	mat.set_shader_parameter(&"tex_blend_sharpness", tp.blend_sharpness)
+	mat.set_shader_parameter(&"tex_hash_seed", tp.hash_seed & MASK32)
+	var m: Color = tp.albedo_mean
+	mat.set_shader_parameter(&"tex_albedo_mean", Vector3(m.r, m.g, m.b))
+	mat.set_shader_parameter(&"tex_detail_contrast", tp.detail_contrast)
+	mat.set_shader_parameter(&"tex_photo_gain", tp.photo_gain)
+	mat.set_shader_parameter(&"tex_type_gain", tp.type_gain)
+	mat.set_shader_parameter(&"tex_type_tint", tp.type_tint)
+	mat.set_shader_parameter(&"tex_saturation", tp.saturation)
+	mat.set_shader_parameter(&"tex_rock_gain", tp.rock_gain)
+	mat.set_shader_parameter(&"tex_normal_strength", tp.normal_strength)
+	mat.set_shader_parameter(&"tex_roughness_mix", tp.roughness_mix)
+	mat.set_shader_parameter(&"tex_roughness_floor", tp.roughness_floor)
+
+
+## D-149: low 32 bits of a * b (a, b < 2^32) without overflowing the 64-bit int.
+static func _mul32(a: int, b: int) -> int:
+	return (a * (b & 0xFFFF) + (((a * (b >> 16)) & 0xFFFF) << 16)) & MASK32
+
+
+## D-149: the shader's cell_hash (uint math) of bombing cell (cx, cz).
+static func _cell_hash(cx: int, cz: int, seed: int) -> int:
+	var h: int = _mul32(cx & MASK32, HASH_K[0]) ^ _mul32(cz & MASK32, HASH_K[1]) ^ (seed & MASK32)
+	h ^= h >> 16
+	h = _mul32(h, HASH_K[2])
+	h ^= h >> 15
+	h = _mul32(h, HASH_K[3])
+	h ^= h >> 16
+	return h
+
+
+## D-149: bilinear sample (repeat) of the albedo map at uv, sRGB, as the shader samples it.
+static func _tex_at(img: Image, u: float, v: float) -> Vector3:
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	var fx: float = fposmod(u, 1.0) * float(w) - 0.5
+	var fy: float = fposmod(v, 1.0) * float(h) - 0.5
+	var x0: int = floori(fx)
+	var y0: int = floori(fy)
+	var tx: float = fx - float(x0)
+	var ty: float = fy - float(y0)
+	var a: Color = img.get_pixel(posmod(x0, w), posmod(y0, h)).lerp(img.get_pixel(posmod(x0 + 1, w), posmod(y0, h)), tx)
+	var b: Color = img.get_pixel(posmod(x0, w), posmod(y0 + 1, h)).lerp(img.get_pixel(posmod(x0 + 1, w), posmod(y0 + 1, h)), tx)
+	var c: Color = a.lerp(b, ty)
+	return Vector3(c.r, c.g, c.b)
+
+
+## D-149: the CPU albedo map (null without texture data).
+static func _texture_image(tp: GroundTextureParams) -> Image:
+	if _tex_img == null and tp != null and tp.albedo_texture != null:
+		var img: Image = tp.albedo_texture.get_image()
+		if img != null:
+			img = img.duplicate() as Image
+			if img.is_compressed():
+				img.decompress()
+			img.clear_mipmaps()
+			img.convert(Image.FORMAT_RGBA8)
+			_tex_img = img
+	return _tex_img
+
+
+## D-149: the bombed photo at (x, z) (sRGB): the 4 cells around the point, each rotated and offset
+## by its hash, blended with sharpened bilinear weights and a variance-preserving sum (shader).
+static func ground_texture_at(tp: GroundTextureParams, img: Image, x: float, z: float) -> Vector3:
+	var gx: float = x / tp.cell_m - 0.5
+	var gz: float = z / tp.cell_m - 0.5
+	var ix: int = floori(gx)
+	var iz: int = floori(gz)
+	var fx: float = gx - float(ix)
+	var fz: float = gz - float(iz)
+	var qx: float = x / tp.tile_m
+	var qz: float = z / tp.tile_m
+	var ws: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var wsum: float = 0.0
+	for k: int in 4:
+		var wx: float = fx if k % 2 == 1 else 1.0 - fx
+		var wz: float = fz if k / 2 == 1 else 1.0 - fz
+		ws[k] = pow(wx * wz, tp.blend_sharpness)
+		wsum += ws[k]
+	var mean: Vector3 = Vector3(tp.albedo_mean.r, tp.albedo_mean.g, tp.albedo_mean.b)
+	var acc: Vector3 = Vector3.ZERO
+	var w2: float = 0.0
+	for k: int in 4:
+		var wk: float = ws[k] / maxf(wsum, 1e-6)
+		var h: int = _cell_hash(ix + k % 2, iz + k / 2, tp.hash_seed)
+		var ang: float = float(h & 65535) / 65536.0 * TAU
+		var ox: float = float((h >> 16) & 255) / 256.0
+		var oz: float = float(h >> 24) / 256.0
+		var cs: float = cos(ang)
+		var sn: float = sin(ang)
+		acc += (_tex_at(img, cs * qx - sn * qz + ox, sn * qx + cs * qz + oz) - mean) * wk
+		w2 += wk * wk
+	var t: Vector3 = mean + acc * (tp.detail_contrast / sqrt(maxf(w2, 1e-6)))
+	return Vector3(maxf(t.x, 0.0), maxf(t.y, 0.0), maxf(t.z, 0.0))
 
 
 ## D-117: the relief mesh of `world`: a grid of WORLD_STEP m over the map, vertices on the ground,
@@ -396,8 +512,24 @@ static func ground_color(world: Dictionary, x: float, z: float) -> Color:
 	if not wet.is_empty() and ci >= 0 and cj >= 0 and ci < cnx and cj < roundi(b.size.y):
 		wd = wet[cj * cnx + ci]
 	var wetness: float = clampf(1.0 - wd / maxf(float(world.get("wet_distance", 8.0)), 0.001), 0.0, 1.0)
+	var rock_c: Vector3 = Vector3(rock.r, rock.g, rock.b)
+	# D-149: the photographic texture (fades out past the walkable slope: cliffs keep the rock).
+	var tp: GroundTextureParams = GroundTextureParams.get_default()
+	var img: Image = _texture_image(tp)
+	if img != null:
+		var tx: Vector3 = ground_texture_at(tp, img, x, z)
+		var fade: float = 1.0 - smoothstep(CLIFF_CALM.x, CLIFF_CALM.y, slope)
+		var mean: Vector3 = Vector3(tp.albedo_mean.r, tp.albedo_mean.g, tp.albedo_mean.b)
+		var photo: Vector3 = tx * tp.photo_gain
+		var tinted: Vector3 = base * tp.type_gain * tx / mean.max(Vector3(0.001, 0.001, 0.001))
+		var gc: Vector3 = photo.lerp(tinted, tp.type_tint)
+		var gl: float = LUMA_W.dot(gc)
+		gc = Vector3(gl, gl, gl).lerp(gc, tp.saturation)
+		base = base.lerp(gc, fade)
+		var lr: float = LUMA_W.dot(tx) / maxf(LUMA_W.dot(mean), 0.001)
+		rock_c = rock_c.lerp(rock_c * tp.rock_gain * lr, fade)
 	var rk: float = smoothstep(ROCK_SLOPE.x, ROCK_SLOPE.y, slope)
-	var c: Vector3 = base.lerp(Vector3(rock.r, rock.g, rock.b), rk)
+	var c: Vector3 = base.lerp(rock_c, rk)
 	var calm: float = 1.0 - ROCK_CALM * rk
 	c *= 1.0 + calm * hn * HEIGHT_TONE
 	c += HEIGHT_TINT * (calm * hn)

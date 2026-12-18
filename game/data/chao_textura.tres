@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="GroundTextureParams" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/ground_texture_params.gd" id="1_params"]
+[ext_resource type="Texture2D" uid="uid://cw7y2p2opsnah" path="res://assets/texturas/chao/coast_sand_rocks_02_diff_2k.jpg" id="2_diff"]
+[ext_resource type="Texture2D" uid="uid://c6h2cs1f055lx" path="res://assets/texturas/chao/coast_sand_rocks_02_nor_gl_2k.jpg" id="3_nor"]
+[ext_resource type="Texture2D" uid="uid://bcxskrf2338h4" path="res://assets/texturas/chao/coast_sand_rocks_02_rough_2k.jpg" id="4_rough"]
+
+[resource]
+script = ExtResource("1_params")
+albedo_texture = ExtResource("2_diff")
+normal_texture = ExtResource("3_nor")
+roughness_texture = ExtResource("4_rough")
+tile_m = 15.0
+cell_m = 9.0
+blend_sharpness = 4.0
+hash_seed = 149
+albedo_mean = Color(0.269, 0.251, 0.15, 1)
+detail_contrast = 0.5
+photo_gain = 1.3
+type_gain = 0.62
+type_tint = 0.5
+saturation = 0.75
+rock_gain = 0.6
+normal_strength = 1.0
+roughness_mix = 0.8
+roughness_floor = 0.7

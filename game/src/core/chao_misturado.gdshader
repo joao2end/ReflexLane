@@ -43,13 +43,36 @@ uniform float relief_noise = 0.1;
 // D-117 baked relief shading (direction toward its light, strength, range) and the walkable
 // luma kept in [luma_floor, luma_cap], readable at any hour of the day/night cycle.
 uniform vec3 shade_dir = vec3(-0.45, 0.6, -0.66);
-uniform float shade_strength = 1.3;
-uniform vec2 shade_range = vec2(0.55, 1.3);
+uniform float shade_strength = 0.85;
+uniform vec2 shade_range = vec2(0.7, 1.2);
 uniform vec2 cliff_calm = vec2(30.0, 40.0);
 uniform float relief_min_roughness = 0.85;
 uniform float relief_specular = 0.2;
 uniform float luma_floor = 0.05;
 uniform float luma_cap = 1.0;
+// D-149: photographic texture of the walkable ground (Coast Sand Rocks 02), planar in the world,
+// tex_tile_m m per repetition, broken by "texture bombing" (cells of tex_cell_m m, each with its own
+// rotation and offset from an integer hash; the 4 cells around a point blend with sharpened
+// bilinear weights and a variance-preserving sum). Numbers: res://data/chao_textura.tres
+// (GroundTextureParams); the CPU mirror is BlendedGround.ground_color.
+uniform bool ground_texture = false;
+uniform sampler2D tex_albedo : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_roughness : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float tex_tile_m = 15.0;
+uniform float tex_cell_m = 9.0;
+uniform float tex_blend_sharpness = 4.0;
+uniform uint tex_hash_seed = 149u;
+uniform vec3 tex_albedo_mean = vec3(0.269, 0.251, 0.15);
+uniform float tex_detail_contrast = 1.0;
+uniform float tex_photo_gain = 1.0;
+uniform float tex_type_gain = 0.5;
+uniform float tex_type_tint = 0.5;
+uniform float tex_saturation = 0.75;
+uniform float tex_rock_gain = 0.6;
+uniform float tex_normal_strength = 1.0;
+uniform float tex_roughness_mix = 0.8;
+uniform float tex_roughness_floor = 0.7;
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -77,6 +100,21 @@ vec4 bspline(sampler2D tex, vec2 uv) {
 	return sum;
 }
 
+// D-149: integer hash of a bombing cell (same bits as BlendedGround._cell_hash).
+uint cell_hash(ivec2 c) {
+	uint h = (uint(c.x) * 2376512323u) ^ (uint(c.y) * 3625334849u) ^ tex_hash_seed;
+	h ^= h >> 16u;
+	h *= 2146121005u;
+	h ^= h >> 15u;
+	h *= 2221713035u;
+	h ^= h >> 16u;
+	return h;
+}
+
+float luma709(vec3 c) {
+	return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
+
 vec3 to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
@@ -84,6 +122,10 @@ vec3 to_linear(vec3 c) {
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// D-149: tangent frame of the planar projection: tangent +X, binormal -Z (OpenGL green up =
+	// image top = -Z), both on the surface.
+	TANGENT = normalize(vec3(1.0, 0.0, 0.0) - NORMAL * NORMAL.x);
+	BINORMAL = normalize(vec3(0.0, 0.0, -1.0) + NORMAL * NORMAL.z);
 }
 
 void fragment() {
@@ -107,8 +149,57 @@ void fragment() {
 			rsum += k;
 		}
 		base /= max(rsum, 0.0001);
+		rr /= max(rsum, 0.0001);
+		vec3 rock = rock_color.rgb;
+		if (ground_texture) {
+			// Bombing: the 4 cells around p, each with its rotation and offset.
+			vec2 g = p / tex_cell_m - 0.5;
+			vec2 i0 = floor(g);
+			vec2 f = g - i0;
+			vec2 q = p / tex_tile_m;
+			vec3 acc = vec3(0.0);
+			vec2 nacc = vec2(0.0);
+			float racc = 0.0;
+			float wsum = 0.0;
+			float w2 = 0.0;
+			float ws[4];
+			for (int k = 0; k < 4; k++) {
+				float fx = (k % 2 == 1) ? f.x : 1.0 - f.x;
+				float fy = (k / 2 == 1) ? f.y : 1.0 - f.y;
+				ws[k] = pow(fx * fy, tex_blend_sharpness);
+				wsum += ws[k];
+			}
+			for (int k = 0; k < 4; k++) {
+				float wk = ws[k] / max(wsum, 1e-6);
+				uint h = cell_hash(ivec2(i0) + ivec2(k % 2, k / 2));
+				float ang = float(h & 65535u) / 65536.0 * 6.28318530718;
+				vec2 off = vec2(float((h >> 16u) & 255u), float(h >> 24u)) / 256.0;
+				float cs = cos(ang);
+				float sn = sin(ang);
+				vec2 uv = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y) + off;
+				acc += wk * (texture(tex_albedo, uv).rgb - tex_albedo_mean);
+				vec2 nt = texture(tex_normal, uv).rg * 2.0 - 1.0;
+				// Back to the fixed frame (tangent +X, binormal -Z): R^T (x, -y), then (d.x, -d.y).
+				vec2 d = vec2(cs * nt.x - sn * nt.y, -sn * nt.x - cs * nt.y);
+				nacc += wk * vec2(d.x, -d.y);
+				racc += wk * texture(tex_roughness, uv).r;
+				w2 += wk * wk;
+			}
+			vec3 tx = max(tex_albedo_mean + acc * (tex_detail_contrast / sqrt(max(w2, 1e-6))), vec3(0.0));
+			float fade = 1.0 - smoothstep(cliff_calm.x, cliff_calm.y, COLOR.g * 45.0);
+			vec3 photo = tx * tex_photo_gain;
+			vec3 tinted = base * tex_type_gain * tx / max(tex_albedo_mean, vec3(0.001));
+			vec3 gc = mix(photo, tinted, tex_type_tint);
+			gc = mix(vec3(luma709(gc)), gc, tex_saturation);
+			base = mix(base, gc, fade);
+			float lr = luma709(tx) / max(luma709(tex_albedo_mean), 0.001);
+			rock = mix(rock, rock * tex_rock_gain * lr, fade);
+			NORMAL_MAP = vec3(nacc * 0.5 + 0.5, 1.0);
+			NORMAL_MAP_DEPTH = tex_normal_strength * fade;
+			rr = mix(rr, racc, tex_roughness_mix * fade);
+		}
 		float rk = smoothstep(rock_slope.x, rock_slope.y, COLOR.g * 45.0);
-		vec3 c = mix(base, rock_color.rgb, rk);
+		vec3 c = mix(base, rock, rk);
 		float calm = 1.0 - rock_calm * rk;
 		float hn = COLOR.r - height_pivot;
 		c *= 1.0 + calm * hn * height_tone;
@@ -126,7 +217,7 @@ void fragment() {
 		}
 		ALBEDO = to_linear(c);
 		// The relief ground is matte (the river bed under the banks must not flash the sun).
-		ROUGHNESS = max(rr / max(rsum, 0.0001), relief_min_roughness);
+		ROUGHNESS = max(rr, ground_texture ? tex_roughness_floor : relief_min_roughness);
 		SPECULAR = relief_specular;
 		METALLIC = 0.0;
 	} else {
