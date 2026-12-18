@@ -1219,6 +1219,7 @@ func _attack() -> void:
 	if _arm != null:
 		_arm.release(_held.pose_of(get_weapon_id()))
 	_fx.fire_attack(target, dmg, proc, empowered, get_attack_projectile_speed())
+	Metricas.add_count(MetricsRecorder.C_PROJECTILES_FIRED)  # D-150
 
 
 ## HeroFx: a shot reached its living target.

@@ -6,6 +6,7 @@ config_version=5
 [application]
 
 config/name="Reflex Lane"
+config/version="0.1.0"
 run/main_scene="res://src/ui/menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
@@ -16,6 +17,7 @@ PerfProbe="*res://harness/perf_probe.gd"
 MusicDirector="*res://src/core/music_director.gd"
 Sfx="*res://src/core/sfx.gd"
 HeadlessView="*res://harness/headless_view.gd"
+Metricas="*res://src/core/metrics_recorder.gd"
 
 [debug]
 

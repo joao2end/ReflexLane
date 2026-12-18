@@ -32,6 +32,11 @@ if (Test-Path $exe) { Remove-Item $exe -Force }
 # Native stderr must not trip $ErrorActionPreference = 'Stop' from _env.ps1.
 $prevEap = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
+# D-150: the short HEAD hash goes into the build (res://build_commit.txt, read by the metrics
+# recorder; packed by the preset include_filter, ignored by git).
+$commit = "$(& git -C $Root rev-parse --short HEAD 2>$null)".Trim()
+if (-not $commit) { $commit = 'dev' }
+Set-Content -Path (Join-Path $GameDir 'build_commit.txt') -Value $commit -Encoding ascii -NoNewline
 # Make sure resources/class_names are imported before exporting.
 Invoke-Tool $godot @('--headless', '--path', $GameDir, '--import') | Out-Null
 $code = Invoke-Tool $godot @('--headless', '--path', $GameDir, '--export-release', $Preset, $exe)

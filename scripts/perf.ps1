@@ -16,7 +16,7 @@ $report = Join-Path $dir "$Name.json"
 if (Test-Path $report) { Remove-Item $report }
 
 $a = @('--audio-driver', 'Dummy', '--path', $GameDir, '--resolution', $Resolution, '--disable-vsync', $Scene, '--',
-       "--perf-out=$report", "--perf-seconds=$Seconds", "--stress=$Stress")
+       "--perf-out=$report", "--perf-seconds=$Seconds", "--stress=$Stress", '--metricas=off')
 if ($Visible) { Invoke-Tool $godot $a | Out-Null } else { Invoke-Hidden $godot $a | Out-Null }
 if (-not (Test-Path $report)) { Write-Host 'No perf report written' -ForegroundColor Red; exit 1 }
 
