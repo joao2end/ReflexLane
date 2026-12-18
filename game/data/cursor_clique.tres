@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ClickFeedbackParams" format=3]
+
+[ext_resource type="Script" path="res://src/core/click_feedback_params.gd" id="1_cursor"]
+
+[resource]
+script = ExtResource("1_cursor")
+cursor_size_1080 = 40
+cursor_min_size = 28
+cor_contorno = Color(0.94902, 0.917647, 0.827451, 1)
+cor_sombra = Color(0.0666667, 0.0784314, 0.109804, 1)
+cor_mover = Color(0.623529, 0.827451, 0.419608, 1)
+cor_ataque = Color(0.909804, 0.333333, 0.227451, 1)
+marker_duration_s = 0.4
+marker_radius_m = 0.55
+marker_end_scale = 0.45
+marker_alpha = 0.85
+marker_lift_m = 0.04
