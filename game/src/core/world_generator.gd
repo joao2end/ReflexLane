@@ -2118,7 +2118,13 @@ func _crossing_items(map: TerrainMap) -> Array[Dictionary]:
 	var families: Dictionary = _bridge_families()
 	var fam_keys: Array = families.keys()
 	fam_keys.sort()
-	for c: Dictionary in _crossings:
+	# D-153: the bridge families go round-robin over the bridges by distance to the world center
+	# (from a random first family), so every family shows up near the start once there are enough
+	# bridges (the random pick alone could leave one family out of a world).
+	var bridge_rank: Dictionary = _bridge_ranks()
+	var fam_offset: int = -1
+	for ci: int in _crossings.size():
+		var c: Dictionary = _crossings[ci]
 		var a3: Vector3 = c["a"]
 		var b3: Vector3 = c["b"]
 		var a: Vector2 = Vector2(a3.x, a3.z)
@@ -2128,7 +2134,10 @@ func _crossing_items(map: TerrainMap) -> Array[Dictionary]:
 		var side: Vector2 = Vector2(-dir.y, dir.x)
 		var rot: float = _snap(fposmod(rad_to_deg(atan2(-dir.y, dir.x)), 360.0))
 		if str(c["kind"]) == CROSS_BRIDGE and not fam_keys.is_empty():
-			var fam: Dictionary = families[fam_keys[_rng.randi() % fam_keys.size()]]
+			var pick: int = _rng.randi() % fam_keys.size()
+			if fam_offset < 0:
+				fam_offset = pick
+			var fam: Dictionary = families[fam_keys[(fam_offset + int(bridge_rank.get(ci, 0))) % fam_keys.size()]]
 			var rows: int = maxi(ceili(length / DECK_TILE), 1)
 			var s: float = _snap(clampf(float(c["width"]) / BRIDGE_WIDTH, 0.8, 1.2))
 			for i: int in rows:
@@ -2149,6 +2158,23 @@ func _crossing_items(map: TerrainMap) -> Array[Dictionary]:
 				out.append({"m": id, "x": _snap(p.x), "z": _snap(p.y), "y": _snap(map.get_ground_height(p.x, p.y) + FORD_Y),
 					"rot": _snap(_rng.randf() * 360.0), "scale": _snap(_rng.randf_range(_rules.ford_scale.x, _rules.ford_scale.y)),
 					"t": TAG_BRIDGE, "rule": CROSS_FORD, "tilt": 0.0})
+	return out
+
+
+## D-153: rank of each bridge crossing (index in _crossings) by the distance of its middle to the
+## world center (0 = nearest).
+func _bridge_ranks() -> Dictionary:
+	var order: Array = []
+	for ci: int in _crossings.size():
+		var c: Dictionary = _crossings[ci]
+		if str(c["kind"]) != CROSS_BRIDGE:
+			continue
+		var mid: Vector3 = ((c["a"] as Vector3) + (c["b"] as Vector3)) * 0.5
+		order.append([Vector2(mid.x, mid.z).length(), ci])
+	order.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]) or (float(x[0]) == float(y[0]) and int(x[1]) < int(y[1])))
+	var out: Dictionary = {}
+	for k: int in order.size():
+		out[int(order[k][1])] = k
 	return out
 
 
