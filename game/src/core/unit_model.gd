@@ -106,6 +106,7 @@ var _ghost_materials: Array[Material] = []
 var pose_crouch: float = 0.0
 var pose_lean: float = 0.0
 var locomotion_speed: float = 1.0
+var _loco_applied: float = 1.0
 
 
 ## Instances `scene` under `owner` (child "Model") with a `team` colored ring of `ring_radius`.
@@ -458,8 +459,12 @@ func tick(delta: float) -> void:
 		_play(ANIM_HIT)
 	else:
 		_play(ANIM_IDLE)
-	if player != null:
-		player.speed_scale = locomotion_speed if _state == ANIM_WALK else 1.0
+	# D-138: walk clip speed of a formation pace, written only when it changes (the D-143
+	# hit-stop freezes speed_scale meanwhile and restores it).
+	var loco: float = locomotion_speed if _state == ANIM_WALK else 1.0
+	if player != null and loco != _loco_applied:
+		_loco_applied = loco
+		player.speed_scale = loco
 	_apply_pose()
 
 
