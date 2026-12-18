@@ -133,3 +133,9 @@ Medido no `d6033db` (antes da D-151): claridade dentro da faixa da D-149 nas dua
 
 ## Teste visual (D-128)
 Depois de verde: abrir `out/d151/*.png` (manhã, meio-dia, noite, entrada da noite e rochas, nas duas sementes) e conferir: tipos de chão fazendo sentido (lama no baixo, folhas perto das árvores, pedregoso nas trilhas e rochas, queimado raro), sem borda dura nem padrão repetido; pedras com cara de rocha, sem textura esticada, casando com o chão; ruínas de pedra lavrada; musgo verde; unidades e marcadores legíveis de dia e de noite.
+
+## Ajustes de 2026-12-18
+Três testes tinham premissa errada ou contradição; corrigidos sem afrouxar a exigência de fundo:
+- `test_penhascos_do_relevo_com_textura_de_rocha_no_ground_color`: a semente 1001 tem só 18 pontos de penhasco na grade de 4 m (independe do código). A grade passa a 2 m e o mínimo de pontos a 12; a cor de rocha (|luma| médio ≤ 0,05) e o detalhe valem em todos os pontos.
+- `test_pedras_do_mundo_usam_o_shader_das_rochas`: `rock_largeA` e `rock_tallA` (Kenney) não têm superfície de musgo no `.glb` e saem do mundo com a D-154 (rochas escaneadas). Saem da lista de musgo obrigatório; a regra segue para `Rock_Moss_2` e quem tiver musgo de fato.
+- `test_decoracao_kiting::test_decoracao_legivel_perto_da_area_de_jogo`: exigia `BaseMaterial3D` em todo material, mas a D-151 põe o `ShaderMaterial` de `res://src/core/rocha_textura.gdshader` nas pedras de vau/ponte. `Deco.readability_problem` (`tests/_support/decoracao.gd`) aceita esse shader, verificando: sem `EMISSION` (no `.gdshader` e no `.gdshaderinc`), fosco (`METALLIC = 0.0`, `ROUGHNESS` escrito), sem `next_pass`. Claridade e saturação do albedo ficam com `test_rochas_textura_d151` (luma 0,15–0,42, saturação ≤ 0,25). Qualquer outro `ShaderMaterial` continua reprovado.
