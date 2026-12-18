@@ -36,6 +36,8 @@ Kit do jogável (D-031): mecânicas da Vayne com nomes e visual originais. Q rol
 
 Os bindings ficam no Input Map do projeto, nunca hardcoded.
 
+Feedback de comando (D-155): cursor próprio do jogo (seta creme e verde-folha; mira quente sobre um inimigo e com o A armado; padrão no menu e na pausa) e um marcador curto no chão no ponto do clique, assentado no relevo: verde-folha para mover, quente/vermelho para atacar (segue o inimigo clicado). Um marcador por vez; opção nas Opções para desligar o marcador.
+
 ## Modos da v1 (D-005)
 
 ### Kiting (D-006, D-023, D-024, D-025)
