@@ -21,7 +21,7 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--case="):
 			_case = a.trim_prefix("--case=")
-	_mode = Flow.build_mode("kiting", "ouro", {
+	_mode = Flow.build_mode("kiting", "medio", {
 		"player_pos": [HERO.x, HERO.y, HERO.z], "enemies_passive": true,
 		"enemies": [[-14.0, 0, -2.0]],
 	})

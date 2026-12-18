@@ -14,7 +14,7 @@ var _i: int = 0
 
 func _ready() -> void:
 	ProgressStore.set_default_path(PROGRESS_FILE)
-	_mode = Flow.build_mode("kiting", "ouro", {
+	_mode = Flow.build_mode("kiting", "medio", {
 		"player_pos": [0, 0, 0],
 		"enemies": [[4.5, 0, 1.0], [-4.0, 0, -1.5], {"pos": [7.5, 0, -3.0], "type": "ranged"},
 			{"pos": [-7.0, 0, 3.5], "type": "ranged"}],

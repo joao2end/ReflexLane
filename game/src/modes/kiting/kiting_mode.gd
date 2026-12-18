@@ -273,7 +273,7 @@ func _ready() -> void:
 		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
 				_pickup_respawn_override, _map_seed)
 	_build_boss_pool()
-	Log.event("kiting", "started", {"level": _level,"phase": _run.phase, "submode": _submode})
+	Log.event("kiting", "started", {"level": _level, "phase": _run.phase, "submode": _submode})
 	MusicDirector.play_playlist()  # D-124: once per match (not on phase restarts)
 	if _run.is_survivor():
 		_custom_enemy_positions.clear()

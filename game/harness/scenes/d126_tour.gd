@@ -20,7 +20,7 @@ func _ready() -> void:
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
 	ProgressStore.set_default_path(PROGRESS_FILE)
-	_mode = Flow.build_mode("kiting", "ouro", {"player_pos": [0, 0, 0],
+	_mode = Flow.build_mode("kiting", "medio", {"player_pos": [0, 0, 0],
 		"enemies": [[TARGET.x, 0, TARGET.z]], "enemies_passive": true, "pickups": false})
 	_mode.set(&"auto_navigate", false)
 	add_child(_mode)

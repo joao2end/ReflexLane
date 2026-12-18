@@ -34,7 +34,7 @@ func _ready() -> void:
 			enemies = [[1.8, 0, 0.8], [-6.0, 0, -6.0]]
 		"dust", "rastro":
 			enemies = [[-12.0, 0, -12.0]]
-	_mode = Flow.build_mode("kiting", "ouro", {
+	_mode = Flow.build_mode("kiting", "medio", {
 		"player_pos": [0, 0, 0], "enemies": enemies, "enemies_passive": _case == "death" or _case == "dust" or _case == "rastro",
 		"day_night_start": _start,
 	})
