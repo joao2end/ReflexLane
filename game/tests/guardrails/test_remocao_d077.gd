@@ -196,8 +196,10 @@ func test_menu_oferece_so_o_kiting() -> void:
 	if m == null or not need_method(m, "select_mode") or not need_method(m, "get_mode"):
 		return
 	await wait_physics_frames(2)
-	var modes: Array[String] = _texts(_mode_buttons(m))
-	assert_eq(modes, ["Kiting"], "D-114: o unico botao de modo do menu e o Kiting")
+	# D-145: com um modo so, o menu novo pode nao ter seletor de modo; se tiver, so o Kiting.
+	if find_button(m, ["kiting"]) != null:
+		var modes: Array[String] = _texts(_mode_buttons(m))
+		assert_eq(modes, ["Kiting"], "D-114: o unico botao de modo do menu e o Kiting")
 	for b: Button in _all_buttons(m):
 		var t: String = b.text.strip_edges().to_lower()
 		for w: String in REMOVED_WORDS:

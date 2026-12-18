@@ -219,9 +219,14 @@ func test_botoes_de_modo() -> void:
 		return
 	var all: Array[Button] = []
 	_collect_buttons(m, all)
+	var kiting: Button = null
 	for b: Button in all:
 		assert_ne(b.text.strip_edges().to_lower(), "reflexo", "D-114: sem botao do Reflexo")
-	if _press(m, "Kiting"):
+		if b.text.strip_edges().to_lower() == "kiting":
+			kiting = b
+	# D-145: com um modo so (D-114) o menu pode nao ter seletor de modo; se tiver, ele escolhe o Kiting.
+	if kiting != null:
+		kiting.pressed.emit()
 		assert_eq(str(m.call(&"get_mode")), "kiting", "botao Kiting")
 
 
@@ -262,7 +267,14 @@ func test_botao_jogar_carrega_kiting_com_o_nivel() -> void:
 	if m == null:
 		return
 	var got: Array[Node] = _capture(m)
-	if not _press(m, "Kiting") or not _press(m, "Expert"):
+	# D-145: o botao Kiting e opcional (um modo so); o modo padrao ja e o Kiting.
+	var all: Array[Button] = []
+	_collect_buttons(m, all)
+	for b: Button in all:
+		if b.text.strip_edges().to_lower() == "kiting":
+			b.pressed.emit()
+	assert_eq(str(m.call(&"get_mode")), "kiting", "modo Kiting")
+	if not _press(m, "Expert"):
 		return
 	if not _press(m, "Jogar"):
 		return

@@ -1047,11 +1047,13 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Porquê: pedido do usuário (aprovou o item 7, ligado ao pedido de sombras).
 
 ### D-145 · Menu principal mais moderno, na estética do jogo
-- Status: Aceita
+- Status: Aceita (prévia aprovada pelo usuário em 2026-12-18)
 - Data: 2026-12-18
 - Área: ui
 - Decisão: Redesenho do menu principal na mesma linguagem visual do HUD da D-137 (painéis translúcidos verde-musgo, texto creme, contorno terra, cantos suaves, ícones verdes da heroína, sem neon nem ciano/roxo saturado), sobre o fundo vivo da clareira (D-122) com a heroína em destaque. Hierarquia mais limpa: título com identidade do jogo, escolhas de submodo, duração e dificuldade (D-136) como seletores compactos, "Jogar" em destaque e os botões secundários (Histórico, Controles, Opções, Sair) discretos. Legível em 1280×720 e 1920×1080 e navegável por teclado como hoje. Prévia visual para o usuário aprovar antes de implementar.
 - Porquê: pedido do usuário ("o menu do jogo seja mais moderno e combine com o conteúdo do jogo").
+- Complemento (2026-12-18): o usuário aprovou a prévia (branch `d145/menu-previa`, commit 033d8ec, cena `game/harness/scenes/d145_menu_previa.tscn`): coluna à esquerda de ~640 px sobre a clareira, título "REFLEX LANE" creme, painel de escolhas musgo a 70% com seletores segmentados (submodo, duração, dificuldade), "Jogar" verde-folha em destaque, Histórico/Controles/Opções/Sair discretos numa linha abaixo e a heroína livre no lado direito. Paleta: musgo #1b2419 (70%), slot #243020, creme #f2ead3, creme suave #c9bf9f, terra #a8875c, folha #9fd36b, sombra #11141c (a mesma do HUD da D-137). Sem seletor de modo (só o Kiting, D-114). Leitura do gerente: os tamanhos mínimos de legibilidade já travados (botão ≥ 36 px e fonte ≥ 12 px na tela em 1280×720) valem para o menu novo. Contrato: `game/tests/CONTRATO_menu_d145.md`.
+
 ### D-146 · Detalhes de comportamento das formações (D-138) decididos na implementação
 - Status: Proposta
 - Data: 2026-12-18

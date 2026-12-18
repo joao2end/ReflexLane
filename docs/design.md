@@ -76,6 +76,10 @@ Resumo; detalhes em [`arte.md`](arte.md). Criaturas abstratas futuristas de gosm
 
 Mundo aberto de ≈250 × 250 m gerado por semente (D-115), com relevo natural (D-117): colinas, vales e rampas lisas; declive até ≈28° é andável, acima é encosta ou penhasco. Rios correm no fundo dos vales e se cruzam por vaus e pontes. O relevo tapa a visão (topos e penhascos escondem o que está atrás), e o início também pode ter declive leve. Vegetação e rochas nascem por regras de tipo de terreno, altura, declive e distância da água, aleatórias e sem grade. Cor do chão varia com altura, declive e umidade, no estilo B (D-104).
 
+### Menu principal (D-122, D-145)
+
+O menu fica sobre o fundo vivo da clareira, com a heroína em destaque no lado direito. À esquerda, uma coluna na linguagem do HUD da D-137: título "REFLEX LANE" creme, painel musgo translúcido com seletores segmentados de submodo, duração e dificuldade, "Jogar" verde-folha em destaque e os botões Histórico, Controles, Opções e Sair discretos numa linha abaixo. Sem neon nem ciano/roxo; navegável por teclado; legível em 1280×720 e 1920×1080.
+
 ## Modos futuros (D-012)
 
 - ~~Combos~~ (removido pela D-077).

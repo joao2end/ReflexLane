@@ -15,10 +15,6 @@ const MIN_PROPS: int = 20
 const MIN_FIREFLIES: int = 12
 const MAX_FIREFLIES: int = 64
 const MAX_HERO_DIST: float = 15.0
-const PANEL_ALPHA_MIN: float = 0.8
-const PANEL_ALPHA_MAX: float = 0.97
-const CONTRAST_TEXT: float = 4.5
-const CONTRAST_MUTED: float = 3.0
 const API: PackedStringArray = [
 	"get_camera", "get_center", "get_orbit_speed", "advance", "get_hero", "get_hero_animation",
 	"get_firefly_count", "get_prop_count", "get_layout_signature",
@@ -191,73 +187,8 @@ func test_menu_tem_o_fundo_vivo() -> void:
 			assert_lt((c as ColorRect).color.a, 0.99, "o menu nao tem mais fundo opaco de tela cheia por cima da cena 3D")
 
 
-func _collect_labels(n: Node, out: Array[Label]) -> void:
-	if n is Label and n.is_visible_in_tree():
-		out.append(n as Label)
-	for c: Node in n.get_children():
-		_collect_labels(c, out)
-
-
-func _collect_buttons(n: Node, out: Array[Button]) -> void:
-	if n is Button and n.is_visible_in_tree():
-		out.append(n as Button)
-	for c: Node in n.get_children():
-		_collect_buttons(c, out)
-
-
-func _lum(c: Color) -> float:
-	var out: Array[float] = []
-	for v: float in [c.r, c.g, c.b]:
-		out.append(v / 12.92 if v <= 0.03928 else pow((v + 0.055) / 1.055, 2.4))
-	return 0.2126 * out[0] + 0.7152 * out[1] + 0.0722 * out[2]
-
-
-func _contrast(a: Color, b: Color) -> float:
-	var la: float = _lum(a)
-	var lb: float = _lum(b)
-	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
-
-
-func test_titulo_e_botoes_legiveis_sobre_o_fundo() -> void:
-	var m: Node = _menu()
-	if m == null:
-		return
-	await wait_physics_frames(3)
-	var panel: PanelContainer = m.call(&"get_content_panel") as PanelContainer
-	assert_not_null(panel, "get_content_panel() e um PanelContainer")
-	if panel == null:
-		return
-	var sb: StyleBox = panel.get_theme_stylebox(&"panel")
-	assert_true(sb is StyleBoxFlat, "o painel usa StyleBoxFlat")
-	if not (sb is StyleBoxFlat):
-		return
-	var bg: Color = (sb as StyleBoxFlat).bg_color
-	assert_true(bg.a >= PANEL_ALPHA_MIN and bg.a <= PANEL_ALPHA_MAX,
-		"alfa do painel em [%.2f, %.2f] (%.2f)" % [PANEL_ALPHA_MIN, PANEL_ALPHA_MAX, bg.a])
-	var rect: Rect2 = panel.get_global_rect().grow(1.0)
-	var buttons: Array[Button] = []
-	_collect_buttons(m, buttons)
-	assert_gt(buttons.size(), 4, "botoes visiveis do menu")
-	for b: Button in buttons:
-		assert_true(rect.encloses(b.get_global_rect()), "o painel cobre o botao \"%s\"" % b.text)
-	var labels: Array[Label] = []
-	_collect_labels(m, labels)
-	var title: Label = null
-	for l: Label in labels:
-		if l.text.strip_edges().to_upper() == "REFLEX LANE":
-			title = l
-	assert_not_null(title, "o titulo REFLEX LANE esta visivel")
-	if title != null:
-		assert_true(rect.encloses(title.get_global_rect()), "o painel cobre o titulo")
-	# pior caso: fundo 3D branco ou preto por tras do painel
-	for behind: Color in [Color.WHITE, Color.BLACK]:
-		var comp: Color = behind.lerp(Color(bg.r, bg.g, bg.b), bg.a)
-		for l: Label in labels:
-			if l.text.strip_edges() == "" or not rect.encloses(l.get_global_rect()):
-				continue
-			var fc: Color = l.get_theme_color(&"font_color")
-			var eff: Color = comp.lerp(Color(fc.r, fc.g, fc.b), fc.a)
-			var need: float = CONTRAST_TEXT if fc.a >= 0.99 else CONTRAST_MUTED
-			if l.get_theme_font_size(&"font_size") >= 48 and fc.a >= 0.99:
-				need = CONTRAST_MUTED  # texto grande (titulo): 3,0 como no WCAG
-			assert_gte(_contrast(eff, comp), need, "contraste de \"%s\" com fundo %s por tras" % [l.text.left(24), behind])
+## D-145 (menu moderno, aprovado em 2026-12-18) substitui a regra da D-122 de "painel com alfa
+## 0,8 a 0,97 atras do titulo e de todos os botoes": o painel de escolhas passa a ser musgo a ~70%,
+## o titulo e os botoes secundarios ficam sobre a cena com sombra ou fundo escuro proprio.
+## A legibilidade do menu agora e travada em tests/ui/test_menu_d145.gd
+## (test_textos_legiveis_no_painel_e_sobre_a_cena e test_painel_de_escolhas_musgo_translucido_com_cantos_suaves).
