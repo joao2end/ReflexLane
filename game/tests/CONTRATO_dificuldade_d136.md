@@ -77,3 +77,5 @@ Escrito pelo agente **testador** antes do código (D-018). Base: `main` 36eda2a 
 - **Save antigo na `test_remocao_d077`**: o nível vem de `elo_played` (prata = Fácil), não de `rating`.
 - **Melee Difícil e Expert reajustáveis**: no Melee, `enemy_move_speed`, `enemy_attack_windup` e `enemy_attack_cooldown` das colunas Difícil (diamante) e Expert (desafiante) deixam de ser travados na fixture; o teste exige só a ordem: velocidade do inimigo Expert >= Difícil e windup Expert <= Difícil. O resto (inclusive `player_move_speed` do Melee e tudo de Range/Misto) segue travado.
 - **Balanceamento de Range/Melee com 8 sementes** (antes 5; faixa de 40-80% = 4 a 6 vitórias). Orçamento de arquivo continua 400 s.
+
+- **Ajuste pelo relevo da D-117 (commit 46f8925)**: a fixture dourada `niveis_d136.gd` acompanha os dados rebalanceados (Expert `enemy_move_speed` 3.75; Range `ranged_attack_cooldown` Fácil 1.47 e Médio 1.5675; Melee Fácil `enemy_move_speed` 1.7803 e `enemy_attack_windup` 1.2748; Melee Difícil 1.575 e 1.4379). Motivo: ajuste pelo relevo da D-117, aprovado pela gerência. O Melee Expert `enemy_move_speed` fica em 1.4386 (a mudança para 1.1509 não foi aceita).
