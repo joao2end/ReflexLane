@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="RockTextureParams" load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://src/core/rock_texture_params.gd" id="1_s"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/rock_wall_17_diff_2k.jpg" id="2_a0"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/rock_wall_17_nor_gl_2k.jpg" id="3_n0"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/rock_wall_17_rough_2k.jpg" id="4_r0"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/marble_rock_02_diff_2k.jpg" id="5_a1"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/marble_rock_02_nor_gl_2k.jpg" id="6_n1"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/marble_rock_02_rough_2k.jpg" id="7_r1"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/aerial_rocks_01_diff_2k.jpg" id="8_a2"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/aerial_rocks_01_nor_gl_2k.jpg" id="9_n2"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/aerial_rocks_01_rough_2k.jpg" id="10_r2"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/aerial_rocks_02_diff_2k.jpg" id="11_a3"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/aerial_rocks_02_nor_gl_2k.jpg" id="12_n3"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/aerial_rocks_02_rough_2k.jpg" id="13_r3"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/defense_wall_02_diff_2k.jpg" id="14_a4"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/defense_wall_02_nor_gl_2k.jpg" id="15_n4"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rochas/defense_wall_02_rough_2k.jpg" id="16_r4"]
+
+[resource]
+script = ExtResource("1_s")
+layer_ids = PackedStringArray("rock_wall_17", "marble_rock_02", "aerial_rocks_01", "aerial_rocks_02", "defense_wall_02")
+albedo_textures = Array[Texture2D]([ExtResource("2_a0"), ExtResource("5_a1"), ExtResource("8_a2"), ExtResource("11_a3"), ExtResource("14_a4")])
+normal_textures = Array[Texture2D]([ExtResource("3_n0"), ExtResource("6_n1"), ExtResource("9_n2"), ExtResource("12_n3"), ExtResource("15_n4")])
+roughness_textures = Array[Texture2D]([ExtResource("4_r0"), ExtResource("7_r1"), ExtResource("10_r2"), ExtResource("13_r3"), ExtResource("16_r4")])
+tile_m = PackedFloat32Array(2.4, 2.6, 12, 9, 9)
+triplanar_sharpness = 4.0
+side_weights = {
+"borda_rocha": PackedFloat32Array(0.55, 0.45, 0, 0, 0),
+"relevo": PackedFloat32Array(0.55, 0.45, 0, 0, 0),
+"rocha": PackedFloat32Array(0.5, 0.5, 0, 0, 0),
+"ruina": PackedFloat32Array(0.15, 0.1, 0, 0, 0.75)
+}
+top_weights = {
+"borda_rocha": PackedFloat32Array(0.15, 0.1, 0.4, 0.35, 0),
+"relevo": PackedFloat32Array(0.15, 0.1, 0.4, 0.35, 0),
+"rocha": PackedFloat32Array(0.1, 0.1, 0.4, 0.4, 0),
+"ruina": PackedFloat32Array(0.05, 0.05, 0.1, 0.1, 0.7)
+}
+top_range = Vector2(0.55, 0.85)
+mix_noise_scale = 0.005
+variation_window = Vector2(0.25, 0.75)
+albedo_means = PackedColorArray(0.338, 0.282, 0.206, 1, 0.781, 0.7, 0.606, 1, 0.488, 0.462, 0.342, 1, 0.424, 0.358, 0.197, 1, 0.614, 0.516, 0.401, 1)
+layer_colors = PackedColorArray(0.32, 0.3, 0.27, 1, 0.34, 0.32, 0.29, 1, 0.31, 0.3, 0.26, 1, 0.3, 0.28, 0.23, 1, 0.34, 0.31, 0.27, 1)
+contrast = PackedFloat32Array(0.6, 0.6, 0.6, 0.6, 0.6)
+group_tints = {
+"borda_rocha": Color(1, 1, 1, 1),
+"relevo": Color(1.58, 1.91, 2.47, 1),
+"rocha": Color(1, 1, 1, 1),
+"ruina": Color(1, 1, 1, 1)
+}
+group_detail = {
+"relevo": 0.35
+}
+saturation = 0.7
+normal_strength = 0.8
+roughness_floor = 0.75

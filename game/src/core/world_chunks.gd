@@ -36,6 +36,8 @@ var _roots: Array[Node3D] = []
 var _nodes: Array = []
 var _todo: PackedInt32Array = PackedInt32Array()
 var _library: TerrainLibrary
+## D-151: the world (its rock materials and stone meshes, RockTexture.world_mesh).
+var _world: Dictionary = {}
 var _shadows: Array = []
 var _materials: Array[Material] = []
 var _stats: Dictionary = {"activations": 0, "deactivations": 0, "nodes_created": 0, "nodes_freed": 0,
@@ -61,6 +63,7 @@ static func attach(parent: Node3D, world: Dictionary, library: TerrainLibrary, r
 	c._active_set.fill(0)
 	c._scratch.resize(c._ni * c._nj)
 	c._library = library
+	c._world = world
 	if not world.has(META_CHUNKS):
 		world[META_CHUNKS] = [c._split(world["blockers"]), c._split(world["items"])]
 	c._bufs = world[META_CHUNKS]
@@ -230,6 +233,10 @@ func _build_chunk(layer: int, k: int) -> void:
 		var mmi: MultiMeshInstance3D = DecorationBuilder.place(node, str(id), [], _library, {DecorationBuilder.OPT_SHADOWS: shadow})
 		if mmi == null:
 			continue
+		# D-151: stone models with the rock material on their stone surfaces (same surfaces).
+		var mesh: ArrayMesh = RockTexture.world_mesh(_world, str(id), _library)
+		if mesh != null and mesh != mmi.multimesh.mesh:
+			mmi.multimesh.mesh = mesh
 		# D-123: still models (no physics interpolation).
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		mmi.multimesh.instance_count = buf.size() / FLOATS
@@ -253,7 +260,13 @@ func _collect_materials() -> void:
 			var mesh: ArrayMesh = DecorationBuilder.model_mesh(str(id), _library)
 			if mesh == null:
 				continue
+			# D-151: the stone surfaces are drawn with the rock material of the world (the stone
+			# meshes themselves are made when their first chunk is built).
+			var stone: bool = RockTexture.is_stone_model(str(id))
 			for si: int in mesh.get_surface_count():
 				var mat: Material = mesh.surface_get_material(si)
+				if stone and RockTexture.is_stone_material(mat, str(id)):
+					var rm: Material = RockTexture.world_material(_world, RockTexture.model_group(str(id)))
+					mat = rm if rm != null else mat
 				if mat != null and not _materials.has(mat):
 					_materials.append(mat)

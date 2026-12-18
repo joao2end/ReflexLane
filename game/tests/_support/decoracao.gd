@@ -314,14 +314,43 @@ static func hue_gap(a: Color, b: Color) -> float:
 	return minf(g, 1.0 - g)
 
 
+## D-151: as pedras de vau/ponte usam o ShaderMaterial das rochas (fotos Poly Haven, triplanar).
+const ROCK_SHADER_PATH: String = "res://src/core/rocha_textura.gdshader"
+
+
+static func _is_rock_shader_material(mat: Variant) -> bool:
+	return mat is ShaderMaterial and (mat as ShaderMaterial).shader != null \
+		and (mat as ShaderMaterial).shader.resource_path == ROCK_SHADER_PATH
+
+
+## Legibilidade do shader das rochas: sem emissao (nenhum EMISSION no codigo nem no .gdshaderinc),
+## fosco (METALLIC = 0.0, ROUGHNESS escrito) e sem next_pass (D-002). A claridade e a saturacao do
+## albedo ficam a cargo de test_rochas_textura_d151.gd (luma 0,15-0,42, p99 <= 0,60, sat <= 0,25),
+## que mede o espelho em CPU das fotos; aqui nao ha albedo_color para ler.
+static func _rock_shader_problem(mat: ShaderMaterial, what: String) -> String:
+	var code: String = mat.shader.code
+	var inc: String = "res://src/core/rocha_textura.gdshaderinc"
+	if FileAccess.file_exists(inc):
+		code += FileAccess.get_file_as_string(inc)
+	if code.contains("EMISSION"):
+		return "%s: o shader das rochas escreve EMISSION perto da area de jogo" % what
+	if not code.contains("METALLIC = 0.0") or not code.contains("ROUGHNESS"):
+		return "%s: o shader das rochas nao e fosco (METALLIC = 0.0 e ROUGHNESS)" % what
+	if mat.next_pass != null:
+		return "%s: o shader das rochas com next_pass (draw a mais, D-002)" % what
+	return ""
+
+
 ## Problema de legibilidade de um triangulo de decoracao ("" = ok). Regras (D-101, D-019):
 ## material BaseMaterial3D (a regra le a cor); cor efetiva com luminancia <= max_luma e
 ## saturacao <= max_sat; cor saturada (s >= GRAY_SAT) longe do vermelho inimigo e do dano
 ## (matiz >= min_red_gap); emissao (se ligada) com energia <= max_emission e longe do vermelho.
 static func readability_problem(t: Dictionary, what: String, max_luma: float, max_sat: float,
 		min_red_gap: float, max_emission: float) -> String:
+	if _is_rock_shader_material(t["mat"]):
+		return _rock_shader_problem(t["mat"] as ShaderMaterial, what)
 	if not (t["mat"] is BaseMaterial3D):
-		return "%s: material %s nao e BaseMaterial3D (a regra de legibilidade le albedo/emissao)" % [what, t["mat"]]
+		return "%s: material %s nao e BaseMaterial3D nem o ShaderMaterial das rochas (a regra de legibilidade le albedo/emissao)" % [what, t["mat"]]
 	var mat: BaseMaterial3D = t["mat"] as BaseMaterial3D
 	var c: Color = effective_color(t)
 	if c.get_luminance() > max_luma:

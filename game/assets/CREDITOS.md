@@ -27,3 +27,18 @@ Pacotes de origem:
 ## Textura do chão (D-149)
 
 - **Coast Sand Rocks 02** — Rob Tuytel, Poly Haven (https://polyhaven.com), CC0. Chão do mundo aberto; detalhes em `texturas/chao/CREDITOS.md`.
+
+## Tipos de terreno e rochas (D-151)
+
+Todas do Poly Haven (https://polyhaven.com), CC0; detalhes em `texturas/chao/CREDITOS.md` e `texturas/rochas/CREDITOS.md`.
+
+- **Brown Mud 03** — Rob Tuytel. Lama nas partes baixas, margens e vaus.
+- **Forest Leaves 02** — Rob Tuytel. Folhas caídas perto dos bosques.
+- **Rocky Terrain 02** — Amal Kumar. Trilhas e chão gasto.
+- **Rocky Terrain 03** — Amal Kumar. Pedregulho perto dos afloramentos e penhascos.
+- **Burned Ground 01** — Rob Tuytel. Manchas raras de chão queimado perto das ruínas.
+- **Rock Wall 17** — Dimitrios Savva. Laterais das pedras e dos penhascos.
+- **Marble Rock 02** — Amal Kumar. Laterais das pedras (variação mais clara).
+- **Aerial Rocks 01** — Rob Tuytel. Topos das pedras e penhascos.
+- **Aerial Rocks 02** — Rob Tuytel. Topos das pedras e penhascos.
+- **Defense Wall 02** — Rob Tuytel. Pedra lavrada das ruínas e estátuas.

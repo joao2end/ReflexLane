@@ -51,19 +51,43 @@ uniform float relief_specular = 0.2;
 uniform float luma_floor = 0.05;
 uniform float luma_cap = 1.0;
 // D-149: photographic texture of the walkable ground (Coast Sand Rocks 02), planar in the world,
-// tex_tile_m m per repetition, broken by "texture bombing" (cells of tex_cell_m m, each with its own
+// layer_tile[0] m per repetition, broken by "texture bombing" (cells of tex_cell_m m, each with its own
 // rotation and offset from an integer hash; the 4 cells around a point blend with sharpened
 // bilinear weights and a variance-preserving sum). Numbers: res://data/chao_textura.tres
 // (GroundTextureParams); the CPU mirror is BlendedGround.ground_color.
 uniform bool ground_texture = false;
-uniform sampler2D tex_albedo : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D tex_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D tex_roughness : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float tex_tile_m = 15.0;
+// D-151: the terrain types of the walkable ground. Layer 0 is the base above (Coast Sand Rocks 02);
+// layers 1..5 (Brown Mud 03, Forest Leaves 02, Rocky Terrain 02 and 03, Burned Ground 01) blend by
+// their scores: gain x zone x (noise_floor + noise), zone from the biome mask (R near water or low,
+// G near groves, B near rocks, A near ruins) or biome_mask_b (near trilha / laje cells). Every layer is bombed
+// like the base (same cells, own tile) and graded (layer color + photo detail x contrast); the
+// layers blend with a variance-preserving sum. Data: res://data/terrenos_chao.tres
+// (GroundLayersParams); CPU mirror: BlendedGround.ground_layer_weights / ground_color.
+uniform sampler2DArray tex_albedo : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray tex_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray tex_roughness : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D biome_mask : filter_linear, repeat_disable;
+// R near the trail cells, G near the paving cells.
+uniform sampler2D biome_mask_b : filter_linear, repeat_disable;
+uniform vec4 biome_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float layer_tile[6];
+uniform vec3 layer_mean[6];
+uniform vec3 layer_color[6];
+uniform float layer_contrast[6];
+uniform float layer_gain[6];
+uniform vec2 layer_noise_offset[6];
+uniform float layer_noise_scale = 0.0125;
+uniform float layer_base_score = 1.0;
+uniform float layer_noise_floor = 0.5;
+uniform float layer_trail_rock = 0.3;
+uniform vec2 layer_burned_noise = vec2(0.42, 0.62);
+// Below this weight a layer is not sampled (the CPU mirror skips it too).
+uniform float layer_min_weight = 0.002;
+// D-151: rock faces of the relief (cliffs) with the rock textures, group "relevo".
+uniform bool rock_texture = false;
 uniform float tex_cell_m = 9.0;
 uniform float tex_blend_sharpness = 4.0;
 uniform uint tex_hash_seed = 149u;
-uniform vec3 tex_albedo_mean = vec3(0.269, 0.251, 0.15);
 uniform float tex_detail_contrast = 1.0;
 uniform float tex_photo_gain = 1.0;
 uniform float tex_type_gain = 0.5;
@@ -76,6 +100,8 @@ uniform float tex_roughness_floor = 0.7;
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
+
+#include "res://src/core/rocha_textura.gdshaderinc"
 
 // D-123: cubic B-spline sample on a grid of mask_block x mask_block texel blocks (each block one
 // value): 16 taps at the block centers, the same weights as BlendedGround.blend_weights.
@@ -152,59 +178,123 @@ void fragment() {
 		rr /= max(rsum, 0.0001);
 		vec3 rock = rock_color.rgb;
 		if (ground_texture) {
-			// Bombing: the 4 cells around p, each with its rotation and offset.
+			vec2 buv = (p - biome_rect.xy) / biome_rect.zw;
+			vec4 bm = texture(biome_mask, buv);
+			vec4 bb = texture(biome_mask_b, buv);
+			float nz[6];
+			for (int j = 0; j < 6; j++) {
+				nz[j] = textureLod(edge_noise, p * layer_noise_scale + layer_noise_offset[j], 0.0).r;
+			}
+			float lw[6];
+			lw[0] = layer_base_score;
+			lw[1] = layer_gain[1] * bm.r * (layer_noise_floor + nz[1]);
+			lw[2] = layer_gain[2] * bm.g * (layer_noise_floor + nz[2]);
+			lw[3] = layer_gain[3] * clamp(bb.r + layer_trail_rock * bm.b, 0.0, 1.0) * (layer_noise_floor + nz[3]);
+			lw[4] = layer_gain[4] * bm.b * (layer_noise_floor + nz[4]);
+			lw[5] = layer_gain[5] * max(bm.a, bb.g) * smoothstep(layer_burned_noise.x, layer_burned_noise.y, nz[5]);
+			float lsum = 0.0;
+			for (int j = 0; j < 6; j++) {
+				lsum += lw[j];
+			}
+			for (int j = 0; j < 6; j++) {
+				lw[j] /= max(lsum, 1e-6);
+			}
+			// Bombing: the 4 cells around p, each with its rotation and offset (shared by the layers).
 			vec2 g = p / tex_cell_m - 0.5;
 			vec2 i0 = floor(g);
 			vec2 f = g - i0;
-			vec2 q = p / tex_tile_m;
-			vec3 acc = vec3(0.0);
-			vec2 nacc = vec2(0.0);
-			float racc = 0.0;
-			float wsum = 0.0;
-			float w2 = 0.0;
 			float ws[4];
+			float wsum = 0.0;
 			for (int k = 0; k < 4; k++) {
 				float fx = (k % 2 == 1) ? f.x : 1.0 - f.x;
 				float fy = (k / 2 == 1) ? f.y : 1.0 - f.y;
 				ws[k] = pow(fx * fy, tex_blend_sharpness);
 				wsum += ws[k];
 			}
+			vec2 cs_sn[4];
+			vec2 offs[4];
+			float w2 = 0.0;
 			for (int k = 0; k < 4; k++) {
-				float wk = ws[k] / max(wsum, 1e-6);
+				ws[k] /= max(wsum, 1e-6);
 				uint h = cell_hash(ivec2(i0) + ivec2(k % 2, k / 2));
 				float ang = float(h & 65535u) / 65536.0 * 6.28318530718;
-				vec2 off = vec2(float((h >> 16u) & 255u), float(h >> 24u)) / 256.0;
-				float cs = cos(ang);
-				float sn = sin(ang);
-				vec2 uv = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y) + off;
-				acc += wk * (texture(tex_albedo, uv).rgb - tex_albedo_mean);
-				vec2 nt = texture(tex_normal, uv).rg * 2.0 - 1.0;
-				// Back to the fixed frame (tangent +X, binormal -Z): R^T (x, -y), then (d.x, -d.y).
-				vec2 d = vec2(cs * nt.x - sn * nt.y, -sn * nt.x - cs * nt.y);
-				nacc += wk * vec2(d.x, -d.y);
-				racc += wk * texture(tex_roughness, uv).r;
-				w2 += wk * wk;
+				offs[k] = vec2(float((h >> 16u) & 255u), float(h >> 24u)) / 256.0;
+				cs_sn[k] = vec2(cos(ang), sin(ang));
+				w2 += ws[k] * ws[k];
 			}
-			vec3 tx = max(tex_albedo_mean + acc * (tex_detail_contrast / sqrt(max(w2, 1e-6))), vec3(0.0));
+			float inv_w2 = inversesqrt(max(w2, 1e-6));
+			vec3 smooth_c = vec3(0.0);
+			vec3 dev = vec3(0.0);
+			vec2 nacc = vec2(0.0);
+			float racc = 0.0;
+			float lw2 = 0.0;
+			float lr = 1.0;
 			float fade = 1.0 - smoothstep(cliff_calm.x, cliff_calm.y, COLOR.g * 45.0);
-			vec3 photo = tx * tex_photo_gain;
-			vec3 tinted = base * tex_type_gain * tx / max(tex_albedo_mean, vec3(0.001));
-			vec3 gc = mix(photo, tinted, tex_type_tint);
-			gc = mix(vec3(luma709(gc)), gc, tex_saturation);
-			base = mix(base, gc, fade);
-			float lr = luma709(tx) / max(luma709(tex_albedo_mean), 0.001);
+			for (int j = 0; j < 6; j++) {
+				if (j > 0 && lw[j] < layer_min_weight) {
+					continue;
+				}
+				vec2 q = p / layer_tile[j];
+				vec3 acc = vec3(0.0);
+				vec2 nj = vec2(0.0);
+				float rj = 0.0;
+				for (int k = 0; k < 4; k++) {
+					float cs = cs_sn[k].x;
+					float sn = cs_sn[k].y;
+					vec3 uv = vec3(vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y) + offs[k], float(j));
+					acc += ws[k] * (texture(tex_albedo, uv).rgb - layer_mean[j]);
+					vec2 nt = texture(tex_normal, uv).rg * 2.0 - 1.0;
+					// Back to the fixed frame (tangent +X, binormal -Z): R^T (x, -y), then (d.x, -d.y).
+					vec2 d = vec2(cs * nt.x - sn * nt.y, -sn * nt.x - cs * nt.y);
+					nj += ws[k] * vec2(d.x, -d.y);
+					rj += ws[k] * texture(tex_roughness, uv).r;
+				}
+				vec3 lc;
+				vec3 lm;
+				if (j == 0) {
+					// D-149 grading of the base (photo and type tint).
+					vec3 tx = max(layer_mean[0] + acc * (tex_detail_contrast * inv_w2), vec3(0.0));
+					vec3 gc = mix(tx * tex_photo_gain, base * tex_type_gain * tx / max(layer_mean[0], vec3(0.001)), tex_type_tint);
+					lc = mix(vec3(luma709(gc)), gc, tex_saturation);
+					vec3 gm = mix(layer_mean[0] * tex_photo_gain, base * tex_type_gain, tex_type_tint);
+					lm = mix(vec3(luma709(gm)), gm, tex_saturation);
+					lr = luma709(tx) / max(luma709(layer_mean[0]), 0.001);
+				} else {
+					lm = layer_color[j];
+					lc = lm + acc * (layer_contrast[j] * inv_w2);
+				}
+				smooth_c += lw[j] * lm;
+				dev += lw[j] * (lc - lm);
+				lw2 += lw[j] * lw[j];
+				nacc += lw[j] * nj;
+				racc += lw[j] * rj;
+			}
+			vec3 gcol = smooth_c + dev * inversesqrt(max(lw2, 1e-6));
+			base = mix(base, gcol, fade);
 			rock = mix(rock, rock * tex_rock_gain * lr, fade);
 			NORMAL_MAP = vec3(nacc * 0.5 + 0.5, 1.0);
 			NORMAL_MAP_DEPTH = tex_normal_strength * fade;
 			rr = mix(rr, racc, tex_roughness_mix * fade);
 		}
+		if (rock_texture) {
+			float cliff = smoothstep(cliff_calm.x, cliff_calm.y, COLOR.g * 45.0);
+			if (cliff > 0.001) {
+				vec3 rn;
+				float rrough;
+				vec3 rc = rk_rock(world_pos, normalize(world_nrm), 0.0, rn, rrough);
+				rock = mix(rock, rc, cliff);
+				rr = mix(rr, rrough, cliff);
+			}
+		}
 		float rk = smoothstep(rock_slope.x, rock_slope.y, COLOR.g * 45.0);
 		vec3 c = mix(base, rock, rk);
-		float calm = 1.0 - rock_calm * rk;
+		// D-151: the textured cliffs keep the rock photo (no height tone, wetness or noise on them).
+		float cliff_rt = rock_texture ? smoothstep(cliff_calm.x, cliff_calm.y, COLOR.g * 45.0) : 0.0;
+		float calm = (1.0 - rock_calm * rk) * (1.0 - cliff_rt);
 		float hn = COLOR.r - height_pivot;
 		c *= 1.0 + calm * hn * height_tone;
 		c += calm * hn * height_tint;
-		c = mix(c, c * wet_tint, COLOR.b);
+		c = mix(c, c * wet_tint, COLOR.b * (1.0 - cliff_rt));
 		float n = (texture(edge_noise, p * relief_noise_scale.x).r - 0.5) * 1.2
 			+ (texture(edge_noise, p * relief_noise_scale.y).r - 0.5) * 0.8;
 		c *= 1.0 + calm * relief_noise * n;
