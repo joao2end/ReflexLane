@@ -13,9 +13,10 @@ extends RefCounted
 
 const SHADER: Shader = preload("res://src/core/rocha_textura.gdshader")
 ## Stone models (D-119 ids) whose stone surfaces take the rock shader.
-const STONE_MODEL_RE: String = "^(rock_|stone_|cliff_|statue_|Rock_|bridge_(side|center)_stone|path_stone)"
+## D-153: the carved ruins of the estruturas pack (ruina_lavrada_*) are dressed stone too.
+const STONE_MODEL_RE: String = "^(rock_|stone_|cliff_|statue_|Rock_|bridge_(side|center)_stone|path_stone|ruina_lavrada_)"
 ## Models always drawn as dressed stone (ruins) or as cliff edges, whatever their label.
-const RUIN_MODEL_RE: String = "^(statue_|bridge_(side|center)_stone)"
+const RUIN_MODEL_RE: String = "^(statue_|bridge_(side|center)_stone|ruina_lavrada_)"
 const EDGE_MODEL_RE: String = "^cliff_"
 ## Labels of the blockers/items that mark the ruin mask.
 const RUIN_RULES: PackedStringArray = ["ruina"]

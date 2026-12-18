@@ -194,21 +194,33 @@ script = ExtResource("asset")
 id = "Rock_5"
 tags = PackedStringArray("pedra")
 
-[sub_resource type="Resource" id="k_statue_column"]
+[sub_resource type="Resource" id="e_ruina_lavrada_coluna"]
 script = ExtResource("asset")
-id = "statue_column"
+id = "ruina_lavrada_coluna"
 tags = PackedStringArray("ruina")
 cast_shadow = true
 
-[sub_resource type="Resource" id="k_statue_columnDamaged"]
+[sub_resource type="Resource" id="e_ruina_lavrada_coluna_quebrada"]
 script = ExtResource("asset")
-id = "statue_columnDamaged"
+id = "ruina_lavrada_coluna_quebrada"
 tags = PackedStringArray("ruina")
 cast_shadow = true
 
-[sub_resource type="Resource" id="k_statue_obelisk"]
+[sub_resource type="Resource" id="e_ruina_lavrada_obelisco"]
 script = ExtResource("asset")
-id = "statue_obelisk"
+id = "ruina_lavrada_obelisco"
+tags = PackedStringArray("ruina")
+cast_shadow = true
+
+[sub_resource type="Resource" id="e_ruina_lavrada_muro"]
+script = ExtResource("asset")
+id = "ruina_lavrada_muro"
+tags = PackedStringArray("ruina")
+cast_shadow = true
+
+[sub_resource type="Resource" id="e_ruina_lavrada_bloco"]
+script = ExtResource("asset")
+id = "ruina_lavrada_bloco"
 tags = PackedStringArray("ruina")
 cast_shadow = true
 
@@ -262,49 +274,59 @@ script = ExtResource("asset")
 id = "Grass_2"
 tags = PackedStringArray("grama")
 
-[sub_resource type="Resource" id="k_bridge_side_stone"]
+[sub_resource type="Resource" id="e_ponte_side_madeira"]
 script = ExtResource("asset")
-id = "bridge_side_stone"
+id = "ponte_side_madeira"
 tags = PackedStringArray("ponte")
 
-[sub_resource type="Resource" id="k_bridge_center_stone"]
+[sub_resource type="Resource" id="e_ponte_center_madeira"]
 script = ExtResource("asset")
-id = "bridge_center_stone"
+id = "ponte_center_madeira"
 tags = PackedStringArray("ponte")
 
-[sub_resource type="Resource" id="k_bridge_side_wood"]
+[sub_resource type="Resource" id="e_ponte_side_tabuas"]
 script = ExtResource("asset")
-id = "bridge_side_wood"
+id = "ponte_side_tabuas"
 tags = PackedStringArray("ponte")
 
-[sub_resource type="Resource" id="k_bridge_center_wood"]
+[sub_resource type="Resource" id="e_ponte_center_tabuas"]
 script = ExtResource("asset")
-id = "bridge_center_wood"
+id = "ponte_center_tabuas"
 tags = PackedStringArray("ponte")
 
-[sub_resource type="Resource" id="k_path_stone"]
+[sub_resource type="Resource" id="e_ponte_side_pedra"]
 script = ExtResource("asset")
-id = "path_stone"
+id = "ponte_side_pedra"
 tags = PackedStringArray("ponte")
 
-[sub_resource type="Resource" id="k_path_stoneCircle"]
+[sub_resource type="Resource" id="e_ponte_center_pedra"]
 script = ExtResource("asset")
-id = "path_stoneCircle"
+id = "ponte_center_pedra"
 tags = PackedStringArray("ponte")
 
-[sub_resource type="Resource" id="k_stone_smallFlatA"]
+[sub_resource type="Resource" id="e_vau_stone_01"]
 script = ExtResource("asset")
-id = "stone_smallFlatA"
+id = "vau_stone_01"
 tags = PackedStringArray("ponte")
 
-[sub_resource type="Resource" id="k_stone_smallFlatB"]
+[sub_resource type="Resource" id="e_vau_namaqualand_b"]
 script = ExtResource("asset")
-id = "stone_smallFlatB"
+id = "vau_namaqualand_b"
 tags = PackedStringArray("ponte")
 
-[sub_resource type="Resource" id="k_stone_smallFlatC"]
+[sub_resource type="Resource" id="e_vau_namaqualand_e"]
 script = ExtResource("asset")
-id = "stone_smallFlatC"
+id = "vau_namaqualand_e"
+tags = PackedStringArray("ponte")
+
+[sub_resource type="Resource" id="e_vau_rock_07"]
+script = ExtResource("asset")
+id = "vau_rock_07"
+tags = PackedStringArray("ponte")
+
+[sub_resource type="Resource" id="e_vau_rock_09"]
+script = ExtResource("asset")
+id = "vau_rock_09"
 tags = PackedStringArray("ponte")
 
 [sub_resource type="Resource" id="r_arvores_ilha"]
@@ -618,7 +640,7 @@ max_top = 0.0
 script = ExtResource("rule")
 id = "ruinas"
 terrain = "laje"
-assets = PackedStringArray("statue_column", "statue_columnDamaged", "statue_obelisk")
+assets = PackedStringArray("ruina_lavrada_coluna", "ruina_lavrada_coluna_quebrada", "ruina_lavrada_obelisco", "ruina_lavrada_bloco")
 density = 5.0
 min_spacing = 2.6
 scale_range = Vector2(0.85, 1.2)
@@ -692,7 +714,7 @@ max_top = 2.4
 [resource]
 script = ExtResource("rules")
 terrain_types = Array[ExtResource("type")]([SubResource("t_laje"), SubResource("t_grama"), SubResource("t_trilha"), SubResource("t_clareira"), SubResource("t_rocha"), SubResource("t_agua"), SubResource("t_floresta")])
-assets = Array[ExtResource("asset")]([SubResource("a_CommonTree_3"), SubResource("a_PineTree_2"), SubResource("a_PineTree_4"), SubResource("a_CommonTree_4"), SubResource("a_Bush_1"), SubResource("a_Bush_2"), SubResource("a_Grass"), SubResource("a_Grass_Short"), SubResource("a_Rock_1"), SubResource("a_Rock_3"), SubResource("a_Rock_Moss_2"), SubResource("a_Flowers"), SubResource("a_Plant_5"), SubResource("a_junco"), SubResource("a_cristal_violeta"), SubResource("a_ruina_coluna"), SubResource("a_ruina_arco"), SubResource("a_poste_runa"), SubResource("a_piso_liso"), SubResource("a_piso_fundo"), SubResource("k_rock_largeA"), SubResource("k_rock_tallA"), SubResource("k_stone_largeA"), SubResource("k_stone_largeB"), SubResource("k_stone_largeC"), SubResource("k_stone_tallA"), SubResource("k_stone_tallB"), SubResource("k_stone_tallC"), SubResource("k_Rock_5"), SubResource("k_statue_column"), SubResource("k_statue_columnDamaged"), SubResource("k_statue_obelisk"), SubResource("k_cliff_large_stone"), SubResource("k_cliff_stone"), SubResource("k_cliff_half_stone"), SubResource("k_cliff_top_stone"), SubResource("k_plant_bushLarge"), SubResource("k_plant_bush"), SubResource("k_stump_oldTall"), SubResource("k_grass_leafsLarge"), SubResource("k_plant_flatTall"), SubResource("k_Grass_2"), SubResource("k_bridge_side_stone"), SubResource("k_bridge_center_stone"), SubResource("k_bridge_side_wood"), SubResource("k_bridge_center_wood"), SubResource("k_path_stone"), SubResource("k_path_stoneCircle"), SubResource("k_stone_smallFlatA"), SubResource("k_stone_smallFlatB"), SubResource("k_stone_smallFlatC")])
+assets = Array[ExtResource("asset")]([SubResource("a_CommonTree_3"), SubResource("a_PineTree_2"), SubResource("a_PineTree_4"), SubResource("a_CommonTree_4"), SubResource("a_Bush_1"), SubResource("a_Bush_2"), SubResource("a_Grass"), SubResource("a_Grass_Short"), SubResource("a_Rock_1"), SubResource("a_Rock_3"), SubResource("a_Rock_Moss_2"), SubResource("a_Flowers"), SubResource("a_Plant_5"), SubResource("a_junco"), SubResource("a_cristal_violeta"), SubResource("a_ruina_coluna"), SubResource("a_ruina_arco"), SubResource("a_poste_runa"), SubResource("a_piso_liso"), SubResource("a_piso_fundo"), SubResource("k_rock_largeA"), SubResource("k_rock_tallA"), SubResource("k_stone_largeA"), SubResource("k_stone_largeB"), SubResource("k_stone_largeC"), SubResource("k_stone_tallA"), SubResource("k_stone_tallB"), SubResource("k_stone_tallC"), SubResource("k_Rock_5"), SubResource("e_ruina_lavrada_coluna"), SubResource("e_ruina_lavrada_coluna_quebrada"), SubResource("e_ruina_lavrada_obelisco"), SubResource("e_ruina_lavrada_muro"), SubResource("e_ruina_lavrada_bloco"), SubResource("k_cliff_large_stone"), SubResource("k_cliff_stone"), SubResource("k_cliff_half_stone"), SubResource("k_cliff_top_stone"), SubResource("k_plant_bushLarge"), SubResource("k_plant_bush"), SubResource("k_stump_oldTall"), SubResource("k_grass_leafsLarge"), SubResource("k_plant_flatTall"), SubResource("k_Grass_2"), SubResource("e_ponte_side_madeira"), SubResource("e_ponte_center_madeira"), SubResource("e_ponte_side_tabuas"), SubResource("e_ponte_center_tabuas"), SubResource("e_ponte_side_pedra"), SubResource("e_ponte_center_pedra"), SubResource("e_vau_stone_01"), SubResource("e_vau_namaqualand_b"), SubResource("e_vau_namaqualand_e"), SubResource("e_vau_rock_07"), SubResource("e_vau_rock_09")])
 rules = Array[ExtResource("rule")]([SubResource("r_arvores_ilha"), SubResource("r_plantas_ilha"), SubResource("r_flores_clareira"), SubResource("r_grama_clareira"), SubResource("r_arvores_rio"), SubResource("r_arbustos_grama"), SubResource("r_tufos_grama"), SubResource("r_pedras_margem"), SubResource("r_juncos_rio"), SubResource("r_ruinas_laje"), SubResource("r_cristais_laje"), SubResource("r_postes_trilha")])
 map_seed = -1
 max_generation_ms = 50.0
@@ -724,11 +746,11 @@ blocker_models = {
 "borda_rocha": PackedStringArray("cliff_large_stone", "cliff_stone", "cliff_half_stone", "cliff_top_stone"),
 "canteiro": PackedStringArray("plant_bush", "Bush_2", "Rock_Moss_2", "Rock_1"),
 "rocha": PackedStringArray("stone_largeA", "stone_largeB", "stone_largeC", "stone_tallA", "stone_tallB", "rock_largeA", "rock_tallA", "Rock_1", "Rock_3", "Rock_Moss_2"),
-"ruina": PackedStringArray("stone_largeB", "statue_column", "stone_largeC", "statue_columnDamaged", "stone_tallC", "statue_obelisk", "stone_largeA")
+"ruina": PackedStringArray("stone_largeB", "ruina_lavrada_coluna", "stone_largeC", "ruina_lavrada_coluna_quebrada", "ruina_lavrada_muro", "stone_tallC", "ruina_lavrada_obelisco", "ruina_lavrada_bloco", "stone_largeA")
 }
 blocker_border_depth = 2.5
-bridge_models = PackedStringArray("bridge_side_stone", "bridge_center_stone", "bridge_side_wood", "bridge_center_wood")
-ford_models = PackedStringArray("path_stone", "path_stoneCircle", "stone_smallFlatA", "stone_smallFlatB", "stone_smallFlatC")
+bridge_models = PackedStringArray("ponte_side_madeira", "ponte_center_madeira", "ponte_side_tabuas", "ponte_center_tabuas", "ponte_side_pedra", "ponte_center_pedra")
+ford_models = PackedStringArray("vau_stone_01", "vau_namaqualand_b", "vau_namaqualand_e", "vau_rock_07", "vau_rock_09")
 relief_range = Vector2(8, 12)
 max_walk_slope_deg = 28.0
 max_cliff_detour = 70.0
