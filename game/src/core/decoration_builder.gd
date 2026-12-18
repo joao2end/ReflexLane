@@ -16,7 +16,9 @@ const KENNEY_DIR: String = "res://assets/natureza_kenney"
 const ESTRUTURAS_DIR: String = "res://assets/estruturas"
 ## D-152: the realistic vegetation pipeline (art/blender/vegetacao_realista.py, Poly Haven cards).
 const VEGETATION_DIR: String = "res://assets/vegetacao_realista"
-const MODEL_DIRS: PackedStringArray = [NATURE_DIR, KENNEY_DIR, ESTRUTURAS_DIR, VEGETATION_DIR]
+## D-154: the scanned Poly Haven rocks (art/blender/rochas_realistas.py), ids rr_*.
+const REALISTIC_ROCKS_DIR: String = "res://assets/rochas_realistas"
+const MODEL_DIRS: PackedStringArray = [NATURE_DIR, KENNEY_DIR, ESTRUTURAS_DIR, VEGETATION_DIR, REALISTIC_ROCKS_DIR]
 const META_MODEL: StringName = &"modelo"
 const ROOT_NAME: String = "Decoracao"
 const FIELD_ITEMS: String = "items"

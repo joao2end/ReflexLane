@@ -8,6 +8,9 @@ const NATURE_MANIFEST: String = "res://assets/natureza/manifest.json"
 ## com a da Quaternius (nature_models): os modelos de vegetacao low-poly sairam do mundo aberto.
 const VEG_DIR: String = "res://assets/vegetacao_realista"
 const VEG_MANIFEST: String = "res://assets/vegetacao_realista/manifest.json"
+## D-154: rochas escaneadas (Poly Haven). Suas pedras (kind "pedra") sao o tipo pedra da decoracao,
+## ja que a D-154 tirou os Rock_* da Quaternius da decoracao (fora ruinas, pontes e vaus).
+const ROCKS_MANIFEST: String = "res://assets/rochas_realistas/manifest.json"
 ## Meta opcional de uma MultiMeshInstance3D/MeshInstance3D da decoracao com o id do modelo
 ## (sem ela vale o nome do no).
 const META_MODEL: String = "modelo"
@@ -34,9 +37,17 @@ static func veg_manifest() -> Dictionary:
 
 
 ## {nome do modelo: entrada do manifesto}: Quaternius (D-084) + vegetacao realista (D-152; mesmos campos
-## "name" e "kind").
+## "name" e "kind") + pedras escaneadas da D-154 (so as de kind "pedra").
 static func nature_models() -> Dictionary:
 	var out: Dictionary = {}
+	if FileAccess.file_exists(ROCKS_MANIFEST):
+		var rd: Variant = JSON.parse_string(FileAccess.get_file_as_string(ROCKS_MANIFEST))
+		var rm: Variant = (rd as Dictionary).get("models", []) if rd is Dictionary else []
+		if rm is Array:
+			for v: Variant in rm:
+				if v is Dictionary and str((v as Dictionary).get("kind", "")) == "pedra" \
+						and str((v as Dictionary).get("name", "")) != "":
+					out[str((v as Dictionary)["name"])] = v
 	for m: Dictionary in [manifest(), veg_manifest()]:
 		var models: Variant = m.get("models", [])
 		if models is Array:
