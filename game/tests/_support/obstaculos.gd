@@ -23,7 +23,7 @@ const QUATERNIUS_VENDOR: String = "art/vendor/quaternius/nature/fbx"
 ## os rock_*/stone_* do Kenney nem com os Rock_* da Quaternius). Contrato: tests/CONTRATO_rochas_d154.md.
 const REALISTIC_DIR: String = "res://assets/rochas_realistas"
 const REALISTIC_MANIFEST: String = "res://assets/rochas_realistas/manifest.json"
-const POLYHAVEN_VENDOR: String = "art/vendor/polyhaven/models"
+const POLYHAVEN_MODELS_VENDOR: String = "art/vendor/polyhaven/models"
 const REALISTIC_ID_RE: String = "^rr_[a-z0-9_]+$"
 const RULES_DATA: String = "res://data/terreno/semantico/kiting.tres"
 const LIBRARY: String = "res://data/terreno/modulos.tres"
