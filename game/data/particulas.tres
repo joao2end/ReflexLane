@@ -46,12 +46,12 @@ efeitos = {
 "radius": 0.2, "size": 0.06, "spread": 65.0, "tipo": "gotas", "up": 0.4, "vel_max": 3.5, "vel_min": 1.5
 },
 "impacto_poeira": {
-"amount": 6, "color": Color(0.5, 0.42, 0.33, 0.7), "damping": 2.0, "gravity": -0.2, "lifetime": 0.6,
-"radius": 0.2, "size": 0.22, "spread": 80.0, "tipo": "poeira", "up": 0.2, "vel_max": 1.6, "vel_min": 0.6
+"amount": 6, "color": Color(0.46, 0.4, 0.32, 0.6), "damping": 2.0, "gravity": -0.2, "lifetime": 0.6,
+"radius": 0.2, "size": 0.13, "spread": 80.0, "tipo": "poeira", "up": 0.2, "vel_max": 1.6, "vel_min": 0.6
 },
 "passo_poeira": {
-"amount": 5, "color": Color(0.5, 0.42, 0.33, 0.7), "damping": 2.0, "gravity": -0.2, "lifetime": 0.5,
-"radius": 0.12, "size": 0.16, "spread": 80.0, "tipo": "poeira", "up": 0.1, "vel_max": 0.9, "vel_min": 0.3
+"amount": 5, "color": Color(0.46, 0.4, 0.32, 0.6), "damping": 2.0, "gravity": -0.2, "lifetime": 0.5,
+"radius": 0.12, "size": 0.09, "spread": 80.0, "tipo": "poeira", "up": 0.1, "vel_max": 0.9, "vel_min": 0.3
 }
 }
 orcamento_total = 120
