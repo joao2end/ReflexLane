@@ -142,6 +142,8 @@ var _flash_from: Node3D
 var _flash_to: Node3D
 var _heal_fx: Node3D
 var _impacts: ProjectileImpacts
+## D-144: the mode's pool of effect lights (null outside a mode).
+var _lights: DynamicLights
 var _r_on: bool = false
 var _r_time: float = 0.0
 var _flash_left: float = 0.0
@@ -314,6 +316,12 @@ func _muzzle_now() -> Vector3:
 		return _muzzle.global_position
 	var hand: Transform3D = _skel.global_transform * _skel.get_bone_global_pose(bone)
 	return hand * (_hand.global_transform.affine_inverse() * _muzzle.global_position)
+
+
+## D-144: shots and impacts light the ground through `pool`.
+func set_lights(pool: DynamicLights) -> void:
+	_lights = pool
+	_impacts.lights = pool
 
 
 func get_weapon_style() -> int:
@@ -613,6 +621,8 @@ func _launch(s: Shot, target: Unit, speed: float) -> void:
 	if _player.can_process():
 		s.vfx.launch(s.node, s.style, _vfx_size(s), s.node.position)
 		s.vfx.aim(target.global_position + Vector3(0.0, FLIGHT_HEIGHT, 0.0) - s.node.position)
+		if _lights != null:
+			_lights.follow(&"projectile_hero", s.node)
 
 
 ## D-126: where the basic attack leaves: the tip of the weapon in her hand ("Boca"); without
@@ -637,6 +647,8 @@ func _finish(s: Shot) -> void:
 	s.target = null
 	s.node.visible = false
 	s.vfx.stop()
+	if _lights != null:
+		_lights.release_for(s.node)
 
 
 static func _vfx_size(s: Shot) -> float:
