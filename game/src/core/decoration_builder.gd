@@ -12,7 +12,9 @@ extends RefCounted
 const NATURE_DIR: String = "res://assets/natureza"
 ## D-119: the Kenney Nature Kit pipeline (art/blender/natureza_kenney.py), same lookup by id.
 const KENNEY_DIR: String = "res://assets/natureza_kenney"
-const MODEL_DIRS: PackedStringArray = [NATURE_DIR, KENNEY_DIR]
+## D-154: the scanned Poly Haven rocks (art/blender/rochas_realistas.py), ids rr_*.
+const REALISTIC_ROCKS_DIR: String = "res://assets/rochas_realistas"
+const MODEL_DIRS: PackedStringArray = [NATURE_DIR, KENNEY_DIR, REALISTIC_ROCKS_DIR]
 const META_MODEL: StringName = &"modelo"
 const ROOT_NAME: String = "Decoracao"
 const FIELD_ITEMS: String = "items"

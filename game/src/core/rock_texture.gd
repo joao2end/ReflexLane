@@ -13,7 +13,14 @@ extends RefCounted
 
 const SHADER: Shader = preload("res://src/core/rocha_textura.gdshader")
 ## Stone models (D-119 ids) whose stone surfaces take the rock shader.
-const STONE_MODEL_RE: String = "^(rock_|stone_|cliff_|statue_|Rock_|bridge_(side|center)_stone|path_stone)"
+## D-154: the scanned Poly Haven rocks (rr_*) too.
+const STONE_MODEL_RE: String = "^(rr_|rock_|stone_|cliff_|statue_|Rock_|bridge_(side|center)_stone|path_stone)"
+## D-154: scanned rocks (res://assets/rochas_realistas, manifest kind penhasco = cliff edge).
+const SCAN_MODEL_RE: String = "^rr_"
+const SCAN_KIND_CLIFF: String = "penhasco"
+const META_SCAN_MATERIALS: String = "_scan_materials"
+## Texels darker than this (luma) are the empty part of a scan atlas (left out of its mean).
+const SCAN_EMPTY_LUMA: float = 0.02
 ## Models always drawn as dressed stone (ruins) or as cliff edges, whatever their label.
 const RUIN_MODEL_RE: String = "^(statue_|bridge_(side|center)_stone)"
 const EDGE_MODEL_RE: String = "^cliff_"
@@ -34,6 +41,10 @@ const LUMA_W: Vector3 = Vector3(0.2126, 0.7152, 0.0722)
 static var _re: RegEx
 static var _ruin_re: RegEx
 static var _edge_re: RegEx
+static var _scan_re: RegEx
+static var _scan_entries: Dictionary = {}
+static var _scan_loaded: bool = false
+static var _scan_luma: Dictionary = {}
 
 
 static func params() -> RockTextureParams:
@@ -228,6 +239,9 @@ static func bind(mat: ShaderMaterial, group: String) -> bool:
 ## "rocha" (natural; the ruin mask turns the ones inside the ruins into dressed stone).
 static func model_group(id: String) -> String:
 	is_stone_model(id)
+	if is_scan_model(id):
+		var kind: String = str(scan_entry(id).get("kind", ""))
+		return "borda_rocha" if kind == SCAN_KIND_CLIFF else RockTextureParams.GROUP_ROCHA
 	if _ruin_re.search(id) != null:
 		return RockTextureParams.GROUP_RUINA
 	if _edge_re.search(id) != null:
@@ -294,7 +308,7 @@ static func world_mesh(world: Dictionary, id: String, library: TerrainLibrary) -
 	var cache: Dictionary = world[META_MESHES]
 	if cache.has(id):
 		return cache[id]
-	var mat: ShaderMaterial = world_material(world, model_group(id))
+	var mat: ShaderMaterial = model_material(world, id)
 	if mat == null:
 		cache[id] = mesh
 		return mesh
@@ -307,3 +321,162 @@ static func world_mesh(world: Dictionary, id: String, library: TerrainLibrary) -
 	out.custom_aabb = mesh.custom_aabb
 	cache[id] = out
 	return out
+
+
+## The rock material of model `id` in `world`: the group material of the D-151, or for a scanned
+## rock (D-154) its own copy with the maps of the model.
+static func model_material(world: Dictionary, id: String) -> ShaderMaterial:
+	if is_scan_model(id):
+		return scan_material(world, id)
+	return world_material(world, model_group(id))
+
+
+# === D-154: scanned rocks ========================================================================
+
+static func scan_params() -> RealisticRocksParams:
+	return RealisticRocksParams.get_default()
+
+
+## True for a scanned Poly Haven rock id (rr_*).
+static func is_scan_model(id: String) -> bool:
+	if _scan_re == null:
+		_scan_re = RegEx.create_from_string(SCAN_MODEL_RE)
+	return _scan_re.search(id) != null
+
+
+## Manifest entry of scanned rock `id` ({} if unknown).
+static func scan_entry(id: String) -> Dictionary:
+	if not _scan_loaded:
+		_scan_loaded = true
+		if FileAccess.file_exists(RealisticRocksParams.MANIFEST):
+			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(RealisticRocksParams.MANIFEST))
+			if d is Dictionary:
+				for v: Variant in (d as Dictionary).get("models", []):
+					if v is Dictionary:
+						_scan_entries[str((v as Dictionary).get("name", ""))] = v
+	return _scan_entries.get(id, {})
+
+
+## Texture `kind` (albedo, normal, arm, roughness) of scanned rock `id` (null if missing).
+static func scan_texture(id: String, kind: String) -> Texture2D:
+	var tex: Dictionary = scan_entry(id).get("textures", {})
+	var path: String = str(tex.get(kind, ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
+
+
+## The occlusion/roughness map of `id`: the ARM map, else the roughness map ({tex, arm}).
+static func _scan_rough(id: String) -> Dictionary:
+	var arm: Texture2D = scan_texture(id, "arm")
+	if arm != null:
+		return {"tex": arm, "arm": true}
+	return {"tex": scan_texture(id, "roughness"), "arm": false}
+
+
+## Numbers of scanned rock `id`: {mix, gain, saturation, ao, arm, tint} (the shader uniforms).
+static func scan_numbers(id: String) -> Dictionary:
+	var p: RealisticRocksParams = scan_params()
+	var e: Dictionary = scan_entry(id)
+	var moss: bool = bool(e.get("moss", false))
+	var alb: Texture2D = scan_texture(id, "albedo")
+	# Measured by the pipeline (manifest albedo_luma); read from the map only if missing.
+	var mean: float = float(e.get("albedo_luma", -1.0))
+	if mean <= 0.0:
+		mean = _mean_luma(alb, p.stats_mip if p != null else 4)
+	var r: Dictionary = _scan_rough(id)
+	if p == null:
+		return {"mix": 0.0, "gain": 1.0, "saturation": 1.0, "ao": 0.0, "arm": bool(r["arm"]), "tint": Color.WHITE}
+	return {"mix": p.moss_albedo_mix if moss else p.scan_albedo_mix, "gain": p.scan_luma / maxf(mean, 0.01),
+		"saturation": p.moss_saturation if moss else p.scan_saturation, "ao": p.scan_ao_strength, "arm": bool(r["arm"]),
+		"tint": p.moss_tint if moss else Color.WHITE}
+
+
+## Mean luma (raw sRGB) of `tex` at mip `level` (cached per texture).
+static func _mean_luma(tex: Texture2D, level: int) -> float:
+	if tex == null:
+		return 0.5
+	if _scan_luma.has(tex.resource_path):
+		return _scan_luma[tex.resource_path]
+	var img: Image = TextureLayers.cpu_image(tex, level)
+	var sum: float = 0.0
+	var n: int = 0
+	if img != null:
+		for y: int in img.get_height():
+			for x: int in img.get_width():
+				var c: Color = img.get_pixel(x, y)
+				var l: float = LUMA_W.dot(Vector3(c.r, c.g, c.b))
+				# The unused (black) part of a set atlas is not the stone.
+				if l > SCAN_EMPTY_LUMA:
+					sum += l
+					n += 1
+	var m: float = sum / float(n) if n > 0 else 0.5
+	_scan_luma[tex.resource_path] = m
+	return m
+
+
+## The material of scanned rock `id` in `world` (one per model, D-129: a copy of the group
+## material of the D-151 with the maps of the model; built once per world).
+static func scan_material(world: Dictionary, id: String) -> ShaderMaterial:
+	if not world.has(META_SCAN_MATERIALS):
+		world[META_SCAN_MATERIALS] = {}
+	var mats: Dictionary = world[META_SCAN_MATERIALS]
+	if mats.has(id):
+		return mats[id]
+	var base: ShaderMaterial = world_material(world, model_group(id))
+	var alb: Texture2D = scan_texture(id, "albedo")
+	var nor: Texture2D = scan_texture(id, "normal")
+	var r: Dictionary = _scan_rough(id)
+	if base == null or alb == null or nor == null or r["tex"] == null:
+		mats[id] = base
+		return base
+	var mat: ShaderMaterial = base.duplicate() as ShaderMaterial
+	mat.resource_name = "rocha_textura_%s" % id
+	var n: Dictionary = scan_numbers(id)
+	var p: RealisticRocksParams = scan_params()
+	var rp: RockTextureParams = params()
+	mat.set_shader_parameter(&"scan_albedo", alb)
+	mat.set_shader_parameter(&"scan_normal", nor)
+	mat.set_shader_parameter(&"scan_arm", r["tex"])
+	mat.set_shader_parameter(&"scan_on", 1.0)
+	mat.set_shader_parameter(&"scan_mix", float(n["mix"]))
+	mat.set_shader_parameter(&"scan_gain", float(n["gain"]))
+	mat.set_shader_parameter(&"scan_saturation", float(n["saturation"]))
+	var tint: Color = n["tint"]
+	mat.set_shader_parameter(&"scan_tint", Vector3(tint.r, tint.g, tint.b))
+	mat.set_shader_parameter(&"scan_ao", float(n["ao"]))
+	mat.set_shader_parameter(&"scan_is_arm", 1.0 if bool(n["arm"]) else 0.0)
+	mat.set_shader_parameter(&"scan_normal_depth", p.scan_normal_strength if p != null else 1.0)
+	if p != null and rp != null:
+		mat.set_shader_parameter(&"rk_normal_strength", rp.normal_strength * p.scan_triplanar_normal)
+	mats[id] = mat
+	return mat
+
+
+## D-154 CPU mirror of the shader: albedo (sRGB, before the light) of scanned rock `model_id` with
+## the weights of `group` at world position `pos`, world normal `nrm` and mesh uv `uv`.
+static func scanned_albedo(model_id: String, group: String, pos: Vector3, nrm: Vector3, uv: Vector2) -> Color:
+	var c: Color = albedo(group, pos, nrm)
+	var alb: Texture2D = scan_texture(model_id, "albedo")
+	if alb == null:
+		return c
+	var n: Dictionary = scan_numbers(model_id)
+	var img: Image = TextureLayers.cpu_image(alb, 0)
+	if img == null:
+		return c
+	var s: Vector3 = TextureLayers.sample(img, uv.x, uv.y)
+	var l: float = LUMA_W.dot(s)
+	var tint: Color = n["tint"]
+	var g: Vector3 = Vector3(l, l, l).lerp(s, float(n["saturation"])) * float(n["gain"]) * Vector3(tint.r, tint.g, tint.b)
+	var ao: float = 1.0
+	if bool(n["arm"]):
+		var arm_img: Image = TextureLayers.cpu_image(_scan_rough(model_id)["tex"], 0)
+		if arm_img != null:
+			ao = lerpf(1.0, TextureLayers.sample(arm_img, uv.x, uv.y).x, float(n["ao"]))
+	var base: Vector3 = Vector3(c.r, c.g, c.b)
+	var out: Vector3 = base.lerp(g, float(n["mix"])) * ao
+	var res: Color = Color.BLACK
+	res.r = maxf(out.x, 0.0)
+	res.g = maxf(out.y, 0.0)
+	res.b = maxf(out.z, 0.0)
+	return res

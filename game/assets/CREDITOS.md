@@ -42,3 +42,19 @@ Todas do Poly Haven (https://polyhaven.com), CC0; detalhes em `texturas/chao/CRE
 - **Aerial Rocks 01** — Rob Tuytel. Topos das pedras e penhascos.
 - **Aerial Rocks 02** — Rob Tuytel. Topos das pedras e penhascos.
 - **Defense Wall 02** — Rob Tuytel. Pedra lavrada das ruínas e estátuas.
+
+## Rochas e penhascos escaneados (D-154)
+
+Modelos escaneados do Poly Haven (https://polyhaven.com), CC0, reduzidos e com o normal assado por `art/blender/rochas_realistas.py`; detalhes em `rochas_realistas/CREDITOS.md`.
+
+- **rock_face_01** — Dario Barresi. Penhascos da borda.
+- **rock_face_02** — Dario Barresi, Rico Cilliers. Penhascos da borda.
+- **boulder_01** — Rico Cilliers. Pedregulho dos afloramentos e penhasco.
+- **namaqualand_boulders_01** — Greg Zaal, Jenelle van Heerden. Pedregulhos dos afloramentos.
+- **namaqualand_rocks_01** — Greg Zaal, Jenelle van Heerden. Pedras das margens e canteiros.
+- **namaqualand_stones_01** — Greg Zaal, Jenelle van Heerden. Pedrinhas das margens e da laje.
+- **rock_07** — Jenelle van Heerden. Pedras das beiradas dos afloramentos.
+- **rock_09** — Jenelle van Heerden. Lajes das beiradas dos afloramentos.
+- **stone_01** — Dario Barresi, Rico Cilliers. Pedras da laje.
+- **rock_moss_set_01** — Kless Gyzen. Rochas com musgo.
+- **rock_moss_set_02** — Kless Gyzen. Rochas com musgo.

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SemanticMapRules" load_steps=85 format=3]
+[gd_resource type="Resource" script_class="SemanticMapRules" load_steps=105 format=3]
 
 [ext_resource type="Script" path="res://src/core/semantic_map_rules.gd" id="rules"]
 [ext_resource type="Script" path="res://src/core/terrain_type.gd" id="type"]
@@ -329,7 +329,7 @@ tilt_max_deg = 3.0
 script = ExtResource("rule")
 id = "plantas_ilha"
 terrain = "clareira"
-assets = PackedStringArray("Bush_2", "Grass_Short", "Flowers", "Rock_Moss_2")
+assets = PackedStringArray("Bush_2", "Grass_Short", "Flowers", "rr_namaqualand_stones_01_a")
 density = 9.0
 min_spacing = 0.8
 scale_range = Vector2(0.55, 0.95)
@@ -438,7 +438,7 @@ cluster = 0.6
 script = ExtResource("rule")
 id = "pedras_margem"
 terrain = "rocha"
-assets = PackedStringArray("Rock_1", "Rock_3", "Rock_Moss_2")
+assets = PackedStringArray("rr_namaqualand_rocks_01_a", "rr_namaqualand_stones_01_b", "rr_namaqualand_rocks_01_c")
 density = 5.0
 min_spacing = 1.4
 scale_range = Vector2(0.7, 1.5)
@@ -588,7 +588,7 @@ max_top = 0.0
 script = ExtResource("rule")
 id = "plantas_rocha"
 terrain = "rocha"
-assets = PackedStringArray("Rock_Moss_2", "Grass_Short", "Flowers", "Plant_5")
+assets = PackedStringArray("rr_namaqualand_stones_01_c", "Grass_Short", "Flowers", "Plant_5")
 density = 6.0
 min_spacing = 1.1
 scale_range = Vector2(0.7, 1.2)
@@ -633,7 +633,7 @@ max_top = 0.0
 script = ExtResource("rule")
 id = "pedras_laje"
 terrain = "laje"
-assets = PackedStringArray("Rock_1", "Rock_5", "Rock_Moss_2")
+assets = PackedStringArray("rr_stone_01", "rr_namaqualand_rocks_01_b", "rr_namaqualand_stones_01_e")
 density = 4.0
 min_spacing = 2.0
 scale_range = Vector2(0.8, 1.3)
@@ -663,7 +663,7 @@ max_top = 0.0
 script = ExtResource("rule")
 id = "plantas_canteiro"
 terrain = "clareira"
-assets = PackedStringArray("Bush_2", "Grass_Short", "Flowers", "Rock_Moss_2", "Plant_5", "Grass")
+assets = PackedStringArray("Bush_2", "Grass_Short", "Flowers", "rr_namaqualand_stones_01_a", "Plant_5", "Grass")
 density = 48.0
 min_spacing = 0.8
 scale_range = Vector2(0.6, 1.0)
@@ -689,10 +689,110 @@ avoid = ""
 avoid_distance = 0.0
 max_top = 2.4
 
+[sub_resource type="Resource" id="p_rr_rock_moss_set_02_rock10"]
+script = ExtResource("asset")
+id = "rr_rock_moss_set_02_rock10"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_rock_moss_set_01_rock03"]
+script = ExtResource("asset")
+id = "rr_rock_moss_set_01_rock03"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_rock_moss_set_01_rock06"]
+script = ExtResource("asset")
+id = "rr_rock_moss_set_01_rock06"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_rock_moss_set_02_rock12"]
+script = ExtResource("asset")
+id = "rr_rock_moss_set_02_rock12"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_boulder_01"]
+script = ExtResource("asset")
+id = "rr_boulder_01"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_namaqualand_boulders_01_a"]
+script = ExtResource("asset")
+id = "rr_namaqualand_boulders_01_a"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_namaqualand_boulders_01_b"]
+script = ExtResource("asset")
+id = "rr_namaqualand_boulders_01_b"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_rock_09"]
+script = ExtResource("asset")
+id = "rr_rock_09"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_rock_07"]
+script = ExtResource("asset")
+id = "rr_rock_07"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_rock_face_01"]
+script = ExtResource("asset")
+id = "rr_rock_face_01"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_rock_face_02"]
+script = ExtResource("asset")
+id = "rr_rock_face_02"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_boulder_01_penhasco"]
+script = ExtResource("asset")
+id = "rr_boulder_01_penhasco"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_stone_01"]
+script = ExtResource("asset")
+id = "rr_stone_01"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_namaqualand_rocks_01_a"]
+script = ExtResource("asset")
+id = "rr_namaqualand_rocks_01_a"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_namaqualand_rocks_01_b"]
+script = ExtResource("asset")
+id = "rr_namaqualand_rocks_01_b"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_namaqualand_rocks_01_c"]
+script = ExtResource("asset")
+id = "rr_namaqualand_rocks_01_c"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_namaqualand_stones_01_a"]
+script = ExtResource("asset")
+id = "rr_namaqualand_stones_01_a"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_namaqualand_stones_01_b"]
+script = ExtResource("asset")
+id = "rr_namaqualand_stones_01_b"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_namaqualand_stones_01_c"]
+script = ExtResource("asset")
+id = "rr_namaqualand_stones_01_c"
+tags = PackedStringArray("pedra")
+
+[sub_resource type="Resource" id="p_rr_namaqualand_stones_01_e"]
+script = ExtResource("asset")
+id = "rr_namaqualand_stones_01_e"
+tags = PackedStringArray("pedra")
+
 [resource]
 script = ExtResource("rules")
 terrain_types = Array[ExtResource("type")]([SubResource("t_laje"), SubResource("t_grama"), SubResource("t_trilha"), SubResource("t_clareira"), SubResource("t_rocha"), SubResource("t_agua"), SubResource("t_floresta")])
-assets = Array[ExtResource("asset")]([SubResource("a_CommonTree_3"), SubResource("a_PineTree_2"), SubResource("a_PineTree_4"), SubResource("a_CommonTree_4"), SubResource("a_Bush_1"), SubResource("a_Bush_2"), SubResource("a_Grass"), SubResource("a_Grass_Short"), SubResource("a_Rock_1"), SubResource("a_Rock_3"), SubResource("a_Rock_Moss_2"), SubResource("a_Flowers"), SubResource("a_Plant_5"), SubResource("a_junco"), SubResource("a_cristal_violeta"), SubResource("a_ruina_coluna"), SubResource("a_ruina_arco"), SubResource("a_poste_runa"), SubResource("a_piso_liso"), SubResource("a_piso_fundo"), SubResource("k_rock_largeA"), SubResource("k_rock_tallA"), SubResource("k_stone_largeA"), SubResource("k_stone_largeB"), SubResource("k_stone_largeC"), SubResource("k_stone_tallA"), SubResource("k_stone_tallB"), SubResource("k_stone_tallC"), SubResource("k_Rock_5"), SubResource("k_statue_column"), SubResource("k_statue_columnDamaged"), SubResource("k_statue_obelisk"), SubResource("k_cliff_large_stone"), SubResource("k_cliff_stone"), SubResource("k_cliff_half_stone"), SubResource("k_cliff_top_stone"), SubResource("k_plant_bushLarge"), SubResource("k_plant_bush"), SubResource("k_stump_oldTall"), SubResource("k_grass_leafsLarge"), SubResource("k_plant_flatTall"), SubResource("k_Grass_2"), SubResource("k_bridge_side_stone"), SubResource("k_bridge_center_stone"), SubResource("k_bridge_side_wood"), SubResource("k_bridge_center_wood"), SubResource("k_path_stone"), SubResource("k_path_stoneCircle"), SubResource("k_stone_smallFlatA"), SubResource("k_stone_smallFlatB"), SubResource("k_stone_smallFlatC")])
+assets = Array[ExtResource("asset")]([SubResource("a_CommonTree_3"), SubResource("a_PineTree_2"), SubResource("a_PineTree_4"), SubResource("a_CommonTree_4"), SubResource("a_Bush_1"), SubResource("a_Bush_2"), SubResource("a_Grass"), SubResource("a_Grass_Short"), SubResource("a_Rock_1"), SubResource("a_Rock_3"), SubResource("a_Rock_Moss_2"), SubResource("a_Flowers"), SubResource("a_Plant_5"), SubResource("a_junco"), SubResource("a_cristal_violeta"), SubResource("a_ruina_coluna"), SubResource("a_ruina_arco"), SubResource("a_poste_runa"), SubResource("a_piso_liso"), SubResource("a_piso_fundo"), SubResource("k_rock_largeA"), SubResource("k_rock_tallA"), SubResource("k_stone_largeA"), SubResource("k_stone_largeB"), SubResource("k_stone_largeC"), SubResource("k_stone_tallA"), SubResource("k_stone_tallB"), SubResource("k_stone_tallC"), SubResource("k_Rock_5"), SubResource("k_statue_column"), SubResource("k_statue_columnDamaged"), SubResource("k_statue_obelisk"), SubResource("k_cliff_large_stone"), SubResource("k_cliff_stone"), SubResource("k_cliff_half_stone"), SubResource("k_cliff_top_stone"), SubResource("k_plant_bushLarge"), SubResource("k_plant_bush"), SubResource("k_stump_oldTall"), SubResource("k_grass_leafsLarge"), SubResource("k_plant_flatTall"), SubResource("k_Grass_2"), SubResource("k_bridge_side_stone"), SubResource("k_bridge_center_stone"), SubResource("k_bridge_side_wood"), SubResource("k_bridge_center_wood"), SubResource("k_path_stone"), SubResource("k_path_stoneCircle"), SubResource("k_stone_smallFlatA"), SubResource("k_stone_smallFlatB"), SubResource("k_stone_smallFlatC"), SubResource("p_rr_rock_moss_set_02_rock10"), SubResource("p_rr_rock_moss_set_01_rock03"), SubResource("p_rr_rock_moss_set_01_rock06"), SubResource("p_rr_rock_moss_set_02_rock12"), SubResource("p_rr_boulder_01"), SubResource("p_rr_namaqualand_boulders_01_a"), SubResource("p_rr_namaqualand_boulders_01_b"), SubResource("p_rr_rock_09"), SubResource("p_rr_rock_07"), SubResource("p_rr_rock_face_01"), SubResource("p_rr_rock_face_02"), SubResource("p_rr_boulder_01_penhasco"), SubResource("p_rr_stone_01"), SubResource("p_rr_namaqualand_rocks_01_a"), SubResource("p_rr_namaqualand_rocks_01_b"), SubResource("p_rr_namaqualand_rocks_01_c"), SubResource("p_rr_namaqualand_stones_01_a"), SubResource("p_rr_namaqualand_stones_01_b"), SubResource("p_rr_namaqualand_stones_01_c"), SubResource("p_rr_namaqualand_stones_01_e")])
 rules = Array[ExtResource("rule")]([SubResource("r_arvores_ilha"), SubResource("r_plantas_ilha"), SubResource("r_flores_clareira"), SubResource("r_grama_clareira"), SubResource("r_arvores_rio"), SubResource("r_arbustos_grama"), SubResource("r_tufos_grama"), SubResource("r_pedras_margem"), SubResource("r_juncos_rio"), SubResource("r_ruinas_laje"), SubResource("r_cristais_laje"), SubResource("r_postes_trilha")])
 map_seed = -1
 max_generation_ms = 50.0
@@ -721,9 +821,9 @@ world_rules = Array[ExtResource("rule")]([SubResource("w_arvores_canteiro"), Sub
 blocker_models = {
 "bosque": PackedStringArray("Bush_2", "Bush_1", "plant_bushLarge", "stump_oldTall"),
 "borda_floresta": PackedStringArray("Bush_2", "Bush_1", "plant_bushLarge"),
-"borda_rocha": PackedStringArray("cliff_large_stone", "cliff_stone", "cliff_half_stone", "cliff_top_stone"),
-"canteiro": PackedStringArray("plant_bush", "Bush_2", "Rock_Moss_2", "Rock_1"),
-"rocha": PackedStringArray("stone_largeA", "stone_largeB", "stone_largeC", "stone_tallA", "stone_tallB", "rock_largeA", "rock_tallA", "Rock_1", "Rock_3", "Rock_Moss_2"),
+"borda_rocha": PackedStringArray("rr_rock_face_01", "rr_rock_face_02", "rr_boulder_01_penhasco"),
+"canteiro": PackedStringArray("plant_bush", "Bush_2", "rr_namaqualand_rocks_01_a"),
+"rocha": PackedStringArray("rr_rock_moss_set_02_rock10", "rr_rock_moss_set_01_rock03", "rr_boulder_01", "rr_namaqualand_boulders_01_a", "rr_namaqualand_boulders_01_b", "rr_rock_moss_set_01_rock06", "rr_rock_moss_set_02_rock12", "rr_rock_09", "rr_rock_07"),
 "ruina": PackedStringArray("stone_largeB", "statue_column", "stone_largeC", "statue_columnDamaged", "stone_tallC", "statue_obelisk", "stone_largeA")
 }
 blocker_border_depth = 2.5

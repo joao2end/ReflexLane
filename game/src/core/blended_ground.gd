@@ -77,6 +77,8 @@ const BIOME_FOREST: PackedStringArray = ["bosque", "borda_floresta"]
 const BIOME_ROCK: PackedStringArray = ["rocha", "borda_rocha"]
 const BIOME_RUIN: PackedStringArray = ["ruina"]
 
+static var _rock_inner_cache: Dictionary = {}
+
 ## D-149: 32-bit hash constants of the bombing cells (the shader's cell_hash).
 const HASH_K: PackedInt64Array = [2376512323, 3625334849, 2146121005, 2221713035]
 const MASK32: int = 0xFFFFFFFF
@@ -327,13 +329,17 @@ static func biome_mask(world: Dictionary) -> Image:
 				continue
 			var bx: float = float(it.get("x", 0.0))
 			var bz: float = float(it.get("z", 0.0))
+			# D-154: a scanned rock counts from the inside of its footprint (fewer, bigger rocks keep
+			# the same smooth rocky ground around the outcrop).
+			var inner: float = _rock_inner(str(it.get("m", ""))) * float(it.get("scale", 1.0)) if rules == BIOME_ROCK else 0.0
 			var ci: int = floori((bx - r.position.x) / step)
 			var cj: int = floori((bz - r.position.y) / step)
-			for j: int in range(maxi(cj - rad, 0), mini(cj + rad, nz - 1) + 1):
+			var rad_i: int = rad + ceili(inner / step)
+			for j: int in range(maxi(cj - rad_i, 0), mini(cj + rad_i, nz - 1) + 1):
 				var tz: float = r.position.y + (float(j) + 0.5) * step
-				for i: int in range(maxi(ci - rad, 0), mini(ci + rad, nx - 1) + 1):
+				for i: int in range(maxi(ci - rad_i, 0), mini(ci + rad_i, nx - 1) + 1):
 					var tx: float = r.position.x + (float(i) + 0.5) * step
-					var dd: float = Vector2(tx - bx, tz - bz).length()
+					var dd: float = maxf(Vector2(tx - bx, tz - bz).length() - inner, 0.0)
 					if dd < d[j * nx + i]:
 						d[j * nx + i] = dd
 		dist.append(d)
@@ -358,6 +364,21 @@ static func biome_mask(world: Dictionary) -> Image:
 	var img: Image = Image.create_from_data(nx, nz, false, Image.FORMAT_RGBA8, data)
 	world[META_BIOME] = img
 	return img
+
+
+## D-154: inner half size (m, unscaled) of the footprint of a scanned rock (rr_*); 0 for the others.
+static func _rock_inner(id: String) -> float:
+	if not RockTexture.is_scan_model(id):
+		return 0.0
+	if _rock_inner_cache.has(id):
+		return _rock_inner_cache[id]
+	var mesh: ArrayMesh = DecorationBuilder.model_mesh(id, null)
+	var v: float = 0.0
+	if mesh != null:
+		var a: AABB = mesh.get_aabb()
+		v = minf(a.size.x, a.size.z) * 0.5
+	_rock_inner_cache[id] = v
+	return v
 
 
 ## D-151: second biome mask of `world` (cached; RGBA8, same texels as biome_mask): R = near the
