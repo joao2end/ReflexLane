@@ -375,7 +375,7 @@ func _tick_members(delta: float, hero: Vector3, channeling: bool) -> void:
 		var shooter: bool = not melee and r != EnemyFormations.ROLE_VOLLEY
 		if shooter:
 			reach = maxf(engage_range, (e as KitingShooter).attack_range)
-		if d > reach and not (_timed_out and shooter):
+		if d > reach and not ((_timed_out or _block_engaged) and shooter):
 			continue
 		# The shooters of one formation open fire one after the other (ranged_stagger_s apart),
 		# never all at once from every side.
@@ -457,6 +457,10 @@ func _engage_block() -> void:
 		if r == EnemyFormations.ROLE_TIP:
 			if not player.is_stealthed():
 				o.start_charge(hero - o.global_position, charge_seconds)
+			continue
+		# The shooters go in with the block too, one after the other (ranged_stagger_s), never
+		# all firing at once from every side (_tick_members releases them).
+		if o.enemy_type != KitingRun.ENEMY_MELEE:
 			continue
 		o.formation_engage()
 		Log.event("formation", "engage", {"id": id, "role": r})
