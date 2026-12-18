@@ -6,6 +6,8 @@ extends "res://tests/_support/contract_test.gd"
 ## tests/visual/chao_d149_claridade.tscn (shot.ps1). Obstaculos (D-119) NAO entram aqui.
 ## Contrato: tests/CONTRATO_chao_d149.md.
 
+const Tex = preload("res://tests/_support/texturas_d151.gd")
+
 const DIR: String = "res://assets/texturas/chao"
 ## Mapas obrigatorios (o AO e opcional; se existir, segue as mesmas regras).
 const MAPS: Dictionary = {
@@ -255,11 +257,10 @@ func test_chao_do_mundo_usa_a_textura_com_normal_e_rugosidade() -> void:
 	if p == null:
 		return
 	for mat: ShaderMaterial in mats:
-		var bound: PackedStringArray = []
-		for u: Dictionary in mat.shader.get_shader_uniform_list():
-			var v: Variant = mat.get_shader_parameter(StringName(str(u["name"])))
-			if v is Texture2D and (v as Texture2D).resource_path != "":
-				bound.append((v as Texture2D).resource_path)
+		# D-151: a Coast Sand Rocks 02 continua como base, mas pode vir como uma camada de um
+		# Texture2DArray (meta "layer_paths" com as texturas de cada camada) junto com os tipos de
+		# terreno; Tex.bound_paths aceita Texture2D direto ou as camadas do array.
+		var bound: PackedStringArray = Tex.bound_paths(mat)
 		for k: String in MAPS:
 			var want: String = DIR.path_join(str(MAPS[k]))
 			assert_has(bound, want, "D-149: o material do chao usa %s (%s)" % [want.get_file(), k])
