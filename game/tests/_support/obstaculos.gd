@@ -1,12 +1,16 @@
 extends RefCounted
-## D-119 (obstaculos e estruturas do mundo aberto com os modelos baixados): apoio estatico dos testes
-## (tests/CONTRATO_obstaculos_modelos.md). Nao e teste. Uso:
+## D-119 (obstaculos e estruturas do mundo aberto com os modelos baixados) + complemento de
+## 2026-12-18 (estilo A da D-125, sem runas ciano, cristais roxos nem blocos abstratos): apoio
+## estatico dos testes (tests/CONTRATO_obstaculos_modelos.md). Nao e teste. Uso:
 ## const Obs = preload("res://tests/_support/obstaculos.gd").
 
 const QUATERNIUS_DIR: String = "res://assets/natureza"
 const KENNEY_DIR: String = "res://assets/natureza_kenney"
 const KENNEY_MANIFEST: String = "res://assets/natureza_kenney/manifest.json"
 const QUATERNIUS_MANIFEST: String = "res://assets/natureza/manifest.json"
+## Pacotes ja baixados no repositorio (nada de download novo): a origem de todo modelo do mundo.
+const KENNEY_VENDOR: String = "art/vendor/kenney3d/nature-kit"
+const QUATERNIUS_VENDOR: String = "art/vendor/quaternius/nature/fbx"
 const RULES_DATA: String = "res://data/terreno/semantico/kiting.tres"
 const LIBRARY: String = "res://data/terreno/modulos.tres"
 const GENERATOR: String = "res://src/core/semantic_map_generator.gd"
@@ -28,25 +32,181 @@ const BLOCKER_KEYS: PackedStringArray = ["rocha", "ruina", "bosque", "borda_roch
 const ALLOWED: Dictionary = {
 	"rocha": ["^rock_large[A-Z]$", "^rock_tall[A-Z]$", "^stone_[A-Za-z]+$", "^Rock_[0-9]+$", "^Rock_Moss_[0-9]+$"],
 	"ruina": ["^statue_(column|columnDamaged|obelisk|block)$", "^stone_[A-Za-z]+$"],
-	"bosque": ["^(CommonTree|PineTree|BirchTree)_[0-9]+$", "^tree_[A-Za-z]+$", "^(Bush|BushBerries)_[0-9]+$",
-		"^plant_bush[A-Za-z]*$", "^TreeStump[A-Za-z_]*$", "^stump_[A-Za-z]+$"],
-	"borda_rocha": ["^cliff_[A-Za-z]+$"],
-	"borda_floresta": ["^(CommonTree|PineTree|BirchTree)_[0-9]+$", "^tree_[A-Za-z]+$", "^(Bush|BushBerries)_[0-9]+$",
+	"bosque": ["^(CommonTree|PineTree|BirchTree|Willow)_[0-9]+$", "^tree_[A-Za-z]+$", "^(Bush|BushBerries)_[0-9]+$",
+		"^plant_bush[A-Za-z]*$", "^TreeStump[A-Za-z_]*$", "^stump_[A-Za-z]+$", "^WoodLog(_Moss)?$", "^log[A-Za-z]*$"],
+	"borda_rocha": ["^cliff_[A-Za-z_]+$"],
+	"borda_floresta": ["^(CommonTree|PineTree|BirchTree|Willow)_[0-9]+$", "^tree_[A-Za-z]+$", "^(Bush|BushBerries)_[0-9]+$",
 		"^plant_bush[A-Za-z]*$", "^TreeStump[A-Za-z_]*$", "^stump_[A-Za-z]+$"],
 	"canteiro": ["^(Rock|Rock_Moss)_[0-9]+$", "^(Bush|BushBerries)_[0-9]+$", "^Plant_[0-9]+$", "^Flowers$",
 		"^Grass[A-Za-z_0-9]*$", "^TreeStump[A-Za-z_]*$", "^(stone|rock)_small[A-Za-z]*$", "^plant_[A-Za-z]+$",
-		"^stump_[A-Za-z]+$", "^grass[A-Za-z]*$"],
-	"ponte": ["^bridge_(stone|wood)[A-Za-z]*$"],
-	"vau": ["^path_stone[A-Za-z]*$", "^stone_smallFlat[A-Z]$"],
+		"^stump_[A-Za-z]+$", "^grass[A-Za-z_]*$", "^flower_[a-z]+[A-Z]$"],
+	"ponte": ["^bridge_(stone|wood)[A-Za-z]*$", "^bridge_(center|side)_(stone|wood)[A-Za-z]*$"],
+	"vau": ["^path_stone[A-Za-z]*$", "^stone_smallFlat[A-Z]$", "^rock_smallFlat[A-Z]$"],
 }
 ## Modelos de pegada grande o bastante para contar como "estrutura" ao cobrir a area bloqueada.
 const MIN_COVER_HEIGHT: float = 0.6
-## Props procedurais que a D-119 deixa so como detalhe pequeno (cristais) e juncos da agua.
-const PROCEDURAL_ACCENTS: PackedStringArray = ["cristal_violeta", "junco"]
-const ACCENT_MAX_HEIGHT: float = 1.2
-## Ids procedurais que nao podem mais aparecer no mundo aberto (D-119).
+## Complemento de 2026-12-18: nada procedural no mundo aberto, nem como detalhe. Os cristais violeta,
+## os juncos recoloridos ao luar e os postes de runa saem junto com as ilhas e os muros de pedra.
+## Ids procedurais (StonePiece / biblioteca do terreno) que nao podem aparecer no mundo aberto.
 const FORBIDDEN_PROCEDURAL: PackedStringArray = ["ilha_pedra", "muro_pedra_baixo", "ruina_coluna", "ruina_arco",
-	"piso_liso", "piso_fundo", "obstaculo_baixo"]
+	"piso_liso", "piso_fundo", "obstaculo_baixo", "cristal_violeta", "junco", "poste_runa"]
+## Materiais compartilhados dos papeis do terreno procedural (TerrainPiece.material_for: "terreno_<papel>",
+## runa ciano, cristal violeta, pedra azul-ardosia da D-104...): nenhuma geometria do mundo os usa.
+const PROCEDURAL_MATERIAL_PREFIX: String = "terreno_"
+
+# --- estilo A (D-125: "Clareira low-poly"; paleta de verdes, terra e cinza claro) -----------------
+## Manifesto dos modelos do mundo (Quaternius e Kenney): "look" do estilo A; "luar" (D-104) saiu.
+const LOOK_A: String = "clareira"
+## Folhagem (folha, grama, planta, arbusto, musgo): verde natural, nem petroleo ao luar nem escuro.
+const FOLIAGE_HUE: Vector2 = Vector2(0.17, 0.42)
+const FOLIAGE_SAT: Vector2 = Vector2(0.2, 0.75)
+const FOLIAGE_V: Vector2 = Vector2(0.3, 0.8)
+## Pedra e rocha: cinza claro (o cinza-azulado escuro #3a4656 do estilo B saiu).
+const STONE_MAX_SAT: float = 0.2
+const STONE_V: Vector2 = Vector2(0.45, 0.85)
+## Madeira e terra: marrom puxado para o amarelo, longe do vermelho do time inimigo (matiz >= 0,115).
+const WOOD_HUE: Vector2 = Vector2(0.115, 0.17)
+const WOOD_SAT: Vector2 = Vector2(0.15, 0.6)
+const WOOD_V: Vector2 = Vector2(0.3, 0.75)
+## Em qualquer material: nada de ciano nem violeta/roxo saturados (runas, cristais, frutos ao luar).
+const VIVID_SAT: float = 0.35
+const CYAN_HUE: Vector2 = Vector2(0.45, 0.56)
+const VIOLET_HUE: Vector2 = Vector2(0.68, 0.86)
+## Legibilidade do fundo (mesmos limites de test_decoracao_kiting: D-101/D-019).
+const MAX_LUMA: float = 0.8
+const MAX_SAT: float = 0.85
+const GRAY_SAT: float = 0.15
+const MIN_RED_GAP: float = 0.1
+## Fosco: pedra e madeira nao sao metal.
+const MAX_METALLIC: float = 0.15
+const MIN_ROUGHNESS: float = 0.6
+const GLB_COLOR_TOL: float = 0.03
+const EMIT_EPS: float = 0.02
+
+
+## Familia do material pelo nome (sem o prefixo do modelo): "folhagem" | "pedra" | "madeira" | "outro".
+static func family(mat_name: String) -> String:
+	var low: String = mat_name.to_lower()
+	for k: String in ["fall", "autumn", "snow", "dead"]:
+		if low.contains(k):
+			return "outro"
+	for k: String in ["leaf", "green", "grass", "plant", "bush", "moss"]:
+		if low.contains(k):
+			return "folhagem"
+	for k: String in ["stone", "rock", "cliff"]:
+		if low.contains(k):
+			return "pedra"
+	for k: String in ["wood", "bark", "dirt", "stump", "log", "trunk"]:
+		if low.contains(k):
+			return "madeira"
+	return "outro"
+
+
+static func _hue_gap(a: float, b: float) -> float:
+	var g: float = absf(a - b)
+	return minf(g, 1.0 - g)
+
+
+static func _in(v: float, r: Vector2) -> bool:
+	return v >= r.x and v <= r.y
+
+
+## Cor saturada de ciano ou violeta/roxo (runa, cristal, fruto ao luar).
+static func vivid_cyan_or_violet(c: Color) -> bool:
+	return c.s >= VIVID_SAT and (_in(c.h, CYAN_HUE) or _in(c.h, VIOLET_HUE))
+
+
+## "" se a cor `c` do material `mat_name` (modelo `model`) cabe no estilo A; senao, o problema.
+static func color_problem_a(model: String, mat_name: String, c: Color) -> String:
+	var what: String = "%s/%s %s" % [model, mat_name, c.to_html(false)]
+	if vivid_cyan_or_violet(c):
+		return "%s: ciano/violeta saturado (matiz %.2f, sat %.2f); runas e cristais do estilo B sairam (D-119, complemento)" % [what, c.h, c.s]
+	if c.get_luminance() > MAX_LUMA:
+		return "%s: clara demais (luminancia %.2f > %.2f), fundo calmo" % [what, c.get_luminance(), MAX_LUMA]
+	if c.s > MAX_SAT:
+		return "%s: saturada demais (%.2f > %.2f)" % [what, c.s, MAX_SAT]
+	if c.s >= GRAY_SAT and (_hue_gap(c.h, Palette.TIME_INIMIGO.h) < MIN_RED_GAP or _hue_gap(c.h, Palette.DANO.h) < MIN_RED_GAP):
+		return "%s: matiz perto do vermelho do time inimigo/dano" % what
+	# A Quaternius prefixa o material com o nome do modelo (Rock_Moss_2_Rock): a familia vem do resto.
+	match family(mat_name.trim_prefix(model + "_")):
+		"folhagem":
+			if not (_in(c.h, FOLIAGE_HUE) and _in(c.s, FOLIAGE_SAT) and _in(c.v, FOLIAGE_V)):
+				return "%s: folhagem do estilo A = verde natural (matiz %.2f-%.2f, sat %.2f-%.2f, V %.2f-%.2f); veio matiz %.2f sat %.2f V %.2f (o verde-petroleo escuro do luar saiu)" % [
+					what, FOLIAGE_HUE.x, FOLIAGE_HUE.y, FOLIAGE_SAT.x, FOLIAGE_SAT.y, FOLIAGE_V.x, FOLIAGE_V.y, c.h, c.s, c.v]
+		"pedra":
+			if c.s > STONE_MAX_SAT or not _in(c.v, STONE_V):
+				return "%s: pedra do estilo A = cinza claro (sat <= %.2f, V %.2f-%.2f); veio sat %.2f V %.2f (a pedra azul-ardosia do estilo B saiu)" % [
+					what, STONE_MAX_SAT, STONE_V.x, STONE_V.y, c.s, c.v]
+		"madeira":
+			if not (_in(c.h, WOOD_HUE) and _in(c.s, WOOD_SAT) and _in(c.v, WOOD_V)):
+				return "%s: madeira/terra do estilo A = marrom (matiz %.3f-%.2f, sat %.2f-%.2f, V %.2f-%.2f); veio matiz %.3f sat %.2f V %.2f" % [
+					what, WOOD_HUE.x, WOOD_HUE.y, WOOD_SAT.x, WOOD_SAT.y, WOOD_V.x, WOOD_V.y, c.h, c.s, c.v]
+	return ""
+
+
+## Problemas de estilo A de um manifesto (look e cores finais por material) e do .glb de cada modelo
+## (albedo = final do manifesto, fosco, sem emissao). `only` nao vazio: so estes nomes de modelo.
+static func manifest_problems_a(m: Dictionary, dir: String, only: Dictionary = {}) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	if str(m.get("look", "")) != LOOK_A:
+		problems.append("%s/manifest.json: \"look\": \"%s\" (estilo A da D-125; veio \"%s\", o recolor ao luar do estilo B saiu)" % [dir, LOOK_A, m.get("look", "")])
+	for v: Variant in m.get("models", []):
+		var e: Dictionary = v
+		var name: String = str(e.get("name", ""))
+		if not only.is_empty() and not only.has(name):
+			continue
+		var cols: Variant = e.get("colors", null)
+		if not (cols is Array) or (cols as Array).is_empty():
+			problems.append("%s: manifesto sem \"colors\" [{material, original, final}]" % name)
+			continue
+		var by_mat: Dictionary = {}
+		for cv: Variant in cols:
+			var ce: Dictionary = cv
+			var mat_name: String = str(ce.get("material", ""))
+			var fin: Color = Color(str(ce.get("final", "#000000")))
+			by_mat[mat_name] = fin
+			if mat_name.begins_with("_"):
+				continue  # material padrao do glTF/FBX sem cor propria
+			var p: String = color_problem_a(name, mat_name, fin)
+			if p != "":
+				problems.append(p)
+		var path: String = dir.path_join(str(e.get("file", name + ".glb")))
+		if not ResourceLoader.exists(path):
+			problems.append("%s: falta %s" % [name, path])
+			continue
+		var inst: Node = (load(path) as PackedScene).instantiate()
+		for n: Node in inst.find_children("*", "MeshInstance3D", true, false):
+			var mi: MeshInstance3D = n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for si: int in mi.mesh.get_surface_count():
+				var mat: BaseMaterial3D = mi.get_active_material(si) as BaseMaterial3D
+				if mat == null:
+					problems.append("%s: superficie %d sem BaseMaterial3D" % [name, si])
+					continue
+				var mn: String = mat.resource_name
+				var a: Color = mat.albedo_color
+				if not by_mat.has(mn):
+					problems.append("%s: material %s do .glb sem entrada em \"colors\"" % [name, mn])
+				else:
+					var f: Color = by_mat[mn]
+					if Vector3(a.r - f.r, a.g - f.g, a.b - f.b).length() > GLB_COLOR_TOL:
+						problems.append("%s/%s: albedo do .glb %s != final do manifesto %s" % [name, mn, a.to_html(false), f.to_html(false)])
+				if mat.metallic > MAX_METALLIC:
+					problems.append("%s/%s: metallic %.2f > %.2f (fosco)" % [name, mn, mat.metallic, MAX_METALLIC])
+				if mat.roughness < MIN_ROUGHNESS:
+					problems.append("%s/%s: rugosidade %.2f < %.2f (fosco)" % [name, mn, mat.roughness, MIN_ROUGHNESS])
+				if mat.emission_enabled and mat.emission_energy_multiplier * maxf(mat.emission.r, maxf(mat.emission.g, mat.emission.b)) > EMIT_EPS:
+					problems.append("%s/%s: emissivo (estilo A: nada brilha no cenario; runas e cristais sairam)" % [name, mn])
+		inst.free()
+	return problems
+
+
+## O id vem de um pacote ja baixado no repositorio: Kenney Nature Kit (.glb) ou Quaternius
+## Ultimate Nature (.fbx), em art/vendor. `repo_root` = raiz do repositorio (caminho do sistema).
+static func vendor_exists(id: String, repo_root: String) -> bool:
+	return FileAccess.file_exists(repo_root.path_join(KENNEY_VENDOR).path_join(id + ".glb")) \
+		or FileAccess.file_exists(repo_root.path_join(QUATERNIUS_VENDOR).path_join(id + ".fbx"))
 
 static var _boxes: Dictionary = {}
 static var _worlds: Dictionary = {}

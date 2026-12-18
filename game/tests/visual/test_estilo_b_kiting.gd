@@ -12,7 +12,8 @@ extends "res://tests/_support/contract_test.gd"
 ##   (test_mapa_semantico::test_tipos_de_terreno_sao_modulos_de_dados_com_cor_do_estilo_a) e legivel
 ##   contra aneis e marcadores por contraste de cor OKLab (tests/_support/chao_estilo_a.gd).
 ## - Emissao do cenario so em runas/cristais/flores (ciano agua, violeta cristal, rosa planta).
-## - Natureza recolorida ao luar (verde x 0,45-0,7 puxado para azul-petroleo), auditada no manifesto.
+## - Natureza: o recolor ao luar saiu (D-125; complemento da D-119 em 2026-12-18): cores do estilo A,
+##   auditadas no manifesto (test_natureza_nas_cores_do_estilo_a).
 ## - Luz: luar #a9c2ff fraco com sombra suave; luz quente #ffd9a0 seguindo a heroina com o raio da
 ##   visao, sem sombra; glow leve; ceu de noite.
 ## - Vaga-lumes so fora das celulas andaveis, em pool, quantidade limitada.
@@ -31,6 +32,7 @@ extends "res://tests/_support/contract_test.gd"
 const Deco = preload("res://tests/_support/decoracao.gd")
 const Estilo = preload("res://tests/_support/estilo_d104.gd")
 const ChaoA = preload("res://tests/_support/chao_estilo_a.gd")
+const Obs = preload("res://tests/_support/obstaculos.gd")
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const LIBRARY: String = "res://data/terreno/modulos.tres"
@@ -87,16 +89,11 @@ const FLOOR_Y_TOL: float = 0.15
 # --- emissao do cenario ---------------------------------------------------------------------
 const SCENERY_MARGIN: float = 10.0
 const MAX_EMISSIVE_AREA_FRAC: float = 0.05
-# --- natureza ao luar ----------------------------------------------------------------------
+# --- natureza no estilo A (D-125; complemento da D-119): regras em tests/_support/obstaculos.gd ----
 const GREEN_HUE_LO: float = 0.17
 const GREEN_HUE_HI: float = 0.45
 const GREEN_MIN_SAT: float = 0.2
-const MOON_V_LO: float = 0.45
-const MOON_V_HI: float = 0.70
-const TEAL_MIN_SHIFT: float = 0.03
-const TEAL_MAX_HUE: float = 0.55
 const MIN_FOLIAGE_ENTRIES: int = 5
-const GLB_COLOR_TOL: float = 0.03
 # --- vaga-lumes ----------------------------------------------------------------------------
 const FIREFLIES_MIN: int = 8
 const FIREFLIES_MAX: int = 96
@@ -498,61 +495,29 @@ func test_emissao_so_em_runas_cristais_e_flores() -> void:
 	assert_eq(problems.size(), 0, "\n".join(PackedStringArray(problems.values())))
 
 
-# === natureza ao luar ==========================================================================
+# === natureza no estilo A ======================================================================
 
-func test_natureza_recolorida_ao_luar() -> void:
-	# Contrato do pipeline (art/blender/natureza.py): o manifesto audita a cor de cada material
-	# (original do FBX e final no .glb, sRGB). Folhagem = verde original com o valor (V do HSV)
-	# x 0,45-0,7 e o matiz puxado para azul-petroleo.
+func test_natureza_nas_cores_do_estilo_a() -> void:
+	# Era test_natureza_recolorida_ao_luar (D-104: folhagem x 0,45-0,7 puxada para azul-petroleo). A
+	# D-125 tirou o recolor ao luar ("nada de recolorir modelos para o luar") e o complemento da D-119
+	# (2026-12-18) pediu a natureza do mundo no estilo A: o pipeline (art/blender/natureza.py) grava
+	# "look": "clareira" e cores do estilo A por familia (tests/_support/obstaculos.gd: folhagem verde
+	# natural, pedra cinza clara, madeira/terra marrom longe do vermelho, nada ciano/violeta saturado,
+	# fosco, sem emissao). O manifesto continua auditando original e final de cada material, e o .glb
+	# continua com as cores finais do manifesto.
 	var m: Dictionary = Deco.manifest()
 	assert_false(m.is_empty(), "contrato: manifesto da natureza")
 	if m.is_empty():
 		return
-	assert_eq(str(m.get("look", "")), "luar", "manifesto: \"look\": \"luar\" (recolor da D-104)")
-	var problems: PackedStringArray = []
+	var problems: PackedStringArray = Obs.manifest_problems_a(m, Deco.NATURE_DIR)
 	var foliage: int = 0
 	for v: Variant in m.get("models", []):
-		var e: Dictionary = v
-		var name: String = str(e.get("name", ""))
-		var cols: Variant = e.get("colors", null)
-		if not (cols is Array) or (cols as Array).is_empty():
-			problems.append("%s: manifesto sem \"colors\" [{material, original, final}]" % name)
-			continue
-		var by_mat: Dictionary = {}
-		for cv: Variant in cols:
-			var ce: Dictionary = cv
-			var orig: Color = Color(str(ce.get("original", "#000000")))
-			var fin: Color = Color(str(ce.get("final", "#000000")))
-			by_mat[str(ce.get("material", ""))] = fin
+		for cv: Variant in (v as Dictionary).get("colors", []):
+			var orig: Color = Color(str((cv as Dictionary).get("original", "#000000")))
 			if orig.s >= GREEN_MIN_SAT and orig.h >= GREEN_HUE_LO and orig.h <= GREEN_HUE_HI:
 				foliage += 1
-				var ratio: float = fin.v / maxf(orig.v, 0.0001)
-				if ratio < MOON_V_LO or ratio > MOON_V_HI:
-					problems.append("%s/%s: folhagem ao luar = verde x %.2f-%.2f (V %.2f -> %.2f, x%.2f)" % [name, ce.get("material"), MOON_V_LO, MOON_V_HI, orig.v, fin.v, ratio])
-				if fin.h - orig.h < TEAL_MIN_SHIFT or fin.h > TEAL_MAX_HUE:
-					problems.append("%s/%s: folhagem puxada para azul-petroleo (matiz %.3f -> %.3f; +>= %.2f, <= %.2f)" % [name, ce.get("material"), orig.h, fin.h, TEAL_MIN_SHIFT, TEAL_MAX_HUE])
-		# O .glb tem as cores finais do manifesto.
-		var path: String = Deco.NATURE_DIR.path_join(str(e.get("file", "")))
-		if not ResourceLoader.exists(path):
-			problems.append("%s: falta %s" % [name, path])
-			continue
-		var inst: Node = (load(path) as PackedScene).instantiate()
-		for n: Node in inst.find_children("*", "MeshInstance3D", true, false):
-			var mi: MeshInstance3D = n as MeshInstance3D
-			if mi.mesh == null:
-				continue
-			for si: int in mi.mesh.get_surface_count():
-				var mat: BaseMaterial3D = mi.get_active_material(si) as BaseMaterial3D
-				if mat == null:
-					continue
-				var mn: String = mat.resource_name
-				if not by_mat.has(mn):
-					problems.append("%s: material %s do .glb sem entrada em \"colors\"" % [name, mn])
-				elif Estilo.rgb_dist(mat.albedo_color, by_mat[mn]) > GLB_COLOR_TOL:
-					problems.append("%s/%s: albedo do .glb %s != final do manifesto %s" % [name, mn, mat.albedo_color.to_html(false), (by_mat[mn] as Color).to_html(false)])
-		inst.free()
 	assert_gte(foliage, MIN_FOLIAGE_ENTRIES, "manifesto: >= %d materiais de folhagem (verde original) auditados" % MIN_FOLIAGE_ENTRIES)
-	assert_eq(problems.size(), 0, "\n".join(problems))
+	assert_eq(problems.size(), 0, "\n".join(problems.slice(0, 16)))
 
 
 # === luz ======================================================================================

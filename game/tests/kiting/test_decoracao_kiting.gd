@@ -19,6 +19,8 @@ extends "res://tests/_support/contract_test.gd"
 ## itens com etiqueta "ponte" podem ficar sobre o andavel (caminho sobre o rio) e os pontos de vista
 ## da D-103 (mesmas coordenadas, a ate ~28 m do inicio) perderam os nomes do layout (rotas/plataformas). test_decoracao_vem_dos_dados_pelo_builder saiu (ver
 ## test_mundo_aberto_jogo: decoracao = itens do generate_world nos blocos ativos).
+## D-119, complemento de 2026-12-18 (tests/CONTRATO_obstaculos_modelos.md): os props futuristas/procedurais
+## da biblioteca sairam do mundo aberto; a decoracao e so de modelos baixados (Quaternius/Kenney).
 
 const Deco = preload("res://tests/_support/decoracao.gd")
 
@@ -41,7 +43,6 @@ const MODE_API: PackedStringArray = ["get_map_bounds", "is_walkable", "get_playe
 const MIN_NATURE: int = 60
 const MIN_NATURE_MODELS: int = 8
 const REQUIRED_KINDS: PackedStringArray = ["arvore", "arbusto", "pedra", "grama", "flor"]
-const MIN_PROPS: int = 8
 ## Instancias perto do mapa (a ate NEAR_EDGE m fora dos limites, ou dentro): aparecem no jogo.
 const MIN_NEAR: int = 20
 const NEAR_EDGE: float = 10.0
@@ -240,7 +241,9 @@ func test_quantidade_e_variedade_da_natureza_e_dos_props() -> void:
 	for i: Dictionary in insts:
 		if props.has(str(i["m"])):
 			nprops += 1
-	assert_gte(nprops, MIN_PROPS, "D-101: >= %d props futuristas extras na decoracao" % MIN_PROPS)
+	# Complemento da D-119 (2026-12-18): os props procedurais da biblioteca (cristais, postes de runa,
+	# ruinas de StonePiece) sairam do mundo aberto; a decoracao e so de modelos baixados. Era ">= 8".
+	assert_eq(nprops, 0, "D-119 (complemento): nenhum prop procedural da biblioteca na decoracao do mundo aberto (veio %d)" % nprops)
 	var b: Rect2 = g["bounds"]
 	var near: int = 0
 	for i: Dictionary in insts:

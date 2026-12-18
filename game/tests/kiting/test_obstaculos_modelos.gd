@@ -9,6 +9,12 @@ extends "res://tests/_support/contract_test.gd"
 ## - Cobertura e leitura: o visual cobre a area bloqueada, nenhuma pegada cai em ponto andavel (pontes e
 ##   vaus ficam de fora), altas longe do lado da camera, no chao do terreno (tambem irregular).
 ## - Montagem: um MultiMesh por modelo, dentro dos orcamentos de desenho/triangulos.
+## Complemento (2026-12-18, pedido do usuario na captura de dia): estilo A (D-125) e nada procedural
+## no mundo aberto, nem como detalhe: os cristais violeta, os juncos ao luar e os postes de runa saem
+## junto com as ilhas/muros de pedra com quadrado ciano. Toda a decoracao do mundo (regras
+## `world_rules` e itens do gerador) e modelo baixado de um pacote ja presente em art/vendor (Kenney
+## Nature Kit ou Quaternius Ultimate Nature). Orcamento do Arena3D = o do mundo aberto depois do
+## ajuste da D-117 (64 draws na tela, test_mundo_aberto_jogo).
 
 const Obs = preload("res://tests/_support/obstaculos.gd")
 const Deco = preload("res://tests/_support/decoracao.gd")
@@ -69,7 +75,9 @@ const WORLD_WINDOW: float = 40.0
 const MAX_OCCLUDED: float = 0.02
 
 # --- orcamento (D-002) -------------------------------------------------------------------------
-const ARENA_MAX_DRAWS: int = 48
+## D-117, ajuste de 2026-12-18: o limite do Arena3D na tela subiu de 48 para 64 (o mesmo de
+## test_mundo_aberto_jogo); os outros limites nao mudam.
+const ARENA_MAX_DRAWS: int = 64
 const ARENA_MAX_TRIS: int = 120000
 const DECO_MAX_DRAWS: int = 48
 const DECO_MAX_TRIS: int = 150000
@@ -136,6 +144,8 @@ func test_dados_mapeiam_cada_tipo_para_modelos_baixados() -> void:
 				problems.append("%s: '%s' nao e um .glb baixado (arquivo + manifesto em assets/natureza ou assets/natureza_kenney)" % [key, id])
 			elif not Obs.matches(key, id):
 				problems.append("%s: '%s' fora da lista da D-119 para este tipo" % [key, id])
+			if not Obs.vendor_exists(id, Deco.repo_path("")):
+				problems.append("%s: '%s' sem origem nos pacotes ja baixados (%s/%s.glb ou %s/%s.fbx); nada de download novo" % [key, id, Obs.KENNEY_VENDOR, id, Obs.QUATERNIUS_VENDOR, id])
 	# O jogo precisa resolver os ids (DecorationBuilder.model_mesh acha o .glb do Kenney tambem).
 	var db: GDScript = need_script("res://src/core/decoration_builder.gd")
 	var lib: Resource = Obs.library()
@@ -170,6 +180,34 @@ func test_ruinas_decorativas_so_com_estatuas_baixadas() -> void:
 				"regra 'ruinas': '%s' deveria ser statue_*/stone_* baixado" % id)
 		assert_gte(seen.size(), MIN_MODELS_PER_KEY, "regra 'ruinas': >= %d modelos diferentes" % MIN_MODELS_PER_KEY)
 	assert_true(found, "regra de decoracao 'ruinas' continua existindo (ruinas visiveis)")
+
+
+func test_regras_do_mundo_so_com_modelos_baixados() -> void:
+	# Complemento (2026-12-18): toda regra de decoracao do mundo aberto (`world_rules`) so tem modelos
+	# baixados (Quaternius/Kenney, de art/vendor). Saem cristal_violeta, junco (ao luar), poste_runa,
+	# ruina_coluna/arco e qualquer outro modulo procedural da biblioteca, mesmo como detalhe pequeno.
+	var r: Resource = _rules()
+	if r == null or not need_prop(r, "world_rules"):
+		return
+	var problems: PackedStringArray = []
+	var rules_n: int = 0
+	for ru: Resource in r.get("world_rules"):
+		if ru == null:
+			continue
+		rules_n += 1
+		var rid: String = str(ru.get("id"))
+		for id: String in PackedStringArray(ru.get("assets")):
+			if Obs.FORBIDDEN_PROCEDURAL.has(id) or Obs.is_library_module(id):
+				problems.append("regra '%s': '%s' e procedural (biblioteca/StonePiece); so modelos baixados no mundo aberto" % [rid, id])
+			elif Obs.source_of(id) == "":
+				problems.append("regra '%s': '%s' nao e .glb baixado importado (assets/natureza ou assets/natureza_kenney)" % [rid, id])
+			elif not Obs.vendor_exists(id, Deco.repo_path("")):
+				problems.append("regra '%s': '%s' sem origem em %s nem %s" % [rid, id, Obs.KENNEY_VENDOR, Obs.QUATERNIUS_VENDOR])
+	assert_gt(rules_n, 0, "contrato: world_rules com regras")
+	var uniq: Dictionary = {}
+	for p: String in problems:
+		uniq[p] = true
+	assert_eq(uniq.size(), 0, "\n".join(PackedStringArray(uniq.keys())))
 
 
 func test_travessias_sao_modulos_com_etiqueta_ponte() -> void:
@@ -207,18 +245,15 @@ func test_nenhum_bloco_procedural_no_mundo_aberto() -> void:
 					problems.append("semente %d, %s: '%s' nao e um modelo baixado" % [s, key, id])
 				elif Obs.ALLOWED.has(key) and not Obs.matches(key, id):
 					problems.append("semente %d, %s: '%s' fora da lista da D-119" % [s, key, id])
-		# Toda a decoracao: baixada, ou so os pequenos detalhes procedurais (cristais, juncos).
+		# Toda a decoracao: baixada. Complemento (2026-12-18): nem cristais violeta, nem juncos ao luar,
+		# nem postes de runa (o usuario marcou os cristais roxos e os pontinhos ciano na captura).
 		for v: Variant in w["items"]:
 			var it2: Dictionary = v
 			var id2: String = str(it2["m"])
-			if Obs.FORBIDDEN_PROCEDURAL.has(id2):
-				problems.append("semente %d: decoracao com '%s' (bloco procedural da D-104 saiu na D-119)" % [s, id2])
-			elif Obs.PROCEDURAL_ACCENTS.has(id2):
-				continue  # cristais (detalhe pequeno) e juncos da agua seguem procedurais
-			elif Obs.source_of(id2) == "" and not Obs.is_library_module(id2):
-				problems.append("semente %d: decoracao com modelo desconhecido '%s'" % [s, id2])
+			if Obs.FORBIDDEN_PROCEDURAL.has(id2) or Obs.is_library_module(id2):
+				problems.append("semente %d: decoracao procedural '%s' (estilo B/biblioteca; so modelos baixados no mundo aberto)" % [s, id2])
 			elif Obs.source_of(id2) == "":
-				problems.append("semente %d: decoracao procedural '%s' (so %s como detalhe)" % [s, id2, Obs.PROCEDURAL_ACCENTS])
+				problems.append("semente %d: decoracao com modelo desconhecido '%s'" % [s, id2])
 	var uniq: Dictionary = {}
 	for p: String in problems:
 		uniq[p] = true
@@ -524,8 +559,10 @@ func test_arena_e_decoracao_montadas_so_com_modelos_baixados() -> void:
 		var deco_ids: Dictionary = {}
 		for id: String in d["deco_mmi"]:
 			deco_ids[id] = true
-			if Obs.FORBIDDEN_PROCEDURAL.has(id):
-				problems.append("semente %d: Decoracao3D desenha '%s' (procedural da D-104)" % [s, id])
+			if Obs.FORBIDDEN_PROCEDURAL.has(id) or Obs.is_library_module(id):
+				problems.append("semente %d: Decoracao3D desenha '%s' (procedural do estilo B; complemento da D-119)" % [s, id])
+			elif Obs.source_of(id) == "":
+				problems.append("semente %d: Decoracao3D desenha '%s', que nao e um modelo baixado" % [s, id])
 	assert_eq(problems.size(), 0, "\n".join(problems))
 
 
