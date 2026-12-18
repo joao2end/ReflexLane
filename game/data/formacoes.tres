@@ -155,6 +155,7 @@ layout = {
 behavior = {
 "aoe_cooldown_s": 9.0,
 "aoe_radius": 2.0,
+"aoe_warmup_s": 1.0,
 "channel_seconds": 1.8,
 "engage_range": 7.0,
 "pace_mult": 0.9

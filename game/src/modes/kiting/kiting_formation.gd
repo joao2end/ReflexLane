@@ -130,6 +130,8 @@ func _init(p_id: String, types: Array[String], p_toward: Vector3, p_radius: floa
 	channel_seconds = float(b.get("channel_seconds", 0.0))
 	aoe_radius = float(b.get("aoe_radius", 0.0))
 	aoe_cooldown_s = float(b.get("aoe_cooldown_s", 0.0))
+	# The escort's first blast waits aoe_warmup_s after it comes in (the boss arrives first).
+	_aoe_cd = float(b.get("aoe_warmup_s", 0.0))
 	if data != null:
 		_min_radius = data.lay("min_radius")
 		_half0 = deg_to_rad(data.lay("flank_angle_deg")) * 0.5

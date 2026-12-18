@@ -196,6 +196,7 @@ var _phase_toward: Vector3 = Vector3(1.0, 0.0, 0.0)
 var _phase_radius: float = 13.0
 var _escort: KitingFormation
 var _escort_pool: Array[KitingEnemy] = []
+var _escort_pending: KitingEnemy
 var _wave_index: int = 0
 var _wave_left: int = 0
 var _wave_spawned: int = 0
@@ -673,6 +674,12 @@ func _physics_process(delta: float) -> void:
 		_dyn_lights.tick(delta)
 	_hazards.tick(delta)
 	_boss_hud.tick(delta, _boss)
+	if _escort_pending != null:
+		var b: KitingEnemy = _escort_pending
+		_escort_pending = null
+		if b == _boss:
+			_spawn_escort(b)
+			_fog.sync()
 	_tick_formations(delta)
 	if _run.is_survivor():
 		_tick_survivor(delta)
@@ -909,6 +916,7 @@ func _spawn_escort(b: KitingEnemy) -> void:
 ## The escort leaves the field with its boss (no kill counted), back to the pool.
 func _dismiss_escort() -> void:
 	_escort = null
+	_escort_pending = null
 	for e: KitingEnemy in _escort_pool:
 		_enemies.erase(e)
 		e.active = false
@@ -1238,7 +1246,8 @@ func _spawn_boss(kind: String, rng: RandomNumberGenerator) -> void:
 	_enemies_root.add_child(b)
 	b.reset_physics_interpolation()
 	_enemies.append(b)
-	_spawn_escort(b)  # D-138
+	# D-138: its escort comes in on the next step (the boss's own frame stays as light as before).
+	_escort_pending = b
 	_fog.sync()
 	var phase: int = 0 if _run.is_survivor() else _run.phase
 	Log.event("boss", "spawn", {"phase": phase, "type": kind, "submode": _submode, "x": pos.x, "z": pos.z,
@@ -1400,6 +1409,9 @@ func _clear_enemies() -> void:
 func _on_enemy_died(by_player: bool, e: Unit) -> void:
 	if e == _boss:
 		_on_boss_died(by_player)
+		return
+	# D-138: an escort already sent off the field with its boss (no kill, nothing to drop).
+	if e.get_parent() == null:
 		return
 	_enemies.erase(e)
 	if by_player:
