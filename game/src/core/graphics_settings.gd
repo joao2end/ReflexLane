@@ -159,10 +159,10 @@ func set_enabled(key: String, enabled: bool) -> bool:
 	return true
 
 
-## D-142: true when every option except VSync is off (particles use their simple variant).
+## D-142: true when every quality option (all but NON_QUALITY_KEYS) is off (particles use their simple variant).
 func is_minimum() -> bool:
 	for k: String in KEYS:
-		if k != VSYNC and bool(_values.get(k, false)):
+		if not NON_QUALITY_KEYS.has(k) and bool(_values.get(k, false)):
 			return false
 	return true
 
