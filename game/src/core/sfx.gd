@@ -55,6 +55,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	GraphicsSettings.apply_startup(OS.get_cmdline_args(), DisplayServer.screen_get_refresh_rate())  # D-139
 	_rng.randomize()
 	for ev: String in BANK.sounds:
 		var s: AudioStream = load(BANK.sounds[ev]) as AudioStream

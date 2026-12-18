@@ -17,6 +17,7 @@ const OPTION_NAMES: Dictionary = {
 	GraphicsSettings.MOTION_BLUR: "Motion blur",
 	GraphicsSettings.GLOW: "Brilho do neon (glow)",
 	GraphicsSettings.VOLUMETRIC_FOG: "Névoa volumétrica",
+	GraphicsSettings.VSYNC: "Sincronia vertical (VSync)",
 }
 const OPTION_HINTS: Dictionary = {
 	GraphicsSettings.SUN_SHADOWS: "Sombras suaves das unidades e do cenário",
@@ -25,6 +26,7 @@ const OPTION_HINTS: Dictionary = {
 	GraphicsSettings.MOTION_BLUR: "Rastro leve no que se move rápido",
 	GraphicsSettings.GLOW: "O neon do cenário brilha; o chão não",
 	GraphicsSettings.VOLUMETRIC_FOG: "Névoa leve com raios de sol; a área de jogo fica visível",
+	GraphicsSettings.VSYNC: "Sem rasgos na imagem e com limite de quadros",
 }
 const VOLUME_NAMES: Dictionary = {
 	AudioSettings.MUSIC: "Volume da música",
