@@ -177,7 +177,7 @@ func test_ruinas_decorativas_so_com_estatuas_baixadas() -> void:
 		for id: String in ids:
 			seen[id] = true
 			assert_true(Obs.source_of(id) != "" and Obs.matches(Obs.KEY_RUIN, id),
-				"regra 'ruinas': '%s' deveria ser statue_*/stone_* baixado" % id)
+				"regra 'ruinas': '%s' deveria ser ruina_lavrada_* (D-153) ou stone_* baixado" % id)
 		assert_gte(seen.size(), MIN_MODELS_PER_KEY, "regra 'ruinas': >= %d modelos diferentes" % MIN_MODELS_PER_KEY)
 	assert_true(found, "regra de decoracao 'ruinas' continua existindo (ruinas visiveis)")
 

@@ -39,12 +39,12 @@ func _manifest() -> Dictionary:
 
 
 ## Ids que os dados do mundo usam (blocker_models, bridge_models, ford_models, world_rules), por pacote:
-## {"kenney": {id: true}, "quaternius": {id: true}, "polyhaven": {id: true}, "vegetacao": {id: true}}.
-## D-154: as rochas escaneadas (assets/rochas_realistas, origem "polyhaven") e D-152: a vegetacao realista
-## (origem "vegetacao") tem cor vinda da textura fotografica, auditada em tests/arte/test_rochas_realistas_d154.gd
-## e tests/arte/test_vegetacao_d152.gd, nao pelas cores lisas deste arquivo.
+## {"kenney": {}, "quaternius": {}, "polyhaven": {}, "vegetacao": {}, "estruturas": {}}: ids por pacote.
+## D-154 (rochas escaneadas, "polyhaven") e D-152 (vegetacao realista, "vegetacao") tem cor vinda da textura
+## fotografica, auditada em tests/arte/test_rochas_realistas_d154.gd e tests/arte/test_vegetacao_d152.gd;
+## D-153: pontes, vaus e ruinas realistas no pacote estruturas.
 func _used_ids() -> Dictionary:
-	var out: Dictionary = {"kenney": {}, "quaternius": {}, "polyhaven": {}, "vegetacao": {}}
+	var out: Dictionary = {"kenney": {}, "quaternius": {}, "polyhaven": {}, "vegetacao": {}, "estruturas": {}}
 	var r: Resource = Obs.rules()
 	if r == null:
 		return out
@@ -103,7 +103,10 @@ func test_todo_modelo_dos_dados_foi_importado() -> void:
 		fail_test("contrato D-119: dados com bridge_models/ford_models (ver test_obstaculos_modelos)")
 		return
 	var kenney: Dictionary = used["kenney"]
-	assert_gte(kenney.size(), MIN_MODELS - 4, "os dados usam >= %d modelos do Kenney (usa %d): rochas, estatuas, penhascos, pontes e vaus vem dele" % [MIN_MODELS - 4, kenney.size()])
+	# D-153: pontes, vaus e ruinas saem do Kenney para o pacote estruturas (Poly Haven); a variedade
+	# exigida conta os dois pacotes de estruturas e obstaculos (Kenney + estruturas).
+	var estruturas: Dictionary = used["estruturas"]
+	assert_gte(kenney.size() + estruturas.size(), MIN_MODELS - 4, "os dados usam >= %d modelos do Kenney + estruturas (usa %d + %d): rochas, penhascos, pontes, vaus e ruinas" % [MIN_MODELS - 4, kenney.size(), estruturas.size()])
 	for id: String in kenney:
 		assert_true(Obs.source_of(id) == "kenney", "'%s' importado em assets/natureza_kenney (arquivo e manifesto)" % id)
 
