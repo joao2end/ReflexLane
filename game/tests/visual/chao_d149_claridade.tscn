@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/visual/chao_d149_claridade.gd" id="1_d149"]
+
+[node name="ChaoD149Claridade" type="Node"]
+script = ExtResource("1_d149")
