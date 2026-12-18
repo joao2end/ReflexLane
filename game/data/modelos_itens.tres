@@ -40,7 +40,7 @@ weapons = {
 "disco_bumerangue": {
 "attack_pose": "esticar",
 "grip": Vector3(0, 0, -0.06),
-"muzzle": Vector3(0, 0, 0.1),
+"muzzle": Vector3(-0.13, 0.31, 0.07),
 "offset": Vector3(0, 0, 0),
 "projectile": "disco",
 "rotation_deg": Vector3(-90, -180, 0),
@@ -70,7 +70,7 @@ weapons = {
 "orbe_ricochete": {
 "attack_pose": "esticar",
 "grip": Vector3(0, -0.1, 0),
-"muzzle": Vector3(0, 0.12, 0),
+"muzzle": Vector3(0, 0.17, 0),
 "offset": Vector3(0, 0, 0),
 "projectile": "orbe",
 "rotation_deg": Vector3(90, 0, 0),
