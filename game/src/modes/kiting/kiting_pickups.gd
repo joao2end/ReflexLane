@@ -48,14 +48,19 @@ const SCATTER_TRIES: int = 48
 const SCATTER_CLEARANCE: float = 0.6
 const SCATTER_INSET: float = 0.3
 const RECALL_PERIOD: float = 0.25
-## HUD.
-const HUD_MARGIN: float = 16.0
-const HUD_FONT_SIZE: int = 22
+## HUD (D-137: a small moss panel "HudArma" at the bottom left; logical px at 1080).
+const HUD_PANEL: String = "HudArma"
+const HUD_MARGIN: float = 21.0
+const HUD_PAD: Vector2 = Vector2(18.0, 9.0)
+const HUD_FONT_SIZE: int = 21
+const HUD_TAG_FONT_SIZE: int = 18
 const HUD_ICON_FONT_SIZE: int = 18
-const HUD_OUTLINE: int = 4
-const HUD_ICON_SIZE: Vector2 = Vector2(52.0, 52.0)
-const HUD_GAP: int = 8
-const HUD_WEAPON_PREFIX: String = "Arma: "
+const HUD_TAG: String = "ARMA"
+## The item color only goes on a small chip (D-137: never a big surface) and a small buff dot.
+const HUD_ICON_SIZE: Vector2 = Vector2(42.0, 30.0)
+const HUD_ICON_PAD: Vector2 = Vector2(6.0, 0.0)
+const HUD_DOT_SIZE: Vector2 = Vector2(12.0, 12.0)
+const HUD_GAP: int = 9
 const HUD_SECONDS_SUFFIX: String = " s"
 const HUD_ICON_CORNER: int = 8
 
@@ -90,6 +95,8 @@ var _weapon_icon_box: StyleBoxFlat
 var _shown_weapon: PickupItem = null
 var _buff_items: Array[PickupItem] = []
 var _buff_labels: Array[Label] = []
+var _buff_rows: Array[Control] = []
+var _buff_box: Control
 var _buff_shown: PackedInt32Array = PackedInt32Array()
 
 
@@ -499,8 +506,10 @@ static func _ring() -> TorusMesh:
 
 # --- HUD -----------------------------------------------------------------------------
 
-## Bottom-left: the weapon (icon + name) and, above it, one timer per active buff.
+## Bottom-left (D-137): one small moss panel with the weapon (color chip + "ARMA" + name) and,
+## above it, one timer per active buff (a dot of the item color + name and seconds, in cream).
 func _build_hud() -> void:
+	var t: HudTheme = HudTheme.get_default()
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.name = "PickupHud"
 	var root: Control = Control.new()
@@ -508,80 +517,99 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(root)
+	var panel: PanelContainer = PanelContainer.new()
+	panel.name = HUD_PANEL
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override(&"panel", t.panel_box(-1, HUD_PAD))
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.offset_left = HUD_MARGIN
+	panel.offset_right = HUD_MARGIN
+	panel.offset_bottom = -HUD_MARGIN
+	panel.offset_top = -HUD_MARGIN
+	root.add_child(panel)
 	var col: VBoxContainer = VBoxContainer.new()
 	col.name = "PickupPanel"
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override(&"separation", HUD_GAP)
 	col.alignment = BoxContainer.ALIGNMENT_END
-	col.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	col.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	col.offset_left = HUD_MARGIN
-	col.offset_bottom = -HUD_MARGIN
-	col.offset_top = -HUD_MARGIN
-	root.add_child(col)
+	panel.add_child(col)
 	var timers: VBoxContainer = VBoxContainer.new()
 	timers.name = "BuffTimers"
 	timers.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	timers.add_theme_constant_override(&"separation", 2)
+	timers.visible = false
 	col.add_child(timers)
+	_buff_box = timers
 	for it: PickupItem in _set.items:
 		if it.is_weapon():
 			continue
+		var row: HBoxContainer = HBoxContainer.new()
+		row.name = "BuffRow_" + it.id
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override(&"separation", HUD_GAP)
+		row.visible = false
+		var dot: Panel = Panel.new()
+		dot.name = "Cor"
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.custom_minimum_size = HUD_DOT_SIZE
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot.add_theme_stylebox_override(&"panel", t.flat_box(it.color, roundi(HUD_DOT_SIZE.y * 0.5)))
+		row.add_child(dot)
 		var l: Label = _hud_label("Buff_" + it.id, HUD_FONT_SIZE)
-		l.add_theme_color_override(&"font_color", it.color)
-		l.visible = false
-		timers.add_child(l)
+		row.add_child(l)
+		timers.add_child(row)
 		_buff_items.append(it)
 		_buff_labels.append(l)
+		_buff_rows.append(row)
 		_buff_shown.append(0)
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "Weapon"
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override(&"separation", HUD_GAP)
-	col.add_child(row)
+	var wrow: HBoxContainer = HBoxContainer.new()
+	wrow.name = "Weapon"
+	wrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrow.add_theme_constant_override(&"separation", HUD_GAP)
+	col.add_child(wrow)
 	var icon_panel: PanelContainer = PanelContainer.new()
 	icon_panel.name = "WeaponIconPanel"
 	icon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon_panel.custom_minimum_size = HUD_ICON_SIZE
-	_weapon_icon_box = StyleBoxFlat.new()
-	_weapon_icon_box.set_corner_radius_all(HUD_ICON_CORNER)
-	_weapon_icon_box.border_color = Palette.NEUTRO_CLARO
-	_weapon_icon_box.set_border_width_all(2)
+	icon_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_weapon_icon_box = t.flat_box(t.slot, HUD_ICON_CORNER)
+	_weapon_icon_box.content_margin_left = HUD_ICON_PAD.x
+	_weapon_icon_box.content_margin_right = HUD_ICON_PAD.x
 	icon_panel.add_theme_stylebox_override(&"panel", _weapon_icon_box)
-	row.add_child(icon_panel)
+	wrow.add_child(icon_panel)
 	_weapon_icon = _hud_label("WeaponIcon", HUD_ICON_FONT_SIZE)
 	_weapon_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_weapon_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_weapon_icon.add_theme_color_override(&"font_color", Palette.NEUTRO_ESCURO)
-	_weapon_icon.add_theme_constant_override(&"outline_size", 0)
 	icon_panel.add_child(_weapon_icon)
+	var tag: Label = _hud_label("WeaponTag", HUD_TAG_FONT_SIZE)
+	tag.text = HUD_TAG
+	tag.add_theme_color_override(&"font_color", t.texto_suave)
+	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wrow.add_child(tag)
 	_weapon_label = _hud_label("WeaponLabel", HUD_FONT_SIZE)
 	_weapon_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_weapon_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_weapon_label)
+	wrow.add_child(_weapon_label)
 	add_child(layer)
 	_show_weapon(_player.get_weapon() if _player != null else null)
 
 
 func _hud_label(node_name: String, font_size: int) -> Label:
-	var l: Label = Label.new()
+	var l: Label = HudTheme.get_default().label("", font_size)
 	l.name = node_name
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override(&"font_size", font_size)
-	l.add_theme_color_override(&"font_color", Palette.NEUTRO_CLARO)
-	l.add_theme_color_override(&"font_outline_color", Palette.NEUTRO_ESCURO)
-	l.add_theme_constant_override(&"outline_size", HUD_OUTLINE)
 	return l
 
 
 func _show_weapon(w: PickupItem) -> void:
 	_shown_weapon = w
 	if w == null:
-		_weapon_label.text = HUD_WEAPON_PREFIX + _set.default_weapon_name
+		_weapon_label.text = _set.default_weapon_name
 		_weapon_icon.text = _set.default_weapon_icon
 		_weapon_icon_box.bg_color = Palette.AGUA_BASE
 	else:
-		_weapon_label.text = HUD_WEAPON_PREFIX + w.name
+		_weapon_label.text = w.name
 		_weapon_icon.text = w.icon
 		_weapon_icon_box.bg_color = w.color
 
@@ -589,6 +617,10 @@ func _show_weapon(w: PickupItem) -> void:
 func _show_buff(k: int, secs: int) -> void:
 	_buff_shown[k] = secs
 	var l: Label = _buff_labels[k]
-	l.visible = secs > 0
+	_buff_rows[k].visible = secs > 0
 	if secs > 0:
 		l.text = _buff_items[k].name + "  " + str(secs) + HUD_SECONDS_SUFFIX
+	var any: bool = false
+	for row: Control in _buff_rows:
+		any = any or row.visible
+	_buff_box.visible = any

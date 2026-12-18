@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="HudTheme" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/hud_theme.gd" id="1_theme"]
+
+[resource]
+script = ExtResource("1_theme")
+painel = Color(0.105882, 0.141176, 0.0980392, 1)
+painel_alpha = 0.7
+slot = Color(0.141176, 0.188235, 0.12549, 1)
+slot_alpha = 0.95
+texto = Color(0.94902, 0.917647, 0.827451, 1)
+texto_suave = Color(0.788235, 0.74902, 0.623529, 1)
+contorno = Color(0.658824, 0.529412, 0.360784, 1)
+contorno_alpha = 0.55
+destaque = Color(0.623529, 0.827451, 0.419608, 1)
+sombra = Color(0.0666667, 0.0784314, 0.109804, 1)
+sombra_alpha = 0.55
+anel_pronto = Color(0.94902, 0.917647, 0.827451, 1)
+anel_pronto_alpha = 0.85
+icone_rampa = Array[Color]([Color(0.309804, 0.498039, 0.180392, 1), Color(0.478431, 0.678431, 0.258824, 1), Color(0.705882, 0.862745, 0.454902, 1), Color(0.933333, 0.972549, 0.847059, 1)])
+raio_canto = 21
+contorno_texto = 4

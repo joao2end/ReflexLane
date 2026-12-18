@@ -3,21 +3,26 @@ extends CanvasLayer
 ## D-134: the boss HUD of the Kiting: a big life bar at the top center of the screen with the
 ## boss name ("BarraChefe": Label + ProgressBar) and the "Chefe!" warning ("AvisoChefe") shown
 ## for BANNER_SECONDS when a boss comes in. Built once with the mode (hidden), driven by the
-## mode: show_boss / hide_boss / tick (no allocation per frame).
+## mode: show_boss / hide_boss / tick (no allocation per frame). D-137: the bar sits inside the
+## top panel of the HUD (KitingTopHud, "HudTopo"), in the style A look.
 
 const NODE_NAME: String = "ChefeHud"
 const BANNER_TEXT: String = "Chefe!"
 const BANNER_SECONDS: float = 2.2
-## Bar spans this horizontal fraction of the screen, centered, its top this fraction of the
-## screen height down (under the mode's text HUD line).
+## D-137: the bar lives in the top panel ("HudTopo") and makes it grow down; its width (logical
+## px at 1080, more than a quarter of the screen) and the life bar height.
+const BAR_WIDTH: float = 570.0
+const BAR_HEIGHT: float = 14.0
+const NAME_SIZE: int = 21
+const TAG_SIZE: int = 18
+const TAG_TEXT: String = "CHEFE"
+const NAME_GAP: int = 6
+## Fallback placement when there is no top panel: anchors and top fraction of the screen.
 const BAR_ANCHORS: Vector2 = Vector2(0.3, 0.7)
 const BAR_TOP_FRACTION: float = 0.05
-const BAR_HEIGHT: float = 22.0
-const NAME_SIZE: int = 26
 const BANNER_SIZE: int = 84
 const BANNER_TOP_FRACTION: float = 0.24
 const BANNER_OUTLINE: int = 10
-const BAR_CORNER: int = 6
 const LAYER: int = 5
 
 var _bar: Control
@@ -25,32 +30,39 @@ var _name: Label
 var _life: ProgressBar
 var _banner: Label
 var _banner_left: float = 0.0
+var _top: KitingTopHud
 
 
-static func attach(parent: Node) -> KitingBossHud:
+## `top` (optional): the bar goes into its panel (D-137); without it, at the top of this layer.
+static func attach(parent: Node, top: KitingTopHud = null) -> KitingBossHud:
 	var hud: KitingBossHud = KitingBossHud.new()
 	hud.name = NODE_NAME
 	hud.layer = LAYER
+	hud._top = top
 	hud._build()
 	parent.add_child(hud)
 	return hud
 
 
 func _build() -> void:
+	var t: HudTheme = HudTheme.get_default()
 	_bar = VBoxContainer.new()
 	_bar.name = "BarraChefe"
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar.anchor_left = BAR_ANCHORS.x
-	_bar.anchor_right = BAR_ANCHORS.y
-	_bar.anchor_top = BAR_TOP_FRACTION
-	_bar.anchor_bottom = BAR_TOP_FRACTION
-	_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_bar.add_theme_constant_override(&"separation", 4)
-	_name = UiStyle.label("", NAME_SIZE, Palette.CRISTAL_BASE)
+	_bar.custom_minimum_size = Vector2(BAR_WIDTH, 0.0)
+	_bar.add_theme_constant_override(&"separation", NAME_GAP)
+	var line: HBoxContainer = HBoxContainer.new()
+	line.name = "Linha"
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override(&"separation", NAME_GAP * 2)
+	_bar.add_child(line)
+	var tag: Label = t.label(TAG_TEXT, TAG_SIZE, Palette.TIME_INIMIGO)
+	tag.name = "Marca"
+	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(tag)
+	_name = t.label("", NAME_SIZE, t.texto)
 	_name.name = "Nome"
-	_name.add_theme_color_override(&"font_outline_color", Palette.NEUTRO_ESCURO)
-	_name.add_theme_constant_override(&"outline_size", 6)
-	_bar.add_child(_name)
+	line.add_child(_name)
 	_life = ProgressBar.new()
 	_life.name = "Vida"
 	_life.show_percentage = false
@@ -60,27 +72,23 @@ func _build() -> void:
 	_life.value = 1.0
 	_life.custom_minimum_size = Vector2(0.0, BAR_HEIGHT)
 	_life.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var back: StyleBoxFlat = UiStyle.box(UiStyle.with_alpha(Palette.NEUTRO_ESCURO, 0.85), Palette.CRISTAL_BASE)
-	back.set_corner_radius_all(BAR_CORNER)
-	back.content_margin_left = 0.0
-	back.content_margin_right = 0.0
-	back.content_margin_top = 0.0
-	back.content_margin_bottom = 0.0
-	var fill: StyleBoxFlat = UiStyle.box(Palette.DANO, Palette.DANO, 0)
-	fill.set_corner_radius_all(BAR_CORNER)
-	fill.content_margin_left = 0.0
-	fill.content_margin_right = 0.0
-	fill.content_margin_top = 0.0
-	fill.content_margin_bottom = 0.0
-	_life.add_theme_stylebox_override(&"background", back)
-	_life.add_theme_stylebox_override(&"fill", fill)
+	var radius: int = roundi(BAR_HEIGHT * 0.5)
+	_life.add_theme_stylebox_override(&"background", t.flat_box(HudTheme.with_alpha(t.sombra, t.sombra_alpha), radius))
+	_life.add_theme_stylebox_override(&"fill", t.flat_box(Palette.TIME_INIMIGO, radius))
 	_bar.add_child(_life)
 	_bar.visible = false
-	add_child(_bar)
-	_banner = UiStyle.label(BANNER_TEXT, BANNER_SIZE, Palette.CRISTAL_BASE)
+	if _top != null:
+		_top.get_boss_holder().add_child(_bar)
+	else:
+		_bar.anchor_left = BAR_ANCHORS.x
+		_bar.anchor_right = BAR_ANCHORS.y
+		_bar.anchor_top = BAR_TOP_FRACTION
+		_bar.anchor_bottom = BAR_TOP_FRACTION
+		_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		add_child(_bar)
+	_banner = t.label(BANNER_TEXT, BANNER_SIZE, Palette.CRISTAL_BASE)
 	_banner.name = "AvisoChefe"
-	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_banner.add_theme_color_override(&"font_outline_color", Palette.NEUTRO_ESCURO)
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_theme_constant_override(&"outline_size", BANNER_OUTLINE)
 	_banner.anchor_left = 0.0
 	_banner.anchor_right = 1.0
@@ -104,6 +112,8 @@ func show_boss(boss_name: String) -> void:
 	_name.text = boss_name
 	_life.value = 1.0
 	_bar.visible = true
+	if _top != null:
+		_top.set_boss_visible(true)
 	_banner.visible = true
 	_banner_left = BANNER_SECONDS
 
@@ -111,6 +121,8 @@ func show_boss(boss_name: String) -> void:
 ## No boss on the field (dead, or the phase restarted): bar and warning go away.
 func hide_boss() -> void:
 	_bar.visible = false
+	if _top != null:
+		_top.set_boss_visible(false)
 	_banner.visible = false
 	_banner_left = 0.0
 
