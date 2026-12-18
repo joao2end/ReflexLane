@@ -14,7 +14,9 @@ const NATURE_DIR: String = "res://assets/natureza"
 const KENNEY_DIR: String = "res://assets/natureza_kenney"
 ## D-153: bridges, fords and ruins made from the Poly Haven photos/scans (art/blender/estruturas.py).
 const ESTRUTURAS_DIR: String = "res://assets/estruturas"
-const MODEL_DIRS: PackedStringArray = [NATURE_DIR, KENNEY_DIR, ESTRUTURAS_DIR]
+## D-152: the realistic vegetation pipeline (art/blender/vegetacao_realista.py, Poly Haven cards).
+const VEGETATION_DIR: String = "res://assets/vegetacao_realista"
+const MODEL_DIRS: PackedStringArray = [NATURE_DIR, KENNEY_DIR, ESTRUTURAS_DIR, VEGETATION_DIR]
 const META_MODEL: StringName = &"modelo"
 const ROOT_NAME: String = "Decoracao"
 const FIELD_ITEMS: String = "items"
@@ -118,7 +120,7 @@ static func _buffer(xfs: Array) -> PackedFloat32Array:
 	return out
 
 
-## Path of the downloaded model `id` (Quaternius or Kenney pipeline), "" if neither has it.
+## Path of the downloaded model `id` (Quaternius, Kenney or realistic vegetation pipeline), "" if none has it.
 static func model_path(id: String) -> String:
 	for dir: String in MODEL_DIRS:
 		var path: String = dir.path_join(id + ".glb")
