@@ -1004,3 +1004,31 @@ Este arquivo é a **memória de design compartilhada por todos os agentes** que 
 - Área: processo
 - Decisão: Cada funcionalidade tem o seu próprio agente (testes e implementação continuam separados pela D-018), trabalhando num branch próprio da funcionalidade. Ao terminar, o agente entrega o branch ao gerente, que decide o que juntar no `main` e quando. Substitui o "uma frente por vez" combinado em 2026-12-18 para a implementação; continuam valendo: pular a verificação independente (rl-verificador) em mudanças pequenas e fechar o jogo depois do teste visual. Testes pesados de GPU, capturas e medições de perf/balanceamento rodam em série para não disputar a placa de vídeo.
 - Porquê: pedido do usuário ("separe um agente para cada funcionalidade, cada agente cria uma branch para a funcionalidade e repassa para o gerente quando finalizar; o gerente vai decidir o que mergiar ou não").
+
+### D-141 · Inimigos afetados pela luz: ocultação total ou parcial fora da área iluminada
+- Status: Aceita
+- Data: 2026-12-18
+- Área: visual / kiting
+- Decisão: A visibilidade dos inimigos depende da luz onde eles estão. Dentro da área iluminada (luz da heroína, luzes dos efeitos da D-144, sol de dia) aparecem normalmente; na penumbra ficam parcialmente ocultos (silhueta escurecida, detalhes e barra de vida esmaecidos); fora da luz ficam totalmente ocultos ou só com um contorno mínimo. A transição é suave conforme a distância/intensidade da luz e calculada sem custo por pixel extra relevante (amostragem por inimigo, sem alocação por quadro). Projéteis e avisos de ataque forte (telegraphs) continuam legíveis para não punir de forma injusta (leitura do gerente). Integra-se com o fog of war e o ciclo de dia e noite (D-125): de noite a ocultação pesa mais.
+- Porquê: pedido do usuário ("um inimigo que está fora da área iluminada não deveria ser visto claramente, deveria existir uma ocultação total ou parcial, dependendo da posição").
+
+### D-142 · Partículas na GPU nos efeitos
+- Status: Aceita
+- Data: 2026-12-18
+- Área: visual
+- Decisão: Efeitos com GPUParticles3D no estilo A: respingos, gotas e névoa nas habilidades de água da heroína; poeira nos passos e nos impactos. Pré-aquecidos e reaproveitados (sem instanciar na partida), dentro do orçamento de perf (D-002), com fallback simples quando os gráficos estiverem no mínimo.
+- Porquê: pedido do usuário (aprovou o item 1 da lista de técnicas visuais).
+
+### D-143 · Feedback de impacto: flash, tremor e hit-stop
+- Status: Aceita
+- Data: 2026-12-18
+- Área: visual / sensação
+- Decisão: Ao acertar um inimigo: flash branco curto no inimigo atingido, tremor de câmera curto e leve e uma pausa de 2 a 3 quadros (hit-stop). O hit-stop é só visual/de apresentação e não altera a simulação nem o balanceamento por robôs (leitura do gerente); o tremor respeita uma opção para desligar. Valores em dados.
+- Porquê: pedido do usuário (aprovou o item 6).
+
+### D-144 · Luz dinâmica nos efeitos
+- Status: Aceita
+- Data: 2026-12-18
+- Área: visual
+- Decisão: Pontos de luz que acendem e apagam junto com as habilidades e projéteis (cor do efeito, curta duração, pool fixo com limite de luzes simultâneas), e que entram no cálculo de visibilidade da D-141 (um projétil ou habilidade revela inimigos próximos).
+- Porquê: pedido do usuário (aprovou o item 7, ligado ao pedido de sombras).
