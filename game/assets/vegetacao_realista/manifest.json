@@ -1,0 +1,637 @@
+{
+ "script": "art/blender/vegetacao_realista.py",
+ "look": "realista",
+ "source_dir": "art/vendor/polyhaven",
+ "license": "CC0 (Poly Haven)",
+ "blender": "5.2.3 LTS",
+ "models": [
+  {
+   "name": "veg_pinheiro_a",
+   "file": "veg_pinheiro_a.glb",
+   "kind": "arvore",
+   "technique": "tronco_e_copa",
+   "sources": [
+    "pine_sapling_small",
+    "bark_brown_02"
+   ],
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "source_tris": 398144,
+   "tris": 26,
+   "surfaces": 1,
+   "height": 4.6,
+   "footprint": [
+    2.22,
+    2.166
+   ],
+   "budget": 700,
+   "normal_baked": false,
+   "albedo": {
+    "mean": [
+     0.206,
+     0.215,
+     0.177
+    ],
+    "luma": 0.21,
+    "h": 0.204,
+    "s": 0.176,
+    "clear": 0.577,
+    "solid": 0.378,
+    "std": 0.077,
+    "gain": 0.6,
+    "sat_scale": 1.0
+   },
+   "textures": [
+    {
+     "id": "LeafSet019",
+     "source": "art/vendor/ambientcg/LeafSet019",
+     "license": "CC0 1.0 (ambientCG)",
+     "url": "https://ambientcg.com/view?id=LeafSet019"
+    }
+   ]
+  },
+  {
+   "name": "veg_abeto_a",
+   "file": "veg_abeto_a.glb",
+   "kind": "arvore",
+   "technique": "tronco_e_copa",
+   "sources": [
+    "fir_sapling",
+    "knotted_pine_bark"
+   ],
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "source_tris": 433021,
+   "tris": 26,
+   "surfaces": 1,
+   "height": 4.2,
+   "footprint": [
+    2.02,
+    1.981
+   ],
+   "budget": 700,
+   "normal_baked": false,
+   "albedo": {
+    "mean": [
+     0.2,
+     0.218,
+     0.162
+    ],
+    "luma": 0.21,
+    "h": 0.219,
+    "s": 0.258,
+    "clear": 0.604,
+    "solid": 0.362,
+    "std": 0.062,
+    "gain": 0.629,
+    "sat_scale": 1.0
+   },
+   "textures": [
+    {
+     "id": "LeafSet019",
+     "source": "art/vendor/ambientcg/LeafSet019",
+     "license": "CC0 1.0 (ambientCG)",
+     "url": "https://ambientcg.com/view?id=LeafSet019"
+    }
+   ]
+  },
+  {
+   "name": "veg_abeto_b",
+   "file": "veg_abeto_b.glb",
+   "kind": "arvore",
+   "technique": "tronco_e_copa",
+   "sources": [
+    "fir_sapling",
+    "knotted_pine_bark"
+   ],
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "source_tris": 433021,
+   "tris": 26,
+   "surfaces": 1,
+   "height": 3.5,
+   "footprint": [
+    1.735,
+    1.735
+   ],
+   "budget": 700,
+   "normal_baked": false,
+   "albedo": {
+    "mean": [
+     0.202,
+     0.218,
+     0.164
+    ],
+    "luma": 0.21,
+    "h": 0.216,
+    "s": 0.245,
+    "clear": 0.622,
+    "solid": 0.347,
+    "std": 0.062,
+    "gain": 0.634,
+    "sat_scale": 1.0
+   },
+   "textures": [
+    {
+     "id": "LeafSet019",
+     "source": "art/vendor/ambientcg/LeafSet019",
+     "license": "CC0 1.0 (ambientCG)",
+     "url": "https://ambientcg.com/view?id=LeafSet019"
+    }
+   ]
+  },
+  {
+   "name": "veg_arbusto_a",
+   "file": "veg_arbusto_a.glb",
+   "kind": "arbusto",
+   "technique": "cartas",
+   "sources": [
+    "shrub_03"
+   ],
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "source_tris": 8287,
+   "tris": 30,
+   "surfaces": 1,
+   "height": 1.15,
+   "footprint": [
+    2.106,
+    1.889
+   ],
+   "budget": 96,
+   "normal_baked": false,
+   "albedo": {
+    "mean": [
+     0.241,
+     0.288,
+     0.173
+    ],
+    "luma": 0.27,
+    "h": 0.235,
+    "s": 0.399,
+    "clear": 0.644,
+    "solid": 0.344,
+    "std": 0.056,
+    "gain": 0.529,
+    "sat_scale": 0.915
+   },
+   "textures": [
+    {
+     "id": "LeafSet024",
+     "source": "art/vendor/ambientcg/LeafSet024",
+     "license": "CC0 1.0 (ambientCG)",
+     "url": "https://ambientcg.com/view?id=LeafSet024"
+    },
+    {
+     "id": "LeafSet005",
+     "source": "art/vendor/ambientcg/LeafSet005",
+     "license": "CC0 1.0 (ambientCG)",
+     "url": "https://ambientcg.com/view?id=LeafSet005"
+    }
+   ]
+  },
+  {
+   "name": "veg_arbusto_b",
+   "file": "veg_arbusto_b.glb",
+   "kind": "arbusto",
+   "technique": "cartas",
+   "sources": [
+    "shrub_04"
+   ],
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "source_tris": 27327,
+   "tris": 24,
+   "surfaces": 1,
+   "height": 0.95,
+   "footprint": [
+    1.476,
+    1.378
+   ],
+   "budget": 96,
+   "normal_baked": false,
+   "albedo": {
+    "mean": [
+     0.256,
+     0.284,
+     0.171
+    ],
+    "luma": 0.27,
+    "h": 0.208,
+    "s": 0.398,
+    "clear": 0.766,
+    "solid": 0.217,
+    "std": 0.085,
+    "gain": 0.471,
+    "sat_scale": 0.858
+   },
+   "textures": [
+    {
+     "id": "LeafSet016",
+     "source": "art/vendor/ambientcg/LeafSet016",
+     "license": "CC0 1.0 (ambientCG)",
+     "url": "https://ambientcg.com/view?id=LeafSet016"
+    }
+   ]
+  },
+  {
+   "name": "veg_grama_a",
+   "file": "veg_grama_a.glb",
+   "kind": "grama",
+   "technique": "cartas",
+   "sources": [
+    "grass_medium_02"
+   ],
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "source_tris": 7842,
+   "tris": 12,
+   "surfaces": 1,
+   "height": 0.42,
+   "footprint": [
+    0.763,
+    0.592
+   ],
+   "budget": 32,
+   "normal_baked": false,
+   "albedo": {
+    "mean": [
+     0.301,
+     0.303,
+     0.259
+    ],
+    "luma": 0.3,
+    "h": 0.174,
+    "s": 0.148,
+    "clear": 0.735,
+    "solid": 0.214,
+    "std": 0.104,
+    "gain": 0.629,
+    "sat_scale": 1.0
+   },
+   "textures": []
+  },
+  {
+   "name": "veg_grama_b",
+   "file": "veg_grama_b.glb",
+   "kind": "grama",
+   "technique": "cartas",
+   "sources": [
+    "grass_medium_02"
+   ],
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "source_tris": 7842,
+   "tris": 12,
+   "surfaces": 1,
+   "height": 0.32,
+   "footprint": [
+    0.596,
+    0.505
+   ],
+   "budget": 32,
+   "normal_baked": false,
+   "albedo": {
+    "mean": [
+     0.302,
+     0.304,
+     0.26
+    ],
+    "luma": 0.3,
+    "h": 0.174,
+    "s": 0.143,
+    "clear": 0.676,
+    "solid": 0.262,
+    "std": 0.112,
+    "gain": 0.662,
+    "sat_scale": 1.0
+   },
+   "textures": []
+  },
+  {
+   "name": "veg_junco",
+   "file": "veg_junco.glb",
+   "kind": "junco",
+   "technique": "cartas",
+   "sources": [
+    "grass_medium_02"
+   ],
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "source_tris": 7842,
+   "tris": 12,
+   "surfaces": 1,
+   "height": 1.25,
+   "footprint": [
+    0.553,
+    0.492
+   ],
+   "budget": 32,
+   "normal_baked": false,
+   "albedo": {
+    "mean": [
+     0.282,
+     0.283,
+     0.247
+    ],
+    "luma": 0.28,
+    "h": 0.172,
+    "s": 0.127,
+    "clear": 0.782,
+    "solid": 0.187,
+    "std": 0.114,
+    "gain": 0.66,
+    "sat_scale": 1.0
+   },
+   "textures": []
+  },
+  {
+   "name": "veg_azedinha",
+   "file": "veg_azedinha.glb",
+   "kind": "flor",
+   "technique": "cartas",
+   "sources": [
+    "shrub_sorrel_01"
+   ],
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "source_tris": 3319,
+   "tris": 24,
+   "surfaces": 1,
+   "height": 0.38,
+   "footprint": [
+    0.791,
+    0.831
+   ],
+   "budget": 96,
+   "normal_baked": false,
+   "albedo": {
+    "mean": [
+     0.245,
+     0.288,
+     0.173
+    ],
+    "luma": 0.27,
+    "h": 0.228,
+    "s": 0.4,
+    "clear": 0.812,
+    "solid": 0.176,
+    "std": 0.073,
+    "gain": 0.623,
+    "sat_scale": 0.597
+   },
+   "textures": [
+    {
+     "id": "LeafSet026",
+     "source": "art/vendor/ambientcg/LeafSet026",
+     "license": "CC0 1.0 (ambientCG)",
+     "url": "https://ambientcg.com/view?id=LeafSet026"
+    }
+   ]
+  },
+  {
+   "name": "veg_erva",
+   "file": "veg_erva.glb",
+   "kind": "flor",
+   "technique": "cartas",
+   "sources": [
+    "weed_plant_02"
+   ],
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "source_tris": 11116,
+   "tris": 24,
+   "surfaces": 1,
+   "height": 0.45,
+   "footprint": [
+    1.031,
+    0.912
+   ],
+   "budget": 96,
+   "normal_baked": false,
+   "albedo": {
+    "mean": [
+     0.257,
+     0.283,
+     0.173
+    ],
+    "luma": 0.27,
+    "h": 0.206,
+    "s": 0.391,
+    "clear": 0.82,
+    "solid": 0.166,
+    "std": 0.16,
+    "gain": 0.543,
+    "sat_scale": 0.775
+   },
+   "textures": [
+    {
+     "id": "LeafSet020",
+     "source": "art/vendor/ambientcg/LeafSet020",
+     "license": "CC0 1.0 (ambientCG)",
+     "url": "https://ambientcg.com/view?id=LeafSet020"
+    }
+   ]
+  },
+  {
+   "name": "veg_samambaia",
+   "file": "veg_samambaia.glb",
+   "kind": "planta",
+   "technique": "cartas",
+   "sources": [
+    "fern_02"
+   ],
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "source_tris": 6232,
+   "tris": 24,
+   "surfaces": 1,
+   "height": 0.75,
+   "footprint": [
+    0.884,
+    0.911
+   ],
+   "budget": 160,
+   "normal_baked": false,
+   "albedo": {
+    "mean": [
+     0.25,
+     0.286,
+     0.172
+    ],
+    "luma": 0.27,
+    "h": 0.218,
+    "s": 0.4,
+    "clear": 0.769,
+    "solid": 0.224,
+    "std": 0.052,
+    "gain": 0.761,
+    "sat_scale": 0.697
+   },
+   "textures": []
+  },
+  {
+   "name": "veg_urtiga",
+   "file": "veg_urtiga.glb",
+   "kind": "planta",
+   "technique": "cartas",
+   "sources": [
+    "nettle_plant"
+   ],
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "source_tris": 31304,
+   "tris": 36,
+   "surfaces": 1,
+   "height": 0.85,
+   "footprint": [
+    1.861,
+    1.77
+   ],
+   "budget": 160,
+   "normal_baked": false,
+   "albedo": {
+    "mean": [
+     0.256,
+     0.285,
+     0.171
+    ],
+    "luma": 0.27,
+    "h": 0.209,
+    "s": 0.4,
+    "clear": 0.744,
+    "solid": 0.246,
+    "std": 0.151,
+    "gain": 1.027,
+    "sat_scale": 0.847
+   },
+   "textures": []
+  },
+  {
+   "name": "veg_toco_a",
+   "file": "veg_toco_a.glb",
+   "kind": "toco",
+   "technique": "malha_reduzida",
+   "sources": [
+    "tree_stump_01"
+   ],
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "source_tris": 41046,
+   "tris": 367,
+   "surfaces": 1,
+   "height": 0.576,
+   "footprint": [
+    1.435,
+    1.59
+   ],
+   "budget": 400,
+   "normal_baked": true,
+   "albedo": {
+    "mean": [
+     0.288,
+     0.287,
+     0.275
+    ],
+    "luma": 0.286,
+    "h": 0.15,
+    "s": 0.045,
+    "clear": 0.0,
+    "solid": 1.0,
+    "std": 0.073
+   }
+  },
+  {
+   "name": "veg_toco_b",
+   "file": "veg_toco_b.glb",
+   "kind": "toco",
+   "technique": "malha_reduzida",
+   "sources": [
+    "tree_stump_02"
+   ],
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "source_tris": 62345,
+   "tris": 368,
+   "surfaces": 1,
+   "height": 0.511,
+   "footprint": [
+    1.52,
+    1.396
+   ],
+   "budget": 400,
+   "normal_baked": true,
+   "albedo": {
+    "mean": [
+     0.293,
+     0.291,
+     0.281
+    ],
+    "luma": 0.291,
+    "h": 0.15,
+    "s": 0.041,
+    "clear": 0.0,
+    "solid": 1.0,
+    "std": 0.053
+   }
+  },
+  {
+   "name": "veg_tronco_caido",
+   "file": "veg_tronco_caido.glb",
+   "kind": "toco",
+   "technique": "malha_reduzida",
+   "sources": [
+    "dead_tree_trunk_02"
+   ],
+   "authors": [
+    "Jenelle van Heerden",
+    "Rico Cilliers"
+   ],
+   "source_tris": 83128,
+   "tris": 378,
+   "surfaces": 1,
+   "height": 0.827,
+   "footprint": [
+    3.214,
+    0.797
+   ],
+   "budget": 400,
+   "normal_baked": true,
+   "albedo": {
+    "mean": [
+     0.31,
+     0.309,
+     0.295
+    ],
+    "luma": 0.308,
+    "h": 0.15,
+    "s": 0.049,
+    "clear": 0.0,
+    "solid": 1.0,
+    "std": 0.092
+   }
+  }
+ ]
+}
