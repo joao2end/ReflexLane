@@ -45,6 +45,9 @@ static var _running_task: int = -1
 var world: Dictionary = {}
 var chunks: WorldChunks
 var generation_count: int = 0
+## D-129: false for a hand-stepped simulation (BalanceRunner): nothing is drawn, the chunk
+## nodes are not built.
+var build_chunks: bool = true
 ## Seed of the world (resolved with the data when the mode asked for none).
 var map_seed: int = 0
 
@@ -132,7 +135,7 @@ func step(parent: Node3D) -> bool:
 			if chunks == null:
 				chunks = WorldChunks.attach(parent, world, _library, _rules, _focus, false)
 				return true
-			if chunks.build_step(CHUNK_BUDGET_MS):
+			if build_chunks and chunks.build_step(CHUNK_BUDGET_MS):
 				return true
 			_end_stage(STAGE_CHUNKS)
 		STAGE_RESOURCES:

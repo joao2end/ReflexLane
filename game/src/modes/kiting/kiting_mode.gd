@@ -422,7 +422,11 @@ func _build_map() -> void:
 	var ground: Node3D = get_node_or_null(^"Ground") as Node3D
 	if ground != null:
 		ground.visible = false
-	_ensure_prep().finish(self)
+	var prep: KitingWorldPrep = _ensure_prep()
+	# A hand-stepped simulation (process disabled) draws nothing: no chunk nodes (D-129).
+	if process_mode == Node.PROCESS_MODE_DISABLED and not prep.is_done():
+		prep.build_chunks = false
+	prep.finish(self)
 	_take_prep()
 	_phase_rng.seed = hash([SPAWN_SEED, _map_seed])
 
