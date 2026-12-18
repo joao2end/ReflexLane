@@ -136,3 +136,7 @@ Espelho na CPU (mesma fórmula do shader): `RockTexture.scanned_albedo(model_id:
 
 ## Teste visual (D-128)
 Depois de verde: capturas do mundo aberto de dia e de noite (sementes 1001 e 7001), perto de afloramentos, da borda de penhascos e das margens: rochas com cara de rocha (sem facetas de low-poly, sem textura esticada), mesmo tom dos penhascos do relevo e do chão, musgo verde nas de musgo, nada flutuando nem enterrado demais, nenhuma rocha tapando a heroína; `perf.ps1 -Name kiting_mapa` e `-Name blocos_d129` dentro de `scripts/perf-budget.json`.
+
+## Nota (2026-12-18, integracao D-154)
+- `_support/obstaculos.gd::vendor_exists` aceita os `rr_*` do manifesto cuja `source` (ou `sources`) tem `LICENSE.txt` em `art/vendor/polyhaven/models/<source>`.
+- `_support/decoracao.gd::nature_models` inclui as pedras escaneadas (`kind` "pedra" do manifesto da D-154) como o tipo "pedra" exigido por `test_decoracao_kiting :: test_quantidade_e_variedade...` (`REQUIRED_KINDS`), porque a D-154 proibe os `Rock_*` da Quaternius na decoracao fora de ruinas, pontes e vaus.

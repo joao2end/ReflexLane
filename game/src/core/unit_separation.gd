@@ -81,7 +81,8 @@ func _physics_process(_delta: float) -> void:
 ## One separation step over the current bodies (also callable directly).
 func step() -> void:
 	_count = 0
-	if hero != null and hero.is_inside_tree():
+	# D-116 Vento W: she walks through the units (neither pushes nor is pushed).
+	if hero != null and hero.is_inside_tree() and not hero.passes_through_units():
 		_add(hero, Player.BODY_RADIUS, 0.0 if hero.is_dashing() else 1.0 / MASS_HERO)
 	for list: Array in groups:
 		for v: Variant in list:

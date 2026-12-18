@@ -12,8 +12,7 @@ extends Node3D
 ## CC0 model from res://data/modelos_itens.tres, node with meta "modelo"; the rest a glowing
 ## primitive, shape and colour per item) with a glow halo, floating and spinning over a ring
 ## on the floor, drawn only inside the heroine's
-## sight (fog of war, D-075/D-078). Also owns the pickup HUD (weapon name/icon, buff
-## timers). Contract: tests/CONTRATO_coletaveis_kiting.md.
+## sight (fog of war, D-075/D-078). D-116: the weapon/buff HUD is KitingArsenal's. Contract: tests/CONTRATO_coletaveis_kiting.md.
 ## D-002: every node, mesh and material is built once (pool); collecting/respawning only
 ## toggles visibility, and the per-frame updates allocate nothing.
 
@@ -48,21 +47,6 @@ const SCATTER_TRIES: int = 48
 const SCATTER_CLEARANCE: float = 0.6
 const SCATTER_INSET: float = 0.3
 const RECALL_PERIOD: float = 0.25
-## HUD (D-137: a small moss panel "HudArma" at the bottom left; logical px at 1080).
-const HUD_PANEL: String = "HudArma"
-const HUD_MARGIN: float = 21.0
-const HUD_PAD: Vector2 = Vector2(18.0, 9.0)
-const HUD_FONT_SIZE: int = 21
-const HUD_TAG_FONT_SIZE: int = 18
-const HUD_ICON_FONT_SIZE: int = 18
-const HUD_TAG: String = "ARMA"
-## The item color only goes on a small chip (D-137: never a big surface) and a small buff dot.
-const HUD_ICON_SIZE: Vector2 = Vector2(42.0, 30.0)
-const HUD_ICON_PAD: Vector2 = Vector2(6.0, 0.0)
-const HUD_DOT_SIZE: Vector2 = Vector2(12.0, 12.0)
-const HUD_GAP: int = 9
-const HUD_SECONDS_SUFFIX: String = " s"
-const HUD_ICON_CORNER: int = 8
 
 ## Shared resources: one emissive material per item id and one mesh per shape.
 static var _materials: Dictionary = {}
@@ -88,16 +72,6 @@ var _visuals: Array[Node3D] = []
 var _pieces: Array[Node3D] = []
 var _tilts: PackedFloat32Array = PackedFloat32Array()
 var _time: float = 0.0
-# HUD
-var _weapon_label: Label
-var _weapon_icon: Label
-var _weapon_icon_box: StyleBoxFlat
-var _shown_weapon: PickupItem = null
-var _buff_items: Array[PickupItem] = []
-var _buff_labels: Array[Label] = []
-var _buff_rows: Array[Control] = []
-var _buff_box: Control
-var _buff_shown: PackedInt32Array = PackedInt32Array()
 
 
 ## Builds the items of `set` under `mode` (node "Pickups", direct child). `respawn_override`
@@ -116,7 +90,6 @@ static func attach(mode: Node, set: PickupSet, player: Player, fog: FogOfWar, ru
 	pk._radius = set.pickup_radius
 	pk._build(map)
 	pk._scatter_all()
-	pk._build_hud()
 	mode.add_child(pk)
 	return pk
 
@@ -182,7 +155,6 @@ func _physics_process(delta: float) -> void:
 			if dx * dx + dz * dz <= _radius * _radius:
 				_collect(i)
 	_update_visuals()
-	_update_hud()
 
 
 ## Visible = lying on the map and inside the heroine's sight; only visible pieces animate.
@@ -203,18 +175,6 @@ func _update_visuals() -> void:
 		piece.rotation = Vector3(_tilts[i], _time * SPIN_SPEED + phase, 0.0)
 		piece.position.y = HOVER_HEIGHT + sin(_time * bob_w + phase) * BOB_AMPLITUDE
 
-
-func _update_hud() -> void:
-	if _player == null:
-		return
-	var w: PickupItem = _player.get_weapon()
-	if w != _shown_weapon:
-		_show_weapon(w)
-	for k: int in _buff_items.size():
-		var left: float = _player.get_buff_time_left(_buff_items[k].id)
-		var secs: int = ceili(left) if left > 0.0 else 0
-		if secs != _buff_shown[k]:
-			_show_buff(k, secs)
 
 
 # --- collect / respawn -------------------------------------------------------------
@@ -502,125 +462,3 @@ static func _ring() -> TorusMesh:
 		_ring_mesh.rings = 24
 		_ring_mesh.ring_segments = 6
 	return _ring_mesh
-
-
-# --- HUD -----------------------------------------------------------------------------
-
-## Bottom-left (D-137): one small moss panel with the weapon (color chip + "ARMA" + name) and,
-## above it, one timer per active buff (a dot of the item color + name and seconds, in cream).
-func _build_hud() -> void:
-	var t: HudTheme = HudTheme.get_default()
-	var layer: CanvasLayer = CanvasLayer.new()
-	layer.name = "PickupHud"
-	var root: Control = Control.new()
-	root.name = "Root"
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(root)
-	var panel: PanelContainer = PanelContainer.new()
-	panel.name = HUD_PANEL
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override(&"panel", t.panel_box(-1, HUD_PAD))
-	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	panel.offset_left = HUD_MARGIN
-	panel.offset_right = HUD_MARGIN
-	panel.offset_bottom = -HUD_MARGIN
-	panel.offset_top = -HUD_MARGIN
-	root.add_child(panel)
-	var col: VBoxContainer = VBoxContainer.new()
-	col.name = "PickupPanel"
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override(&"separation", HUD_GAP)
-	col.alignment = BoxContainer.ALIGNMENT_END
-	panel.add_child(col)
-	var timers: VBoxContainer = VBoxContainer.new()
-	timers.name = "BuffTimers"
-	timers.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	timers.add_theme_constant_override(&"separation", 2)
-	timers.visible = false
-	col.add_child(timers)
-	_buff_box = timers
-	for it: PickupItem in _set.items:
-		if it.is_weapon():
-			continue
-		var row: HBoxContainer = HBoxContainer.new()
-		row.name = "BuffRow_" + it.id
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_theme_constant_override(&"separation", HUD_GAP)
-		row.visible = false
-		var dot: Panel = Panel.new()
-		dot.name = "Cor"
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dot.custom_minimum_size = HUD_DOT_SIZE
-		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		dot.add_theme_stylebox_override(&"panel", t.flat_box(it.color, roundi(HUD_DOT_SIZE.y * 0.5)))
-		row.add_child(dot)
-		var l: Label = _hud_label("Buff_" + it.id, HUD_FONT_SIZE)
-		row.add_child(l)
-		timers.add_child(row)
-		_buff_items.append(it)
-		_buff_labels.append(l)
-		_buff_rows.append(row)
-		_buff_shown.append(0)
-	var wrow: HBoxContainer = HBoxContainer.new()
-	wrow.name = "Weapon"
-	wrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wrow.add_theme_constant_override(&"separation", HUD_GAP)
-	col.add_child(wrow)
-	var icon_panel: PanelContainer = PanelContainer.new()
-	icon_panel.name = "WeaponIconPanel"
-	icon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon_panel.custom_minimum_size = HUD_ICON_SIZE
-	icon_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_weapon_icon_box = t.flat_box(t.slot, HUD_ICON_CORNER)
-	_weapon_icon_box.content_margin_left = HUD_ICON_PAD.x
-	_weapon_icon_box.content_margin_right = HUD_ICON_PAD.x
-	icon_panel.add_theme_stylebox_override(&"panel", _weapon_icon_box)
-	wrow.add_child(icon_panel)
-	_weapon_icon = _hud_label("WeaponIcon", HUD_ICON_FONT_SIZE)
-	_weapon_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_weapon_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	icon_panel.add_child(_weapon_icon)
-	var tag: Label = _hud_label("WeaponTag", HUD_TAG_FONT_SIZE)
-	tag.text = HUD_TAG
-	tag.add_theme_color_override(&"font_color", t.texto_suave)
-	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	wrow.add_child(tag)
-	_weapon_label = _hud_label("WeaponLabel", HUD_FONT_SIZE)
-	_weapon_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_weapon_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	wrow.add_child(_weapon_label)
-	add_child(layer)
-	_show_weapon(_player.get_weapon() if _player != null else null)
-
-
-func _hud_label(node_name: String, font_size: int) -> Label:
-	var l: Label = HudTheme.get_default().label("", font_size)
-	l.name = node_name
-	return l
-
-
-func _show_weapon(w: PickupItem) -> void:
-	_shown_weapon = w
-	if w == null:
-		_weapon_label.text = _set.default_weapon_name
-		_weapon_icon.text = _set.default_weapon_icon
-		_weapon_icon_box.bg_color = Palette.AGUA_BASE
-	else:
-		_weapon_label.text = w.name
-		_weapon_icon.text = w.icon
-		_weapon_icon_box.bg_color = w.color
-
-
-func _show_buff(k: int, secs: int) -> void:
-	_buff_shown[k] = secs
-	var l: Label = _buff_labels[k]
-	_buff_rows[k].visible = secs > 0
-	if secs > 0:
-		l.text = _buff_items[k].name + "  " + str(secs) + HUD_SECONDS_SUFFIX
-	var any: bool = false
-	for row: Control in _buff_rows:
-		any = any or row.visible
-	_buff_box.visible = any

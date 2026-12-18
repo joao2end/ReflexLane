@@ -297,6 +297,7 @@ func _chase(step: float, delta: float) -> void:
 
 ## Walks `step` meters toward `target` (D-138: a formation slot; else the player).
 func _walk_to(target: Vector3, step: float, delta: float) -> void:
+	step *= get_slow_factor()  # D-116: Lanca de Geada / Vento trail
 	var before: Vector3 = global_position
 	var goal: Vector3 = target
 	if terrain != null:

@@ -64,3 +64,6 @@ Modelos (CC0):
 ## Performance (D-002)
 
 Dentro dos orçamentos de `scripts/perf-budget.json` (≤ 600 draw calls, p99 ≤ 10 ms): um modelo por arma reaproveitado (pool), no máximo 1 modelo de arma desenhado por heroína, modelos dos itens com ≤ 2500 triângulos e ≤ 4 superfícies; os testes acima conferem os limites estáticos, o `perf.ps1` confere o resto no gate do gerente.
+n## D-133 (gerente, 2026-12-18)
+
+Os testes de `test_itens_modelos_d120.gd` soltam os 3 aprimoramentos com `drop_item` antes de conferir (nada existe no mapa no início, D-133).

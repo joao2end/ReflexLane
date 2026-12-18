@@ -92,6 +92,24 @@ static func play_extra(mode: String, duration_s: float = 0.0, submode: String = 
 	return out
 
 
+## D-116: setup keys of a loadout (armor, weapons and the saved upgrade levels).
+static func loadout_extra(armor: String, weapons: Array) -> Dictionary:
+	return {"armor": armor, "weapons": weapons.duplicate(), "weapon_levels": ProgressStore.new().weapon_levels()}
+
+
+## D-116: the loadout screen (montagem) that comes before a Kiting match.
+const LOADOUT_SCENE: String = "res://src/ui/montagem.tscn"
+
+
+static func build_loadout(setup: Dictionary) -> Node:
+	var packed: PackedScene = load(LOADOUT_SCENE) as PackedScene
+	if packed == null:
+		return null
+	var node: Node = packed.instantiate()
+	node.call(&"setup", setup)
+	return node
+
+
 static func build_menu() -> Node:
 	var packed: PackedScene = load(MENU_SCENE) as PackedScene
 	return packed.instantiate() if packed != null else null

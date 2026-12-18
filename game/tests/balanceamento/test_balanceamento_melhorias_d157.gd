@@ -5,8 +5,12 @@ extends "res://tests/_support/contract_test.gd"
 ## (1) curva de progressao: o robo tipico do Medio (Misto, Range e Melee) ganha melhorias num ritmo em
 ##     que o bonus esperado de cada atributo aos 5 min fica entre 35% e 80% do teto, e no 1o minuto no
 ##     maximo 35% do teto;
-## (2) as faixas da D-136/D-147 continuam: robo tipico vence o proprio nivel em 40-80% nos 4 niveis e
-##     nos 3 submodos, e o robo perfeito vence o Expert, tudo com as quedas ligadas.
+## (2) as faixas da D-136/D-147 com as quedas ligadas (complemento do gerente na D-157, 2026-12-18: as
+##     melhorias deixam a heroina mais forte ao longo da partida, entao a faixa sobe para 35-90%):
+##     robo tipico vence o proprio nivel em 35-90% nos 4 niveis e nos 3 submodos; o robo de um nivel
+##     nao vence o nivel acima mais do que o proprio; e o robo perfeito vence o Expert.
+##     Medicao do implementador: Misto 75/63/63/63%, Range 88/88/63/100%, Melee 100/63/50/100%: o Expert
+##     com 100% no Range e no Melee fica fora do teto de 90%, e o implementador ajusta os dados.
 ## As suites travadas sem itens (test_balanceamento*.gd) continuam como estao (o runner padrao e sem
 ## itens). Contrato: tests/CONTRATO_melhorias_d157.md.
 
@@ -18,8 +22,9 @@ const TYPICAL_REACTION_MS: Dictionary = {"facil": 400.0, "medio": 300.0, "difici
 const TYPICAL_ACCURACY: float = 0.9
 const PERFECT_REACTION_MS: float = 0.0
 const PERFECT_ACCURACY: float = 1.0
-const BAND_MIN: float = 0.4
-const BAND_MAX: float = 0.8
+## Faixa com quedas (D-157, complemento do gerente); as suites sem itens seguem em 40-80%.
+const BAND_MIN: float = 0.35
+const BAND_MAX: float = 0.9
 ## 8 sementes por nivel e submodo, como as suites dos submodos (a faixa aceita 4, 5 ou 6 vitorias).
 const SEEDS: int = 8
 const PERFECT_SEEDS: int = 2
@@ -33,9 +38,9 @@ const CURVE_AT_5_MIN: Array = [0.35, 0.80]
 const CURVE_AT_5_MIN_EACH: Array = [0.25, 0.90]
 const FIRST_MINUTE_S: float = 60.0
 const CURVE_FIRST_MINUTE_MAX: float = 0.35
-## Orcamento: ~108 partidas; mesma media por partida das suites travadas (D-147: 3,0 s).
+## Orcamento: ~180 partidas (com a ordem entre niveis); mesma media por partida das suites travadas (D-147: 3,0 s).
 const MEAN_WALL_SECONDS_MAX: float = 3.0
-const FILE_WALL_SECONDS_MAX: float = 400.0
+const FILE_WALL_SECONDS_MAX: float = 650.0
 
 static var _cache: Dictionary = {}
 static var _wall_usec: int = 0
@@ -202,7 +207,22 @@ func test_3_robo_tipico_vence_o_proprio_nivel_na_faixa_com_quedas() -> void:
 			if rate < BAND_MIN - 0.001 or rate > BAND_MAX + 0.001:
 				bad.append("%s/%s %d%%" % [sub, level, roundi(rate * 100.0)])
 	gut.p("D-157 faixas com quedas: " + ", ".join(table))
-	assert_true(bad.is_empty(), "D-136/D-147 com as quedas da D-157: robo tipico vence o proprio nivel em 40-80%%; fora: %s" % ", ".join(bad))
+	assert_true(bad.is_empty(), "D-136/D-147 com as quedas da D-157: robo tipico vence o proprio nivel em 35-90%%; fora: %s" % ", ".join(bad))
+
+
+func test_3b_robo_de_um_nivel_nao_vence_o_de_cima_mais_que_o_proprio() -> void:
+	var bad: PackedStringArray = PackedStringArray()
+	for sub: String in SUBS:
+		for i: int in LEVELS.size() - 1:
+			var own: String = LEVELS[i]
+			var above: String = LEVELS[i + 1]
+			var r_own: float = _rate(sub, own, float(TYPICAL_REACTION_MS[own]), TYPICAL_ACCURACY, SEEDS)
+			var r_up: float = _rate(sub, above, float(TYPICAL_REACTION_MS[own]), TYPICAL_ACCURACY, SEEDS)
+			if r_own < 0.0 or r_up < 0.0:
+				return
+			if r_up > r_own + 0.001:
+				bad.append("%s: robo %s vence %s %d%% > %d%% do proprio" % [sub, own, above, roundi(r_up * 100.0), roundi(r_own * 100.0)])
+	assert_true(bad.is_empty(), "D-157 (complemento do gerente): robo de um nivel nao vence o de cima mais que o proprio; fora: %s" % "; ".join(bad))
 
 
 func test_4_robo_perfeito_vence_o_expert_com_quedas() -> void:

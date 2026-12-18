@@ -95,3 +95,5 @@ Pontos de atencao para o implementador (podem exigir ajuste de teste travado, qu
 - `test_decoracao_kiting.test_quantidade_e_variedade...` conta natureza so pelo manifesto da Quaternius (`Deco.nature_models`): se a decoracao migrar para o Kenney, os >= 60/8 continuam contando so a Quaternius.
 - `test_mapa_kiting.test_nada_por_cima_de_ponto_andavel` e `test_bloqueio_visivel_onde_nao_se_anda` valem para os modelos novos.
 - Bush/BushBerries da Quaternius: a frutinha (`Berry`) original e vermelha (perto do time inimigo) e ao luar era roxa: precisa de cor do estilo A fora do vermelho e do violeta, ou usar outros arbustos. `Flowers` (`Flowers_Cyan`, ciano saturado) idem.
+
+> **Nota (2026-12-18, integracao D-154):** `_support/obstaculos.gd::vendor_exists` passa a aceitar os ids de `realistic_manifest()` (`rr_*`) cuja `source` (ou `sources`) tem `LICENSE.txt` em `art/vendor/polyhaven/models/<source>`, como o contrato da D-154 previa. Os caminhos da D-152 (`veg_*`) e da D-153 (estruturas) nao mudam.

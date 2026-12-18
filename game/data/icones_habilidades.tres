@@ -10,6 +10,18 @@ icons = {
 "deslize": "res://assets/ui/icones/deslize.svg",
 "escudo_mare": "res://assets/ui/icones/escudo_mare.svg",
 "flash": "res://assets/ui/icones/flash.svg",
-"hora_cheia": "res://assets/ui/icones/hora_cheia.svg"
+"hora_cheia": "res://assets/ui/icones/hora_cheia.svg",
+"rajada": "res://assets/ui/icones/rajada.svg",
+"vendaval": "res://assets/ui/icones/vendaval.svg",
+"esquiva": "res://assets/ui/icones/esquiva.svg",
+"ventania": "res://assets/ui/icones/ventania.svg",
+"investida": "res://assets/ui/icones/investida.svg",
+"couraca": "res://assets/ui/icones/couraca.svg",
+"espelho_pedra": "res://assets/ui/icones/espelho_pedra.svg",
+"muralha": "res://assets/ui/icones/muralha.svg",
+"centelha": "res://assets/ui/icones/centelha.svg",
+"corrente_eletrica": "res://assets/ui/icones/corrente_eletrica.svg",
+"para_raios": "res://assets/ui/icones/para_raios.svg",
+"tempestade": "res://assets/ui/icones/tempestade.svg"
 }
 fallback = "res://assets/ui/icones/generico.svg"

@@ -2,6 +2,8 @@ extends "res://tests/_support/contract_test.gd"
 ## D-120: os aprimoramentos do mapa deixam de ser losangos brilhantes e viram modelos CC0
 ## (velocidade = pocao azul, recarga = ampulheta/pergaminho/livro, furia = pocao vermelha),
 ## mantendo o anel, o brilho e o giro/flutuar. Contrato: tests/CONTRATO_modelos_d120.md.
+## D-133: nada existe no mapa no inicio (itens so caem de inimigos); o helper _mode solta os 3 aprimoramentos
+## com KitingPickups.drop_item (vida longa) e so entao os testes conferem modelo, anel, brilho e giro.
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const MODELS_DATA: String = "res://data/modelos_itens.tres"
@@ -25,7 +27,7 @@ func _step(n: int) -> void:
 
 func _mode() -> Node:
 	var m: Node = spawn_mode(SCENE, {"elo": "bronze", "player_pos": [0, 0, 0], "enemies": [[-12, 0, -12]],
-			"enemies_passive": true, "map_seed": MAP_SEED})
+			"enemies_passive": true, "map_seed": MAP_SEED, "pickup_lifetime_seconds": 9999.0})
 	if m == null:
 		return null
 	if "auto_navigate" in m:
@@ -34,6 +36,18 @@ func _mode() -> Node:
 		if not need_method(m, meth):
 			return null
 	await _step(3)
+	# D-133: os itens so existem depois de cair; solta os 3 perto da heroina (7 m, 3 direcoes).
+	var pk: Node = m.call(&"get_pickups") as Node
+	if pk == null or not need_method(pk, "drop_item"):
+		return null
+	var k: int = 0
+	for id: String in BUFF_IDS:
+		var a: float = TAU * float(k) / 3.0 + 0.4
+		k += 1
+		if int(pk.call(&"drop_item", id, cos(a) * 7.0, sin(a) * 7.0)) < 0:
+			fail_test("D-133: drop_item('%s') devolveu -1 com o chao vazio" % id)
+			return null
+	await _step(2)
 	return m
 
 

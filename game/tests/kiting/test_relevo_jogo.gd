@@ -8,6 +8,7 @@ extends "res://tests/_support/contract_test.gd"
 ##   aberta e vale visto de cima continuam visiveis.
 ## Construido em cima da D-115; com a D-115 pronta e plana falha pelo motivo da D-117 (nenhum
 ## ponto andavel fora do chao 0, chao sem relevo...).
+## D-133: coletaveis so existem depois de cair de inimigos; o teste de coletaveis solta com drop_item.
 ## Contrato: tests/CONTRATO_relevo.md.
 
 const Deco = preload("res://tests/_support/decoracao.gd")
@@ -478,15 +479,24 @@ func test_coletaveis_ficam_no_chao_longe_da_origem() -> void:
 		fail_test("D-117: sem ponto andavel a >= %.0f m de altura" % CAMERA_SPOT)
 		return
 	await _drop(found[0])
-	var m: Node = await _mode({"player_pos": [spots[0].x, 0.0, spots[0].z]})
+	# D-133: nada existe no mapa no inicio (itens so caem de inimigos); a heroina fica na origem e os
+	# aprimoramentos sao soltos com drop_item no ponto alto achado (vida longa), onde se confere a altura.
+	var m: Node = await _mode({"pickup_lifetime_seconds": 9999.0})
 	if m == null:
 		return
 	_player(m).call(&"grant_invulnerability", 999.0)
-	await wait_seconds(1.2)
+	await wait_seconds(0.5)
 	var pk: Object = m.call(&"get_pickups") as Object
-	if pk == null:
+	if pk == null or not need_method(pk, "drop_item"):
 		fail_test("sem coletaveis")
 		return
+	var dropped: int = 0
+	for id: String in ["velocidade", "recarga", "ataque"]:
+		var off: float = 2.0 * float(dropped)
+		if int(pk.call(&"drop_item", id, spots[0].x + off, spots[0].z)) >= 0:
+			dropped += 1
+	assert_gt(dropped, 0, "D-133: ao menos um item caiu no ponto alto do relevo")
+	await wait_physics_frames(3)
 	var bad: String = ""
 	var off_zero: int = 0
 	for i: int in int(pk.call(&"get_count")):

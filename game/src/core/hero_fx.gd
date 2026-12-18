@@ -211,6 +211,18 @@ class Shot extends RefCounted:
 	## (BalanceRunner: many steps in one engine frame) still lets the shot fly.
 	var launch_tick: int = -1
 	var active: bool = false
+	## D-116: the weapon that fired it (Disco: pierce + return; Orbe: jumps; Lanca: slow).
+	var weapon: WeaponDef = null
+	## D-116 Disco: flies to `end` (leg 0) then back to her (leg 1); who it hit on each leg.
+	var disc: bool = false
+	var leg: int = 0
+	var end: Vector3 = Vector3.ZERO
+	var hit_out: Array[Unit] = []
+	var hit_back: Array[Unit] = []
+	## D-116 Orbe: jumps left, the jump number of this flight (0 = the attack) and who it hit.
+	var hops_left: int = 0
+	var hop: int = 0
+	var hit_chain: Array[Unit] = []
 
 
 func _init(player: Player) -> void:
@@ -258,14 +270,31 @@ func free_unattached() -> void:
 
 # --- projectiles -----------------------------------------------------------------
 
-func fire_attack(target: Unit, damage: float, proc: bool, empowered: bool, speed: float) -> void:
+## D-116: `weapon` (the WeaponDef in her hand, or null) decides the flight: a Disco flies in a
+## line to `reach` and back through enemies, an Orbe jumps up to `bounces` times after the hit.
+func fire_attack(target: Unit, damage: float, proc: bool, empowered: bool, speed: float,
+		weapon: WeaponDef = null, reach: float = 0.0, bounces: int = 0) -> void:
 	var s: Shot = _idle_shot(KIND_ATTACK, _weapon_style)
 	s.damage = damage
 	s.proc = proc
 	s.empowered = empowered
 	s.node.scale = Vector3.ONE * (EMPOWERED_SCALE if empowered else 1.0)
 	s.style = _weapon_style
+	s.weapon = weapon
+	s.disc = weapon != null and weapon.pierce
+	s.leg = 0
+	s.hit_out.clear()
+	s.hit_back.clear()
+	s.hops_left = bounces
+	s.hop = 0
+	s.hit_chain.clear()
 	_launch(s, target, speed)
+	if s.disc:
+		var from: Vector3 = _player.global_position
+		var dir: Vector3 = target.global_position - from
+		dir.y = 0.0
+		dir = dir.normalized() if dir.length_squared() > 0.0001 else _player._facing
+		s.end = Vector3(from.x + dir.x * reach, s.node.position.y, from.z + dir.z * reach)
 	# D-058/D-126: one per launched basic-attack projectile, the equipped weapon's own sound.
 	Sfx.play(_shot_event, _player.global_position)
 
@@ -601,6 +630,9 @@ func _advance(s: Shot, delta: float) -> void:
 	# D-126: the launch frame shows the shot at the tip of the weapon; it flies from the next.
 	if s.launch_tick == _tick_count:
 		return
+	if s.disc:
+		_advance_disc(s, delta)
+		return
 	var t: Unit = s.target
 	if not is_instance_valid(t) or t.is_dead() or not t.is_inside_tree():
 		_finish(s)
@@ -611,22 +643,110 @@ func _advance(s: Shot, delta: float) -> void:
 	var step: float = s.speed * delta
 	if dist <= step:
 		s.node.position = goal
-		if _player.can_process():
-			_impacts.spawn(t.global_position, s.style,
-				_vfx_size(s) * IMPACT_SIZE_FACTOR * ProjectileVfx.impact_size_of(s.style))
-			_particles.burst_impact(t.global_position)
-		_finish(s)
-		_player._shot_arrived(s.kind, t, s.damage, s.proc)
+		_impact_at(s, t.global_position)
+		var weapon: WeaponDef = s.weapon
+		var hop: int = s.hop
+		if hop == 0:
+			_finish(s)
+			_player._shot_arrived(s.kind, t, s.damage, s.proc, s.empowered, weapon)
+		else:
+			_finish(s)
+			_player._shot_bounced(t, hop, weapon)
+		_bounce(s, t, weapon, hop)
 		return
 	s.node.position += to * (step / dist)
 
 
-func _launch(s: Shot, target: Unit, speed: float) -> void:
-	s.node.position = _muzzle_point(target)
-	s.launched_at = Engine.get_physics_frames()
+## D-116 Orbe: after the hit on `t`, the next jump (a fresh flight from `t` to the nearest living
+## enemy not hit yet within bounce_radius), while jumps are left.
+func _bounce(s: Shot, t: Unit, weapon: WeaponDef, hop: int) -> void:
+	if weapon == null or s.hops_left <= 0:
+		return
+	var hit: Array[Unit] = s.hit_chain.duplicate()
+	hit.append(t)
+	var next: Unit = _player._next_bounce(t.global_position, weapon.bounce_radius, hit)
+	if next == null:
+		return
+	var n: Shot = _idle_shot(KIND_ATTACK, s.style)
+	n.style = s.style
+	n.weapon = weapon
+	n.disc = false
+	n.damage = 0.0
+	n.proc = false
+	n.empowered = false
+	n.node.scale = Vector3.ONE
+	n.hops_left = s.hops_left - 1
+	n.hop = hop + 1
+	n.hit_chain = hit
+	_launch(n, next, s.speed, t.global_position + Vector3(0.0, FLIGHT_HEIGHT, 0.0))
+
+
+## D-116 Disco: a straight line to `end` then back to her; every living enemy within
+## pierce_width + its body of the path takes the hit once per leg (the target of the attack, on
+## the way out, counts as the attack landing).
+func _advance_disc(s: Shot, delta: float) -> void:
+	var goal: Vector3 = s.end
+	if s.leg == 1:
+		var h: Vector3 = _player.global_position
+		goal = Vector3(h.x, s.node.position.y, h.z)
+	var from: Vector3 = s.node.position
+	var to: Vector3 = goal - from
+	to.y = 0.0
+	var dist: float = to.length()
+	var step: float = s.speed * delta
+	var arrived: bool = dist <= step
+	var at: Vector3 = goal if arrived else from + to * (step / dist)
+	s.node.position = Vector3(at.x, from.y, at.z)
+	_disc_hits(s, from, s.node.position)
+	if not s.active or not arrived:
+		return
+	if s.leg == 0:
+		s.leg = 1
+	else:
+		_finish(s)
+
+
+func _disc_hits(s: Shot, a: Vector3, b: Vector3) -> void:
+	var width: float = s.weapon.pierce_width if s.weapon != null else 0.0
+	var list: Array[Unit] = s.hit_out if s.leg == 0 else s.hit_back
+	var i: int = _player.targets.size() - 1
+	while i >= 0:
+		var u: Unit = _player.targets[i] if i < _player.targets.size() else null
+		i -= 1
+		if u == null or u.is_dead() or list.has(u):
+			continue
+		if HeroArmor._seg_dist(Vector3(u.global_position.x, 0.0, u.global_position.z), Vector3(a.x, 0.0, a.z),
+				Vector3(b.x, 0.0, b.z)) > width + u.body_radius():
+			continue
+		list.append(u)
+		_impact_at(s, u.global_position)
+		if s.leg == 0 and u == s.target:
+			_player._shot_arrived(s.kind, u, s.damage, s.proc, s.empowered, s.weapon)
+		else:
+			_player._shot_pierced(u, s.damage, s.weapon)
+		if not s.active:
+			return
+
+
+func _impact_at(s: Shot, at: Vector3) -> void:
+	if _player.can_process():
+		_impacts.spawn(at, s.style, _vfx_size(s) * IMPACT_SIZE_FACTOR * ProjectileVfx.impact_size_of(s.style))
+		_particles.burst_impact(at)
+
+
+## D-116: a small hit flash of the weapon's style at `at` (chained hits of the Relampago).
+func hit_flash(at: Vector3) -> void:
+	_impacts.spawn(at, _weapon_style, SHOT_VFX_SIZE * IMPACT_SIZE_FACTOR * ProjectileVfx.impact_size_of(_weapon_style))
+
+
+## `from` (D-116 Orbe jump): where the flight starts instead of the muzzle.
+func _launch(s: Shot, target: Unit, speed: float, from: Vector3 = Vector3.INF) -> void:
+	var jump: bool = from != Vector3.INF
+	s.node.position = from if jump else _muzzle_point(target)
+	s.launched_at = -1 if jump else Engine.get_physics_frames()
 	# A hand-stepped simulation (BalanceRunner: can_process() false) has no pose to show the
 	# shot on, so it flies from the launch tick, as before D-126.
-	s.launch_tick = _tick_count if _player.can_process() else -1
+	s.launch_tick = _tick_count if _player.can_process() and not jump else -1
 	s.target = target
 	s.speed = maxf(speed, 0.1)
 	s.active = true
