@@ -16,10 +16,24 @@ static var _cached: ImpactParams
 @export var flash_strength: float = 0.85
 
 @export_group("Shake")
+## D-148: the shake happens only when the heroine takes damage.
 @export var shake_seconds: float = 0.12
-## Camera shift in meters (orthographic camera): small, aim barely moves.
+## Camera shift in meters (orthographic camera) of the lightest hit: small, aim barely moves.
 @export var shake_amplitude: float = 0.08
 @export var shake_frequency_hz: float = 35.0
+## D-148: shake of the strongest hit (cap); hits in a row never add past it.
+@export var shake_amplitude_max: float = 0.22
+## D-148: damage (fraction of the heroine's max hp) that takes shake and vignette to the cap.
+@export var damage_full_fraction: float = 0.1
+
+@export_group("Damage vignette")
+## D-148: red vignette at the screen edges when the heroine takes damage (wall time).
+@export var vignette_seconds: float = 0.35
+## The real value lives in impacto.tres (deep red).
+@export var vignette_color: Color = Color.RED
+## Peak opacity of the lightest hit and of the strongest one (cap).
+@export var vignette_alpha_min: float = 0.35
+@export var vignette_alpha_max: float = 0.7
 
 @export_group("Hit-stop")
 ## Render frames the hit enemy's animation freezes.
