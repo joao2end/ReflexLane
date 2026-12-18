@@ -11,7 +11,7 @@ const SUBS: PackedStringArray = ["misto", "range", "melee"]
 const PERFECT_REACTION_MS: float = 0.0
 const PERFECT_ACCURACY: float = 1.0
 ## Mesmo teto dos testes travados (tests/_support/balanceamento_submodo.gd, test_balanceamento.gd).
-const MEAN_WALL_SECONDS_MAX: float = 2.5
+const MEAN_WALL_SECONDS_MAX: float = 3.0
 ## Palavras que o robo nao pode usar (ele nao sabe o que e chefe).
 const BOT_FORBIDDEN: PackedStringArray = ["chefe", "boss"]
 

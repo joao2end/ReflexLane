@@ -14,7 +14,7 @@ const SUBS: PackedStringArray = ["misto", "range", "melee"]
 const PERFECT_REACTION_MS: float = 0.0
 const PERFECT_ACCURACY: float = 1.0
 ## Mesmo teto medio por partida dos testes travados.
-const MEAN_WALL_SECONDS_MAX: float = 2.5
+const MEAN_WALL_SECONDS_MAX: float = 3.0
 const BOT_FORBIDDEN: PackedStringArray = ["formation", "formacao", "formação", "cerco", "barreira", "cunha", "pinca", "escolta"]
 
 var _ids: PackedStringArray = PackedStringArray()

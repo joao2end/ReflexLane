@@ -33,6 +33,8 @@ signal scene_requested(next: Node)
 ## D-134: a boss came onto the field / fell (tests/CONTRATO_chefe_d134.md).
 signal boss_spawned(boss: Node3D)
 signal boss_defeated(boss: Node3D)
+## D-138: a wave came in formation `id` (once per wave: phase, restart, Survivor wave, escort).
+signal formation_started(id: String)
 
 ## D-115 (and bug 1): a new phase's enemies spawn in the ring around her (KitingWorldParams),
 ## far past her attack range. Seed of the spawn angles (mixed with the map seed).
@@ -78,6 +80,12 @@ const GOO_VFX_STYLES: PackedInt32Array = [ProjectileVfx.STYLE_GOO]
 const BOSS_FACE_START_M: float = 1.0
 ## Shield block flash (the water of the heroine).
 const BLOCK_IMPACT_SIZE: float = 1.2
+## D-138: a formation wave stands this far (m) inside the spawn ring (its anchor radius), the
+## directions tried for it, and the rings x directions tried around a slot to snap it.
+const FORMATION_RING_INSET: float = 0.4
+const FORMATION_SPAWN_ATTEMPTS: int = 10
+const SNAP_RINGS: int = 4
+const SNAP_DIRECTIONS: int = 8
 
 var auto_navigate: bool = true
 var _result: Dictionary = {}
@@ -177,6 +185,23 @@ var _boss_pool: Array[KitingEnemy] = []
 var _boss: KitingEnemy
 var _boss_hud: KitingBossHud
 var _next_survivor_boss_t: float = INF
+## D-138: the formation asked by scenario_setup ("formation", the starting phase only), the
+## formation of the current wave (phase or Survivor wave) and its spawn values (a restart
+## places the same formation again), the boss escort and its pool (built at load), and the
+## Survivor waves (index, spawns left, types of the wave).
+var _forced_formation: String = ""
+var _formation: KitingFormation
+var _phase_formation_id: String = ""
+var _phase_toward: Vector3 = Vector3(1.0, 0.0, 0.0)
+var _phase_radius: float = 13.0
+var _escort: KitingFormation
+var _escort_pool: Array[KitingEnemy] = []
+var _escort_pending: KitingEnemy
+var _wave_index: int = 0
+var _wave_left: int = 0
+var _wave_spawned: int = 0
+var _wave_types: Array[String] = []
+var _wave_toward: Vector3 = Vector3(1.0, 0.0, 0.0)
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
@@ -204,6 +229,7 @@ func scenario_setup(cfg: Dictionary) -> void:
 	if cfg.has("map_seed"):
 		_seed_override = maxi(int(cfg["map_seed"]), 0)
 	_day_night_start = float(cfg.get("day_night_start", 0.0))
+	_forced_formation = str(cfg.get("formation", ""))
 	var list: Variant = cfg.get("enemies", [])
 	if list is Array:
 		for v: Variant in list:
@@ -511,6 +537,7 @@ func _build_prewarm(at: Vector3) -> void:
 	# D-129: the materials of every chunk model (a chunk shown while walking never compiles).
 	if _chunks != null:
 		Prewarm.add_all(list, _chunks.get_materials())
+	Prewarm.add_all(list, FormationTelegraph.shared_materials())  # D-138: charge glow, channel circle
 	ProjectileVfx.add_prewarm(list, KitingProjectile.VFX_STYLES)
 	ProjectileVfx.add_prewarm(list, GOO_VFX_STYLES)
 	# D-120: the weapon models in the heroine's hand and the item models on the floor.
@@ -630,6 +657,10 @@ func _notification(what: int) -> void:
 			if is_instance_valid(b) and b.get_parent() == null:
 				b.free()
 		_boss_pool.clear()
+		for e: KitingEnemy in _escort_pool:
+			if is_instance_valid(e) and e.get_parent() == null:
+				e.free()
+		_escort_pool.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -643,6 +674,13 @@ func _physics_process(delta: float) -> void:
 		_dyn_lights.tick(delta)
 	_hazards.tick(delta)
 	_boss_hud.tick(delta, _boss)
+	if _escort_pending != null:
+		var b: KitingEnemy = _escort_pending
+		_escort_pending = null
+		if b == _boss:
+			_spawn_escort(b)
+			_fog.sync()
+	_tick_formations(delta)
 	if _run.is_survivor():
 		_tick_survivor(delta)
 		return
@@ -654,6 +692,17 @@ func _physics_process(delta: float) -> void:
 
 
 ## Starts a new phase: records where the enemies start so a restart can reuse it.
+## D-138: the formations of the current wave and of the boss escort move (frozen with
+## enemies_passive), before the enemies step.
+func _tick_formations(delta: float) -> void:
+	if _enemies_passive:
+		return
+	if _formation != null:
+		_formation.tick(delta)
+	if _escort != null:
+		_escort.tick(delta)
+
+
 func _spawn_phase() -> void:
 	var n: int = _run.enemy_count()
 	var types: Array[String] = KitingRun.enemy_types_for_phase(_run.phase, _submode)
@@ -662,15 +711,26 @@ func _spawn_phase() -> void:
 		types = _custom_enemy_types
 	_phase_enemy_positions.clear()
 	_phase_enemy_types.clear()
-	var ring: Array[Vector3] = []
-	if _custom_enemy_positions.size() < n:
-		ring = _ring_spawns(n, _player.position, _phase_rng)
 	for i: int in n:
-		if i < _custom_enemy_positions.size():
-			_phase_enemy_positions.append(_custom_enemy_positions[i])
-		else:
-			_phase_enemy_positions.append(ring[i])
 		_phase_enemy_types.append(types[i] if i < types.size() else KitingRun.ENEMY_MELEE)
+	# D-138: the wave comes in the formation of the phase plan (or the one the scenario forced).
+	_phase_formation_id = _pick_formation(_phase_enemy_types)
+	var hero: Vector3 = _player.position
+	if not _custom_enemy_positions.is_empty():
+		# The given positions are the slots: the formation faces their middle.
+		var c: Vector3 = Vector3.ZERO
+		for p: Vector3 in _custom_enemy_positions:
+			c += p
+		c /= float(_custom_enemy_positions.size())
+		var v: Vector3 = Vector3(c.x - hero.x, 0.0, c.z - hero.z)
+		_phase_radius = maxf(v.length(), 0.1)
+		_phase_toward = v / _phase_radius if v.length() > 0.001 else Vector3(1.0, 0.0, 0.0)
+		for i: int in n:
+			_phase_enemy_positions.append(_custom_enemy_positions[i])
+	elif _phase_formation_id != "":
+		_phase_enemy_positions.append_array(_formation_spawns(_phase_formation_id, _phase_enemy_types, hero))
+	else:
+		_phase_enemy_positions.append_array(_ring_spawns(n, hero, _phase_rng))
 	_custom_enemy_positions.clear()
 	_custom_enemy_types.clear()
 	_phase_player_position = _player.position
@@ -679,6 +739,250 @@ func _spawn_phase() -> void:
 	Log.event("kiting", "phase_started", {"phase": _run.phase, "enemies": n})
 	Sfx.play("phase_start")
 	_update_hud()
+
+
+# --- D-138 formations ----------------------------------------------------------------
+
+## The formation of the current phase for `types`: the phase plan, or the scenario's
+## "formation" on the starting phase when it can form; "" when none forms.
+func _pick_formation(types: Array[String]) -> String:
+	var id: String = EnemyFormations.plan_formation(_run.phase, _submode, _level)
+	if _forced_formation != "":
+		if EnemyFormations.can_form(_forced_formation, types):
+			id = _forced_formation
+		else:
+			push_warning("kiting: formation '%s' cannot form with %s, using the plan" % [_forced_formation, types])
+		_forced_formation = ""
+	if id == EnemyFormations.ESCOLTA or not EnemyFormations.can_form(id, types):
+		return ""
+	return id
+
+
+## Radius (m) of the anchor of a formation wave: just inside the spawn ring (D-115).
+func _formation_radius() -> float:
+	var vision: float = _fog.vision_radius if _fog != null else _params.vision_radius
+	return vision + _world_params.spawn_ring.x + FORMATION_RING_INSET
+
+
+## The spawn points of formation `id` for `types` around `hero`: its layout slots in a direction
+## where every slot has walkable, reachable ground in the spawn ring within spawn_snap_m (D-115
+## rules); sets _phase_toward / _phase_radius. When no direction works, the best one, with the
+## missing points taken from the ring near the slot's angle.
+func _formation_spawns(id: String, types: Array[String], hero: Vector3) -> Array[Vector3]:
+	var r: float = _formation_radius()
+	var best: Array[Vector3] = []
+	var best_slots: Array = []
+	var best_toward: Vector3 = Vector3(1.0, 0.0, 0.0)
+	var best_bad: int = types.size() + 1
+	for attempt: int in FORMATION_SPAWN_ATTEMPTS:
+		var a: float = _phase_rng.randf() * TAU
+		var tw: Vector3 = Vector3(cos(a), 0.0, sin(a))
+		var slots: Array = EnemyFormations.layout_slots(id, types, hero, tw, r)
+		var out: Array[Vector3] = []
+		var bad: int = 0
+		for s: Variant in slots:
+			var p: Variant = _snap_spawn(s as Vector3, hero, true)
+			if p == null:
+				bad += 1
+				out.append(Vector3.INF)
+			else:
+				out.append(p as Vector3)
+		if bad < best_bad:
+			best_bad = bad
+			best = out
+			best_slots = slots
+			best_toward = tw
+		if bad == 0:
+			break
+	_phase_toward = best_toward
+	_phase_radius = r
+	for i: int in best.size():
+		if best[i] == Vector3.INF:
+			var s: Vector3 = best_slots[i] as Vector3
+			var p: Variant = _ring_point_near(hero, atan2(s.z - hero.z, s.x - hero.x), _phase_rng, SPAWN_ANY_TRIES)
+			best[i] = p as Vector3 if p != null else _fallback_spawn(hero)
+	return best
+
+
+## A spawn point at `slot` or within spawn_snap_m of it: walkable with room, reachable and (with
+## `in_ring`) inside the spawn ring around `hero`; null when there is none.
+func _snap_spawn(slot: Vector3, hero: Vector3, in_ring: bool) -> Variant:
+	var snap: float = EnemyFormations.get_default().spawn_snap_m
+	if _spawn_ok(slot, hero, in_ring):
+		return slot
+	for k: int in range(1, SNAP_RINGS + 1):
+		var rr: float = snap * float(k) / float(SNAP_RINGS)
+		for j: int in SNAP_DIRECTIONS:
+			var a: float = TAU * (float(j) + 0.5 * float(k % 2)) / float(SNAP_DIRECTIONS)
+			var q: Vector3 = Vector3(slot.x + cos(a) * rr, 0.0, slot.z + sin(a) * rr)
+			if _spawn_ok(q, hero, in_ring):
+				return q
+	return null
+
+
+func _spawn_ok(q: Vector3, hero: Vector3, in_ring: bool) -> bool:
+	if in_ring:
+		var vision: float = _fog.vision_radius if _fog != null else _params.vision_radius
+		var d: float = Vector2(q.x - hero.x, q.z - hero.z).length()
+		if d < vision + _world_params.spawn_ring.x or d > vision + _world_params.spawn_ring.y:
+			return false
+	return _good_spawn(q, hero)
+
+
+## The level the formation numbers scale with (D-136; the Survivor: its base level).
+func _formation_level() -> String:
+	return get_survivor_params().base_level if _run.is_survivor() else _level
+
+
+## The placed phase enemies take their places in the phase formation (log + signal).
+func _start_phase_formation() -> void:
+	_formation = null
+	for e: Unit in _enemies:
+		(e as KitingEnemy).leave_formation()
+	if _phase_formation_id == "":
+		return
+	_formation = KitingFormation.new(_phase_formation_id, _phase_enemy_types, _phase_toward, _phase_radius,
+			_phase_player_position, _formation_level(), _run.phase, _submode, _player, _params.enemy_move_speed)
+	for i: int in _enemies.size():
+		_formation.add_member(_enemies[i] as KitingEnemy, i)
+	_announce_formation(_formation, _run.phase, _submode)
+
+
+func _announce_formation(f: KitingFormation, phase: int, sub: String) -> void:
+	Log.event("formation", "start", {"id": f.id, "phase": phase, "submode": sub, "units": f.members.size()})
+	formation_started.emit(f.id)
+
+
+## D-138: the formation of the wave in play ("escolta" while the boss and its escort are on the
+## field; "" with none).
+func get_formation_id() -> String:
+	if _escort != null:
+		return _escort.id
+	return _formation.id if _formation != null else ""
+
+
+## {"id", "toward", "radius", "anchor", "phase"} of the wave in play (spawn values).
+func get_formation_info() -> Dictionary:
+	if _escort != null:
+		return _escort.info()
+	if _formation != null:
+		return _formation.info()
+	return {"id": "", "toward": Vector3(1.0, 0.0, 0.0), "radius": 0.0, "anchor": _player.position, "phase": 0}
+
+
+## The formation of the wave in play (KitingFormation; null with none).
+func get_formation() -> KitingFormation:
+	return _escort if _escort != null else _formation
+
+
+## D-138: the escort of the boss: escort_units guards of the submode's escort type, pooled,
+## placed around it on the side away from her (layout of "escolta").
+func _spawn_escort(b: KitingEnemy) -> void:
+	_escort = null
+	if _run.is_survivor() or _escort_pool.is_empty():
+		return
+	var hero: Vector3 = _player.position
+	var v: Vector3 = Vector3(b.position.x - hero.x, 0.0, b.position.z - hero.z)
+	var r: float = maxf(v.length(), 0.1)
+	var tw: Vector3 = v / r
+	var types: Array[String] = []
+	for e: KitingEnemy in _escort_pool:
+		types.append(e.enemy_type)
+	var slots: Array = EnemyFormations.layout_slots(EnemyFormations.ESCOLTA, types, hero, tw, r)
+	_escort = KitingFormation.new(EnemyFormations.ESCOLTA, types, tw, r, hero, _formation_level(), _run.phase,
+			_submode, _player, _params.enemy_move_speed)
+	_escort.boss = b
+	for i: int in _escort_pool.size():
+		var e: KitingEnemy = _escort_pool[i]
+		var parent: Node = e.get_parent()
+		if parent != null:
+			parent.remove_child(e)
+		var at: Variant = _snap_spawn(slots[i] as Vector3, hero, false)
+		e.position = _on_ground(at as Vector3 if at != null else b.position)
+		if e.is_dead():
+			e.revive()
+		elif e.is_node_ready():
+			e.reset_state()
+		e.passive = _enemies_passive
+		e.active = true
+		_enemies_root.add_child(e)
+		e.reset_physics_interpolation()
+		_enemies.append(e)
+		e.leave_formation()
+		_escort.add_member(e, i)
+	_announce_formation(_escort, _run.phase, _submode)
+
+
+## The escort leaves the field with its boss (no kill counted), back to the pool.
+func _dismiss_escort() -> void:
+	_escort = null
+	_escort_pending = null
+	for e: KitingEnemy in _escort_pool:
+		_enemies.erase(e)
+		e.active = false
+		e.leave_formation()
+		var parent: Node = e.get_parent()
+		if parent != null:
+			parent.remove_child(e)
+
+
+## D-138 Survivor: a new wave of survivor_wave_units spawns in a drawn formation (one that forms
+## with the wave's types; the previous wave's holders are released).
+func _start_survivor_wave(lv: Dictionary) -> void:
+	if _formation != null:
+		_formation.release()
+	var table: EnemyFormations = EnemyFormations.get_default()
+	var n: int = maxi(table.survivor_wave_units, 1)
+	_wave_types.clear()
+	for i: int in n:
+		_wave_types.append(_next_survivor_kind(lv))
+	var id: String = EnemyFormations.survivor_formation(_wave_index, SURVIVOR_SPAWN_SEED + _map_seed)
+	if not EnemyFormations.can_form(id, _wave_types):
+		var pool: PackedStringArray = table.survivor_pool
+		var start: int = pool.find(id)
+		id = ""
+		for k: int in pool.size():
+			var cand: String = pool[(start + 1 + k) % pool.size()]
+			if EnemyFormations.can_form(cand, _wave_types):
+				id = cand
+				break
+	_wave_index += 1
+	_wave_left = n
+	_wave_spawned = 0
+	var a: float = _spawn_rng.randf() * TAU
+	_wave_toward = Vector3(cos(a), 0.0, sin(a))
+	_formation = null
+	if id == "":
+		return
+	_formation = KitingFormation.new(id, _wave_types, _wave_toward, _formation_radius(), _player.position,
+			_formation_level(), 0, KitingRun.SUBMODE_SURVIVOR, _player, _params.enemy_move_speed)
+	_announce_formation(_formation, 0, KitingRun.SUBMODE_SURVIVOR)
+
+
+## Deterministic Survivor mix: each share accumulates; the first (shooter, goo, stunner) that
+## reaches 1 is the type of this spawn and loses 1; otherwise a melee (D-105).
+func _next_survivor_kind(lv: Dictionary) -> String:
+	_shooter_acc += float(lv["shooter_share"])
+	_goo_acc += float(lv.get("goo_share", 0.0))
+	_stunner_acc += float(lv.get("stunner_share", 0.0))
+	if _shooter_acc >= 1.0 - 0.000001:
+		_shooter_acc -= 1.0
+		return KitingRun.ENEMY_RANGED
+	if _goo_acc >= 1.0 - 0.000001:
+		_goo_acc -= 1.0
+		return KitingRun.ENEMY_GOO
+	if _stunner_acc >= 1.0 - 0.000001:
+		_stunner_acc -= 1.0
+		return KitingRun.ENEMY_STUNNER
+	return KitingRun.ENEMY_MELEE
+
+
+## D-138: an escort blast exploded: a flash on the ground (nothing to draw in a hand-stepped
+## simulation).
+func _on_formation_blast(at: Vector3, radius: float) -> void:
+	if can_process():
+		_impacts.spawn(at, ProjectileVfx.STYLE_FLAME, radius)
+	Sfx.play("enemy_shot", at)
 
 
 ## D-115: `n` spawn points around `hero` in the ring past her sight (KitingWorldParams), each
@@ -818,6 +1122,7 @@ func _place_enemies() -> void:
 	for e: KitingEnemy in _spare:
 		e.queue_free()
 	_spare.clear()
+	_start_phase_formation()  # D-138
 
 
 ## A new configured enemy of type `kind` (not in the tree yet).
@@ -841,6 +1146,7 @@ func _new_enemy(kind: String) -> KitingEnemy:
 	e.configure(_params, _player)
 	e.died.connect(_on_enemy_died.bind(e))
 	_impact.watch(e)
+	e.formation_blast.connect(_on_formation_blast)
 	e.passive = _enemies_passive
 	e.terrain = _map
 	e.beat = _beat
@@ -888,6 +1194,19 @@ func _build_boss_pool() -> void:
 		b.make_boss(_params, str(data.boss_names.get(t, t)), data.boss_scale)
 		b.name = "Chefe"
 		_boss_pool.append(b)
+	# D-138: the boss escort (escort_units guards of the submode's escort type), pooled too.
+	if _run.is_survivor():
+		return
+	var table: EnemyFormations = EnemyFormations.get_default()
+	var esc: EnemyFormation = EnemyFormations.get_formation(table.boss_formation)
+	if esc == null or not table.escort_types.has(_submode):
+		return
+	var kind: String = str(table.escort_types[_submode])
+	for i: int in int(esc.lay("escort_units")):
+		var g: KitingEnemy = _new_enemy(kind)
+		g.pooled = true
+		g.name = "Escolta%d" % i
+		_escort_pool.append(g)
 
 
 ## D-134: the regulars of the phase are down: its boss comes in at once.
@@ -927,6 +1246,8 @@ func _spawn_boss(kind: String, rng: RandomNumberGenerator) -> void:
 	_enemies_root.add_child(b)
 	b.reset_physics_interpolation()
 	_enemies.append(b)
+	# D-138: its escort comes in on the next step (the boss's own frame stays as light as before).
+	_escort_pending = b
 	_fog.sync()
 	var phase: int = 0 if _run.is_survivor() else _run.phase
 	Log.event("boss", "spawn", {"phase": phase, "type": kind, "submode": _submode, "x": pos.x, "z": pos.z,
@@ -945,6 +1266,9 @@ func _on_boss_died(by_player: bool) -> void:
 	if by_player:
 		_kills += 1
 	b.reparent(_dying_root)
+	_dismiss_escort()  # D-138: the escort leaves with its boss
+	if not _run.is_survivor():
+		_formation = null
 	_boss_hud.hide_boss()
 	var phase: int = 0 if _run.is_survivor() else _run.phase
 	Log.event("boss", "defeated", {"phase": phase, "type": b.enemy_type, "submode": _submode,
@@ -969,6 +1293,7 @@ func _dismiss_boss() -> void:
 	var parent: Node = b.get_parent()
 	if parent != null:
 		parent.remove_child(b)
+	_dismiss_escort()  # D-138
 	_boss_hud.hide_boss()
 
 
@@ -1006,25 +1331,25 @@ func _tick_survivor(delta: float) -> void:
 
 
 ## One enemy of level `lv` outside the sight; false when no spawn point was found.
+## D-138: the spawns come in waves of survivor_wave_units, each wave in a formation; each enemy
+## of the wave comes onto its slot (seen from where she is now) when it spawns.
 func _spawn_survivor_enemy(lv: Dictionary) -> bool:
-	var at: Variant = _survivor_spawn_point()
+	if _wave_left <= 0:
+		_start_survivor_wave(lv)
+	var k: int = _wave_spawned
+	var kind: String = _wave_types[k] if k < _wave_types.size() else KitingRun.ENEMY_MELEE
+	var at: Variant = null
+	if _formation != null:
+		var slots: Array = EnemyFormations.layout_slots(_formation.id, _wave_types, _formation.center,
+				_formation.toward, _formation.radius, _formation.closing)
+		if k < slots.size():
+			at = _snap_spawn(slots[k] as Vector3, _player.global_position, true)
+	if at == null:
+		at = _survivor_spawn_point()
 	if at == null:
 		return false
-	# Deterministic mix: each share accumulates; the first (shooter, goo, stunner) that reaches
-	# 1 is the type of this spawn and loses 1; otherwise a melee (D-105).
-	_shooter_acc += float(lv["shooter_share"])
-	_goo_acc += float(lv.get("goo_share", 0.0))
-	_stunner_acc += float(lv.get("stunner_share", 0.0))
-	var kind: String = KitingRun.ENEMY_MELEE
-	if _shooter_acc >= 1.0 - 0.000001:
-		_shooter_acc -= 1.0
-		kind = KitingRun.ENEMY_RANGED
-	elif _goo_acc >= 1.0 - 0.000001:
-		_goo_acc -= 1.0
-		kind = KitingRun.ENEMY_GOO
-	elif _stunner_acc >= 1.0 - 0.000001:
-		_stunner_acc -= 1.0
-		kind = KitingRun.ENEMY_STUNNER
+	_wave_spawned += 1
+	_wave_left -= 1
 	var e: KitingEnemy = _new_enemy(kind)
 	e.move_speed = _params.enemy_move_speed * float(lv["enemy_speed_mult"])
 	e.name = "Survivor%d" % _spawned
@@ -1034,6 +1359,8 @@ func _spawn_survivor_enemy(lv: Dictionary) -> bool:
 	_enemies_root.add_child(e)
 	e.reset_physics_interpolation()
 	_enemies.append(e)
+	if _formation != null:
+		_formation.add_member(e, k)
 	Log.event("kiting", "survivor_spawn", {"type": kind, "alive": _enemies.size(), "t": _run.clock.elapsed})
 	return true
 
@@ -1082,6 +1409,9 @@ func _clear_enemies() -> void:
 func _on_enemy_died(by_player: bool, e: Unit) -> void:
 	if e == _boss:
 		_on_boss_died(by_player)
+		return
+	# D-138: an escort already sent off the field with its boss (no kill, nothing to drop).
+	if e.get_parent() == null:
 		return
 	_enemies.erase(e)
 	if by_player:

@@ -33,6 +33,32 @@ const BOSS_AURA_RADII: Vector2 = Vector2(0.62, 0.74)
 const BOSS_AURA_LIFT: float = 0.04
 const BOSS_AURA_ENERGY: float = 1.6
 
+## D-138: formation states (tests/CONTRATO_formacoes_d138.md). "" = not in a formation.
+const FS_HOLD: String = "hold"
+const FS_ENGAGE: String = "engage"
+const FS_CHARGE: String = "charge"
+const FS_DASH: String = "dash"
+const FS_RECOVER: String = "recover"
+const FS_CHANNEL: String = "channel"
+const FS_REPOSITION: String = "reposition"
+## Closer than this (m) to its slot, a holding enemy stands.
+const SLOT_EPSILON: float = 0.08
+## Poses (purely visual): guard up of the barrier (deg back), crouch of a charging tip
+## (weight at start / full), lean into the dash (deg), the channel stance.
+const GUARD_LEAN_DEG: float = 8.0
+const GUARD_CROUCH: float = 0.25
+const CHARGE_CROUCH_START: float = 0.45
+const DASH_LEAN_DEG: float = 22.0
+const CHANNEL_LEAN_DEG: float = 6.0
+## Walk clip speed bounds while holding a formation pace.
+const PACE_ANIM_MIN: float = 0.45
+const PACE_ANIM_MAX: float = 1.6
+## A dash that moved less than this fraction of its step hit something: it ends.
+const DASH_BLOCKED: float = 0.5
+
+## D-138: an escort blast exploded at `at` (the mode draws the flash).
+signal formation_blast(at: Vector3, radius: float)
+
 static var _boss_crown_mesh: TorusMesh
 static var _boss_aura_mesh: TorusMesh
 static var _boss_crown_mat: StandardMaterial3D
@@ -58,6 +84,29 @@ var match_clock: MatchClock = null
 ## D-134: name of the boss on screen ("" for a regular) and how many times bigger it is drawn.
 var boss_name: String = ""
 var size_mult: float = 1.0
+## D-138: the formation of its wave (EnemyFormations ids, "" = none), its role there
+## (EnemyFormations.roles), its state (FS_*) and, in the pincer, its group (0 = pinca_a).
+var formation_id: String = ""
+var formation_role: String = ""
+var formation_state: String = ""
+var formation_group: int = 0
+## D-138: a pooled unit (the boss escort): leaves the tree after its death, the mode reuses it.
+var pooled: bool = false
+
+var _formation: KitingFormation
+var _slot: Vector3 = Vector3.ZERO
+var _hold_speed: float = 0.0
+## Charge / dash / recover / channel timers (s) and the action numbers.
+var _form_left: float = 0.0
+var _form_total: float = 0.0
+var _dash_dir: Vector3 = Vector3.ZERO
+var _dash_done: float = 0.0
+var _dash_hit: bool = false
+var _blast_at: Vector3 = Vector3.ZERO
+var _telegraph_progress: float = 0.0
+## The visual warning of its role (FormationTelegraph), built when it takes the role.
+var _glow: Node3D
+var _circle: Node3D
 
 var _player: Player
 var _cooldown_left: float = 0.0
@@ -161,7 +210,7 @@ static func boss_materials() -> Array[Material]:
 
 ## D-134: a pooled boss leaves the tree when its death animation ends (the mode reuses it).
 func _death_finished() -> void:
-	if not is_boss():
+	if not is_boss() and not pooled:
 		super._death_finished()
 		return
 	_death_left = -1.0
@@ -170,8 +219,9 @@ func _death_finished() -> void:
 		parent.remove_child(self)
 
 
+## Winding up an attack (D-138: a formation charge or channel is a wind up too).
 func is_winding_up() -> bool:
-	return _windup_left >= 0.0
+	return _windup_left >= 0.0 or formation_state == FS_CHARGE or formation_state == FS_CHANNEL
 
 
 ## Interrupts a windup when crowd controlled (stunned units do not attack).
@@ -197,10 +247,15 @@ func reset_state() -> void:
 	active = true
 	_path.clear()
 	_repath_left = 0.0
+	_end_telegraph()
 
 
 func _unit_physics(delta: float) -> void:
 	if not active or passive or _dead or _player == null:
+		return
+	if in_formation_control():
+		_cooldown_left = maxf(_cooldown_left - delta, 0.0)
+		_formation_physics(delta)
 		return
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
 	var to: Vector3 = _player.global_position - global_position
@@ -237,8 +292,13 @@ func _log_attack_start() -> void:
 ## Walks `step` meters toward the player: straight when nothing is in the way, else
 ## along a TerrainMap path (rechecked every REPATH_SECONDS); walls and cliffs stop it.
 func _chase(step: float, delta: float) -> void:
+	_walk_to(_player.global_position, step, delta)
+
+
+## Walks `step` meters toward `target` (D-138: a formation slot; else the player).
+func _walk_to(target: Vector3, step: float, delta: float) -> void:
 	var before: Vector3 = global_position
-	var goal: Vector3 = _player.global_position
+	var goal: Vector3 = target
 	if terrain != null:
 		_repath_left -= delta
 		if _repath_left <= 0.0:
@@ -267,3 +327,261 @@ func _tick_crowd_control(delta: float) -> bool:
 		var p: Vector3 = global_position
 		global_position = Vector3(p.x, terrain.get_ground_height(p.x, p.z), p.z)
 	return held
+
+
+# --- D-138 formations -----------------------------------------------------------
+
+## Takes role `role` in `group` (pincer group `group_index`): holds its slot from now on. The
+## visual warning of the role is built here, once (FormationTelegraph, hidden until used).
+func join_formation(group: KitingFormation, role: String, group_index: int) -> void:
+	_formation = group
+	formation_id = group.id
+	formation_role = role
+	formation_group = group_index
+	formation_state = FS_HOLD
+	_end_telegraph()
+	_path.clear()
+	_repath_left = 0.0
+	if role == EnemyFormations.ROLE_TIP and _glow == null:
+		_glow = FormationTelegraph.build_glow(_body_height())
+		add_child(_glow)
+	if role == EnemyFormations.ROLE_ESCORT and enemy_type != KitingRun.ENEMY_MELEE and _circle == null:
+		_circle = FormationTelegraph.build_circle()
+		# The circle is around her, not the guard: it stays drawn even when the fog hides the
+		# guard (a child of the mode, next to the units' container, not of this unit).
+		var holder: Node = get_parent().get_parent() if get_parent() != null else null
+		if holder != null:
+			holder.add_child(_circle)
+		else:
+			add_child(_circle)
+
+
+## Out of any formation (plain chase / shoot).
+func leave_formation() -> void:
+	_end_telegraph()
+	_formation = null
+	formation_id = ""
+	formation_role = ""
+	formation_state = ""
+	formation_group = 0
+
+
+## The slot it walks to while holding (world).
+func get_formation_slot() -> Vector3:
+	return _slot
+
+
+## The visual warning of its role (charge glow of the tip, channel circle of an escort), or null.
+func get_formation_telegraph() -> Node3D:
+	if formation_role == EnemyFormations.ROLE_TIP:
+		return _glow
+	if formation_role == EnemyFormations.ROLE_ESCORT:
+		return _circle
+	return null
+
+
+## 0..1 growing while it charges / channels; 0 otherwise.
+func get_telegraph_progress() -> float:
+	return _telegraph_progress if formation_state == FS_CHARGE or formation_state == FS_CHANNEL else 0.0
+
+
+## Holding, charging, dashing, recovering or channeling: the formation drives it.
+func in_formation_control() -> bool:
+	return formation_state == FS_HOLD or formation_state == FS_CHARGE or formation_state == FS_DASH \
+			or formation_state == FS_RECOVER or formation_state == FS_CHANNEL
+
+
+## The group sets its slot each frame and the speed (m/s) it may walk to keep up with it.
+func set_formation_slot(slot: Vector3, speed: float) -> void:
+	_slot = slot
+	_hold_speed = minf(move_speed, speed)
+
+
+## Leaves the formation to fight (plain chase / shoot).
+func formation_engage() -> void:
+	formation_state = FS_ENGAGE
+	_end_telegraph()
+	_path.clear()
+	_repath_left = 0.0
+	_on_leave_formation()
+
+
+## Hook: it just left its formation to fight on its own (a shooter may fan out first).
+func _on_leave_formation() -> void:
+	pass
+
+
+## Back to holding its slot (an escort she left behind).
+func formation_hold() -> void:
+	formation_state = FS_HOLD
+	_end_telegraph()
+	_path.clear()
+	_repath_left = 0.0
+
+
+## The line it held is gone (barrier): it fights on its own, keeping its range.
+func formation_reposition() -> void:
+	formation_state = FS_REPOSITION
+	_end_telegraph()
+	_path.clear()
+	_repath_left = 0.0
+	_on_leave_formation()
+
+
+## Wedge tip: crouches and charges `seconds` (growing glow), then dashes along `dir`.
+func start_charge(dir: Vector3, seconds: float) -> void:
+	var d: Vector3 = Vector3(dir.x, 0.0, dir.z)
+	_dash_dir = d.normalized() if d.length_squared() > 0.000001 else Vector3(0.0, 0.0, 1.0)
+	formation_state = FS_CHARGE
+	_form_total = maxf(seconds, 0.001)
+	_form_left = _form_total
+	_telegraph_progress = 0.0
+	_cancel_windup()
+	if _model != null:
+		_model.face(_dash_dir)
+	if _glow != null:
+		FormationTelegraph.show_glow(_glow, 0.0)
+	var p: Vector3 = global_position
+	Log.event("formation", "telegraph", {"id": formation_id, "action": "dash", "x": p.x, "z": p.z, "seconds": seconds})
+
+
+## Escort: channels `seconds` a blast centered on `at` (the circle grows there), then explodes.
+func start_channel(at: Vector3, seconds: float) -> void:
+	formation_state = FS_CHANNEL
+	_form_total = maxf(seconds, 0.001)
+	_form_left = _form_total
+	_telegraph_progress = 0.0
+	_blast_at = at
+	_cancel_windup()
+	_update_channel_visual()
+	Log.event("formation", "telegraph", {"id": formation_id, "action": "aoe", "x": at.x, "z": at.z, "seconds": seconds})
+
+
+func _end_telegraph() -> void:
+	_telegraph_progress = 0.0
+	if _glow != null:
+		_glow.visible = false
+	if _circle != null:
+		_circle.visible = false
+	if _model != null:
+		_model.pose_crouch = 0.0
+		_model.pose_lean = 0.0
+		_model.locomotion_speed = 1.0
+
+
+## One step of the formation-driven states (hold, charge, dash, recover, channel).
+func _formation_physics(delta: float) -> void:
+	match formation_state:
+		FS_HOLD:
+			_hold_slot(delta)
+		FS_CHARGE:
+			_form_left -= delta
+			_telegraph_progress = clampf(1.0 - _form_left / _form_total, 0.0, 1.0)
+			_model.face(_dash_dir)
+			_model.pose_crouch = lerpf(CHARGE_CROUCH_START, 1.0, _telegraph_progress)
+			if _glow != null:
+				FormationTelegraph.show_glow(_glow, _telegraph_progress)
+			if _form_left <= 0.0:
+				_begin_dash()
+		FS_DASH:
+			_dash_step(delta)
+		FS_RECOVER:
+			_form_left -= delta
+			if _form_left <= 0.0:
+				formation_engage()
+		FS_CHANNEL:
+			_form_left -= delta
+			_telegraph_progress = clampf(1.0 - _form_left / _form_total, 0.0, 1.0)
+			_update_channel_visual()
+			if _form_left <= 0.0:
+				_blast()
+
+
+## Walks to its slot at the formation pace (slow and in step), or stands facing her there.
+func _hold_slot(delta: float) -> void:
+	var to: Vector3 = _slot - global_position
+	to.y = 0.0
+	var d: float = to.length()
+	var guard: bool = formation_role == EnemyFormations.ROLE_GUARD and enemy_type == KitingRun.ENEMY_MELEE
+	_model.pose_lean = -GUARD_LEAN_DEG if guard else 0.0
+	_model.pose_crouch = GUARD_CROUCH if guard else 0.0
+	_model.locomotion_speed = clampf(_hold_speed / maxf(move_speed, 0.001), PACE_ANIM_MIN, PACE_ANIM_MAX)
+	if d > SLOT_EPSILON and not _holds_range():
+		_walk_to(_slot, minf(_hold_speed * delta, d), delta)
+	else:
+		_model.face(_player.global_position - global_position)
+
+
+## A shooter holding its slot never walks closer to her than its attack range (it shoots from
+## there, like out of formation); the melee always may.
+func _holds_range() -> bool:
+	return false
+
+
+func _begin_dash() -> void:
+	formation_state = FS_DASH
+	_dash_done = 0.0
+	_dash_hit = false
+	_telegraph_progress = 0.0
+	if _glow != null:
+		_glow.visible = false
+	_model.pose_crouch = 0.0
+	_model.pose_lean = DASH_LEAN_DEG
+	var p: Vector3 = global_position
+	Log.event("formation", "action", {"id": formation_id, "action": "dash", "x": p.x, "z": p.z})
+
+
+## The dash: straight and very fast along the locked line, up to dash_distance; stops on a
+## wall or when it reaches her. Touching her on the way is a melee hit (D-025).
+func _dash_step(delta: float) -> void:
+	var g: KitingFormation = _formation
+	var speed: float = g.dash_speed if g != null else move_speed
+	var total: float = g.dash_distance if g != null else 0.0
+	var half: float = g.dash_half_width if g != null else BODY_RADIUS
+	var step: float = minf(speed * delta, maxf(total - _dash_done, 0.0))
+	var before: Vector3 = global_position
+	var after: Vector3 = before + _dash_dir * step
+	if terrain != null:
+		after = terrain.settle(before, after)
+	global_position = after
+	var moved: float = Vector2(after.x - before.x, after.z - before.z).length()
+	_dash_done += step
+	var to: Vector3 = _player.global_position - after
+	to.y = 0.0
+	var reach: float = to.length()
+	if not _dash_hit and reach <= half + Player.BODY_RADIUS:
+		_dash_hit = true
+		if not _player.is_invulnerable():
+			_end_dash()
+			_player.take_hit(attack_damage, str(name))
+			return
+	if _dash_done >= total - 0.0001 or moved < step * DASH_BLOCKED or reach <= BODY_RADIUS + Player.BODY_RADIUS:
+		_end_dash()
+
+
+func _end_dash() -> void:
+	formation_state = FS_RECOVER
+	_model.pose_lean = 0.0
+	_form_left = _formation.recover_seconds if _formation != null else 0.0
+	_cooldown_left = maxf(_cooldown_left, attack_cooldown)
+
+
+func _update_channel_visual() -> void:
+	var r: float = _formation.aoe_radius if _formation != null else 1.0
+	if _model != null:
+		_model.pose_lean = -CHANNEL_LEAN_DEG
+		_model.face(_blast_at - global_position)
+	if _circle != null and is_inside_tree():
+		FormationTelegraph.show_circle(_circle, _blast_at, r, _telegraph_progress)
+
+
+## The channel ends: the blast hits her if she is still inside the circle (D-025).
+func _blast() -> void:
+	var r: float = _formation.aoe_radius if _formation != null else 1.0
+	var at: Vector3 = _blast_at
+	formation_hold()
+	Log.event("formation", "action", {"id": formation_id, "action": "aoe", "x": at.x, "z": at.z, "radius": r})
+	formation_blast.emit(at, r)
+	var her: Vector3 = _player.global_position
+	if Vector2(her.x - at.x, her.z - at.z).length() <= r and not _player.is_invulnerable():
+		_player.take_hit(attack_damage, str(name), KitingRun.HIT_ABILITY)

@@ -23,9 +23,10 @@ const SUBMODE_SEEDS: int = 8
 const PERFECT_SEEDS: int = 2
 const FIRST_SEED: int = 1
 const KITING_KEYS: PackedStringArray = ["won", "phase", "restarts", "hits", "seconds", "steps", "submode"]
-## Orcamento por arquivo (~130 partidas a ~1,8 s, com folga) e media por partida (a do Misto).
+## Orcamento por arquivo (~130 partidas a ~1,8 s, com folga) e media por partida (a do Misto;
+## D-147: 2,5 -> 3,0 s com as formacoes da D-138).
 const FILE_WALL_SECONDS_MAX: float = 400.0
-const MEAN_WALL_SECONDS_MAX: float = 2.5
+const MEAN_WALL_SECONDS_MAX: float = 3.0
 
 static var _cache: Dictionary = {}
 static var _wall_usec: Dictionary = {}

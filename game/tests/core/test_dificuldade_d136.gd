@@ -1,8 +1,11 @@
 extends "res://tests/_support/contract_test.gd"
 ## D-136: dificuldade por nivel (Facil, Medio, Dificil, Expert) no lugar dos elos.
 ## Dados (game/data/dificuldades.tres), API de Difficulty/KitingSubmodes, mapeamento dos 10
-## elos antigos e "numeros identicos" aos elos de origem (fixture dourada em
+## elos antigos, ordem entre niveis e limites sensatos (referencia em
 ## tests/_support/niveis_d136.gd). Contrato: tests/CONTRATO_dificuldade_d136.md.
+## D-147 ampliada (2026-12-18): nenhum nivel e mais travado em valores exatos. Valem invariantes
+## de ordem entre niveis consecutivos por submodo, limites sensatos (0,5x a 2x a referencia da
+## fixture) e as travas estruturais (ids, nomes, source_elo, campos, Misto = nivel puro).
 
 const GOLD := preload("res://tests/_support/niveis_d136.gd")
 const DIFFICULTY: String = "res://src/core/difficulty.gd"
@@ -21,8 +24,37 @@ const ELO_TO_LEVEL: Dictionary = {
 	"grao_mestre": "expert", "desafiante": "expert",
 }
 const EPS: float = 0.0001
-## Campos do Melee (Dificil e Expert) liberados para reajuste de balanceamento.
-const MELEE_RETUNABLE: PackedStringArray = ["enemy_move_speed", "enemy_attack_windup", "enemy_attack_cooldown"]
+const SUBMODES_ALL: PackedStringArray = ["misto", "range", "melee"]
+## Ordem dos niveis (D-147 ampliada): sentido em que cada campo fica mais dificil subindo de nivel
+## (+1 = maior e mais dificil, -1 = menor e mais dificil). O nivel acima nunca e mais facil em
+## nenhum destes campos, em todo submodo.
+const HARDER_DIRECTION: Dictionary = {
+	"player_max_hp": -1, "player_attack_damage": -1, "player_attack_range": -1,
+	"enemy_max_hp": 1, "enemy_attack_damage": 1, "enemy_move_speed": 1,
+	"enemy_attack_cooldown": -1, "enemy_attack_windup": -1,
+	"ranged_attack_cooldown": -1, "ranged_windup": -1,
+	"goo_attack_cooldown": -1, "goo_windup": -1,
+	"stun_attack_cooldown": -1, "stun_windup": -1,
+	"boss_hp_mult": 1, "boss_speed_mult": 1, "boss_windup_mult": -1,
+}
+## Campos centrais: o nivel acima e estritamente mais dificil em pelo menos um deles.
+const CENTRAL: PackedStringArray = ["player_max_hp", "player_attack_damage", "enemy_max_hp",
+	"enemy_attack_damage", "enemy_move_speed", "enemy_attack_cooldown"]
+## Excecoes conhecidas a ordem nos dados de hoje (c4e255a), "submodo|campo|nivel de cima".
+## Relatadas ao gerente; o reajuste deve corrigi-las e tira-las daqui (so o testador mexe).
+##   Range ranged_attack_cooldown: Facil 2,646 < Medio 2,665.
+##   Range goo/stun_attack_cooldown: Expert 1,80/2,10 > Dificil 1,358/1,533 (multiplicador 0,6 vs 0,35).
+##   Melee enemy_attack_windup: Dificil 0,359 > Medio 0,246 (multiplicador 1,4379 vs 0,9825).
+const ORDER_EXCEPTIONS: PackedStringArray = [
+	"range|ranged_attack_cooldown|medio",
+	"range|goo_attack_cooldown|expert",
+	"range|stun_attack_cooldown|expert",
+	"melee|enemy_attack_windup|dificil",
+]
+## Limites sensatos: cada numero fica entre estes multiplos da referencia do mesmo nivel e submodo
+## (tests/_support/niveis_d136.gd).
+const SANE_RATIO_MIN: float = 0.5
+const SANE_RATIO_MAX: float = 2.0
 
 
 func _diff() -> GDScript:
@@ -82,9 +114,9 @@ func test_api_lista_os_niveis_em_ordem() -> void:
 		assert_null(s.call(&"level_params", bad), "level_params('%s') = null" % bad)
 
 
-# --- numeros identicos aos elos de origem --------------------------------------
+# --- estrutura: campos e linhas de calibracao (os valores sao reajustaveis, D-147) --------
 
-func test_numeros_dos_niveis_iguais_aos_da_fixture_dourada() -> void:
+func test_niveis_tem_todos_os_campos_da_referencia() -> void:
 	var s: GDScript = _diff()
 	if s == null:
 		return
@@ -93,44 +125,28 @@ func test_numeros_dos_niveis_iguais_aos_da_fixture_dourada() -> void:
 		assert_not_null(p, "level_params(%s)" % level)
 		if p == null:
 			return
-		var gold: Dictionary = GOLD.BASE[level]
-		for field: String in gold:
+		for field: String in GOLD.BASE[level]:
 			if not need_prop(p, field):
 				return
-			var want: Variant = gold[field]
-			if want is bool:
-				assert_eq(bool(p.get(field)), want, "%s.%s" % [level, field])
-			else:
-				assert_almost_eq(float(p.get(field)), float(want), EPS, "%s.%s (numeros identicos ao elo %s)" % [
-					level, field, GOLD.SOURCE_ROW[level]])
-
-
-func test_nivel_igual_a_linha_de_calibracao_em_todos_os_campos() -> void:
-	var s: GDScript = _diff()
-	if s == null:
-		return
-	for level: String in LEVELS:
-		var lp: Object = s.call(&"level_params", level) as Object
-		var ep: Object = s.call(&"params", GOLD.SOURCE_ROW[level]) as Object
-		assert_not_null(ep, "Difficulty.params(%s) continua existindo (linhas de calibracao)" % GOLD.SOURCE_ROW[level])
-		if lp == null or ep == null:
-			return
-		for prop: Dictionary in ep.get_property_list():
-			if int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
-				continue
-			var name: String = str(prop["name"])
-			if name == "elo" or name == "level":
-				continue
-			assert_eq(lp.get(name), ep.get(name), "%s.%s = %s.%s" % [level, name, GOLD.SOURCE_ROW[level], name])
+		# As linhas de calibracao continuam existindo (Difficulty.params(elo de origem)).
+		assert_not_null(s.call(&"params", GOLD.SOURCE_ROW[level]),
+			"Difficulty.params(%s) continua existindo (linhas de calibracao)" % GOLD.SOURCE_ROW[level])
 
 
 func test_marcadores_de_alcance_so_somem_no_expert() -> void:
-	var s: GDScript = _diff()
-	if s == null:
+	var sm: GDScript = need_script(SUBMODES)
+	if sm == null:
 		return
-	for level: String in ["facil", "medio", "dificil"]:
-		assert_true(bool((s.call(&"level_params", level) as Object).get("show_range_markers")), "D-011: %s mostra os marcadores" % level)
-	assert_false(bool((s.call(&"level_params", "expert") as Object).get("show_range_markers")), "D-011: Expert esconde os marcadores")
+	for submode: String in SUBMODES_ALL:
+		for level: String in ["facil", "medio", "dificil"]:
+			var p: Object = sm.call(&"level_params", level, submode) as Object
+			if p == null:
+				fail_test("level_params(%s, %s)" % [level, submode])
+				return
+			assert_true(bool(p.get("show_range_markers")), "D-011: %s (%s) mostra os marcadores" % [level, submode])
+		var e: Object = sm.call(&"level_params", "expert", submode) as Object
+		if e != null:
+			assert_false(bool(e.get("show_range_markers")), "D-011: Expert (%s) esconde os marcadores" % submode)
 
 
 func test_inimigos_nunca_ficam_mais_fracos_subindo_de_nivel() -> void:
@@ -150,22 +166,9 @@ func test_inimigos_nunca_ficam_mais_fracos_subindo_de_nivel() -> void:
 		prev_cd = cd
 
 
-func test_numeros_do_chefe_por_nivel_vem_dos_dados() -> void:
-	# D-134: os multiplicadores do chefe seguem os do elo de origem (ja balanceados).
-	var s: GDScript = _diff()
-	if s == null:
-		return
-	for level: String in LEVELS:
-		var p: Object = s.call(&"level_params", level) as Object
-		if p == null:
-			return
-		for f: String in ["boss_hp_mult", "boss_speed_mult", "boss_windup_mult"]:
-			assert_almost_eq(float(p.get(f)), float(GOLD.BASE[level][f]), EPS, "%s.%s" % [level, f])
+# --- submodos --------------------------------------------------------------------------
 
-
-# --- submodos (multiplicadores por nivel) ---------------------------------------
-
-func test_submodos_aplicam_os_multiplicadores_do_elo_de_origem() -> void:
+func test_submodos_misto_e_o_nivel_puro() -> void:
 	var sm: GDScript = need_script(SUBMODES)
 	if sm == null:
 		return
@@ -181,31 +184,88 @@ func test_submodos_aplicam_os_multiplicadores_do_elo_de_origem() -> void:
 		assert_not_null(misto, "level_params(%s, misto)" % level)
 		if misto == null:
 			return
+		var pure: Object = load(DIFFICULTY).call(&"level_params", level) as Object
 		for field: String in GOLD.BASE[level]:
 			if GOLD.BASE[level][field] is bool:
 				continue
-			assert_almost_eq(float(misto.get(field)), float(GOLD.BASE[level][field]), EPS, "misto %s.%s = nivel puro" % [level, field])
+			if pure != null:
+				assert_almost_eq(float(misto.get(field)), float(pure.get(field)), EPS, "misto %s.%s = nivel puro" % [level, field])
 		for submode: String in ["range", "melee"]:
-			var p: Object = sm.call(&"level_params", level, submode) as Object
-			assert_not_null(p, "level_params(%s, %s)" % [level, submode])
-			if p == null:
-				return
-			var mult: Dictionary = GOLD.SUBMODE_MULT[submode]
-			for field: String in mult:
-				# Manager (D-136): no Melee, Dificil e Expert podem ser reajustados (so a ordem e testada abaixo).
-				if submode == "melee" and MELEE_RETUNABLE.has(field) and (level == "dificil" or level == "expert"):
-					continue
-				var base: float = float(misto.get(field))
-				assert_almost_eq(float(p.get(field)), base * float(mult[field][level]), maxf(base, 1.0) * 0.0005,
-					"%s %s.%s = nivel x multiplicador do elo de origem" % [submode, level, field])
-	# Melee: Expert nunca mais facil que Dificil (velocidade do inimigo >=, windup <=).
-	var md: Object = sm.call(&"level_params", "dificil", "melee") as Object
-	var me: Object = sm.call(&"level_params", "expert", "melee") as Object
-	if md != null and me != null:
-		assert_gte(float(me.get("enemy_move_speed")), float(md.get("enemy_move_speed")), "Melee: velocidade do inimigo Expert >= Dificil")
-		assert_lte(float(me.get("enemy_attack_windup")), float(md.get("enemy_attack_windup")), "Melee: windup Expert <= Dificil")
+			assert_not_null(sm.call(&"level_params", level, submode), "level_params(%s, %s)" % [level, submode])
 	assert_null(sm.call(&"level_params", "bronze", "range"), "nome de elo nao e nivel")
 	assert_null(sm.call(&"level_params", "lendario", "misto"))
+
+
+# --- D-147 ampliada: todos os niveis reajustaveis, sempre na ordem -----------------------
+
+## Valor de referencia (fixture) de `field` em `level` no `submode`: nivel x multiplicador.
+func _ref(level: String, submode: String, field: String) -> float:
+	var v: float = float(GOLD.BASE[level][field])
+	if GOLD.SUBMODE_MULT.has(submode) and (GOLD.SUBMODE_MULT[submode] as Dictionary).has(field):
+		v *= float(GOLD.SUBMODE_MULT[submode][field][level])
+	return v
+
+
+func test_nivel_acima_nunca_mais_facil_em_todo_submodo() -> void:
+	var sm: GDScript = need_script(SUBMODES)
+	if sm == null:
+		return
+	for submode: String in SUBMODES_ALL:
+		for i: int in range(1, LEVELS.size()):
+			var lo_id: String = LEVELS[i - 1]
+			var hi_id: String = LEVELS[i]
+			var lo: Object = sm.call(&"level_params", lo_id, submode) as Object
+			var hi: Object = sm.call(&"level_params", hi_id, submode) as Object
+			if lo == null or hi == null:
+				fail_test("level_params(%s|%s, %s)" % [lo_id, hi_id, submode])
+				return
+			var strictly_harder: bool = false
+			for f: String in HARDER_DIRECTION:
+				if not need_prop(lo, f) or not need_prop(hi, f):
+					return
+				var a: float = float(lo.get(f))
+				var b: float = float(hi.get(f))
+				var dir: int = int(HARDER_DIRECTION[f])
+				if CENTRAL.has(f) and ((dir > 0 and b > a + EPS) or (dir < 0 and b < a - EPS)):
+					strictly_harder = true
+				if ORDER_EXCEPTIONS.has("%s|%s|%s" % [submode, f, hi_id]):
+					continue
+				if dir > 0:
+					assert_gte(b, a - EPS, "%s: %s.%s = %.4f menor que %s (%.4f): nivel acima mais facil" % [
+						submode, hi_id, f, b, lo_id, a])
+				else:
+					assert_lte(b, a + EPS, "%s: %s.%s = %.4f maior que %s (%.4f): nivel acima mais facil" % [
+						submode, hi_id, f, b, lo_id, a])
+			assert_true(strictly_harder, "%s: %s estritamente mais dificil que %s em pelo menos um de %s" % [
+				submode, hi_id, lo_id, ", ".join(CENTRAL)])
+
+
+func test_niveis_escapaveis_e_com_numeros_sensatos() -> void:
+	var sm: GDScript = need_script(SUBMODES)
+	if sm == null:
+		return
+	for submode: String in SUBMODES_ALL:
+		for level: String in LEVELS:
+			var p: Object = sm.call(&"level_params", level, submode) as Object
+			if p == null:
+				fail_test("level_params(%s, %s)" % [level, submode])
+				return
+			# D-055: sempre escapavel, o inimigo corpo a corpo e mais lento que a heroina.
+			assert_lt(float(p.get("enemy_move_speed")), float(p.get("player_move_speed")),
+				"D-055 %s: no %s o inimigo e mais lento que a heroina" % [submode, level])
+			# Limites sensatos: > 0 e entre 0,5x e 2x a referencia do mesmo nivel e submodo.
+			for f: String in GOLD.BASE[level]:
+				if GOLD.BASE[level][f] is bool:
+					continue
+				if not need_prop(p, f):
+					return
+				var v: float = float(p.get(f))
+				var ref: float = _ref(level, submode, f)
+				assert_gt(v, 0.0, "%s: %s.%s > 0" % [submode, level, f])
+				if ref > 0.0:
+					assert_between(v / ref, SANE_RATIO_MIN, SANE_RATIO_MAX,
+						"%s: %s.%s = %.3f fora de [%.1f; %.1f] x referencia (%.3f)" % [
+							submode, level, f, v, SANE_RATIO_MIN, SANE_RATIO_MAX, ref])
 
 
 # --- mapeamento dos elos antigos -------------------------------------------------

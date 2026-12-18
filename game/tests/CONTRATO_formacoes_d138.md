@@ -157,3 +157,8 @@ static func survivor_formation(wave_index: int, seed: int) -> String   # determi
 5. **Survivor**: leva = `survivor_wave_units` surgimentos seguidos, no ritmo de hoje (não muda `spawn_interval_s` nem `max_alive`).
 6. **Fuga**: brecha mínima e folga da rota em dados globais; tempos de aviso ≥ reação do nível + tempo de sair andando (círculo centrado nela; linha da investida com meia largura `dash_half_width`).
 7. **Risco de balanceamento**: escolta + chefe deixam a fase do chefe mais difícil; `test_chefe_fuga_d134.gd` (robô típico derruba o chefe sem levar acerto em ≥ 1 de 3 sementes) pode pedir escolta menor nos níveis baixos (`escort_units`, `aoe_radius`, `channel_seconds`).
+
+## Emenda D-147 (gerente)
+
+- O Fácil não fecha a faixa 40–80% só com `formacoes.tres` (Misto 30%, Range 100%, Melee 88%). O implementador pode reajustar os **dados do Fácil** por submodo (linha `bronze` de `elos.tres` / do nível e a coluna do Fácil em `kiting_submodos.tres`), respeitando as invariantes de `test_facil_mais_facil_que_medio_em_todo_submodo` (ver `CONTRATO_dificuldade_d136.md`, emenda D-147). O Médio continua travado como está; Difícil e Expert também.
+- O orçamento médio por partida das suítes travadas sobe de 2,5 s para 3,0 s (e o teto de partida única de 2,0 s para 2,4 s); inclui `test_balanceamento_formacoes_d138.gd`. Os tetos por arquivo/suíte ficam iguais.
