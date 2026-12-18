@@ -159,6 +159,14 @@ func set_enabled(key: String, enabled: bool) -> bool:
 	return true
 
 
+## D-142: true when every option except VSync is off (particles use their simple variant).
+func is_minimum() -> bool:
+	for k: String in KEYS:
+		if k != VSYNC and bool(_values.get(k, false)):
+			return false
+	return true
+
+
 func get_all() -> Dictionary:
 	return _values.duplicate()
 

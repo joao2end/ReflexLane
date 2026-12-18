@@ -685,6 +685,7 @@ func cast_q(point: Vector3) -> void:
 		_set_stealth(kit.r_stealth_seconds)
 	_model.play_special(ANIM_CAST_Q, kit.q_dash_seconds)
 	_fx.glow(HeroFx.GLOW_WATER)
+	_fx.get_particles().burst_ability(&"q", global_position)
 	Log.event("combat", "ability", {"slot": "q", "dir": [_dash_dir.x, _dash_dir.z]})
 	Sfx.play("ability_q", global_position)
 	Sfx.play("q_dash", global_position)
@@ -1161,6 +1162,7 @@ func _play_footstep(delta: float) -> void:
 		return
 	var ev: String = _footsteps.tick(delta, current_move_speed(), footstep_field.type_at(global_position.x, global_position.z))
 	if ev != "":
+		_fx.get_particles().burst_step(global_position)
 		Sfx.play(ev, global_position)
 
 
