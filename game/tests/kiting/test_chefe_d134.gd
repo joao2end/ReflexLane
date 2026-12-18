@@ -118,6 +118,16 @@ func _kill_regulars(m: Node) -> int:
 	return n
 
 
+## D-138: os inimigos de `list` fora da escolta do chefe (formation_role "escolta").
+func _no_escort(list: Array) -> Array:
+	var out: Array = []
+	for e: Variant in list:
+		if e is Object and "formation_role" in (e as Object) and str((e as Object).get("formation_role")) == "escolta":
+			continue
+		out.append(e)
+	return out
+
+
 func _boss_in_list(m: Node) -> Node3D:
 	var b: Array = CHEFE.bosses(_enemies(m))
 	return b[0] as Node3D if not b.is_empty() else null
@@ -334,7 +344,8 @@ func test_limpar_os_comuns_chama_o_chefe_e_nao_termina_a_fase() -> void:
 			m.queue_free()
 			await _step(1)
 			continue
-		assert_eq(_enemies(m).size(), 1, "%s: so o chefe em campo" % sub)
+		# D-138: o chefe entra com a escolta (formation_role "escolta"); fora ela, so o chefe.
+		assert_eq(_no_escort(_enemies(m)).size(), 1, "%s: so o chefe (e a escolta, D-138) em campo" % sub)
 		assert_same(m.call(&"get_boss"), b, "%s: get_boss() devolve o chefe" % sub)
 		if holder != null:
 			assert_same(b.get_parent(), holder, "%s: o chefe fica no mesmo conteiner dos inimigos" % sub)
@@ -352,7 +363,7 @@ func test_limpar_os_comuns_chama_o_chefe_e_nao_termina_a_fase() -> void:
 		# Passada a pausa entre fases, nada de fase nova: so o chefe.
 		await _step(_frames(1.5))
 		assert_eq(int(run.get("phase")), 1, "%s: a fase 2 nao comeca com o chefe vivo" % sub)
-		assert_eq(_enemies(m).size(), 1, "%s: nenhum inimigo comum novo enquanto o chefe vive" % sub)
+		assert_eq(_no_escort(_enemies(m)).size(), 1, "%s: nenhum inimigo comum novo enquanto o chefe vive" % sub)
 		m.queue_free()
 		await _step(1)
 

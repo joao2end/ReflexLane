@@ -505,7 +505,10 @@ func test_fases_nascem_em_anel_fora_da_visao_alcancaveis() -> void:
 			problems.append_array(_spawn_problems(m, p, hero))
 		assert_gte(pts.size(), 2, "fase %d tem 2+ inimigos" % SPAWN_PHASE)
 		assert_eq(problems.size(), 0, "inicio %s: %s" % [st, "; ".join(problems)])
-		if pts.size() >= 2:
+		# D-138: a leva entra em formacao. So as formacoes espalhadas (cerco, pinca) cercam por
+		# lados diferentes; barreira e cunha vem de um lado so, de proposito.
+		var formation: String = str(m.call(&"get_formation_id")) if m.has_method(&"get_formation_id") else ""
+		if pts.size() >= 2 and (formation == "" or formation == "cerco" or formation == "pinca"):
 			assert_gte(_min_arc(hero, pts), spread, "inicio %s: inimigos de lados diferentes (arco %.0f graus)" % [st, _min_arc(hero, pts)])
 
 
