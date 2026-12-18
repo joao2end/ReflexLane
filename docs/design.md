@@ -19,6 +19,7 @@ Reflex Lane é um treinador de mecânicas de MOBA para uso pessoal. Ele isola ha
 - Câmera isométrica fixa sobre a arena (D-003).
 
 - Vídeo (D-139): abre com VSync mailbox e limite de quadros (dobro da taxa do monitor, mínimo 120); opção nas Opções gráficas para desligar.
+- Métricas de desempenho (D-150): o jogo grava por sessão um arquivo JSONL em `user://logs/metricas/` (linha por segundo com FPS, p95/p99, divisão do quadro CPU/GPU, draw calls, memória, contadores, eventos e contexto; linha própria para cada engasgo; cabeçalho com a máquina). Ligado por padrão, opção nas Opções para desligar; `scripts/metricas.ps1` resume a última sessão.
 
 ## Controles (D-004)
 
