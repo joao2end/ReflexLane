@@ -345,6 +345,8 @@ func test_hud_de_habilidades_cabe_no_kiting() -> void:
 		if hud == null:
 			return
 		var n: int = _check(hud, win, view, "hud_kiting")
-		assert_gt(n, 6, "HUD mostra os slots e a dica")
+		# D-137: a dica de controles sai da tela depois do inicio e os nomes sairam dos slots;
+		# ficam ao menos as seis teclas.
+		assert_gte(n, 6, "HUD mostra as teclas dos slots")
 		vp.queue_free()
 		await _settle()

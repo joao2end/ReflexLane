@@ -235,13 +235,20 @@ func test_modo_sem_level_usa_facil_e_chave_elo_antiga_so_para_harness() -> void:
 
 # --- HUD e textos -----------------------------------------------------------------------------
 
+## D-137: o topo virou o painel "HudTopo" so com fase, tempo e nivel (sem "Acertos"): o texto do
+## topo e a juncao dos Labels visiveis dele, e precisa ter "Fase x/y".
 func _top_hud_text(m: Node) -> String:
+	var top: Node = m.find_child("HudTopo", true, false)
+	if top == null:
+		return ""
 	var labels: Array[Label] = []
-	_collect_labels(m, labels)
+	_collect_labels(top, labels)
+	var parts: PackedStringArray = PackedStringArray()
 	for l: Label in labels:
-		if l.text.contains("Fase ") and l.text.contains("Acertos"):
-			return l.text
-	return ""
+		if l.is_visible_in_tree() and l.text.strip_edges() != "":
+			parts.append(l.text)
+	var txt: String = " ".join(parts)
+	return txt if txt.contains("Fase ") else ""
 
 
 func _collect_labels(n: Node, out: Array[Label]) -> void:
@@ -258,7 +265,7 @@ func test_hud_do_topo_mostra_o_nome_do_nivel() -> void:
 			return
 		await wait_physics_frames(3)
 		var txt: String = _top_hud_text(m)
-		assert_ne(txt, "", "contrato: o HUD do topo continua com 'Fase x/y' e 'Acertos'")
+		assert_ne(txt, "", "contrato (D-137): o painel do topo 'HudTopo' mostra 'Fase x/y'")
 		assert_true(txt.contains(str(LEVEL_NAMES[level])), "HUD mostra '%s': %s" % [LEVEL_NAMES[level], txt])
 		assert_sem_elo(txt, "o HUD do topo (%s)" % level)
 		m.queue_free()
