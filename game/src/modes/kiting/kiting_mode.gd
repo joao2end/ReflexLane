@@ -88,6 +88,8 @@ const GOO_VFX_STYLES: PackedInt32Array = [ProjectileVfx.STYLE_GOO]
 const BOSS_FACE_START_M: float = 1.0
 ## Shield block flash (the water of the heroine).
 const BLOCK_IMPACT_SIZE: float = 1.2
+## D-116 Relampago E: a shot with no named shooter comes from the enemy this close to its start.
+const BOLT_ORIGIN_RADIUS: float = 1.5
 ## D-138: a formation wave stands this far (m) inside the spawn ring (its anchor radius), the
 ## directions tried for it, and the rings x directions tried around a slot to snap it.
 const FORMATION_RING_INSET: float = 0.4
@@ -218,6 +220,12 @@ var _wave_left: int = 0
 var _wave_spawned: int = 0
 var _wave_types: Array[String] = []
 var _wave_toward: Vector3 = Vector3(1.0, 0.0, 0.0)
+## D-116: the loadout of this match (scenario_setup "armor", "weapons", "weapon_levels"; not
+## checked against the unlocks, never read from the save here), and the missions of the match.
+var _armor_id: String = ""
+var _weapon_ids: Array = []
+var _weapon_levels: Dictionary = {}
+var _arsenal_run: KitingArsenal
 
 @onready var _player: Player = $Player
 @onready var _enemies_root: Node3D = $Enemies
@@ -249,6 +257,7 @@ func scenario_setup(cfg: Dictionary) -> void:
 		_seed_override = maxi(int(cfg["map_seed"]), 0)
 	_day_night_start = float(cfg.get("day_night_start", 0.0))
 	_forced_formation = str(cfg.get("formation", ""))
+	_read_loadout(cfg)
 	var list: Variant = cfg.get("enemies", [])
 	if list is Array:
 		for v: Variant in list:
@@ -260,6 +269,84 @@ func scenario_setup(cfg: Dictionary) -> void:
 				kind = str(d.get("type", KitingRun.ENEMY_MELEE))
 			_custom_enemy_positions.append(Arena.to_vec3(pos))
 			_custom_enemy_types.append(kind)
+
+
+## D-116: armor (unknown/missing = Traje), weapons (unknown ids out, at most max_weapons,
+## none = the Jato) and upgrade levels of the scenario.
+func _read_loadout(cfg: Dictionary) -> void:
+	var a: Arsenal = Arsenal.get_default()
+	var armor: String = str(cfg.get("armor", a.default_armor))
+	_armor_id = armor if a.get_armor(armor) != null else a.default_armor
+	_weapon_ids.clear()
+	var ws: Variant = cfg.get("weapons", [])
+	if ws is Array:
+		for w: Variant in (ws as Array):
+			if _weapon_ids.size() < a.max_weapons and a.get_weapon(str(w)) != null and not _weapon_ids.has(str(w)):
+				_weapon_ids.append(str(w))
+	if _weapon_ids.is_empty():
+		_weapon_ids.append(a.default_weapon)
+	_weapon_levels = {}
+	var lv: Variant = cfg.get("weapon_levels", {})
+	if lv is Dictionary:
+		for k: Variant in (lv as Dictionary):
+			_weapon_levels[str(k)] = int((lv as Dictionary)[k])
+
+
+## D-116: puts the loadout on her and the armor's ability names/icons on the bar.
+func _apply_loadout() -> void:
+	var a: Arsenal = Arsenal.get_default()
+	var armor: ArmorDef = a.get_armor(_armor_id)
+	_player.set_armor(armor)
+	var defs: Array = []
+	for id: Variant in _weapon_ids:
+		defs.append(a.get_weapon(str(id)))
+	_player.set_weapons(defs)
+	_player.set_weapon_levels(_weapon_levels)
+
+
+func _label_ability_bar() -> void:
+	var armor: ArmorDef = _player.get_armor()
+	if armor == null or armor.id == Arsenal.get_default().default_armor:
+		return
+	for slot: String in ["q", "w", "e", "r"]:
+		var s: AbilitySlot = _ability_hud.get_slot(slot)
+		if s != null:
+			s.set_ability(str(armor.slot_icons.get(slot, "")), armor.slot_name(slot))
+
+
+func get_armor_id() -> String:
+	return _armor_id
+
+
+func get_weapon_ids() -> Array:
+	return _weapon_ids.duplicate()
+
+
+func get_weapon_levels() -> Dictionary:
+	return _weapon_levels.duplicate()
+
+
+## D-116: mission counters of this match.
+func get_match_mission_stats() -> Dictionary:
+	return _arsenal_run.get_match_stats() if _arsenal_run != null else {}
+
+
+## D-116: the toast that announces a completed mission (hidden when there is none).
+func get_mission_toast() -> Control:
+	return _arsenal_run.get_toast() if _arsenal_run != null else null
+
+
+## D-116: a fire shot like the shooter's from `from` toward `to` (tests).
+func fire_shot(from: Vector3, to: Vector3, by: String = "test") -> Node3D:
+	var pr: KitingProjectile = _take_projectile()
+	pr.launch(from, to, _params, by)
+	pr.visible = _fog.is_point_visible(from.x, from.z)
+	_projectiles_root.add_child(pr)
+	_projectiles.append(pr)
+	_light_projectile(pr)
+	Log.event("combat", "projectile_fired", {"by": by})
+	Metricas.add_count(MetricsRecorder.C_PROJECTILES_FIRED)  # D-150
+	return pr
 
 
 func _ready() -> void:
@@ -289,8 +376,12 @@ func _ready() -> void:
 	_make_reach()  # D-123
 	_player.terrain = _map
 	_player.footstep_field = _terrain_field  # D-118: footsteps by ground type
+	if _armor_id == "":
+		_read_loadout({})
+	_apply_loadout()  # D-116
 	_hud = KitingTopHud.attach(self)
 	_ability_hud = AbilityHud.build(self, _player, AbilityHud.CAMERA_LOCK_HINT)
+	_label_ability_bar()
 	_dying_root = Node3D.new()
 	_dying_root.name = "Dying"
 	add_child(_dying_root)
@@ -331,7 +422,9 @@ func _ready() -> void:
 				_weapons_that_drop(), _map_seed, _pickup_lifetime_override, _pickup_chance_override,
 				_pickup_auto_collect)
 	_build_boss_pool()
-	Log.event("kiting", "started", {"level": _level, "phase": _run.phase, "submode": _submode})
+	_arsenal_run = KitingArsenal.attach(self, _player, _submode)  # D-116: missions + weapon HUD
+	Log.event("kiting", "started", {"level": _level, "phase": _run.phase, "submode": _submode,
+		"armor": _armor_id, "weapons": _weapon_ids})
 	Metricas.set_context_source(self)  # D-150
 	_metrics_period = _day_night.get_phase()
 	MusicDirector.play_playlist()  # D-124: once per match (not on phase restarts)
@@ -368,14 +461,11 @@ func get_damage_vignette() -> DamageVignette:
 
 
 ## D-127/D-116: the weapons that may drop: the scenario's list, else the ones the save has
-## unlocked (only the default weapon until the arsenal's missions exist).
+## unlocked by the missions.
 func _weapons_that_drop() -> Array:
 	if _unlocked_weapons is Array:
 		return _unlocked_weapons as Array
-	var store: ProgressStore = ProgressStore.new()
-	if store.has_method(&"unlocked_weapons"):
-		return store.call(&"unlocked_weapons") as Array
-	return [PickupSet.DEFAULT_WEAPON_ID]
+	return ProgressStore.new().unlocked_weapons()
 
 
 ## D-093: the collectibles of the map (node "Pickups"), or null without them.
@@ -440,6 +530,8 @@ func _on_ability_light(slot: String) -> void:
 func _exit_tree() -> void:
 	if LightField.current() == _light_field:
 		LightField.set_current(null)
+	if _arsenal_run != null:
+		_arsenal_run.flush()  # D-116: the counters of an abandoned match are kept too
 
 
 ## D-075: the fog of war of this match.
@@ -772,6 +864,8 @@ func _physics_process(delta: float) -> void:
 			_fog.sync()
 	_tick_formations(delta)
 	if _run.is_survivor():
+		# D-116: time survived, live (whole seconds: the missions are checked once a second).
+		_arsenal_run.set_max("survivor_seconds", floorf(_run.clock.elapsed))
 		_tick_survivor(delta)
 		return
 	if _break_left > 0.0 and _run.is_running():
@@ -821,6 +915,10 @@ func _spawn_phase() -> void:
 		_phase_enemy_positions.append_array(_formation_spawns(_phase_formation_id, _phase_enemy_types, hero))
 	else:
 		_phase_enemy_positions.append_array(_ring_spawns(n, hero, _phase_rng))
+	# D-116: a new phase starts flawless; one whose enemies the scenario placed (drills, tests)
+	# never counts as a flawless phase.
+	if _arsenal_run != null:
+		_arsenal_run.on_phase_started(_custom_enemy_positions.is_empty())
 	_custom_enemy_positions.clear()
 	_custom_enemy_types.clear()
 	_phase_player_position = _player.position
@@ -1361,6 +1459,7 @@ func _on_boss_died(by_player: bool) -> void:
 	_enemies.erase(b)
 	if by_player:
 		_kills += 1
+		_arsenal_run.on_kill()  # D-116
 	if _pickups != null:
 		_pickups.on_boss_died(b, by_player)  # D-157: guaranteed upgrades
 	b.reparent(_dying_root)
@@ -1374,6 +1473,7 @@ func _on_boss_died(by_player: bool) -> void:
 		"by_player": by_player})
 	boss_defeated.emit(b)
 	if not _run.is_survivor() and _run.is_boss_stage():
+		_arsenal_run.on_phase_won(_run.phase)  # D-116 (before the run may end: saved at the end)
 		_run.on_boss_defeated()
 		if _run.is_running():
 			_break_left = PHASE_BREAK_SECONDS
@@ -1512,6 +1612,7 @@ func _on_enemy_died(by_player: bool, e: Unit) -> void:
 	_enemies.erase(e)
 	if by_player:
 		_kills += 1
+		_arsenal_run.on_kill()  # D-116
 	if _pickups != null:
 		_pickups.on_enemy_died(e, by_player)  # D-133: items drop from the destroyed enemies
 	# The body stays until its death animation ends (Unit frees itself), but it leaves
@@ -1560,15 +1661,40 @@ func _tick_projectiles(delta: float) -> void:
 	while i >= 0:
 		var pr: KitingProjectile = _projectiles[i]
 		var flying: bool = pr.advance(delta)
-		var touching: bool = pr.ground_distance(_player.global_position) <= pr.hit_radius + Player.BODY_RADIUS
+		if pr.reflected:
+			# D-116 Pedra E: the shot flies back and hits the first enemy it touches.
+			var victim: Unit = _enemy_touching(pr)
+			if victim != null or not flying:
+				var hit_at: Vector3 = pr.global_position
+				_recycle_projectile(i)
+				if victim != null:
+					if can_process():
+						_impacts.spawn(hit_at, ProjectileVfx.STYLE_HERO, BLOCK_IMPACT_SIZE)
+					victim.take_damage(pr.damage, true)
+			i = mini(i - 1, _projectiles.size() - 1)
+			continue
+		var gap: float = pr.ground_distance(_player.global_position)
+		pr.closest = minf(pr.closest, gap)
+		var touching: bool = gap <= pr.hit_radius + Player.BODY_RADIUS
+		if touching and _player.is_immune():
+			touching = false  # D-116 Vento E: the shot passes through her
 		if touching and _player.is_e_shield_up():
 			var at: Vector3 = pr.global_position
-			_recycle_projectile(i)
-			if can_process():
-				_impacts.spawn(at, ProjectileVfx.STYLE_HERO, BLOCK_IMPACT_SIZE)
+			_arsenal_run.add("e_blocks")  # D-116
 			Log.event("combat", "projectile_blocked", {"by": pr.source, "kind": pr.kind})
 			Sfx.play("e_shield_block", _player.global_position)
-			i -= 1
+			if can_process():
+				_impacts.spawn(at, ProjectileVfx.STYLE_HERO, BLOCK_IMPACT_SIZE)
+			match _player.get_block_reaction():
+				HeroArmor.BLOCK_REFLECT:
+					pr.reflect(_player.get_block_damage())
+					Log.event("combat", "projectile_reflected", {"by": pr.source, "kind": pr.kind})
+				HeroArmor.BLOCK_BOLT:
+					_recycle_projectile(i)
+					_e_bolt(pr)
+				_:
+					_recycle_projectile(i)
+			i = mini(i - 1, _projectiles.size() - 1)
 			continue
 		if touching and not _player.is_invulnerable():
 			_recycle_projectile(i)
@@ -1588,7 +1714,50 @@ func _tick_projectiles(delta: float) -> void:
 			_recycle_projectile(i)
 			var missed: String = "stun_missed" if pr.kind == KitingProjectile.KIND_STUN else "projectile_missed"
 			Log.event("combat", missed, {"by": pr.source})
+			_check_near_miss(pr)
 		i -= 1
+
+
+## D-116: a monster shot that ended without hitting nor being blocked, having passed within
+## near_miss_distance of her centre, is a near miss (mission counter, Vento passive).
+func _check_near_miss(pr: KitingProjectile) -> void:
+	if pr.closest > Arsenal.get_default().near_miss_distance:
+		return
+	Log.event("combat", "near_miss", {"by": pr.source, "distance": pr.closest})
+	_arsenal_run.add("near_misses")
+	_player.on_near_miss()
+
+
+## D-116 Pedra E: the living enemy a reflected shot touches (null when none).
+func _enemy_touching(pr: KitingProjectile) -> Unit:
+	for e: Unit in _enemies:
+		if e != null and not e.is_dead() and pr.ground_distance(e.global_position) <= pr.hit_radius + e.body_radius():
+			return e
+	return null
+
+
+## D-116 Relampago E: a bolt strikes who fired the blocked shot (the enemy with its name, or the
+## living one nearest to where it came from, within BOLT_ORIGIN_RADIUS).
+func _e_bolt(pr: KitingProjectile) -> void:
+	var shooter: Unit = null
+	var best: float = BOLT_ORIGIN_RADIUS
+	for e: Unit in _enemies:
+		if e == null or e.is_dead():
+			continue
+		if str(e.name) == pr.source:
+			shooter = e
+			break
+		var d: float = Vector2(e.global_position.x - pr.origin.x, e.global_position.z - pr.origin.z).length()
+		if d <= best:
+			best = d
+			shooter = e
+	Log.event("combat", "e_bolt", {"by": pr.source, "hit": str(shooter.name) if shooter != null else ""})
+	if shooter == null:
+		return
+	if can_process():
+		_impacts.spawn(shooter.global_position, ProjectileVfx.STYLE_HERO, BLOCK_IMPACT_SIZE)
+		_player.get_fx().flash(_player.global_position, shooter.global_position)
+	shooter.take_damage(_player.get_block_damage(), true)
 
 
 ## D-144: a monster shot in flight carries a light.
@@ -1613,6 +1782,7 @@ func _clear_projectiles() -> void:
 
 ## Any enemy damage (auto, projectile, ability) counts as a hit (D-025).
 func _on_player_hit(_amount: float, kind: String) -> void:
+	_arsenal_run.on_player_hit()  # D-116: this phase is no longer flawless
 	_run.on_player_hit(kind)
 	# D-096: in the Survivor the hit only took hp; at 0 the match is over.
 	if _run.is_survivor() and _player.hp <= 0.0:
@@ -1650,12 +1820,21 @@ func _on_run_ended(state: String) -> void:
 		(e as KitingEnemy).active = false
 	_boss_hud.hide_boss()
 	_update_hud()
+	# D-116: the match counters go to the save before the history record (ProgressStore).
 	if _run.is_survivor():
-		_show_result(MatchResult.survivor(_run.clock.elapsed, _kills))
-		return
-	var cleared: int = KitingRun.LAST_PHASE if state == KitingRun.STATE_WON else _run.phase - 1
-	_show_result(MatchResult.kiting(_level, state, cleared, _run.phase_restarts, _run.clock.elapsed, _duration_s,
-		_submode))
+		_arsenal_run.set_max("survivor_seconds", floorf(_run.clock.elapsed))
+	_arsenal_run.flush()
+	var result: Dictionary
+	if _run.is_survivor():
+		result = MatchResult.survivor(_run.clock.elapsed, _kills)
+	else:
+		var cleared: int = KitingRun.LAST_PHASE if state == KitingRun.STATE_WON else _run.phase - 1
+		result = MatchResult.kiting(_level, state, cleared, _run.phase_restarts, _run.clock.elapsed, _duration_s,
+			_submode)
+	# D-116: "Jogar de novo" repeats the same loadout.
+	result["armor"] = _armor_id
+	result["weapons"] = _weapon_ids.duplicate()
+	_show_result(result)
 
 
 func _update_hud() -> void:
@@ -1699,6 +1878,8 @@ func get_result_screen() -> Node:
 
 
 func back_to_menu() -> void:
+	if _arsenal_run != null:
+		_arsenal_run.flush()  # D-116
 	if _pause_menu != null:
 		_pause_menu.restore_music()
 	var next: Node = Flow.build_menu()

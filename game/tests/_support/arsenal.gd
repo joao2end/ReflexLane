@@ -328,17 +328,36 @@ func armored(armor_id: String, cfg: Dictionary = {}) -> Node:
 	return m
 
 
-## Barra de habilidades mostra os nomes dos slots da armadura (e Flash).
+## Texto de TODOS os Labels do slot, visiveis ou nao (D-137: o nome da habilidade sai da tela
+## mas continua no Label escondido do slot).
+func slot_label_text(hud: Node, slot: String) -> String:
+	var sl: Node = hud.call(&"get_slot", slot) as Node
+	if sl == null:
+		return ""
+	var parts: Array[String] = []
+	for n: Node in sl.find_children("*", "Label", true, false):
+		parts.append((n as Label).text)
+	return "
+".join(parts)
+
+
+## D-116 + D-137: cada slot da barra recebe o nome e o icone certos da armadura (o nome no Label
+## do slot, mesmo escondido: a D-137 tirou o nome da tela) e o D continua Flash.
 func check_hud_names(armor_id: String) -> void:
 	var r: Resource = armor(armor_id)
 	var m: Node = await armored(armor_id)
 	if m == null or r == null:
 		return
-	var txt: String = visible_text(m.call(&"get_hud") as Node)
+	var hud: Node = m.call(&"get_hud") as Node
 	var sn: Dictionary = r.get("slot_names") as Dictionary
+	var si: Dictionary = r.get("slot_icons") as Dictionary
 	for k: String in ["q", "w", "e", "r"]:
-		assert_true(txt.contains(str(sn.get(k, "?"))), "%s: barra mostra '%s' no %s" % [armor_id, sn.get(k, "?"), k])
-	assert_true(txt.contains("Flash"), "%s: o D continua Flash" % armor_id)
+		var txt: String = slot_label_text(hud, k)
+		assert_true(txt.contains(str(sn.get(k, "?"))), "%s: Label do slot %s tem '%s' (D-137: escondido)" % [armor_id, k, sn.get(k, "?")])
+		var sl: Node = hud.call(&"get_slot", k) as Node
+		if sl != null and sl.has_method(&"get_ability_id"):
+			assert_eq(str(sl.call(&"get_ability_id")), str(si.get(k, "")), "%s: icone do slot %s" % [armor_id, k])
+	assert_true(slot_label_text(hud, "d").contains("Flash"), "%s: o D continua Flash" % armor_id)
 
 
 ## Toda armadura mantem o D Flash (D-116) e o Q tambem tira ela do lugar: duas ferramentas de desvio.

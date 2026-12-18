@@ -55,3 +55,31 @@ Todas do Poly Haven (https://polyhaven.com), CC0; detalhes em `texturas/estrutur
 - **Rock 07** — Jenelle van Heerden. Pedra escaneada dos vaus.
 - **Rock 09** — Jenelle van Heerden. Pedra escaneada dos vaus.
 - Ruínas lavradas (coluna, coluna quebrada, obelisco, muro e bloco): **Defense Wall 02** pelo shader das rochas (D-151).
+
+## Vegetação realista (D-152)
+
+Modelos e texturas do Poly Haven (https://polyhaven.com), CC0, já baixados em `art/vendor/polyhaven/`; os modelos do jogo em `vegetacao_realista/` (cartas assadas, troncos com casca fotográfica e tocos reduzidos com a normal assada) são gerados por `art/blender/vegetacao_realista.py`. Detalhes, autores e links em `vegetacao_realista/CREDITOS.md`.
+
+- **Pine Sapling Small** e **Fir Sapling** — Rob Tuytel, Rico Cilliers. Copas dos pinheiros e abetos.
+- **Bark Brown 02** — Rob Tuytel; **Knotted Pine Bark** — Dimitrios Savva. Cascas dos troncos.
+- **Shrub 03** e **Shrub 04** — Rico Cilliers. Arbustos dos bosques, bordas e canteiros.
+- **Grass Medium 02** — Rico Cilliers. Tufos de grama e juncos.
+- **Fern 02**, **Nettle Plant** e **Weed Plant 02** — Rob Tuytel, Rico Cilliers; **Shrub Sorrel 01** — Rico Cilliers. Samambaias, urtigas e ervas de clareira.
+- **Tree Stump 01** e **Tree Stump 02** — Rob Tuytel; **Dead Tree Trunk 02** — Jenelle van Heerden, Rico Cilliers. Tocos e tronco caído.
+- Folhas do **ambientCG** (https://ambientcg.com), CC0 1.0, em `art/vendor/ambientcg/`: **LeafSet019** (agulhas de pinheiro, copas), **LeafSet024** e **LeafSet005** (folhas largas e galhos, arbusto), **LeafSet016** (carvalho, arbusto baixo), **LeafSet020** (dente-de-leão, ervas) e **LeafSet026** (folhagem, azedinha). Folhas fotografadas agrupadas em volta dos modelos do Poly Haven antes de assar as cartas.
+
+## Rochas e penhascos escaneados (D-154)
+
+Modelos escaneados do Poly Haven (https://polyhaven.com), CC0, reduzidos e com o normal assado por `art/blender/rochas_realistas.py`; detalhes em `rochas_realistas/CREDITOS.md`.
+
+- **rock_face_01** — Dario Barresi. Penhascos da borda.
+- **rock_face_02** — Dario Barresi, Rico Cilliers. Penhascos da borda.
+- **boulder_01** — Rico Cilliers. Pedregulho dos afloramentos e penhasco.
+- **namaqualand_boulders_01** — Greg Zaal, Jenelle van Heerden. Pedregulhos dos afloramentos.
+- **namaqualand_rocks_01** — Greg Zaal, Jenelle van Heerden. Pedras das margens e canteiros.
+- **namaqualand_stones_01** — Greg Zaal, Jenelle van Heerden. Pedrinhas das margens e da laje.
+- **rock_07** — Jenelle van Heerden. Pedras das beiradas dos afloramentos.
+- **rock_09** — Jenelle van Heerden. Lajes das beiradas dos afloramentos.
+- **stone_01** — Dario Barresi, Rico Cilliers. Pedras da laje.
+- **rock_moss_set_01** — Kless Gyzen. Rochas com musgo.
+- **rock_moss_set_02** — Kless Gyzen. Rochas com musgo.

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RealisticRocksParams" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/realistic_rocks_params.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+scan_albedo_mix = 0.35
+moss_albedo_mix = 0.7
+scan_ao_strength = 0.6
+scan_normal_strength = 1.0
+scan_triplanar_normal = 0.4
+scan_luma = 0.28
+scan_saturation = 0.6
+moss_saturation = 0.6
+moss_tint = Color(0.8, 1, 0.8, 1)
+stats_mip = 4

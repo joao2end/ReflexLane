@@ -35,6 +35,9 @@ var _knock_to: Vector3 = Vector3.ZERO
 var _knock_total: float = 0.0
 var _knock_elapsed: float = 0.0
 var _knock_stun: float = 0.0
+## D-116: slow on this unit (speed x _slow_factor while _slow_left > 0).
+var _slow_factor: float = 1.0
+var _slow_left: float = 0.0
 ## D-143: white flash: start (Time.get_ticks_usec, wall time) and length in seconds.
 var _flash_start_us: int = 0
 var _flash_total: float = 0.0
@@ -152,12 +155,32 @@ func reset_state() -> void:
 	_knock_total = 0.0
 	_knock_elapsed = 0.0
 	_knock_stun = 0.0
+	_slow_left = 0.0
+	_slow_factor = 1.0
 	if _stun_mark != null:
 		_stun_mark.visible = false
 	if _bar != null and not _dead:
 		_bar.visible = true
 	if _model != null:
 		_model.reset()
+
+
+## D-116 (Lanca de Geada, Vento R trail): walks at `factor` x its speed for `seconds`; a new
+## slow renews it (latest factor and time), never stacks.
+func apply_slow(factor: float, seconds: float) -> void:
+	if _dead:
+		return
+	_slow_factor = clampf(factor, 0.0, 1.0)
+	_slow_left = maxf(seconds, 0.0)
+
+
+func is_slowed() -> bool:
+	return _slow_left > 0.0
+
+
+## Speed multiplier now (1 without a slow).
+func get_slow_factor() -> float:
+	return _slow_factor if _slow_left > 0.0 else 1.0
 
 
 func stun(seconds: float) -> void:
@@ -176,6 +199,8 @@ func _physics_process(delta: float) -> void:
 		elif _model != null and can_process():
 			_model.tick(delta)
 		return
+	if _slow_left > 0.0:
+		_slow_left = maxf(_slow_left - delta, 0.0)
 	if not _tick_crowd_control(delta):
 		_unit_physics(delta)
 	# _unit_physics may have taken this unit out of the tree (e.g. its hit restarted the phase).

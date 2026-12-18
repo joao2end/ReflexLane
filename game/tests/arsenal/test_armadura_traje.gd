@@ -82,9 +82,10 @@ func test_hud_do_traje_com_os_nomes_de_hoje() -> void:
 	if hud == null:
 		fail_test("get_hud")
 		return
-	var txt: String = visible_text(hud)
-	for nm: String in ["Deslize", "Correnteza", "Escudo da Maré", "Hora da Cheia", "Flash"]:
-		assert_true(txt.contains(nm), "barra do Traje mostra '%s'" % nm)
+	# D-137: o nome sai da tela e fica no Label escondido do slot.
+	var want: Dictionary = {"q": "Deslize", "w": "Correnteza", "e": "Escudo da Maré", "r": "Hora da Cheia", "d": "Flash"}
+	for k: String in want:
+		assert_true(slot_label_text(hud, k).contains(str(want[k])), "Label do slot %s do Traje tem '%s' (D-137: escondido)" % [k, want[k]])
 
 
 func test_heroina_tem_detalhe_da_cor_da_armadura() -> void:

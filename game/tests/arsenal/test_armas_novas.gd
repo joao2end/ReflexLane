@@ -233,6 +233,12 @@ func test_inimigo_lento_anda_mais_devagar_de_verdade() -> void:
 		if not need_method(e, "apply_slow"):
 			return
 		await step(2)
+		# D-138: sozinho, o inimigo segura a formacao (anda no passo dela); tira da formacao
+		# e do tick dela para ele perseguir a heroina de verdade.
+		if e.has_method(&"leave_formation"):
+			e.call(&"leave_formation")
+		m.set(&"_formation", null)
+		await step(2)
 		if slowed:
 			e.call(&"apply_slow", 0.7, 1.5)
 		var a: Vector3 = e.global_position
@@ -242,4 +248,4 @@ func test_inimigo_lento_anda_mais_devagar_de_verdade() -> void:
 		await step(1)
 	if speeds.size() == 2:
 		assert_gt(speeds[0], 0.5, "o inimigo anda")
-		assert_almost_eq(speeds[1] / speeds[0], 0.7, 0.07, "lento = 70% da velocidade (%s)" % [speeds])
+		assert_almost_eq(speeds[1] / speeds[0], 0.7, 0.07, "lento = 70%% da velocidade (%s)" % [speeds])

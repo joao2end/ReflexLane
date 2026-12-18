@@ -266,7 +266,7 @@ func _collect_materials() -> void:
 			for si: int in mesh.get_surface_count():
 				var mat: Material = mesh.surface_get_material(si)
 				if stone and RockTexture.is_stone_material(mat, str(id)):
-					var rm: Material = RockTexture.world_material(_world, RockTexture.model_group(str(id)))
+					var rm: Material = RockTexture.model_material(_world, str(id))
 					mat = rm if rm != null else mat
 				if mat != null and not _materials.has(mat):
 					_materials.append(mat)

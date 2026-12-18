@@ -73,7 +73,23 @@ var _run_clock: KitingRun = null
 ## tests, a calibration row id.
 func run_kiting(parent: Node, level: String, reaction_ms: float, accuracy: float, seed: int,
 		submode: String = "misto") -> Dictionary:
-	var mode: Node = _start(KITING_SCENE, parent, level, submode, map_seed_for(seed))
+	return _run_kiting(parent, level, reaction_ms, accuracy, seed, submode, {})
+
+
+## D-116: like run_kiting, wearing `armor` with `weapon` in her hand (the bot does not know the
+## loadout); the result also carries "armor" and "weapon".
+func run_kiting_loadout(parent: Node, level: String, reaction_ms: float, accuracy: float, seed: int,
+		submode: String, armor: String, weapon: String) -> Dictionary:
+	var out: Dictionary = _run_kiting(parent, level, reaction_ms, accuracy, seed, submode,
+		{"armor": armor, "weapons": [weapon]})
+	out["armor"] = armor
+	out["weapon"] = weapon
+	return out
+
+
+func _run_kiting(parent: Node, level: String, reaction_ms: float, accuracy: float, seed: int,
+		submode: String, extra: Dictionary) -> Dictionary:
+	var mode: Node = _start(KITING_SCENE, parent, level, submode, map_seed_for(seed), extra)
 	var bot: KitingBot = KitingBot.new(reaction_ms, accuracy, seed)
 	bot.attach(mode)
 	var run: KitingRun = mode.call(&"get_run") as KitingRun
@@ -153,7 +169,8 @@ func _rate(parent: Node, level: String, reaction_ms: float, accuracy: float, see
 
 # --- stepping ------------------------------------------------------------------
 
-func _start(scene_path: String, parent: Node, level: String, submode: String = "misto", map_seed: int = 0) -> Node:
+func _start(scene_path: String, parent: Node, level: String, submode: String = "misto", map_seed: int = 0,
+		extra: Dictionary = {}) -> Node:
 	_hold_world_resources()
 	_saved_path = ProgressStore.get_default_path()
 	ProgressStore.set_default_path(SIM_SAVE_PATH)
@@ -168,6 +185,7 @@ func _start(scene_path: String, parent: Node, level: String, submode: String = "
 		cfg["pickup_auto_collect"] = true
 		cfg["unlocked_weapons"] = [PickupSet.DEFAULT_WEAPON_ID]
 	cfg["level" if Difficulty.has_level(level) else "elo"] = level
+	cfg.merge(extra, true)
 	mode.call(&"scenario_setup", cfg)
 	mode.set(&"auto_navigate", false)
 	# The runner drives the physics step; the engine must not run it again.

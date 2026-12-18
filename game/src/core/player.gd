@@ -62,6 +62,9 @@ const ACTION_E: StringName = &"ability_e"
 const ACTION_R: StringName = &"ability_r"
 const ACTION_D: StringName = &"spell_d"
 const ACTION_F: StringName = &"spell_f"
+## D-116: keys 1 and 2 swap between the loadout weapons.
+const ACTION_WEAPON_1: StringName = &"weapon_1"
+const ACTION_WEAPON_2: StringName = &"weapon_2"
 const KIT_PATH: String = "res://data/kit_jogavel.tres"
 ## Physics layer value of the map walls (layer 2, TerrainMap.build_collision).
 const WALL_LAYER: int = 2
@@ -79,6 +82,8 @@ const SLOT_D: int = 3
 const SLOT_F: int = 4
 const SLOT_W: int = 5
 const SLOT_COUNT: int = 6
+## Slot key of each SLOT_* index.
+const SLOT_KEYS: PackedStringArray = ["q", "e", "r", "d", "f", "w"]
 ## D-060 augment stats (tests/CONTRATO_aprimoramentos.md): value = (base + sum of
 ## adds) * product of muls. Index constants follow AUGMENT_STATS.
 const AUGMENT_STATS: PackedStringArray = [
@@ -189,8 +194,27 @@ var show_range_indicators: bool = true:
 	set = _set_show_range_indicators
 ## D-011/D-026: what the difficulty level (its calibration row) says about the RangeMarker (combined with show_range_indicators).
 var _elo_range_marker: bool = true
-## D-093: weapon id when no collectible weapon is equipped.
-const DEFAULT_WEAPON_ID: String = "padrao"
+## D-093/D-116: weapon id when nothing else is equipped (the Jato d'Agua of the arsenal).
+const DEFAULT_WEAPON_ID: String = "jato_agua"
+## D-116: armor id when none was set (the kit of D-031... = Traje da Mare).
+const DEFAULT_ARMOR_ID: String = "traje_mare"
+const WEAPON_LOG: String = "weapon"
+## D-116 ArmorDetail: the band sits on this bone (her waist), [inner, outer] radius (m), its
+## flattening and roughness (matte, D-125 style A).
+const ARMOR_BONE: String = "spine_01"
+const ARMOR_BAND_RADIUS: Vector2 = Vector2(0.13, 0.18)
+const ARMOR_BAND_SCALE: Vector3 = Vector3(1.0, 0.6, 0.85)
+const ARMOR_BAND_ROUGHNESS: float = 0.85
+## D-116: the armor worn (null = Traje da Mare) and the abilities of the other armors.
+var _armor: ArmorDef = null
+var _armor_kit: HeroArmor = null
+## D-116: weapons of the loadout (key 1 = slot 0, key 2 = slot 1), the slot in her hand and the
+## upgrade levels per weapon id (mission 9).
+var _loadout: Array[PickupItem] = []
+var _weapon_slot: int = 0
+var _weapon_levels: Dictionary = {}
+## D-116: small detail in the armor colour on her ("ArmorDetail").
+var _armor_detail: MeshInstance3D
 const PICKUP_LOG: String = "pickup"
 ## D-093 (Kiting collectibles): equipped weapon (null = default) and its multipliers.
 var _weapon: PickupItem = null
@@ -228,6 +252,7 @@ func _ready() -> void:
 	if _held != null:
 		_model.add_meshes(_held.slot)
 		_arm = HeroArm.attach(_model)
+	_build_armor_detail()
 	UnitRim.apply(_model.model, Palette.TIME_ALIADO)  # D-104: team-colored rim overlay
 	_model.face(_facing)
 	_ghost_materials = _model.build_ghost_materials(STEALTH_ALPHA)
@@ -340,6 +365,8 @@ func reset_kit() -> void:
 	_stun_left = 0.0
 	_goo_factor = 1.0
 	_set_stealth(0.0)
+	if _armor_kit != null:
+		_armor_kit.reset()
 	if _fx != null:
 		_fx.clear()
 
@@ -367,13 +394,23 @@ func _slot_cooldown(i: int) -> float:
 			base = _stat(STAT_HEAL_COOLDOWN)
 		SLOT_W:
 			base = kit.w_cooldown
-	return base * _stat(STAT_COOLDOWN_MULT) * _up_cooldown_mult
+	if _armor_kit == null:
+		return base * _stat(STAT_COOLDOWN_MULT) * _up_cooldown_mult
+	# D-116: Q/W/E/R of the armor (Q only replaces the kit's base; augments still apply).
+	var slot: String = SLOT_KEYS[i]
+	var own: float = _armor_kit.base_cooldown(slot)
+	if own >= 0.0:
+		base = own
+	return base * _stat(STAT_COOLDOWN_MULT) * _up_cooldown_mult * _armor_kit.cooldown_mult(slot)
 
 
 ## Seconds until `slot` ("q", "w", "e", "r", "d", "f") can be used again; 0 = ready.
+## D-116 Vento: the Q is ready while it has a charge (else: time to the next charge).
 func cooldown_remaining(slot: String) -> float:
 	var i: int = _slot_index(slot)
 	if i < 0:
+		return 0.0
+	if i == SLOT_Q and _armor_kit != null and _armor_kit.has_charges() and _armor_kit.get_q_charges() > 0:
 		return 0.0
 	return _cooldowns[i]
 
@@ -417,24 +454,167 @@ func get_weapon_id() -> String:
 	return _weapon.id if _weapon != null else DEFAULT_WEAPON_ID
 
 
-## D-093: equips `item` (null = default weapon), replacing the current one.
+## D-093: equips `item` (null = default weapon, the Jato d'Agua), replacing the one in her hand.
 func equip_weapon(item: Resource) -> void:
 	var w: PickupItem = item as PickupItem
-	if w == _weapon or (w != null and _weapon != null and w.id == _weapon.id):
-		_weapon = w
-		return
 	var from: String = get_weapon_id()
+	if _apply_weapon(w):
+		Log.event(PICKUP_LOG, "weapon_change", {"from": from, "to": get_weapon_id()})
+
+
+## Puts `w` in her hand (model, shot style, numbers); false when that weapon was already there.
+func _apply_weapon(w: PickupItem) -> bool:
+	var same: bool = (w.id if w != null else DEFAULT_WEAPON_ID) == get_weapon_id()
 	_weapon = w
-	if _held != null:
-		_held.show_weapon(get_weapon_id())
-	_sync_fx_weapon()
 	_weapon_range_mult = w.range_mult if w != null else 1.0
 	_weapon_speed_mult = maxf(w.attack_speed_mult, 0.01) if w != null else 1.0
 	_weapon_damage_mult = w.damage_mult if w != null else 1.0
 	_weapon_projectile_mult = w.projectile_speed_mult if w != null else 1.0
 	_weapon_aoe = w.aoe_radius if w != null else 0.0
+	if same:
+		return false
+	if _held != null:
+		_held.show_weapon(get_weapon_id())
+	_sync_fx_weapon()
 	_resize_range_rings()
-	Log.event(PICKUP_LOG, "weapon_change", {"from": from, "to": get_weapon_id()})
+	return true
+
+
+# --- D-116: loadout (armor + up to 2 weapons) -------------------------------------------
+
+## The armor (ArmorDef; null = Traje da Mare): its kit numbers and its abilities.
+func set_armor(armor: Resource) -> void:
+	_armor = armor as ArmorDef
+	if _armor != null and _armor.kit != null:
+		kit = _armor.kit
+	_armor_kit = HeroArmor.create(self, _armor) if _armor != null and _armor.id != DEFAULT_ARMOR_ID else null
+	_paint_armor_detail()
+
+
+func get_armor_id() -> String:
+	return _armor.id if _armor != null else DEFAULT_ARMOR_ID
+
+
+func get_armor() -> ArmorDef:
+	return _armor
+
+
+## The weapons of the loadout (PickupItem / WeaponDef, nulls dropped); weapon 1 goes to her hand.
+func set_weapons(defs: Array) -> void:
+	_loadout.clear()
+	for d: Variant in defs:
+		var w: PickupItem = d as PickupItem
+		if w != null:
+			_loadout.append(w)
+	_weapon_slot = 0
+	_apply_weapon(_loadout[0] if not _loadout.is_empty() else null)
+
+
+func get_weapon_ids() -> Array:
+	var out: Array = []
+	for w: PickupItem in _loadout:
+		out.append(w.id)
+	if out.is_empty():
+		out.append(get_weapon_id())
+	return out
+
+
+## Swaps to the loadout weapon of `slot` (0 or 1) right away: no cooldown and the basic attack
+## timer untouched. A missing slot, or the weapon already in her hand, does nothing.
+func select_weapon(slot: int) -> void:
+	if slot < 0 or slot >= _loadout.size():
+		return
+	var w: PickupItem = _loadout[slot]
+	if slot == _weapon_slot and w.id == get_weapon_id():
+		return
+	var from: String = get_weapon_id()
+	_weapon_slot = slot
+	_apply_weapon(w)
+	Log.event(WEAPON_LOG, "switch", {"from": from, "to": get_weapon_id(), "slot": slot})
+
+
+func get_weapon_slot() -> int:
+	return _weapon_slot
+
+
+## Upgrade levels per weapon id ({"orbe_ricochete": 1}).
+func set_weapon_levels(levels: Dictionary) -> void:
+	_weapon_levels = levels.duplicate()
+
+
+## D-116 Orbe: jumps of the weapon in her hand (+ the upgrade levels).
+func get_attack_bounces() -> int:
+	var w: WeaponDef = _weapon as WeaponDef
+	if w == null or w.bounces <= 0:
+		return 0
+	return w.bounces + int(_weapon_levels.get(w.id, 0)) * w.bounce_bonus_per_level
+
+
+## D-116 Vento: Q charges left (0 for the other armors).
+func get_q_charges() -> int:
+	return _armor_kit.get_q_charges() if _armor_kit != null else 0
+
+
+## D-116 Vento W: the separation (D-059) neither pushes her nor is pushed by her.
+func passes_through_units() -> bool:
+	return _armor_kit != null and _armor_kit.passes_through_units()
+
+
+## D-116 Vento E: ignores hits, shots, stun and slow.
+func is_immune() -> bool:
+	return _armor_kit != null and _armor_kit.is_immune()
+
+
+## D-116: a monster shot passed close without hitting (the mode calls it; Vento passive).
+func on_near_miss() -> void:
+	if _armor_kit != null:
+		_armor_kit.on_near_miss()
+
+
+## D-116: what her E shield does to a shot it blocks ("" plain block, "reflect", "bolt").
+func get_block_reaction() -> String:
+	return _armor_kit.block_reaction() if _armor_kit != null else HeroArmor.BLOCK_NONE
+
+
+func get_block_damage() -> float:
+	return _armor_kit.block_damage() if _armor_kit != null else 0.0
+
+
+## D-116: a matte band around her waist (bone ARMOR_BONE) in the armor's colour; built once.
+func _build_armor_detail() -> void:
+	var skel: Skeleton3D = _model.model.find_child("Skeleton3D", true, false) as Skeleton3D if _model != null else null
+	if skel == null or skel.find_bone(ARMOR_BONE) < 0:
+		return
+	var att: BoneAttachment3D = BoneAttachment3D.new()
+	att.name = "Cintura"
+	att.bone_name = ARMOR_BONE
+	skel.add_child(att)
+	var ring: TorusMesh = TorusMesh.new()
+	ring.inner_radius = ARMOR_BAND_RADIUS.x
+	ring.outer_radius = ARMOR_BAND_RADIUS.y
+	ring.rings = 16
+	ring.ring_segments = 6
+	_armor_detail = MeshInstance3D.new()
+	_armor_detail.name = "ArmorDetail"
+	_armor_detail.mesh = ring
+	_armor_detail.scale = ARMOR_BAND_SCALE
+	_armor_detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.roughness = ARMOR_BAND_ROUGHNESS
+	_armor_detail.material_override = mat
+	att.add_child(_armor_detail)
+	_paint_armor_detail()
+
+
+## D-116: the armor's colour on her, a thin band at the waist ("ArmorDetail").
+func _paint_armor_detail() -> void:
+	if _armor_detail == null:
+		return
+	var a: Arsenal = Arsenal.get_default()
+	var def: ArmorDef = _armor if _armor != null else (a.get_armor(DEFAULT_ARMOR_ID) if a != null else null)
+	var mat: StandardMaterial3D = _armor_detail.material_override as StandardMaterial3D
+	if mat != null and def != null:
+		mat.albedo_color = def.color
 
 
 ## D-126: the shot of the equipped weapon (style, sound) leaves from its "Boca".
@@ -479,9 +659,10 @@ func reset_upgrades() -> void:
 	_refresh_upgrade_mults()
 
 
-## D-093/D-037 phase restart: default weapon (D-157: the upgrade stacks stay).
+## D-037 phase restart. D-116: the loadout and the weapon in her hand stay; D-157: the
+## upgrade stacks stay too (nothing to reset).
 func reset_pickups() -> void:
-	equip_weapon(null)
+	pass
 
 
 func _upgrade_index(id: String) -> int:
@@ -534,23 +715,31 @@ func current_move_speed() -> float:
 	if _w_left > 0.0:
 		speed *= 1.0 + kit.w_speed_bonus
 	speed *= _up_move_mult
+	if _armor_kit != null:
+		speed *= _armor_kit.speed_mult()
+		if _armor_kit.ignores_crowd_control():
+			return speed  # D-116 Pedra R / Vento E: no slow, no goo
 	speed *= _goo_factor
 	return speed * _slow_factor if _slow_left > 0.0 else speed
 
 
-## D-069: the W (Current) speed boost is on.
+## D-069: the W (Current) speed boost is on (D-116: the armor's W).
 func is_w_active() -> bool:
-	return _w_left > 0.0
+	return _w_left > 0.0 or (_armor_kit != null and _armor_kit.is_w_active())
 
 
 ## D-064: slows the player to `factor` x speed for `seconds`. A new slow during an
 ## active one renews it (latest factor and duration), it never multiplies.
 func apply_slow(factor: float, seconds: float) -> void:
+	if _armor_kit != null and _armor_kit.ignores_crowd_control():
+		return
 	_slow_factor = clampf(factor, 0.0, 1.0)
 	_slow_left = maxf(seconds, 0.0)
 
 
 func is_slowed() -> bool:
+	if _armor_kit != null and _armor_kit.ignores_crowd_control():
+		return false
 	return _slow_left > 0.0 or _goo_factor < 1.0
 
 
@@ -566,6 +755,8 @@ func set_goo_slow(factor: float) -> void:
 func apply_stun(seconds: float) -> void:
 	if not _active or seconds <= 0.0:
 		return
+	if _armor_kit != null and _armor_kit.ignores_crowd_control():
+		return  # D-116 Vento E / Pedra R
 	_stun_left = maxf(_stun_left, seconds)
 	_dash_left = 0.0
 	_fx.show_stun(true)
@@ -584,11 +775,11 @@ func get_stun_left() -> float:
 
 ## D-105: the E shield (Kiting) is up.
 func is_e_shield_up() -> bool:
-	return _e_shield_left > 0.0
+	return _e_shield_left > 0.0 or (_armor_kit != null and _armor_kit.is_shield_up())
 
 
 func get_e_shield_left() -> float:
-	return _e_shield_left
+	return maxf(_e_shield_left, _armor_kit.shield_left() if _armor_kit != null else 0.0)
 
 
 
@@ -680,6 +871,10 @@ func _stat_base(i: int) -> float:
 ## Q Slick Glide: dash q_dash_distance toward `point` (facing if `point` is on
 ## the player) and empower the next basic attack. During R, also stealth.
 func cast_q(point: Vector3) -> void:
+	if _armor_kit != null:
+		if _active and _stun_left <= 0.0:
+			_armor_kit.cast_q(point)
+		return
 	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_Q] > 0.0:
 		return
 	_cooldowns[SLOT_Q] = _slot_cooldown(SLOT_Q)
@@ -706,6 +901,10 @@ func cast_q(point: Vector3) -> void:
 ## W Current (D-069): instant + w_speed_bonus move speed for w_duration. Does not touch
 ## the attack timer, the target, the move order, the other cooldowns or the passive count.
 func cast_w() -> void:
+	if _armor_kit != null:
+		if _active and _stun_left <= 0.0:
+			_armor_kit.cast_w()
+		return
 	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_W] > 0.0:
 		return
 	_cooldowns[SLOT_W] = _slot_cooldown(SLOT_W)
@@ -721,8 +920,13 @@ func cast_w() -> void:
 ## D-105 E Tide Shield (Kiting): a water bubble for e_shield_seconds that blocks every monster
 ## projectile that would reach her (fire shots, stunning bolts and a goo landing on her; the
 ## mode checks is_e_shield_up()). It does not stop melee swings nor puddles. `_target` is
-## ignored (old calls with a target still raise the shield).
-func cast_e(_target: Node3D = null) -> void:
+## ignored (old calls with a target still raise the shield). D-116: other armors use `target`
+## (Vento E: a Vector3 point or a node, the direction of the step).
+func cast_e(target: Variant = null) -> void:
+	if _armor_kit != null:
+		if _active and _stun_left <= 0.0:
+			_armor_kit.cast_e(target)
+		return
 	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_E] > 0.0:
 		return
 	_cooldowns[SLOT_E] = _slot_cooldown(SLOT_E)
@@ -735,6 +939,10 @@ func cast_e(_target: Node3D = null) -> void:
 
 ## R Flood Hour: + r_bonus_ad attack damage for r_duration.
 func cast_r() -> void:
+	if _armor_kit != null:
+		if _active and _stun_left <= 0.0:
+			_armor_kit.cast_r()
+		return
 	if not _active or _stun_left > 0.0 or _cooldowns[SLOT_R] > 0.0:
 		return
 	_cooldowns[SLOT_R] = _slot_cooldown(SLOT_R)
@@ -784,6 +992,47 @@ func cast_heal() -> void:
 	Log.event("combat", "ability", {"slot": "f", "hp": hp})
 	Sfx.play("heal", global_position)
 	ability_cast.emit("f")
+
+
+## D-116 (HeroArmor): a dash of `distance` m toward `point` in `seconds` (blocks attacking while
+## it lasts; the separation cannot shorten it, D-059).
+func _start_dash(point: Vector3, distance: float, seconds: float) -> void:
+	_dash_dir = _ground_dir_to(point)
+	_facing = _dash_dir
+	_dash_left = distance
+	_dash_speed = distance / maxf(seconds, ARRIVE_EPSILON)
+	_model.play_special(ANIM_CAST_Q, seconds)
+	_fx.get_particles().burst_ability(&"q", global_position)
+
+
+## D-116 (HeroArmor): instant blink of `distance` m toward `point` (like Flash, never into a wall).
+func _blink(point: Vector3, distance: float) -> void:
+	var dir: Vector3 = _ground_dir_to(point)
+	_facing = dir
+	_dash_left = 0.0
+	var from: Vector3 = global_position
+	global_position += dir * distance
+	if terrain != null:
+		global_position = terrain.blink_landing(from, global_position)
+	reset_physics_interpolation()
+	_fx.flash(from, global_position)
+
+
+## D-116 (HeroArmor): log, sound and signals of a cast of `slot`.
+func _announce_cast(slot: String) -> void:
+	_fx.glow(HeroFx.GLOW_WATER)
+	Log.event("combat", "ability", {"slot": slot, "armor": get_armor_id()})
+	Sfx.play("ability_" + slot, global_position)
+	ability_cast.emit(slot)
+	if slot == "q":
+		Sfx.play("q_dash", global_position)
+		command_issued.emit()
+
+
+## D-116: a small hit flash at `at` (chained hits, bounces), only when drawing.
+func _fx_hit(at: Vector3) -> void:
+	if can_process():
+		_fx.hit_flash(at)
 
 
 ## Ignores enemy hits for `seconds` (e.g. right after a phase restart).
@@ -846,6 +1095,11 @@ func command_attack(target: Unit) -> void:
 func take_hit(amount: float, source: String, kind: String = HIT_KIND_AUTO) -> void:
 	if not _active or is_invulnerable():
 		return
+	if _armor_kit != null:
+		# D-116: Vento E ignores it, Pedra passive ignores one every n s, Pedra W takes less.
+		amount = _armor_kit.filter_hit(amount, source, kind)
+		if amount < 0.0:
+			return
 	if _shield_charges > 0:
 		_shield_charges -= 1
 		Log.event("combat", "hit_blocked", {"by": source, "kind": kind, "shields": _shield_charges})
@@ -941,13 +1195,18 @@ func _handle_ability_input(event: InputEvent) -> bool:
 	elif event.is_action_pressed(ACTION_W):
 		cast_w()
 	elif event.is_action_pressed(ACTION_E):
-		cast_e()
+		# D-116: the Vento E steps toward the cursor.
+		cast_e(_aim_point(1.0) if _armor_kit != null else null)
 	elif event.is_action_pressed(ACTION_R):
 		cast_r()
 	elif event.is_action_pressed(ACTION_D):
 		cast_flash(_aim_point(_stat(STAT_FLASH_DISTANCE)))
 	elif event.is_action_pressed(ACTION_F):
 		cast_heal()
+	elif event.is_action_pressed(ACTION_WEAPON_1):
+		select_weapon(0)
+	elif event.is_action_pressed(ACTION_WEAPON_2):
+		select_weapon(1)
 	else:
 		return false
 	return true
@@ -1061,6 +1320,8 @@ func _tick_kit(delta: float) -> void:
 		_stealth_left = maxf(_stealth_left - delta, 0.0)
 		if _stealth_left <= 0.0:
 			_set_stealth(0.0)
+	if _armor_kit != null:
+		_armor_kit.tick(delta)
 
 
 static func _ground_distance_between(a: Vector3, b: Vector3) -> float:
@@ -1216,14 +1477,16 @@ func _attack() -> void:
 	if empowered:
 		_empowered_left = 0.0
 		dmg += kit.q_bonus_damage
-	if target != _w_target:
-		_w_target = target
-		_w_stacks = 0
-	_w_stacks += 1
-	var proc: bool = _w_stacks >= kit.w_hits_to_proc
-	if proc:
-		_w_stacks = 0
-		dmg += kit.w_true_damage
+	var proc: bool = false
+	if _armor_kit == null:  # D-116: the Ressaca is the Traje's passive only
+		if target != _w_target:
+			_w_target = target
+			_w_stacks = 0
+		_w_stacks += 1
+		proc = _w_stacks >= kit.w_hits_to_proc
+		if proc:
+			_w_stacks = 0
+			dmg += kit.w_true_damage
 	var to: Vector3 = target.global_position - global_position
 	to.y = 0.0
 	if to.length() > ARRIVE_EPSILON:
@@ -1234,18 +1497,58 @@ func _attack() -> void:
 	# D-130: the arm is already stretched/aimed on this frame (the shot leaves from the tip).
 	if _arm != null:
 		_arm.release(_held.pose_of(get_weapon_id()))
-	_fx.fire_attack(target, dmg, proc, empowered, get_attack_projectile_speed())
+	_fx.fire_attack(target, dmg, proc, empowered, get_attack_projectile_speed(), _weapon as WeaponDef,
+		get_attack_range(), get_attack_bounces())
 	Metricas.add_count(MetricsRecorder.C_PROJECTILES_FIRED)  # D-150
 
 
-## HeroFx: a shot reached its living target.
-func _shot_arrived(_kind: int, target: Unit, dmg: float, proc: bool) -> void:
+## HeroFx: a shot reached its living target (D-116: or the Disco reached the one it was thrown at).
+func _shot_arrived(_kind: int, target: Unit, dmg: float, proc: bool, empowered: bool = false,
+		weapon: WeaponDef = null) -> void:
 	Log.event("combat", "player_attack_landed", {"target": str(target.name), "dmg": dmg, "w_proc": proc})
 	Sfx.play("player_attack", target.global_position)
 	attack_landed.emit(target)
 	if _weapon_aoe > 0.0:
 		_splash(target, dmg)
 	target.take_damage(dmg, true)
+	_weapon_effect(target, weapon)
+	if _armor_kit != null:
+		_armor_kit.on_attack_landed(target, empowered)
+
+
+## D-116 Disco: another enemy on its line (or any one on the way back) takes the hit.
+func _shot_pierced(target: Unit, dmg: float, weapon: WeaponDef) -> void:
+	Log.event("combat", "player_attack_pierced", {"target": str(target.name), "dmg": dmg})
+	target.take_damage(dmg, true)
+	_weapon_effect(target, weapon)
+
+
+## D-116 Orbe: jump `hop` (1 = the first jump) lands on `target`.
+func _shot_bounced(target: Unit, hop: int, weapon: WeaponDef) -> void:
+	var mult: float = weapon.bounce_damage_mult if weapon != null else 1.0
+	var dmg: float = attack_damage() * pow(mult, hop)
+	Log.event("combat", "player_attack_bounced", {"target": str(target.name), "dmg": dmg, "hop": hop})
+	target.take_damage(dmg, true)
+
+
+## D-116 Lanca: the hit slows the target (renewed, never stacked).
+func _weapon_effect(target: Unit, weapon: WeaponDef) -> void:
+	if weapon != null and weapon.slow_factor < 1.0 and not target.is_dead():
+		target.apply_slow(weapon.slow_factor, weapon.slow_seconds)
+
+
+## D-116 Orbe: the nearest living enemy not hit yet within `radius` (centre to centre) of `from`.
+func _next_bounce(from: Vector3, radius: float, hit: Array[Unit]) -> Unit:
+	var best: Unit = null
+	var best_d: float = radius
+	for u: Unit in targets:
+		if u == null or u.is_dead() or hit.has(u):
+			continue
+		var d: float = _ground_distance_between(u.global_position, from)
+		if d <= best_d:
+			best_d = d
+			best = u
+	return best
 
 
 ## D-093 cannon: every other living target within the weapon's aoe_radius (ground) of

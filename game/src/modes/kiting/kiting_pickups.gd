@@ -15,8 +15,8 @@ extends Node3D
 ## Each slot is a piece (D-120: the CC0 model of the item, node with meta "modelo"; D-127: a
 ## weapon on the floor uses the very model the hand holds; the rest a glowing primitive)
 ## with a glow halo, floating and spinning over a ring on the floor, with a small hop when it
-## drops, drawn only inside the heroine's sight (fog of war, D-075/D-078). Also owns the
-## pickup HUD (weapon name/icon, D-157 upgrade stacks). Contract: tests/CONTRATO_coletaveis_kiting.md.
+## drops, drawn only inside the heroine's sight (fog of war, D-075/D-078). D-116: the weapon and
+## upgrade HUD is KitingArsenal's. Contract: tests/CONTRATO_coletaveis_kiting.md.
 ## D-002: the pool (max_items slots, each with one piece per item that can drop) is built
 ## once; dropping, collecting and expiring only toggle visibility, and the per-frame updates
 ## allocate nothing.
@@ -65,23 +65,6 @@ const POP_HEIGHT: float = 0.6
 const POP_SECONDS: float = 0.6
 const BLINK_PERIOD: float = 0.4
 const BLINK_OFF: float = 0.14
-## HUD (D-137: a small moss panel "HudArma" at the bottom left; logical px at 1080).
-const HUD_PANEL: String = "HudArma"
-const HUD_MARGIN: float = 21.0
-const HUD_PAD: Vector2 = Vector2(18.0, 9.0)
-const HUD_FONT_SIZE: int = 21
-const HUD_TAG_FONT_SIZE: int = 18
-const HUD_ICON_FONT_SIZE: int = 18
-const HUD_TAG: String = "ARMA"
-## The item color only goes on a small chip (D-137: never a big surface) and a small buff dot.
-const HUD_ICON_SIZE: Vector2 = Vector2(42.0, 30.0)
-const HUD_ICON_PAD: Vector2 = Vector2(6.0, 0.0)
-const HUD_DOT_SIZE: Vector2 = Vector2(12.0, 12.0)
-const HUD_GAP: int = 9
-## D-157: upgrade row text (name, stacks, bonus %) and the cap mark.
-const HUD_UPGRADE_FORMAT: String = "%s x%d  +%d%%"
-const HUD_UPGRADE_MAX: String = "  máx"
-const HUD_ICON_CORNER: int = 8
 
 ## Shared resources: one emissive material per item id and one mesh per shape.
 static var _materials: Dictionary = {}
@@ -91,6 +74,8 @@ static var _meshes: Dictionary = {}
 static var _ring_mesh: TorusMesh
 
 var _set: PickupSet
+## D-116: a weapon picked from the floor goes to her hand as the arsenal's definition.
+var _arsenal: Arsenal
 var _player: Player
 var _fog: FogOfWar
 var _run: KitingRun
@@ -131,16 +116,6 @@ var _tilt_of: Dictionary = {}
 var _model_of: Dictionary = {}
 var _path_buf: PackedVector3Array = PackedVector3Array()
 var _time: float = 0.0
-# HUD
-var _weapon_label: Label
-var _weapon_icon: Label
-var _weapon_icon_box: StyleBoxFlat
-var _shown_weapon: PickupItem = null
-var _buff_items: Array[PickupItem] = []
-var _up_labels: Array[Label] = []
-var _up_rows: Array[Control] = []
-var _up_box: Control
-var _up_shown: PackedInt32Array = PackedInt32Array()
 
 
 ## Builds the empty pool of `set` under `mode` (node "Pickups", direct child). `unlocked` =
@@ -152,6 +127,7 @@ static func attach(mode: Node, set: PickupSet, player: Player, fog: FogOfWar, ru
 	var pk: KitingPickups = KitingPickups.new()
 	pk.name = NODE_NAME
 	pk._set = set
+	pk._arsenal = Arsenal.get_default()
 	pk._player = player
 	pk._fog = fog
 	pk._run = run
@@ -172,7 +148,6 @@ static func attach(mode: Node, set: PickupSet, player: Player, fog: FogOfWar, ru
 			pk._weapon_pool.append(it)
 	pk._bag.resize(pk._buff_pool.size())
 	pk._build()
-	pk._build_hud()
 	mode.add_child(pk)
 	return pk
 
@@ -245,7 +220,6 @@ func _physics_process(delta: float) -> void:
 			if dx * dx + dz * dz <= _radius * _radius:
 				_collect(i)
 	_update_visuals()
-	_update_hud()
 
 
 ## Drawn = lying on the floor, inside the heroine's sight and not in the off part of the blink
@@ -274,18 +248,6 @@ func _update_visuals() -> void:
 		var it: PickupItem = _items[i]
 		piece.rotation = Vector3(float(_tilt_of.get(it.id, 0.0)), _time * SPIN_SPEED + phase, 0.0)
 		piece.position.y = HOVER_HEIGHT + sin(_time * bob_w + phase) * BOB_AMPLITUDE + hop
-
-
-func _update_hud() -> void:
-	if _player == null:
-		return
-	var w: PickupItem = _player.get_weapon()
-	if w != _shown_weapon:
-		_show_weapon(w)
-	for k: int in _buff_items.size():
-		var stacks: int = _player.get_upgrade_stacks(_buff_items[k].id)
-		if stacks != _up_shown[k]:
-			_show_upgrade(k, stacks)
 
 
 # --- D-133: drop / collect / expire --------------------------------------------------
@@ -418,7 +380,8 @@ func _collect(i: int) -> void:
 	var q: Vector3 = _points[i]
 	Log.event(LOG_CAT, "collected", {"id": it.id, "kind": it.kind, "index": i, "x": q.x, "z": q.z})
 	if it.is_weapon():
-		_player.equip_weapon(it)
+		var def: PickupItem = _arsenal.get_weapon(it.id) if _arsenal != null else null
+		_player.equip_weapon(def if def != null else it)
 	else:
 		_player.add_upgrade(it)
 	Sfx.play(it.sound, q)
@@ -709,133 +672,3 @@ static func _ring() -> TorusMesh:
 		_ring_mesh.rings = 24
 		_ring_mesh.ring_segments = 6
 	return _ring_mesh
-
-
-# --- HUD -----------------------------------------------------------------------------
-
-## Bottom-left (D-137): one small moss panel with the weapon (color chip + "ARMA" + name) and,
-## above it (D-157, "UpgradeStacks"), one row per upgrade with stacks: a dot of the item color
-## + name, stacks and current bonus in cream ("máx" at the cap). Rows change only when a stack
-## is added or reset.
-func _build_hud() -> void:
-	var t: HudTheme = HudTheme.get_default()
-	var layer: CanvasLayer = CanvasLayer.new()
-	layer.name = "PickupHud"
-	var root: Control = Control.new()
-	root.name = "Root"
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(root)
-	var panel: PanelContainer = PanelContainer.new()
-	panel.name = HUD_PANEL
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override(&"panel", t.panel_box(-1, HUD_PAD))
-	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	panel.offset_left = HUD_MARGIN
-	panel.offset_right = HUD_MARGIN
-	panel.offset_bottom = -HUD_MARGIN
-	panel.offset_top = -HUD_MARGIN
-	root.add_child(panel)
-	var col: VBoxContainer = VBoxContainer.new()
-	col.name = "PickupPanel"
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override(&"separation", HUD_GAP)
-	col.alignment = BoxContainer.ALIGNMENT_END
-	panel.add_child(col)
-	var stacks: VBoxContainer = VBoxContainer.new()
-	stacks.name = "UpgradeStacks"
-	stacks.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stacks.add_theme_constant_override(&"separation", 2)
-	stacks.visible = false
-	col.add_child(stacks)
-	_up_box = stacks
-	for it: PickupItem in _set.items:
-		if it.is_weapon():
-			continue
-		var row: HBoxContainer = HBoxContainer.new()
-		row.name = "Upgrade_" + it.id
-		row.set_meta(&"upgrade_id", it.id)
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_theme_constant_override(&"separation", HUD_GAP)
-		row.visible = false
-		var dot: Panel = Panel.new()
-		dot.name = "Cor"
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dot.custom_minimum_size = HUD_DOT_SIZE
-		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		dot.add_theme_stylebox_override(&"panel", t.flat_box(it.color, roundi(HUD_DOT_SIZE.y * 0.5)))
-		row.add_child(dot)
-		var l: Label = _hud_label("UpgradeText_" + it.id, HUD_FONT_SIZE)
-		row.add_child(l)
-		stacks.add_child(row)
-		_buff_items.append(it)
-		_up_labels.append(l)
-		_up_rows.append(row)
-		_up_shown.append(0)
-	var wrow: HBoxContainer = HBoxContainer.new()
-	wrow.name = "Weapon"
-	wrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wrow.add_theme_constant_override(&"separation", HUD_GAP)
-	col.add_child(wrow)
-	var icon_panel: PanelContainer = PanelContainer.new()
-	icon_panel.name = "WeaponIconPanel"
-	icon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon_panel.custom_minimum_size = HUD_ICON_SIZE
-	icon_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_weapon_icon_box = t.flat_box(t.slot, HUD_ICON_CORNER)
-	_weapon_icon_box.content_margin_left = HUD_ICON_PAD.x
-	_weapon_icon_box.content_margin_right = HUD_ICON_PAD.x
-	icon_panel.add_theme_stylebox_override(&"panel", _weapon_icon_box)
-	wrow.add_child(icon_panel)
-	_weapon_icon = _hud_label("WeaponIcon", HUD_ICON_FONT_SIZE)
-	_weapon_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_weapon_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	icon_panel.add_child(_weapon_icon)
-	var tag: Label = _hud_label("WeaponTag", HUD_TAG_FONT_SIZE)
-	tag.text = HUD_TAG
-	tag.add_theme_color_override(&"font_color", t.texto_suave)
-	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	wrow.add_child(tag)
-	_weapon_label = _hud_label("WeaponLabel", HUD_FONT_SIZE)
-	_weapon_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_weapon_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	wrow.add_child(_weapon_label)
-	add_child(layer)
-	_show_weapon(_player.get_weapon() if _player != null else null)
-
-
-func _hud_label(node_name: String, font_size: int) -> Label:
-	var l: Label = HudTheme.get_default().label("", font_size)
-	l.name = node_name
-	return l
-
-
-func _show_weapon(w: PickupItem) -> void:
-	_shown_weapon = w
-	if w == null:
-		_weapon_label.text = _set.default_weapon_name
-		_weapon_icon.text = _set.default_weapon_icon
-		_weapon_icon_box.bg_color = Palette.AGUA_BASE
-	else:
-		_weapon_label.text = w.name
-		_weapon_icon.text = w.icon
-		_weapon_icon_box.bg_color = w.color
-
-
-## D-157: "Velocidade x2  +9%" (and "máx" at the cap); hidden without stacks.
-func _show_upgrade(k: int, stacks: int) -> void:
-	_up_shown[k] = stacks
-	var it: PickupItem = _buff_items[k]
-	_up_rows[k].visible = stacks > 0
-	if stacks > 0:
-		var bonus: float = it.bonus_for(stacks)
-		var txt: String = HUD_UPGRADE_FORMAT % [it.name, stacks, roundi(bonus * 100.0)]
-		if bonus >= it.stack_cap - 0.0001:
-			txt += HUD_UPGRADE_MAX
-		_up_labels[k].text = txt
-	var any: bool = false
-	for row: Control in _up_rows:
-		any = any or row.visible
-	_up_box.visible = any
