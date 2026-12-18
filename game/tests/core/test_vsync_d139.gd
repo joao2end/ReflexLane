@@ -72,7 +72,7 @@ func test_constante_e_chave() -> void:
 	if keys is Array:
 		for k: String in ["sun_shadows", "sky", "dof", "motion_blur", "glow", "volumetric_fog"]:
 			assert_true((keys as Array).has(k), "KEYS continua com %s" % k)
-		assert_eq((keys as Array).size(), 7, "KEYS agora tem 7 chaves")
+		assert_eq((keys as Array).size(), 8, "KEYS agora tem 8 chaves (D-143 acrescenta camera_shake)")
 
 
 func test_padrao_ligado() -> void:
@@ -81,7 +81,7 @@ func test_padrao_ligado() -> void:
 		return
 	var d: Dictionary = s.call(&"defaults") as Dictionary
 	assert_eq(d.get(KEY, null), true, "vsync ligado por padrao")
-	assert_eq(d.size(), 7, "defaults tem as 7 opcoes")
+	assert_eq(d.size(), 8, "defaults tem as 8 opcoes (D-143 acrescenta camera_shake)")
 	var o: Object = s.new(_tmp_cfg({}))
 	assert_true(bool(o.call(&"is_enabled", KEY)), "arquivo sem a chave = vsync ligado")
 
