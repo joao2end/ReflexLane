@@ -143,13 +143,11 @@ func _unit_physics(delta: float) -> void:
 	to.y = 0.0
 	var dist: float = to.length()
 	if _windup_left >= 0.0:
-		_model.face(to)
-		_windup_left -= delta
-		if _windup_left <= 0.0:
-			_cancel_windup()
-			_cooldown_left = attack_cooldown
-			# Aim locks at the moment of firing: where the player is now.
-			fired.emit(global_position, _player.global_position)
+		_tick_windup(delta, to)
+		return
+	# D-138: holding a formation (or channeling an escort blast): the formation drives it.
+	if in_formation_control():
+		_formation_physics(delta)
 		return
 	if dist > attack_range + RANGE_EPSILON:
 		_chase(minf(move_speed * delta, dist - attack_range), delta)
@@ -159,3 +157,26 @@ func _unit_physics(delta: float) -> void:
 			_windup_left = windup
 			_model.play_attack(windup / ATTACK_HIT_FRACTION)
 			_log_attack_start()
+
+
+## The windup counts down facing her; at its end the shot leaves, aimed where she is now.
+func _tick_windup(delta: float, to: Vector3) -> void:
+	_model.face(to)
+	_windup_left -= delta
+	if _windup_left <= 0.0:
+		_cancel_windup()
+		_cooldown_left = attack_cooldown
+		# Aim locks at the moment of firing: where the player is now.
+		fired.emit(global_position, _player.global_position)
+
+
+## D-138 barrier volley: winds up `seconds` together with the rest of the back rank, then fires.
+func start_volley(seconds: float) -> void:
+	_windup_left = seconds
+	_model.play_attack(seconds / ATTACK_HIT_FRACTION)
+	_log_attack_start()
+
+
+## D-138: can join a volley now (alive, not already winding up, attack ready).
+func volley_ready() -> bool:
+	return not _dead and _windup_left < 0.0 and _cooldown_left <= 0.0

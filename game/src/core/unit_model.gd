@@ -54,6 +54,10 @@ const DEFAULT_CLIP_SECONDS: float = 0.5
 const RING_WIDTH: float = 0.07
 const RING_HEIGHT: float = 0.015
 const FLASH_PARAM: StringName = &"flash_amount"
+## D-138: formation poses on "Model" at full weight: crouch (relative Y squash) and how much
+## wider the body gets with it.
+const CROUCH_SQUASH: float = 0.22
+const CROUCH_WIDEN: float = 0.08
 const MODEL_NODE: String = "Model"
 const RING_NODE: String = "TeamRing"
 
@@ -96,6 +100,12 @@ var _death_end: float = 0.0
 ## Per mesh (same order as _meshes), per surface: the stealth variant material.
 var _ghost: Array[Array] = []
 var _ghost_materials: Array[Material] = []
+## D-138 formation poses (purely visual, set by the unit each frame it wants them): crouch
+## weight 0..1, forward lean (deg; negative = guard up, leaning back) and the walk clip speed
+## (a slow synchronized pace walks slower, a run in arc faster).
+var pose_crouch: float = 0.0
+var pose_lean: float = 0.0
+var locomotion_speed: float = 1.0
 
 
 ## Instances `scene` under `owner` (child "Model") with a `team` colored ring of `ring_radius`.
@@ -276,7 +286,10 @@ func reset() -> void:
 	_react_left = 0.0
 	_special_left = 0.0
 	_special = &""
-	_last_pos = _owner.global_position if _owner.is_inside_tree() else _owner.position
+	pose_crouch = 0.0
+	pose_lean = 0.0
+	locomotion_speed = 1.0
+	_last_pos =_owner.global_position if _owner.is_inside_tree() else _owner.position
 	_play(ANIM_IDLE)
 	_apply_pose()
 
@@ -445,6 +458,8 @@ func tick(delta: float) -> void:
 		_play(ANIM_HIT)
 	else:
 		_play(ANIM_IDLE)
+	if player != null:
+		player.speed_scale = locomotion_speed if _state == ANIM_WALK else 1.0
 	_apply_pose()
 
 
@@ -463,6 +478,10 @@ func _apply_pose() -> void:
 			lean = maxf(lean, RECOIL_TILT_DEG * (1.0 - since / RECOIL_TILT_SECONDS))
 	var sy: float = 1.0 + BREATH_AMPLITUDE * sin(_breath_time * TAU / BREATH_PERIOD) - HIT_SQUASH * w
 	var sxz: float = 1.0 + HIT_SQUASH * 0.5 * w
+	# D-138: formation poses (crouch while charging, lean into a dash, guard up).
+	sy -= CROUCH_SQUASH * pose_crouch
+	sxz += CROUCH_WIDEN * pose_crouch
+	lean -= pose_lean
 	if _dead:
 		lean = 0.0
 		sy = 1.0
