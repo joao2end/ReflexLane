@@ -165,6 +165,9 @@ var _hazards: KitingHazards
 ## (scenario_setup "day_night_start", seconds).
 var _day_night: DayNightClock
 var _day_night_start: float = 0.0
+## D-144: pooled effect lights and the light query (LightField) built on them.
+var _dyn_lights: DynamicLights
+var _light_field: LightField
 ## D-134: bosses built when the match loads (one per boss type of the submode; out of the tree
 ## until they spawn, back to it after), the one on the field, its HUD and, in the Survivor, the
 ## clock time (s) of the next boss.
@@ -271,6 +274,7 @@ func _ready() -> void:
 	# D-125: day and night cycle (only lighting), paused with the match.
 	_day_night = DayNightClock.attach(self, get_node_or_null(SceneEnvironment.NODE_NAME) as SceneEnvironment,
 			hero_light, _day_night_start, func() -> bool: return not _paused and _run.is_running())
+	_build_dynamic_lights(hero_light)  # D-144
 	# D-093/D-096: the map collectibles exist in every submode, the Survivor included.
 	if _pickups_enabled:
 		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
@@ -308,6 +312,40 @@ func get_pickups() -> KitingPickups:
 ## D-125: the day and night clock of this match (node "DiaNoite").
 func get_day_night() -> DayNightClock:
 	return _day_night
+
+
+## D-144: the pool of effect lights of this match (node "LuzesDinamicas").
+func get_dynamic_lights() -> DynamicLights:
+	return _dyn_lights
+
+
+## D-144/D-141: the light query of this match (hero light + effect lights + day sun).
+func get_light_field() -> LightField:
+	return _light_field
+
+
+## D-144: builds the pool (all lights up front), the light field and the hooks of the effects.
+func _build_dynamic_lights(hero_light: OmniLight3D) -> void:
+	_dyn_lights = DynamicLights.attach(self)
+	_light_field = LightField.new()
+	_light_field.bind_hero(hero_light)
+	_light_field.bind_pool(_dyn_lights)
+	_light_field.bind_day_night(_day_night)
+	LightField.set_current(_light_field)
+	_impacts.lights = _dyn_lights
+	_player.get_fx().set_lights(_dyn_lights)
+	_player.ability_cast.connect(_on_ability_light)
+	_dyn_lights.warm_up()
+
+
+func _on_ability_light(slot: String) -> void:
+	if can_process():
+		_dyn_lights.flash(StringName("ability_" + slot), _player.global_position)
+
+
+func _exit_tree() -> void:
+	if LightField.current() == _light_field:
+		LightField.set_current(null)
 
 
 ## D-075: the fog of war of this match.
@@ -526,6 +564,7 @@ func fire_stun(from: Vector3, to: Vector3, by: String = "test") -> Node3D:
 	pr.visible = _fog.is_point_visible(from.x, from.z)
 	_projectiles_root.add_child(pr)
 	_projectiles.append(pr)
+	_light_projectile(pr)
 	Log.event("combat", "stun_fired", {"by": by})
 	Sfx.play("stun_shot", from)
 	return pr
@@ -570,6 +609,8 @@ func _physics_process(delta: float) -> void:
 	MusicDirector.follow_match_time(_run.clock.elapsed)
 	MusicDirector.set_intensity(MusicDirector.intensity_for(_enemies.size()))
 	_tick_projectiles(delta)
+	if can_process():  # D-144 (nothing to light in a hand-stepped simulation)
+		_dyn_lights.tick(delta)
 	_hazards.tick(delta)
 	_boss_hud.tick(delta, _boss)
 	if _run.is_survivor():
@@ -1045,6 +1086,7 @@ func _on_shooter_fired(from: Vector3, aim: Vector3, shooter: KitingShooter) -> v
 	pr.visible = _fog.is_point_visible(from.x, from.z)
 	_projectiles_root.add_child(pr)
 	_projectiles.append(pr)
+	_light_projectile(pr)
 	Log.event("combat", "projectile_fired", {"by": pr.source})
 	Sfx.play("enemy_shot", from)
 	# D-080/D-124: the shot is a beat of the track (the grid point it lands on, in match time).
@@ -1090,10 +1132,17 @@ func _tick_projectiles(delta: float) -> void:
 		i -= 1
 
 
+## D-144: a monster shot in flight carries a light.
+func _light_projectile(pr: KitingProjectile) -> void:
+	if can_process():
+		_dyn_lights.follow(&"projectile_enemy", pr)
+
+
 func _recycle_projectile(index: int) -> void:
 	var pr: KitingProjectile = _projectiles[index]
 	_projectiles.remove_at(index)
 	_projectiles_root.remove_child(pr)
+	_dyn_lights.release_for(pr)  # D-144
 	_projectile_pool.append(pr)
 
 

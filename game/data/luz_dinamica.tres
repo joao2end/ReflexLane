@@ -1,0 +1,114 @@
+[gd_resource type="Resource" script_class="DynamicLightParams" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://src/core/dynamic_light_params.gd" id="1_params"]
+[ext_resource type="Script" path="res://src/core/dynamic_light_kind.gd" id="2_kind"]
+
+[sub_resource type="Resource" id="Kind_q"]
+script = ExtResource("2_kind")
+id = &"ability_q"
+color = Color(0.18, 0.84, 0.78, 1)
+energy = 1.6
+light_range = 4.5
+hold_seconds = 0.15
+fade_seconds = 0.25
+follow = false
+
+[sub_resource type="Resource" id="Kind_w"]
+script = ExtResource("2_kind")
+id = &"ability_w"
+color = Color(0.91, 0.98, 1, 1)
+energy = 1.4
+light_range = 4.0
+hold_seconds = 0.25
+fade_seconds = 0.3
+follow = false
+
+[sub_resource type="Resource" id="Kind_e"]
+script = ExtResource("2_kind")
+id = &"ability_e"
+color = Color(0.45, 0.85, 1, 1)
+energy = 1.8
+light_range = 4.5
+hold_seconds = 0.4
+fade_seconds = 0.35
+follow = false
+
+[sub_resource type="Resource" id="Kind_r"]
+script = ExtResource("2_kind")
+id = &"ability_r"
+color = Color(0.1, 0.9, 0.85, 1)
+energy = 2.4
+light_range = 6.0
+hold_seconds = 0.4
+fade_seconds = 0.4
+follow = false
+
+[sub_resource type="Resource" id="Kind_d"]
+script = ExtResource("2_kind")
+id = &"ability_d"
+color = Color(0.8, 0.95, 1, 1)
+energy = 1.2
+light_range = 4.0
+hold_seconds = 0.08
+fade_seconds = 0.2
+follow = false
+
+[sub_resource type="Resource" id="Kind_f"]
+script = ExtResource("2_kind")
+id = &"ability_f"
+color = Color(0.36, 0.89, 0.48, 1)
+energy = 1.5
+light_range = 5.0
+hold_seconds = 0.3
+fade_seconds = 0.4
+follow = false
+
+[sub_resource type="Resource" id="Kind_ph"]
+script = ExtResource("2_kind")
+id = &"projectile_hero"
+color = Color(0.18, 0.84, 0.78, 1)
+energy = 1.4
+light_range = 4.0
+hold_seconds = 0.0
+fade_seconds = 0.05
+follow = true
+
+[sub_resource type="Resource" id="Kind_pe"]
+script = ExtResource("2_kind")
+id = &"projectile_enemy"
+color = Color(1, 0.4, 0.2, 1)
+energy = 1.4
+light_range = 4.0
+hold_seconds = 0.0
+fade_seconds = 0.05
+follow = true
+
+[sub_resource type="Resource" id="Kind_ih"]
+script = ExtResource("2_kind")
+id = &"impact_hero"
+color = Color(0.65, 0.97, 1, 1)
+energy = 2.2
+light_range = 4.5
+hold_seconds = 0.03
+fade_seconds = 0.05
+follow = false
+
+[sub_resource type="Resource" id="Kind_ie"]
+script = ExtResource("2_kind")
+id = &"impact_enemy"
+color = Color(1, 0.62, 0.25, 1)
+energy = 2.2
+light_range = 4.5
+hold_seconds = 0.03
+fade_seconds = 0.05
+follow = false
+
+[resource]
+script = ExtResource("1_params")
+max_lights = 6
+min_graphics_max_lights = 2
+min_graphics_energy_scale = 0.6
+sun_weight = 1.0
+light_height = 1.4
+registry_full_energy = 2.0
+kinds = Array[ExtResource("2_kind")]([SubResource("Kind_q"), SubResource("Kind_w"), SubResource("Kind_e"), SubResource("Kind_r"), SubResource("Kind_d"), SubResource("Kind_f"), SubResource("Kind_ph"), SubResource("Kind_pe"), SubResource("Kind_ih"), SubResource("Kind_ie")])

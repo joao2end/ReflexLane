@@ -4,6 +4,8 @@ extends Node3D
 ## are built up front; when every one is busy the one closest to its end is reused, so the
 ## node count never grows (D-002). World coordinates (top_level).
 
+## D-144: when set, every impact also lights the ground (hero or enemy impact light).
+var lights: DynamicLights
 var _impacts: Array[ProjectileImpact] = []
 
 
@@ -29,6 +31,9 @@ func spawn(at: Vector3, style: int, size: float = 1.0) -> void:
 		if n.time_left() < best.time_left():
 			best = n
 	best.play(at, style, size)
+	if lights != null:
+		var hero: bool = ProjectileVfx.team_of(style) != ProjectileVfx.TEAM_ENEMY
+		lights.flash(&"impact_hero" if hero else &"impact_enemy", at)
 
 
 func clear() -> void:
