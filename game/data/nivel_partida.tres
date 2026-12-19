@@ -11,9 +11,9 @@ name = "Dano"
 icon = "DAN"
 color = Color(0.85, 0.47, 0.3, 1)
 buff_stat = "damage"
-stack_bonus = 0.04
+stack_bonus = 0.08
 stack_decay = 0.8
-stack_cap = 0.15
+stack_cap = 0.3
 
 [sub_resource type="Resource" id="Tomo_vida"]
 script = ExtResource("2_item")
@@ -61,7 +61,7 @@ xp_by_type = {
 }
 xp_boss = 12.0
 xp_base = 4.0
-xp_step = 3.5
+xp_step = 2.0
 max_level = 40
 orb_pickup_radius = 0.9
 orb_magnet_radius = 3.0
@@ -70,24 +70,24 @@ orb_max = 48
 cards_per_level = 3
 card_weights = {
 "arma": 1.0,
-"melhoria_arma": 3.0,
-"tomo": 1.0
+"melhoria_arma": 2.0,
+"tomo": 3.0
 }
 choice_lock_seconds = 0.5
 weapon_upgrades = Array[Dictionary]([{
-"max_level": 2,
+"max_level": 5,
 "name": "Dano",
-"per_level": 0.03,
+"per_level": 0.1,
 "stat": "dano"
 }, {
-"max_level": 2,
+"max_level": 4,
 "name": "Cadência",
-"per_level": 0.03,
+"per_level": 0.05,
 "stat": "cadencia"
 }, {
-"max_level": 2,
+"max_level": 4,
 "name": "Alcance",
-"per_level": 0.03,
+"per_level": 0.06,
 "stat": "alcance"
 }])
 tomes = Array[ExtResource("2_item")]([SubResource("Tomo_dano"), SubResource("Tomo_vida"), SubResource("Tomo_coleta"), SubResource("Tomo_experiencia")])
@@ -96,3 +96,18 @@ boss_extra_choices = 1
 boss_reward = "escolha"
 fallback_heal_frac = 0.3
 heal_name = "Cura"
+pressure_level_weight = 1.0
+pressure_stack_weight = 1.0
+pressure_hp_per_power = 0.02
+pressure_hp_max = 3.0
+pressure_damage_per_power = 0.01
+pressure_damage_max = 1.5
+pressure_boss_share = 0.5
+pressure_submode_mult = {
+"melee": 1.4,
+"misto": 0.5,
+"range": 1.5
+}
+pressure_level_mult = {
+"facil": 2.5
+}

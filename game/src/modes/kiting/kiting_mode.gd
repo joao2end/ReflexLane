@@ -24,6 +24,7 @@ extends Node3D
 ## pickup_auto_collect (bool, tests and the balance bot only: upgrades apply the moment they
 ## drop); bosses destroyed by the heroine always drop upgrades.
 ## The pickups exist in every submode (D-096), the Survivor included.
+## D-158: weapon_slots (int, the player's weapon slots for the weapon card; missing = the save's).
 ## D-158 phase 2: leveling (bool, default false: experience orbs, level ups and the card panel,
 ## KitingLeveling; Flow.play_extra turns it on in the real game) and xp_auto_collect (bool, tests
 ## and the balance bot only: the experience of a death goes in at once, no orb).
@@ -184,6 +185,8 @@ var _pickups: KitingPickups
 ## D-158: experience and level of the match (null when scenario_setup "leveling" is false).
 var _leveling_enabled: bool = false
 var _xp_auto_collect: bool = false
+## D-158: weapon slots of this match (scenario "weapon_slots"; 0 = the save's, ProgressStore).
+var _weapon_slots: int = 0
 var _leveling: KitingLeveling
 ## D-107: seed asked by scenario_setup ("map_seed", -1 = none), seed in use and the terrain
 ## field of this match.
@@ -261,6 +264,7 @@ func scenario_setup(cfg: Dictionary) -> void:
 	_pickup_auto_collect = bool(cfg.get("pickup_auto_collect", false))
 	_leveling_enabled = bool(cfg.get("leveling", false))
 	_xp_auto_collect = bool(cfg.get("xp_auto_collect", false))
+	_weapon_slots = int(cfg.get("weapon_slots", 0))
 	_unlocked_weapons = cfg.get("unlocked_weapons", null)
 	if cfg.has("map_seed"):
 		_seed_override = maxi(int(cfg["map_seed"]), 0)
@@ -432,7 +436,8 @@ func _ready() -> void:
 				_pickup_auto_collect)
 	if _leveling_enabled:
 		_leveling = KitingLeveling.attach(self, LevelingParams.get_default(), _player, _run, _map, _fog,
-				_weapons_that_drop(), _map_seed, _xp_auto_collect)
+				_weapons_that_drop(), _map_seed, _xp_auto_collect,
+				_weapon_slots if _weapon_slots > 0 else ProgressStore.new().weapon_slots())
 	_build_boss_pool()
 	_arsenal_run = KitingArsenal.attach(self, _player, _submode)  # D-116: missions + weapon HUD
 	Log.event("kiting", "started", {"level": _level, "phase": _run.phase, "submode": _submode,
@@ -488,6 +493,34 @@ func get_pickups() -> KitingPickups:
 ## D-158: experience and level of the match (node "Leveling"), or null without them.
 func get_leveling() -> KitingLeveling:
 	return _leveling
+
+
+## D-158 pressure: the heroine's power in the match (level ups + upgrade/tome stacks) and the
+## enemy factors it gives (hp, damage), from res://data/nivel_partida.tres. Only with the drops or
+## the progression on; without items (pickups false and no leveling) it is always 1.
+func get_power() -> float:
+	if not (_pickups_enabled or _leveling_enabled) or _player == null:
+		return 0.0
+	var lv: int = _leveling.get_level() if _leveling != null else 1
+	return LevelingParams.get_default().power_of(lv, _player.get_total_upgrade_stacks(), _submode, _level)
+
+
+func get_pressure() -> Vector2:
+	var p: float = get_power()
+	if p <= 0.0:
+		return Vector2.ONE
+	var d: LevelingParams = LevelingParams.get_default()
+	return Vector2(d.pressure_hp(p), d.pressure_damage(p))
+
+
+## Puts the pressure of now on `e` before it enters the field (its hp refills to the new max);
+## a boss (and its escort, `boss_side`) takes pressure_boss_share of it.
+func _press(e: KitingEnemy, boss_side: bool = false) -> void:
+	var f: Vector2 = get_pressure()
+	if boss_side or e.is_boss():
+		var share: float = LevelingParams.get_default().pressure_boss_share
+		f = Vector2.ONE + (f - Vector2.ONE) * share
+	e.apply_pressure(f.x, f.y)
 
 
 ## D-125: the day and night clock of this match (node "DiaNoite").
@@ -1110,6 +1143,7 @@ func _spawn_escort(b: KitingEnemy) -> void:
 			parent.remove_child(e)
 		var at: Variant = _snap_spawn(slots[i] as Vector3, hero, false)
 		e.position = _on_ground(at as Vector3 if at != null else b.position)
+		_press(e, true)  # D-158
 		if e.is_dead():
 			e.revive()
 		elif e.is_node_ready():
@@ -1324,6 +1358,7 @@ func _place_enemies() -> void:
 		var reused: bool = e != null
 		if not reused:
 			e = _new_enemy(kind)
+		_press(e)  # D-158
 		e.name = "Enemy%d" % i
 		e.position = _on_ground(_phase_enemy_positions[i])
 		if reused:
@@ -1449,6 +1484,7 @@ func _spawn_boss(kind: String, rng: RandomNumberGenerator) -> void:
 	var at: Variant = _ring_point_near(hero, ideal, rng, SPAWN_ANY_TRIES)
 	var pos: Vector3 = at as Vector3 if at != null else _fallback_spawn(hero)
 	b.position = _on_ground(pos)
+	_press(b)  # D-158
 	if b.is_dead():
 		b.revive()
 	elif b.is_node_ready():
@@ -1570,6 +1606,7 @@ func _spawn_survivor_enemy(lv: Dictionary) -> bool:
 	_wave_spawned += 1
 	_wave_left -= 1
 	var e: KitingEnemy = _new_enemy(kind)
+	_press(e)  # D-158
 	e.move_speed = _params.enemy_move_speed * float(lv["enemy_speed_mult"])
 	e.name = "Survivor%d" % _spawned
 	_spawned += 1

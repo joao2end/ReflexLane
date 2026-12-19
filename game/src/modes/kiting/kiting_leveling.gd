@@ -97,6 +97,9 @@ var _map: TerrainMap
 var _fog: FogOfWar
 var _arsenal: Arsenal
 var _unlocked: Array = []
+## D-158 phase 1: weapon slots of the player (the save's, or the scenario's "weapon_slots"):
+## the weapon card only fits while the kit is below it.
+var _slots: int = 1
 var _auto_collect: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 # level state
@@ -155,7 +158,7 @@ static var _orb_mesh: SphereMesh
 ## the HUD). `unlocked` = weapon ids the weapon card may offer; `auto_collect` (tests and the
 ## balance bot) adds the experience of a death at once, with no orb.
 static func attach(mode: Node, params: LevelingParams, player: Player, run: KitingRun, map: TerrainMap,
-		fog: FogOfWar, unlocked: Array, map_seed: int, auto_collect: bool = false) -> KitingLeveling:
+		fog: FogOfWar, unlocked: Array, map_seed: int, auto_collect: bool = false, slots: int = 0) -> KitingLeveling:
 	var l: KitingLeveling = KitingLeveling.new()
 	l.name = NODE_NAME
 	l._p = params
@@ -166,6 +169,7 @@ static func attach(mode: Node, params: LevelingParams, player: Player, run: Kiti
 	l._fog = fog
 	l._arsenal = Arsenal.get_default()
 	l._unlocked = unlocked.duplicate()
+	l._slots = mini(maxi(slots, 1), l._arsenal.max_weapons) if slots > 0 else l._arsenal.max_weapons
 	l._auto_collect = auto_collect
 	l._rng.seed = hash([CARD_SEED, map_seed])
 	mode.add_child(l)
@@ -513,7 +517,7 @@ func is_card_valid(card: Dictionary) -> bool:
 	match kind:
 		LevelingParams.KIND_WEAPON:
 			var kit: Array = _player.get_weapon_ids()
-			return (_unlocked.has(id) and not kit.has(id) and kit.size() < _arsenal.max_weapons
+			return (_unlocked.has(id) and not kit.has(id) and kit.size() < _slots
 					and _arsenal.get_weapon(id) != null)
 		LevelingParams.KIND_WEAPON_UPGRADE:
 			var up: Dictionary = _p.weapon_upgrade(str(card.get("stat", "")))
@@ -535,7 +539,7 @@ func apply_card(card: Dictionary) -> bool:
 	var id: String = str(card.get("id", ""))
 	match str(card.get("kind", "")):
 		LevelingParams.KIND_WEAPON:
-			_player.add_weapon(_arsenal.get_weapon(id))
+			_player.add_weapon(_arsenal.get_weapon(id), _slots)
 		LevelingParams.KIND_WEAPON_UPGRADE:
 			var stat: String = str(card.get("stat", ""))
 			var up: Dictionary = _p.weapon_upgrade(stat)
