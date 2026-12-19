@@ -24,6 +24,9 @@ const SHOP_LOCKED: String = "travada"
 const SHOP_AVAILABLE: String = "liberada"
 const SHOP_OWNED: String = "comprada"
 const SLOT_2: String = "slot_2"
+## D-158 phase 4: the Seletor (shop resource) and the keys "category:id" it turned off.
+const SELECTOR_ID: String = "seletor"
+const KEY_SELECTOR_OFF: String = "selector_off"
 const KEY_MISSIONS: String = "missions"
 const KEY_LOADOUT: String = "loadout"
 const KEY_STATS: String = "stats"
@@ -72,6 +75,8 @@ var _loadout_weapons: Array[String] = []
 ## D-158: Pearls balance and the shop ids bought (shop order).
 var _pearls: int = 0
 var _owned: Array[String] = []
+## D-158 phase 4: options of the Seletor turned off ("category:id", category then option order).
+var _selector_off: Array[String] = []
 
 
 static func set_default_path(path: String) -> void:
@@ -106,6 +111,7 @@ func reload() -> void:
 	_loadout_weapons.clear()
 	_pearls = 0
 	_owned.clear()
+	_selector_off.clear()
 	if not FileAccess.file_exists(_path):
 		return
 	var text: String = FileAccess.get_file_as_string(_path)
@@ -145,6 +151,7 @@ func reload() -> void:
 		_credit_from_history()
 	_mark_reached()
 	_read_shop(data)
+	_read_selector(data.get(KEY_SELECTOR_OFF, null))
 
 
 func save() -> bool:
@@ -165,6 +172,8 @@ func save() -> bool:
 		extra += '"%s":%s,' % [KEY_LOADOUT, JSON.stringify({KEY_ARMOR: _loadout_armor, KEY_WEAPONS: _loadout_weapons})]
 	if not _stats.is_empty() or not _done.is_empty():
 		extra += '"%s":%s,' % [KEY_MISSIONS, JSON.stringify({KEY_DONE: _done, KEY_STATS: _stats})]
+	if not _selector_off.is_empty():
+		extra += '"%s":%s,' % [KEY_SELECTOR_OFF, JSON.stringify(_selector_off)]
 	extra += '"%s":%s,"%s":%d,' % [KEY_OWNED, JSON.stringify(_owned), KEY_PEARLS, _pearls]
 	var ok: bool = _file.store_string('{"%s":[%s],"%s":%s,"%s":%d,"%s":%s,%s"%s":%s,"%s":%d}' % [
 		KEY_HISTORY, ",".join(_history_json), KEY_KITING_LEVEL, JSON.stringify(_kiting_level),
@@ -433,7 +442,7 @@ func shop_state(id: String) -> String:
 		return _loot_state(id)
 	if _owned.has(id):
 		return SHOP_OWNED
-	if it.kind == ShopItemDef.KIND_SLOT:
+	if it.kind == ShopItemDef.KIND_SLOT or it.kind == ShopItemDef.KIND_RESOURCE:
 		return SHOP_AVAILABLE if _done.size() >= it.missions_required else SHOP_LOCKED
 	var m: MissionDef = a.mission_unlocking(id)
 	return SHOP_AVAILABLE if m != null and _done.has(m.id) else SHOP_LOCKED
@@ -531,15 +540,89 @@ func _read_shop(data: Dictionary) -> void:
 
 func _sort_owned() -> void:
 	var out: Array[String] = []
-	for it: ShopItemDef in _progression().shop:
-		if it != null and _owned.has(it.id):
-			out.append(it.id)
+	for list: Array[ShopItemDef] in [_progression().shop, _progression().extras]:
+		for it: ShopItemDef in list:
+			if it != null and _owned.has(it.id) and not out.has(it.id):
+				out.append(it.id)
 	var lp: LootParams = _loot()
 	if lp != null:
 		for it: PassiveItemDef in lp.items:
 			if it != null and _owned.has(it.id) and not out.has(it.id):
 				out.append(it.id)
 	_owned = out
+
+
+# --- D-158 phase 4: the Seletor ---------------------------------------------------------------
+
+func selector_unlocked() -> bool:
+	return _owned.has(SELECTOR_ID)
+
+
+## Keys "category:id" turned off; [] without the Seletor bought.
+func selector_off() -> Array:
+	return Array(_selector_off) if selector_unlocked() else []
+
+
+## True without the Seletor and for an unknown option; else whether it is not turned off.
+func selector_enabled(cat: String, id: String) -> bool:
+	return not selector_unlocked() or not _selector_off.has(_selector().key(cat, id))
+
+
+## Turns an option on/off and saves; false (nothing changes) without the Seletor, for an unknown
+## category/option, or when turning off would leave the category below its minimum.
+func set_selector_enabled(cat: String, id: String, on: bool) -> bool:
+	var sel: SelectorParams = _selector()
+	if not selector_unlocked() or sel == null or not sel.has_category(cat):
+		return false
+	var options: PackedStringArray = sel.option_ids(cat, self)
+	if not options.has(id):
+		return false
+	var k: String = sel.key(cat, id)
+	if on:
+		_selector_off.erase(k)
+	elif not _selector_off.has(k):
+		if _enabled_in(sel, cat, options) - 1 < sel.min_enabled(cat):
+			return false
+		_selector_off.append(k)
+		_selector_off = _ordered_off(sel, _selector_off)
+	return save()
+
+
+func _enabled_in(sel: SelectorParams, cat: String, options: PackedStringArray) -> int:
+	var n: int = 0
+	for id: String in options:
+		if not _selector_off.has(sel.key(cat, id)):
+			n += 1
+	return n
+
+
+## Valid keys only (no repeats, category then option order); without the Seletor bought the saved
+## list is ignored; a category below its minimum gets its first options back on.
+func _read_selector(v: Variant) -> void:
+	var sel: SelectorParams = _selector()
+	if not (v is Array) or sel == null or not selector_unlocked():
+		return
+	var raw: Array[String] = []
+	for k: Variant in (v as Array):
+		if k is String:
+			raw.append(str(k))
+	_selector_off = _ordered_off(sel, raw)
+	for cat: String in sel.category_ids():
+		var options: PackedStringArray = sel.option_ids(cat, self)
+		var i: int = 0
+		while _enabled_in(sel, cat, options) < sel.min_enabled(cat) and i < options.size():
+			_selector_off.erase(sel.key(cat, options[i]))
+			i += 1
+
+
+func _ordered_off(sel: SelectorParams, keys: Array[String]) -> Array[String]:
+	var out: Array[String] = []
+	for cat: String in sel.category_ids():
+		for id: String in sel.option_ids(cat, self):
+			var k: String = sel.key(cat, id)
+			if keys.has(k):
+				out.append(k)
+	return out
 
 
 ## Marks every mission whose counter reached its target; returns the ids marked now.
@@ -623,6 +706,10 @@ static func _progression() -> Progression:
 
 static func _loot() -> LootParams:
 	return LootParams.get_default()
+
+
+static func _selector() -> SelectorParams:
+	return SelectorParams.get_default()
 
 
 ## Records a finished match (D-054): one history record (D-136: no promotion).

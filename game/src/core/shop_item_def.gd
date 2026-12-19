@@ -7,11 +7,13 @@ extends Resource
 const KIND_WEAPON: String = "arma"
 const KIND_ARMOR: String = "armadura"
 const KIND_SLOT: String = "slot"
+## D-158 phase 4: a resource (the Seletor), made available by the number of missions done.
+const KIND_RESOURCE: String = "recurso"
 
 @export var id: String = ""
 @export var kind: String = KIND_WEAPON
 ## Shown in the shop for the slots; weapons and armors use the arsenal name.
 @export var name: String = ""
 @export var price: int = 0
-## Slots only: missions done that make the slot available (0 for weapons/armors).
+## Slots and resources: missions done that make the slot available (0 for weapons/armors).
 @export var missions_required: int = 0

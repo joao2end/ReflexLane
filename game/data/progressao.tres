@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Progression" load_steps=14 format=3]
+[gd_resource type="Resource" script_class="Progression" load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://src/core/progression.gd" id="1_prog"]
 [ext_resource type="Script" path="res://src/core/shop_item_def.gd" id="2_item"]
@@ -82,6 +82,14 @@ name = "3º espaço de arma"
 price = 800
 missions_required = 15
 
+[sub_resource type="Resource" id="i_seletor"]
+script = ExtResource("2_item")
+id = "seletor"
+kind = "recurso"
+name = "Seletor do Sorteio"
+price = 200
+missions_required = 20
+
 [resource]
 script = ExtResource("1_prog")
 currency_name = "Pérolas"
@@ -100,3 +108,4 @@ level_mult = {
 survivor_mult = 1.0
 slot_missions = Array[int]([5, 15])
 shop = Array[ExtResource("2_item")]([SubResource("i_arco_longo"), SubResource("i_besta_rapida"), SubResource("i_canhao_mare"), SubResource("i_disco_bumerangue"), SubResource("i_orbe_ricochete"), SubResource("i_lanca_geada"), SubResource("i_armadura_vento"), SubResource("i_armadura_pedra"), SubResource("i_armadura_relampago"), SubResource("i_slot_2"), SubResource("i_slot_3")])
+extras = Array[ExtResource("2_item")]([SubResource("i_seletor")])

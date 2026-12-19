@@ -259,6 +259,7 @@ func _start(scene_path: String, parent: Node, level: String, submode: String = "
 	if leveling or loot:
 		cfg["leveling"] = true
 		cfg["xp_auto_collect"] = true
+		cfg["selector_off"] = []  # D-158 phase 4: the bots never use the Seletor
 	if loot:
 		cfg["loot"] = true
 		cfg["loot_auto_collect"] = true

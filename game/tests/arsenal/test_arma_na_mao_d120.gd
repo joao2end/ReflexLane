@@ -34,9 +34,12 @@ const HINTS: Dictionary = {
 	"disco_bumerangue": ["shield"],
 	"orbe_ricochete": ["orb", "gem", "crystal", "sphere"],
 	"lanca_geada": ["spear"],
-	"velocidade": ["potion"],
-	"recarga": ["hourglass", "scroll", "book"],
-	"ataque": ["potion"],
+	# D-163 (2026-12-19): as melhorias viram o objeto do efeito (bota/pena, lamina/pedra de amolar,
+	# ampulheta) no lugar das pocoes; livro/pergaminho fica para os tomos. Antes: potion / hourglass,
+	# scroll, book / potion. Mesmas palavras de tests/_support/drops_d163.gd (UPGRADE_HINTS).
+	"velocidade": ["boot", "bota", "feather", "pena", "wing", "asa"],
+	"recarga": ["hourglass", "ampulheta"],
+	"ataque": ["whetstone", "amolar", "blade", "lamina", "sword", "espada", "dagger", "adaga"],
 }
 const LEIAME_REL: String = "../art/vendor/quaternius/LEIA-ME.md"
 const CREDITS: String = "res://assets/CREDITOS.md"

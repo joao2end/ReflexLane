@@ -227,7 +227,7 @@ func test_quarenta_quase_acertos_liberam_a_armadura_do_vento() -> void:
 	assert_true(_completed_logs().has("quase_40"), "missao 3")
 	var st: Object = _store()
 	if st != null:
-		assert_eq(state_of(st, "armadura_vento"), "liberada", "D-158: liberada (na loja)")
+		assert_eq(state_of(st, "armadura_vento"), CONQUERED, "D-164: conquistada na hora (sem loja)")
 
 
 func test_bloqueio_do_e_conta_e_libera_o_canhao() -> void:
@@ -271,7 +271,7 @@ func test_survivor_3_e_6_minutos() -> void:
 	assert_true(_completed_logs().has("survivor_6min"), "6 min: missao 10")
 	var st: Object = _store()
 	if st != null:
-		assert_eq(state_of(st, "armadura_pedra"), "liberada", "D-158: liberada (na loja)")
+		assert_eq(state_of(st, "armadura_pedra"), CONQUERED, "D-164: conquistada na hora (sem loja)")
 		assert_eq(state_of(st, "lanca_geada"), "liberada", "D-158: liberada (na loja)")
 
 

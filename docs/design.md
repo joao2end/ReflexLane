@@ -68,7 +68,7 @@ O jogador escolhe a dificuldade antes da partida entre 4 níveis; a dificuldade 
 
 Os níveis vivem em `game/data/dificuldades.tres`; cada um usa os números de uma linha da tabela interna de calibração `game/data/elos.tres` (Fácil = bronze, Médio = ouro, Difícil = diamante, Expert = desafiante), nunca espalhados no código e nunca mostrados ao jogador. Os valores são ajustados por testes de balanceamento automatizados (D-029): o robô típico de cada nível vence o próprio nível na faixa, vence menos o nível acima e o robô perfeito vence o Expert. O Survivor independe do nível (usa os números do Médio).
 
-## Progressão entre partidas (D-116, D-158)
+## Progressão entre partidas (D-116, D-158, D-161)
 
 Inspirada no Megabonk só na mecânica (nomes, arte e números próprios). Plano em 4 fases (D-158):
 
@@ -76,6 +76,10 @@ Inspirada no Megabonk só na mecânica (nomes, arte e números próprios). Plano
 2. **Experiência e nível na partida (fase 2):** escolha 1 de 3 (arma nova, melhoria de arma, tomo de atributo); as melhorias da D-157 viram tomos.
 3. **Itens passivos com raridade (fase 3):** os inimigos mortos pela heroína soltam **ouro da partida** (só da partida, não é Pérola) e, com chance pequena, um item passivo; **elites** (mais vida, maiores, com anel âmbar) soltam baú grátis com chance alta e o **chefe** solta baú grátis garantido (Incomum ou melhor). Há 8 **baús** espalhados no mapa, pagos com o ouro (20 de ouro, ×1,35 a cada baú pago aberto), abertos de perto com **G** (Interagir, remapeável) ou clique. São 20 itens em 4 raridades (Comum creme, Incomum folha, Raro água fosca, Lendário âmbar), com efeitos que se somam até um teto por atributo (5 únicos por partida); a sorte melhora a raridade. 10 começam liberados e 10 entram na Loja (missão de Pérolas libera, Pérolas compram). O HUD mostra o ouro e a lista de itens no canto inferior direito; a pressão dos inimigos conta as pilhas de item.
 4. **Seletor do sorteio (fase 4):** tirar do sorteio o que o jogador não quer.
+
+Na Loja e na Montagem cada peça mostra uma imagem quadrada (D-162): miniatura pré-renderizada do próprio modelo 3D (arma, armadura vestida na heroína, item), ícone simples para espaços de arma e Seletor; peça travada fica apagada. A Montagem fica nos 45% da largura (heroína à direita); a Loja usa a largura toda para caber as 22 peças com imagem.
+
+**Eventos na partida (D-161).** Cada partida sorteia 4–6 eventos de mapa pela semente (longe do início e entre si, ativados de perto e com G quando precisa): Círculo da Maré (6 s dentro do anel = carta; dourado = item raro), Altar da Cobiça (+25 de ouro, inimigos +5% até o fim), Poço Calmo (puxa os orbes), Estátua Antiga (carta + item grátis), Selo do Chefe (próximo chefe mais forte, escolta maior, 2 baús), Desafio da Formação (formação de elite: 40 s sem dano = item raro) e Mercador da Névoa (só à noite, 3 itens por ouro). Em parte das partidas a primeira noite é de Lua Cheia: inimigos mais escondidos na sombra e experiência em dobro. Alerta no HUD e marcador no mundo; números em `data/eventos.tres`.
 
 ## Resultado (D-136; substitui a pontuação por elo da D-009/D-036)
 
@@ -98,6 +102,10 @@ Mundo aberto de ≈250 × 250 m gerado por semente (D-115), com relevo natural (
 ### Armadura vestida (D-159)
 
 A heroína veste a armadura escolhida na montagem (D-116): peças presas aos ossos (peitoral, ombreiras, braçadeiras, caneleiras, cinto e capuz/elmo ou capa conforme o tema) que acompanham as animações, com materiais realistas foscos e sem neon. Cada armadura tem silhueta e cor próprias, distinguíveis de cima e na montagem: Traje da Maré (couro escamado azul-petróleo, capa e capuz), Vento (couro claro, leve e assimétrico), Pedra (placas largas, elmo) e Relâmpago (metal escuro e cobre, elmo com crista). As peças não cobrem a arma nem a barra de vida, e o anel antigo da cintura virou o emblema do cinto, na cor da armadura.
+
+### Quedas legíveis (D-163)
+
+Tudo o que cai dos monstros parece o que é, de cima e de perto. Armas: o modelo da mão em tamanho legível (maior lado ≥ 48 px na câmera em 1080p, em todo o giro) deitado ou girando sobre um pedestal baixo, com silhuetas diferentes entre si. Melhorias: o objeto do efeito (bota/pena para velocidade, lâmina ou pedra de amolar para ataque, ampulheta para recarga) sobre o pedestal, com um símbolo no topo legível de cima, na cor da melhoria. Tomos (cartas da subida de nível): livros com capa de cor e símbolo próprios. Itens passivos da fase 3: o modelo e o símbolo do item, com o pedestal ou anel na cor da raridade. Orbes de experiência e moedas de ouro: pequenos, sem pedestal nem símbolo, cores distintas (a moeda é dourada). O anel e o brilho ficam no chão e fracos, sem engolir o modelo; materiais realistas, foscos e sem neon, no orçamento de triângulos e draws.
 
 ### Menu principal (D-122, D-145)
 

@@ -94,7 +94,15 @@ func test_compra_gasta_perolas_e_persiste() -> void:
 		return
 	assert_false(bool(st.call(&"buy", SELECTOR_ID)), "travado nao compra")
 	complete_missions(st, SELECTOR_MISSIONS)
-	st.call(&"add_pearls", cost - 1)
+	# D-158 fase 4 (+ fase 1): as missoes pagam Perolas, entao o saldo nao e zero. Fixa-se o saldo no save
+	# (cost - 1) e recarrega, para testar "sem saldo" de verdade.
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(tmp_save)) as Dictionary
+	raw["pearls"] = cost - 1
+	write_raw(tmp_save, JSON.stringify(raw))
+	st = selector_store(tmp_save)
+	if st == null:
+		return
+	assert_eq(int(st.call(&"pearls")), cost - 1, "apoio: saldo fixado em preco - 1")
 	assert_false(bool(st.call(&"buy", SELECTOR_ID)), "sem saldo nao compra")
 	assert_false(bool(st.call(&"selector_unlocked")))
 	assert_eq(int(st.call(&"pearls")), cost - 1, "nada foi cobrado")
@@ -115,9 +123,10 @@ func test_compra_gasta_perolas_e_persiste() -> void:
 
 func test_save_antigo_com_missoes_libera_mas_nao_ganha_de_graca() -> void:
 	var p: String = tmp_path()
+	# D-158 fase 4: 20 missoes exigidas = 16 dos contadores antigos + 4 contadores won_* novos.
 	var stats: Dictionary = {"kills": 1000, "phase_won_any": 5, "phase_won_misto": 5, "phase_won_melee": 5,
 		"phase_won_range": 5, "survivor_seconds": 600.0, "near_misses": 40, "e_blocks": 30, "flawless_phases": 10,
-		"bosses": 40}
+		"bosses": 40, "won_medio": 1, "won_dificil": 1, "won_expert": 1, "won_armor_traje_mare": 1}
 	legacy_unlock(p, stats)
 	var st: Object = selector_store(p)
 	if st == null:

@@ -103,6 +103,8 @@ var _unlocked: Array = []
 ## the weapon card only fits while the kit is below it.
 var _slots: int = 1
 var _auto_collect: bool = false
+## D-158 phase 4: keys "category:id" the Seletor took out of the draw (KitingMode.set_selector_off).
+var _selector_off: Array[String] = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 # level state
 var _level: int = 1
@@ -514,7 +516,32 @@ func choose_card(i: int) -> bool:
 	return true
 
 
+## D-158 phase 4: the Seletor's off list of this match (the save's, or the scenario's
+## "selector_off"); cards in it are never valid nor drawn.
+func set_selector_off(keys: Array) -> void:
+	_selector_off.clear()
+	for k: Variant in keys:
+		if not _selector_off.has(str(k)):
+			_selector_off.append(str(k))
+
+
+func get_selector_off() -> Array:
+	return Array(_selector_off)
+
+
+## False only for a card whose "category:id" is turned off (cura and melhoria_arma: always true).
+## Phase 3 hook: the item draw asks this with kind "item".
+func is_card_allowed(card: Dictionary) -> bool:
+	if _selector_off.is_empty():
+		return true
+	var sel: SelectorParams = SelectorParams.get_default()
+	var cat: String = sel.card_category(str(card.get("kind", ""))) if sel != null else ""
+	return cat == "" or not _selector_off.has(sel.key(cat, str(card.get("id", ""))))
+
+
 func is_card_valid(card: Dictionary) -> bool:
+	if not is_card_allowed(card):
+		return false
 	var kind: String = str(card.get("kind", ""))
 	var id: String = str(card.get("id", ""))
 	match kind:

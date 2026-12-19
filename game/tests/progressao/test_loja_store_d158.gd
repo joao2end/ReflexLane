@@ -97,6 +97,11 @@ func test_cada_missao_da_d116_libera_a_sua_peca() -> void:
 		if st == null:
 			return
 		st.call(&"add_mission_stats", {str(mm[1]): float(mm[2])})
+		if str(mm[4]) == "armadura":
+			# D-164: a missao conquista a armadura na hora (sem loja).
+			assert_eq(str(st.call(&"shop_state", str(mm[3]))), CONQUERED, "D-164: %s conquista %s" % [mm[0], mm[3]])
+			assert_true(bool(st.call(&"is_unlocked", str(mm[3]))), "D-164: %s ja desbloqueada" % mm[3])
+			continue
 		assert_eq(str(st.call(&"shop_state", str(mm[3]))), AVAILABLE, "%s libera %s na loja" % [mm[0], mm[3]])
 		assert_false(bool(st.call(&"is_unlocked", str(mm[3]))), "%s: %s ainda nao desbloqueada" % [mm[0], mm[3]])
 
@@ -195,7 +200,7 @@ func test_save_da_d116_mantem_o_liberado_e_ganha_o_2o_espaco() -> void:
 	if st == null:
 		return
 	assert_eq(str(st.call(&"shop_state", "arco_longo")), OWNED, "D-158: o que a D-116 liberou continua desbloqueado")
-	assert_eq(str(st.call(&"shop_state", "armadura_vento")), OWNED)
+	assert_eq(str(st.call(&"shop_state", "armadura_vento")), CONQUERED, "D-164: armadura conquistada")
 	assert_true(bool(st.call(&"is_unlocked", "arco_longo")))
 	assert_eq(str(st.call(&"shop_state", "besta_rapida")), LOCKED, "nada alem do que estava liberado")
 	assert_eq(int(st.call(&"weapon_slots")), 2, "D-158: quem ja jogava fica com o 2o espaco (a D-116 dava 2)")
@@ -214,7 +219,10 @@ func test_save_da_d116_mantem_o_liberado_e_ganha_o_2o_espaco() -> void:
 	if json.parse(read_raw(p)) == OK:
 		var data: Dictionary = json.data as Dictionary
 		assert_eq(int(data.get("version", 0)), 3)
-		assert_eq(ids(data.get("owned", [])), ids(["arco_longo", "armadura_vento", "slot_2"]), "compras migradas no save")
+		# D-164: armadura nao e compra; so armas e espacos entram em owned (a armadura vem da missao).
+		var owned_ids: Array = ids(data.get("owned", []))
+		assert_true(owned_ids.has("arco_longo") and owned_ids.has("slot_2"), "compras migradas no save (arma e espaco)")
+		assert_eq(str(again.call(&"shop_state", "armadura_vento")), CONQUERED, "D-164: armadura continua conquistada")
 
 
 func test_save_formato_1_com_historico_migra_as_liberacoes() -> void:
@@ -229,7 +237,7 @@ func test_save_formato_1_com_historico_migra_as_liberacoes() -> void:
 		return
 	assert_true(bool(st.call(&"is_mission_done", "fase_3")), "credito retroativo da D-116")
 	assert_eq(str(st.call(&"shop_state", "besta_rapida")), OWNED, "fase_3 do historico: Besta desbloqueada")
-	assert_eq(str(st.call(&"shop_state", "armadura_pedra")), OWNED, "survivor_3min do recorde: Pedra desbloqueada")
+	assert_eq(str(st.call(&"shop_state", "armadura_pedra")), CONQUERED, "D-164: survivor_3min do recorde: Pedra conquistada")
 	assert_eq(int(st.call(&"weapon_level", "orbe_ricochete")), 1, "melhoria do Range fase 5")
 	assert_eq(int(st.call(&"weapon_slots")), 2)
 

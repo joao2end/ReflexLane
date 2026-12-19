@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SelectorParams" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/selector_params.gd" id="1_sel"]
+
+[resource]
+script = ExtResource("1_sel")
+categories = Array[Dictionary]([{
+"id": "arma",
+"min_enabled": 0,
+"name": "ARMAS",
+"source": "armas"
+}, {
+"id": "tomo",
+"min_enabled": 3,
+"name": "TOMOS",
+"source": "tomos"
+}, {
+"id": "item",
+"min_enabled": 0,
+"name": "ITENS",
+"source": "itens"
+}])
