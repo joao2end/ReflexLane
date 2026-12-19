@@ -30,6 +30,9 @@ const HOVER_RECHECK_S: float = 0.1
 ## Draw over everything transparent (marker stays visible on a slope or under the heroine's feet).
 const RENDER_PRIORITY: int = 10
 
+static var _painted: Dictionary = {}
+static var _paint_mutex: Mutex = Mutex.new()
+
 var _params: ClickFeedbackParams
 var _player: Player
 var _ground_height: Callable
@@ -62,12 +65,30 @@ static func attach(mode: Node, player: Player, ground_height: Callable) -> Click
 
 func _init() -> void:
 	_params = ClickFeedbackParams.get_default()
-	var move_img: Image = GameCursor.paint(TEXTURE_SIZE, _move_sdf, _params.cor_mover,
-		_params.cor_contorno, OUTLINE_PX)
-	var attack_img: Image = GameCursor.paint(TEXTURE_SIZE, _attack_sdf, _params.cor_ataque,
-		_params.cor_contorno, OUTLINE_PX)
+	var imgs: Array[Image] = prepaint(_params)
+	var move_img: Image = imgs[0]
+	var attack_img: Image = imgs[1]
 	_add_marker("MoveMarker", ImageTexture.create_from_image(move_img), _params.cor_mover)
 	_add_marker("AttackMarker", ImageTexture.create_from_image(attack_img), _params.cor_ataque)
+
+
+## D-160: the two marker images for `params`, painted once and kept (the loading screen paints
+## them on a worker thread, so the match entry does not). Safe off the main thread.
+static func prepaint(params: ClickFeedbackParams) -> Array[Image]:
+	var key: String = "%s|%s|%s" % [params.cor_mover.to_html(), params.cor_ataque.to_html(), params.cor_contorno.to_html()]
+	_paint_mutex.lock()
+	var got: Variant = _painted.get(key)
+	_paint_mutex.unlock()
+	if got != null:
+		return got
+	var imgs: Array[Image] = [
+		GameCursor.paint(TEXTURE_SIZE, _move_sdf, params.cor_mover, params.cor_contorno, OUTLINE_PX),
+		GameCursor.paint(TEXTURE_SIZE, _attack_sdf, params.cor_ataque, params.cor_contorno, OUTLINE_PX),
+	]
+	_paint_mutex.lock()
+	_painted[key] = imgs
+	_paint_mutex.unlock()
+	return imgs
 
 
 func _add_marker(marker_name: String, tex: Texture2D, color: Color) -> void:
@@ -250,7 +271,7 @@ func _update_marker() -> void:
 	_materials[_active].albedo_color = white
 
 
-func _move_sdf(at: Vector2) -> float:
+static func _move_sdf(at: Vector2) -> float:
 	var q: Vector2 = at - Vector2.ONE * (TEXTURE_SIZE * 0.5)
 	var d: float = INF
 	for r: float in MOVE_RINGS:
@@ -258,7 +279,7 @@ func _move_sdf(at: Vector2) -> float:
 	return d
 
 
-func _attack_sdf(at: Vector2) -> float:
+static func _attack_sdf(at: Vector2) -> float:
 	var q: Vector2 = at - Vector2.ONE * (TEXTURE_SIZE * 0.5)
 	var side: float = TEXTURE_SIZE
 	var diamond: float = (absf(q.x) + absf(q.y)) * 0.70710678
