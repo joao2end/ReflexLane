@@ -68,9 +68,18 @@ O jogador escolhe a dificuldade antes da partida entre 4 níveis; a dificuldade 
 
 Os níveis vivem em `game/data/dificuldades.tres`; cada um usa os números de uma linha da tabela interna de calibração `game/data/elos.tres` (Fácil = bronze, Médio = ouro, Difícil = diamante, Expert = desafiante), nunca espalhados no código e nunca mostrados ao jogador. Os valores são ajustados por testes de balanceamento automatizados (D-029): o robô típico de cada nível vence o próprio nível na faixa, vence menos o nível acima e o robô perfeito vence o Expert. O Survivor independe do nível (usa os números do Médio).
 
+## Progressão entre partidas (D-116, D-158)
+
+Inspirada no Megabonk só na mecânica (nomes, arte e números próprios). Plano em 4 fases (D-158):
+
+1. **Pérolas, missões e loja (fase 1).** Cada partida rende **Pérolas** (moeda permanente) por fases vencidas, abates, chefes, tempo no Survivor e vitória, com multiplicador por dificuldade (Fácil 0,8; Médio 1; Difícil 1,3; Expert 1,6; Survivor 1); uma partida média dá ≈60. São 30 missões (abates, chefes, sem dano, vencer com cada armadura e arma, dificuldade, submodos): concluir uma **libera** a peça na **Loja** (ou dá Pérolas) e comprar **desbloqueia** de vez. A montagem começa com **1 espaço de arma**; o 2º é liberado com 5 missões e o 3º com 15, comprados na Loja. A primeira peça custa 2–3 partidas médias. O resultado mostra as Pérolas ganhas e as missões concluídas. Quem já jogava antes da D-158 mantém o que as missões tinham liberado e o 2º espaço.
+2. **Experiência e nível na partida (fase 2):** escolha 1 de 3 (arma nova, melhoria de arma, tomo de atributo); as melhorias da D-157 viram tomos.
+3. **Itens passivos com raridade (fase 3):** baús pagos com o ouro da partida; chefes e elites soltam baú grátis.
+4. **Seletor do sorteio (fase 4):** tirar do sorteio o que o jogador não quer.
+
 ## Resultado (D-136; substitui a pontuação por elo da D-009/D-036)
 
-O resultado da partida mostra a dificuldade jogada, as fases vencidas, os reinícios, a duração e o tempo; não há nota. O histórico lista as últimas partidas com o nível jogado (saves antigos aparecem com o nível equivalente ao elo jogado: ferro a prata = Fácil, ouro e platina = Médio, esmeralda a mestre = Difícil, grão-mestre e desafiante = Expert).
+O resultado da partida mostra a dificuldade jogada, as fases vencidas, os reinícios, a duração e o tempo; não há nota. Desde a D-158 mostra também as Pérolas ganhas e as missões concluídas na partida. O histórico lista as últimas partidas com o nível jogado (saves antigos aparecem com o nível equivalente ao elo jogado: ferro a prata = Fácil, ouro e platina = Médio, esmeralda a mestre = Difícil, grão-mestre e desafiante = Expert).
 
 ## Arte e animação (D-013, D-014, D-015)
 

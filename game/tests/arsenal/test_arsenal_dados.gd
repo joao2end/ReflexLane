@@ -30,7 +30,8 @@ func test_arsenal_existe_com_os_padroes() -> void:
 		return
 	assert_eq(str(a.get("default_armor")), DEFAULT_ARMOR, "D-116: armadura inicial = Traje da Mare")
 	assert_eq(str(a.get("default_weapon")), DEFAULT_WEAPON, "D-116: arma inicial = Jato d'Agua")
-	assert_eq(int(a.get("max_weapons")), 2, "D-116: ate 2 armas na montagem")
+	# D-158: ate 3 espacos de arma (a montagem comeca com 1; os outros vem da loja). Antes (D-116): 2.
+	assert_eq(int(a.get("max_weapons")), 3, "D-158: ate 3 armas na montagem")
 	assert_almost_eq(float(a.get("near_miss_distance")), 1.0, EPS, "D-116: quase-acerto = passar a 1 m")
 	assert_between(float(a.get("toast_seconds")), 2.0, 6.0, "toast de missao visivel por 2-6 s")
 
@@ -139,7 +140,9 @@ func test_dez_missoes_da_d116() -> void:
 	if a == null:
 		return
 	var list: Array = a.get("missions") as Array
-	assert_eq(list.size(), MISSIONS.size(), "D-116: 10 missoes")
+	# D-158: as 10 da D-116 continuam no comeco da lista, seguidas das novas (30 no total,
+	# tests/progressao/test_progressao_dados_d158.gd). Antes: exatamente 10.
+	assert_gte(list.size(), MISSIONS.size(), "D-116: as 10 missoes")
 	var names: Dictionary = {}
 	for i: int in mini(list.size(), MISSIONS.size()):
 		var m: Resource = list[i] as Resource

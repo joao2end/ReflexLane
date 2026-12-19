@@ -1,9 +1,11 @@
-extends "res://tests/_support/arsenal.gd"
+extends "res://tests/_support/progressao_d158.gd"
 ## D-116 etapa A: a partida conta as missoes em qualquer submodo (abates, quase-acertos, bloqueios
 ## do E, fases vencidas, fase sem acerto, tempo no Survivor); completar uma mostra um toast e a
 ## recompensa fica liberada para a proxima montagem (gravada na hora).
 ## Inimigos sempre colocados pelo scenario_setup (nada depende do mapa, D-115).
 ## Contrato: tests/CONTRATO_arsenal_d116.md, secao "Missoes na partida".
+## D-158 (emenda): a missao concluida LIBERA a peca na loja (shop_state "liberada"); desbloquear e
+## comprar com Perolas (tests/CONTRATO_progressao_d158_f1.md). Antes: is_unlocked na hora.
 
 
 func _seed(stats: Dictionary) -> void:
@@ -59,7 +61,7 @@ func test_cinquenta_abates_completa_na_hora_com_toast_e_salva() -> void:
 	assert_true(txt.contains(str(arco.get("name"))), "toast mostra a recompensa (veio '%s')" % txt)
 	var st: Object = _store()
 	if st != null:
-		assert_true(bool(st.call(&"is_unlocked", "arco_longo")), "liberado e gravado na hora (antes do fim)")
+		assert_eq(state_of(st, "arco_longo"), "liberada", "D-158: liberado e gravado na hora (antes do fim) (na loja)")
 	var ev: Array[Dictionary] = Log.find("mission", "completed")
 	if ev.size() >= 1:
 		assert_eq(str((ev[0]["data"] as Dictionary).get("reward", "")), "arco_longo", "completed.reward")
@@ -121,7 +123,7 @@ func test_vencer_a_fase_3_em_qualquer_submodo() -> void:
 		await step(1)
 	var st: Object = _store()
 	if st != null:
-		assert_true(bool(st.call(&"is_unlocked", "besta_rapida")), "missao 2 libera a Besta Rapida")
+		assert_eq(state_of(st, "besta_rapida"), "liberada", "D-158: missao 2 libera a Besta Rapida (na loja)")
 
 
 func test_fase_sem_acerto_conta_e_com_acerto_nao() -> void:
@@ -148,7 +150,7 @@ func test_fase_sem_acerto_conta_e_com_acerto_nao() -> void:
 	assert_true(_completed_logs().has("fase_sem_acerto"), "missao 6")
 	var st: Object = _store()
 	if st != null:
-		assert_true(bool(st.call(&"is_unlocked", "disco_bumerangue")), "missao 6 libera o Disco Bumerangue")
+		assert_eq(state_of(st, "disco_bumerangue"), "liberada", "D-158: missao 6 libera o Disco Bumerangue (na loja)")
 
 
 func test_melee_fase_5_libera_o_orbe_e_range_fase_5_a_melhoria() -> void:
@@ -168,7 +170,7 @@ func test_melee_fase_5_libera_o_orbe_e_range_fase_5_a_melhoria() -> void:
 		return
 	assert_true(bool(st.call(&"is_mission_done", "melee_fase_5")))
 	assert_true(bool(st.call(&"is_mission_done", "range_fase_5")))
-	assert_true(bool(st.call(&"is_unlocked", "orbe_ricochete")), "missao 8: Orbe Ricochete")
+	assert_eq(state_of(st, "orbe_ricochete"), "liberada", "D-158: missao 8: Orbe Ricochete (na loja)")
 	assert_eq(int(st.call(&"weapon_level", "orbe_ricochete")), 1, "missao 9: +1 ricochete")
 
 
@@ -225,7 +227,7 @@ func test_quarenta_quase_acertos_liberam_a_armadura_do_vento() -> void:
 	assert_true(_completed_logs().has("quase_40"), "missao 3")
 	var st: Object = _store()
 	if st != null:
-		assert_true(bool(st.call(&"is_unlocked", "armadura_vento")))
+		assert_eq(state_of(st, "armadura_vento"), "liberada", "D-158: liberada (na loja)")
 
 
 func test_bloqueio_do_e_conta_e_libera_o_canhao() -> void:
@@ -246,7 +248,7 @@ func test_bloqueio_do_e_conta_e_libera_o_canhao() -> void:
 	assert_true(_completed_logs().has("bloqueios_30"), "missao 4")
 	var st: Object = _store()
 	if st != null:
-		assert_true(bool(st.call(&"is_unlocked", "canhao_mare")), "missao 4 libera o Canhao da Mare")
+		assert_eq(state_of(st, "canhao_mare"), "liberada", "D-158: missao 4 libera o Canhao da Mare (na loja)")
 
 
 # --- Survivor ----------------------------------------------------------------------------
@@ -269,8 +271,8 @@ func test_survivor_3_e_6_minutos() -> void:
 	assert_true(_completed_logs().has("survivor_6min"), "6 min: missao 10")
 	var st: Object = _store()
 	if st != null:
-		assert_true(bool(st.call(&"is_unlocked", "armadura_pedra")))
-		assert_true(bool(st.call(&"is_unlocked", "lanca_geada")))
+		assert_eq(state_of(st, "armadura_pedra"), "liberada", "D-158: liberada (na loja)")
+		assert_eq(state_of(st, "lanca_geada"), "liberada", "D-158: liberada (na loja)")
 
 
 # --- gravacao ----------------------------------------------------------------------------

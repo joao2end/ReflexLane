@@ -1,7 +1,10 @@
-extends "res://tests/_support/arsenal.gd"
+extends "res://tests/_support/progressao_d158.gd"
 ## D-116 etapa A: progresso das missoes e liberacoes salvos entre partidas (ProgressStore),
 ## montagem salva, e migracao de saves antigos (formato 1, sem missoes).
 ## Contrato: tests/CONTRATO_arsenal_d116.md, secao "ProgressStore".
+## D-158 (emenda): concluir a missao LIBERA a peca na loja (shop_state "liberada"); so a compra com
+## Perolas desbloqueia (is_unlocked). Saves da D-116 (formatos 1 e 2) mantem o que ja estava
+## liberado. O formato gravado passa a 3. Ver tests/CONTRATO_progressao_d158_f1.md.
 
 
 func _fresh() -> Object:
@@ -69,14 +72,15 @@ func test_completar_missao_libera_a_recompensa_e_devolve_o_id() -> void:
 	done = st.call(&"add_mission_stats", {"kills": 1}) as Array
 	assert_eq(done, ["abates_50"], "o 50o abate completa a missao 1 (devolve so os ids novos)")
 	assert_true(bool(st.call(&"is_mission_done", "abates_50")))
-	assert_true(bool(st.call(&"is_unlocked", "arco_longo")), "missao 1 libera o Arco Longo")
-	assert_eq(ids(st.call(&"unlocked_weapons")), ids([DEFAULT_WEAPON, "arco_longo"]))
+	# D-158: a missao libera na loja; desbloquear e comprar.
+	assert_eq(state_of(st, "arco_longo"), AVAILABLE, "missao 1 libera o Arco Longo na loja")
+	assert_eq(ids(st.call(&"unlocked_weapons")), [DEFAULT_WEAPON], "D-158: ainda nao comprado")
 	assert_almost_eq(float(st.call(&"mission_progress", "abates_50")), 50.0, EPS)
 	done = st.call(&"add_mission_stats", {"kills": 10}) as Array
 	assert_eq(done.size(), 0, "missao feita nao completa de novo")
-	var again: Object = arsenal_store(p)
+	var again: Object = shop_store(p)
 	if again != null:
-		assert_true(bool(again.call(&"is_unlocked", "arco_longo")), "liberacao salva entre partidas")
+		assert_eq(state_of(again, "arco_longo"), AVAILABLE, "liberacao salva entre partidas")
 		assert_eq(again.call(&"completed_missions") as Array, ["abates_50"])
 
 
@@ -91,7 +95,8 @@ func test_cada_missao_libera_a_sua_recompensa() -> void:
 		if str(mm[4]) == "melhoria":
 			assert_eq(int(st.call(&"weapon_level", str(mm[3]))), 1, "%s: +1 nivel em %s" % [mm[0], mm[3]])
 		else:
-			assert_true(bool(st.call(&"is_unlocked", str(mm[3]))), "%s libera %s" % [mm[0], mm[3]])
+			# D-158: libera na loja (antes: desbloqueava direto).
+			assert_eq(state_of(st, str(mm[3])), AVAILABLE, "%s libera %s na loja" % [mm[0], mm[3]])
 		targets[str(mm[0])] = true
 	assert_eq(targets.size(), 10)
 
@@ -104,7 +109,10 @@ func test_uma_partida_pode_completar_varias_missoes_em_ordem() -> void:
 		"survivor_seconds": 400.0}) as Array
 	assert_eq(done, ["abates_50", "fase_3", "survivor_3min", "abates_300", "survivor_6min"],
 		"ids novos na ordem das missoes")
-	assert_eq(ids(st.call(&"unlocked_armors")), ids([DEFAULT_ARMOR, "armadura_pedra", "armadura_relampago"]))
+	# D-158: liberadas na loja (antes: unlocked_armors).
+	for id: String in ["armadura_pedra", "armadura_relampago", "arco_longo", "besta_rapida", "lanca_geada"]:
+		assert_eq(state_of(st, id), AVAILABLE, "%s liberada" % id)
+	assert_eq(ids(st.call(&"unlocked_armors")), [DEFAULT_ARMOR], "D-158: nada desbloqueado sem comprar")
 
 
 func test_melhoria_do_orbe_antes_do_orbe() -> void:
@@ -114,8 +122,9 @@ func test_melhoria_do_orbe_antes_do_orbe() -> void:
 	st.call(&"add_mission_stats", {"phase_won_range": 5})
 	assert_eq(int(st.call(&"weapon_level", "orbe_ricochete")), 1, "a melhoria fica guardada")
 	assert_false(bool(st.call(&"is_unlocked", "orbe_ricochete")), "a melhoria nao libera a arma (missao 8 libera)")
+	assert_eq(state_of(st, "orbe_ricochete"), LOCKED, "D-158: nem na loja")
 	st.call(&"add_mission_stats", {"phase_won_melee": 5})
-	assert_true(bool(st.call(&"is_unlocked", "orbe_ricochete")), "missao 8 libera o Orbe")
+	assert_eq(state_of(st, "orbe_ricochete"), AVAILABLE, "missao 8 libera o Orbe (D-158: na loja)")
 	assert_eq(int(st.call(&"weapon_level", "orbe_ricochete")), 1, "ja com +1 ricochete")
 
 
@@ -128,9 +137,15 @@ func test_montagem_salva_e_validada() -> void:
 	assert_false(bool(st.call(&"set_loadout", DEFAULT_ARMOR, ["arco_longo"])), "arma travada: recusa")
 	assert_false(bool(st.call(&"set_loadout", DEFAULT_ARMOR, [])), "sem arma: recusa")
 	assert_false(bool(st.call(&"set_loadout", "nao_existe", [DEFAULT_WEAPON])), "armadura desconhecida: recusa")
-	st.call(&"add_mission_stats", {"kills": 50, "phase_won_any": 3})
+	# D-158: liberar nao basta; compra Arco e Besta e o 2o espaco de arma (5 missoes).
+	earn_and_buy(st, {"kills": 50}, "arco_longo")
+	earn_and_buy(st, {"phase_won_any": 3}, "besta_rapida")
+	complete_missions(st, SLOT_MISSIONS[0])
+	if not need_method(st, "buy"):
+		return
+	assert_true(bool(st.call(&"buy", "slot_2")))
 	assert_false(bool(st.call(&"set_loadout", DEFAULT_ARMOR, [DEFAULT_WEAPON, "arco_longo", "besta_rapida"])),
-		"mais de 2 armas: recusa")
+		"mais armas que espacos (2): recusa")
 	assert_false(bool(st.call(&"set_loadout", DEFAULT_ARMOR, ["arco_longo", "arco_longo"])), "arma repetida: recusa")
 	var lo0: Dictionary = st.call(&"loadout") as Dictionary
 	assert_eq(ids(lo0.get("weapons", [])), [DEFAULT_WEAPON], "recusas nao mudam nada")
@@ -151,7 +166,7 @@ func test_chaves_antigas_sobrevivem_as_novas() -> void:
 	st.call(&"set_kiting_minutes", 2)
 	st.call(&"set_kiting_submode", "melee")
 	st.call(&"append", kiting_result("facil", "won", 5, 0, 200.0))
-	st.call(&"add_mission_stats", {"kills": 50})
+	earn_and_buy(st, {"kills": 50}, "arco_longo")  # D-158: liberar e comprar
 	st.call(&"set_loadout", DEFAULT_ARMOR, ["arco_longo"])
 	var again: Object = arsenal_store(p)
 	if again == null:
@@ -164,7 +179,7 @@ func test_chaves_antigas_sobrevivem_as_novas() -> void:
 	var json: JSON = JSON.new()
 	assert_eq(json.parse(read_raw(p)), OK, "save continua JSON")
 	var data: Dictionary = json.data as Dictionary
-	assert_eq(int(data.get("version", 0)), 2, "D-116: formato 2")
+	assert_eq(int(data.get("version", 0)), 3, "D-158: formato 3 (antes, D-116: 2)")
 	assert_true(data.get("missions", null) is Dictionary, "chave missions")
 	assert_true(data.get("loadout", null) is Dictionary, "chave loadout")
 
@@ -202,6 +217,7 @@ func test_migra_save_antigo_sem_missoes() -> void:
 		assert_true(bool(st.call(&"is_mission_done", id)), "migracao completa %s" % id)
 	for id: String in ["quase_40", "bloqueios_30", "fase_sem_acerto", "abates_300", "melee_fase_5", "survivor_6min"]:
 		assert_false(bool(st.call(&"is_mission_done", id)), "migracao nao inventa %s" % id)
+	# D-158: save antigo mantem desbloqueado o que as missoes da D-116 ja liberavam (migracao).
 	assert_eq(ids(st.call(&"unlocked_weapons")), ids([DEFAULT_WEAPON, "arco_longo", "besta_rapida"]))
 	assert_eq(ids(st.call(&"unlocked_armors")), ids([DEFAULT_ARMOR, "armadura_pedra"]))
 	assert_eq(int(st.call(&"weapon_level", "orbe_ricochete")), 1)
@@ -215,7 +231,7 @@ func test_migra_save_antigo_sem_missoes() -> void:
 	assert_eq(ids(again.call(&"completed_missions")), ids(["abates_50", "fase_3", "survivor_3min", "range_fase_5"]))
 	var json: JSON = JSON.new()
 	if json.parse(read_raw(p)) == OK:
-		assert_eq(int((json.data as Dictionary).get("version", 0)), 2, "gravado no formato 2")
+		assert_eq(int((json.data as Dictionary).get("version", 0)), 3, "gravado no formato 3 (D-158; antes 2)")
 
 
 func test_missoes_corrompidas_viram_padrao_sem_perder_o_resto() -> void:

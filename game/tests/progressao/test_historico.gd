@@ -87,7 +87,8 @@ func test_arquivo_salvo_e_json_no_formato() -> void:
 	assert_true(data is Dictionary, "o save e um objeto JSON")
 	if not (data is Dictionary):
 		return
-	assert_eq(int((data as Dictionary).get("version", 0)), 1)
+	# D-158: todo save novo e gravado no formato 3 (Perolas e compras); antes, formato 1.
+	assert_eq(int((data as Dictionary).get("version", 0)), 3)
 	assert_eq(str((data as Dictionary).get("kiting_level")), "dificil", "D-136: o nivel escolhido fica no save")
 	assert_false((data as Dictionary).has("highest_elo"), "D-136: sem maior elo no save novo")
 	assert_eq(((data as Dictionary).get("history", []) as Array).size(), 1, "append ja grava (sem chamar save)")

@@ -1,7 +1,10 @@
-extends "res://tests/_support/arsenal.gd"
+extends "res://tests/_support/progressao_d158.gd"
 ## D-116 etapa A: tela de montagem antes da partida do Kiting (1 armadura + ate 2 armas liberadas),
 ## o botao Jogar do menu abrindo a montagem, e a montagem chegando ao modo (Flow).
 ## Contrato: tests/CONTRATO_arsenal_d116.md, secao "Montagem e Flow".
+## D-158 (emenda): desbloquear e comprar na loja e a montagem comeca com 1 espaco de arma. Estes
+## testes da D-116 partem de um save da D-116 (formato 2), que a migracao da D-158 deixa com o que as
+## missoes liberavam desbloqueado e com 2 espacos (tests/CONTRATO_progressao_d158_f1.md).
 
 const LOADOUT_METHODS: PackedStringArray = ["setup", "get_armor", "select_armor", "get_weapons", "toggle_weapon",
 	"confirm", "back"]
@@ -19,9 +22,8 @@ func _loadout(setup: Dictionary = {"level": "medio", "submode": "misto", "durati
 
 
 func _unlock(stats: Dictionary) -> void:
-	var st: Object = arsenal_store(tmp_save)
-	if st != null:
-		st.call(&"add_mission_stats", stats)
+	# D-158: save da D-116 com estes contadores (migra: liberado = desbloqueado, 2 espacos).
+	legacy_unlock(tmp_save, stats)
 
 
 func _name_button(root: Node, item_name: String) -> Button:
@@ -297,8 +299,11 @@ func test_modo_sem_montagem_usa_traje_e_jato() -> void:
 
 
 func test_modo_corrige_montagem_invalida() -> void:
-	var m: Node = await arsenal_mode({"armor": "nao_existe", "weapons": ["x", "arco_longo", "besta_rapida", "canhao_mare"]})
+	var m: Node = await arsenal_mode({"armor": "nao_existe",
+		"weapons": ["x", "arco_longo", "besta_rapida", "canhao_mare", "lanca_geada"]})
 	if not mode_arsenal_api(m):
 		return
 	assert_eq(str(m.call(&"get_armor_id")), DEFAULT_ARMOR, "armadura desconhecida = Traje")
-	assert_eq(m.call(&"get_weapon_ids") as Array, ["arco_longo", "besta_rapida"], "ids desconhecidos saem; no maximo 2")
+	# D-158: max_weapons passa a 3 (antes, D-116: no maximo 2).
+	assert_eq(m.call(&"get_weapon_ids") as Array, ["arco_longo", "besta_rapida", "canhao_mare"],
+		"ids desconhecidos saem; no maximo 3")
