@@ -186,7 +186,10 @@ func test_carregamento_completo_barra_quadros_e_entrega() -> void:
 		prev = now
 		if got.is_empty():
 			worst_ms = maxf(worst_ms, ms)  # o quadro da entrega (_ready do modo) nao conta
-			assert_false(m.is_inside_tree(), "o modo segue fora da arvore ate a entrega")
+			# D-160: depois de gerado (is_prepared), o modo pode entrar na arvore ATRAS da tela para
+			# aquecer os pipelines antes de ser mostrado; enquanto gera o mundo, fica fora (D-122).
+			if not bool(m.call(&"is_prepared")):
+				assert_false(m.is_inside_tree(), "o modo segue fora da arvore enquanto gera o mundo")
 		if bar != null:
 			assert_gte(bar.value, last - 0.0001, "a barra nunca desce")
 			last = bar.value
@@ -204,6 +207,8 @@ func test_carregamento_completo_barra_quadros_e_entrega() -> void:
 	assert_eq(got[0], m, "entrega o mesmo no do modo (nao um novo)")
 	assert_true(bool(m.call(&"is_prepared")), "o modo chega pronto")
 	var map_before: Object = m.call(&"get_terrain_map") as Object
+	if m.get_parent() != null:  # D-160: aquecido atras da tela, so troca de pai
+		m.get_parent().remove_child(m)
 	add_child(m)  # o que Flow.go_to faz; autofree ja cuida dele
 	await wait_physics_frames(3)
 	assert_eq(int(m.call(&"get_world_generation_count")), 1, "o modo nao regenera o mundo")
