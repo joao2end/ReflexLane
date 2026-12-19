@@ -1176,7 +1176,7 @@ func test_hud_mostra_arma_e_pilhas_das_melhorias() -> void:
 	for n: Node in stacks.find_children("*", "Control", true, false):
 		if n.has_meta(&"upgrade_id") and (n as Control).is_visible_in_tree():
 			shown[str(n.get_meta(&"upgrade_id"))] = true
-	assert_true(shown.has(VELOCIDADE) and shown.has(ATAQUE), "as melhorias com pilhas aparecem no HUD (%s)" % shown.keys())
+	assert_true(shown.has(VELOCIDADE) and shown.has(ATAQUE), "as melhorias com pilhas aparecem no HUD (%s)" % [shown.keys()])
 	assert_false(shown.has(RECARGA), "sem pilhas de recarga, a entrada dela nao aparece")
 	await _step(60 * 21)
 	shown.clear()

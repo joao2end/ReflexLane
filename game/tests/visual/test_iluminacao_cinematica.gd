@@ -482,6 +482,17 @@ func _rim_strength(sm: ShaderMaterial) -> float:
 
 
 func check_neon(mode: String, m: Node, p: Object) -> void:
+	# D-133: nao ha itens no mapa no inicio (so caem dos inimigos); solta os aprimoramentos
+	# com drop_item (vida longa) para medir o brilho dos coletaveis acima do limiar do glow.
+	if m.has_method(&"get_pickups"):
+		var pk: Object = m.call(&"get_pickups") as Object
+		if pk != null:
+			var i: int = 0
+			for id: String in ["velocidade", "ataque", "recarga"]:
+				var a: float = TAU * float(i) / 3.0
+				pk.call(&"drop_item", id, cos(a) * 3.0, sin(a) * 3.0)
+				i += 1
+			await wait_physics_frames(2)
 	var threshold: float = pf(p, "glow_hdr_threshold")
 	if is_nan(threshold):
 		threshold = GLOW_THRESHOLD_MIN
@@ -521,7 +532,7 @@ func test_modos_com_tudo_ligado() -> void:
 		check_sun(mode, m, p, true)
 		check_env(mode, m, p, true, true)
 		check_rim(mode, m, p)
-		check_neon(mode, m, p)
+		await check_neon(mode, m, p)
 		check_floor_readable(mode, m, p)
 		m.queue_free()
 		await wait_physics_frames(1)
