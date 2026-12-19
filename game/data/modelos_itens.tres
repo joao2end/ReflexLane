@@ -29,12 +29,12 @@ weapons = {
 },
 "canhao_mare": {
 "attack_pose": "apontar",
-"grip": Vector3(0, 0.05, -0.2),
-"muzzle": Vector3(0, 0.01, 0.3),
+"grip": Vector3(0, 0.07, -0.3),
+"muzzle": Vector3(0, 0.075, 0.39),
 "offset": Vector3(0, 0, 0),
 "projectile": "bola",
 "rotation_deg": Vector3(-90, -180, 0),
-"scale": 0.8,
+"scale": 0.7,
 "scene": "res://assets/armas/cannon.glb"
 },
 "disco_bumerangue": {
@@ -90,21 +90,174 @@ weapons = {
 }
 items = {
 "ataque": {
+"color": Color(0.86, 0.42, 0.3, 1),
 "offset": Vector3(0, 0, 0),
 "rotation_deg": Vector3(0, 0, 0),
-"scale": 1.0,
-"scene": "res://assets/itens/potion_furia.glb"
+"scale": 1.25,
+"scene": "res://assets/itens/adaga_ataque.glb",
+"symbol": "res://assets/simbolos/ataque.png"
 },
 "recarga": {
+"color": Color(0.62, 0.55, 0.86, 1),
 "offset": Vector3(0, 0, 0),
 "rotation_deg": Vector3(0, 0, 0),
 "scale": 1.0,
-"scene": "res://assets/itens/scroll_recarga.glb"
+"scene": "res://assets/itens/ampulheta_recarga.glb",
+"symbol": "res://assets/simbolos/recarga.png"
 },
 "velocidade": {
+"color": Color(0.45, 0.78, 0.62, 1),
 "offset": Vector3(0, 0, 0),
 "rotation_deg": Vector3(0, 0, 0),
 "scale": 1.0,
-"scene": "res://assets/itens/potion_velocidade.glb"
+"scene": "res://assets/itens/bota_alada_velocidade.glb",
+"symbol": "res://assets/simbolos/velocidade.png"
 }
 }
+tomes = {
+"ataque": {
+"color": Color(0.86, 0.42, 0.3, 1),
+"scale": 1.0,
+"scene": "res://assets/itens/livro_tomo.glb",
+"symbol": "res://assets/simbolos/ataque.png"
+},
+"coleta": {
+"color": Color(0.85, 0.72, 0.38, 1),
+"scale": 1.0,
+"scene": "res://assets/itens/livro_tomo.glb",
+"symbol": "res://assets/simbolos/coleta.png"
+},
+"dano": {
+"color": Color(0.7, 0.25, 0.22, 1),
+"scale": 1.0,
+"scene": "res://assets/itens/livro_tomo.glb",
+"symbol": "res://assets/simbolos/dano.png"
+},
+"experiencia": {
+"color": Color(0.55, 0.75, 0.88, 1),
+"scale": 1.0,
+"scene": "res://assets/itens/livro_tomo.glb",
+"symbol": "res://assets/simbolos/experiencia.png"
+},
+"recarga": {
+"color": Color(0.62, 0.55, 0.86, 1),
+"scale": 1.0,
+"scene": "res://assets/itens/livro_tomo.glb",
+"symbol": "res://assets/simbolos/recarga.png"
+},
+"velocidade": {
+"color": Color(0.45, 0.78, 0.62, 1),
+"scale": 1.0,
+"scene": "res://assets/itens/livro_tomo.glb",
+"symbol": "res://assets/simbolos/velocidade.png"
+},
+"vida": {
+"color": Color(0.86, 0.5, 0.62, 1),
+"scale": 1.0,
+"scene": "res://assets/itens/livro_tomo.glb",
+"symbol": "res://assets/simbolos/vida.png"
+}
+}
+passives = {
+"ampulheta_de_areia": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/ampulheta_de_areia.glb",
+"symbol": "res://assets/simbolos/ampulheta_de_areia.png"
+},
+"bolsa_de_couro": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/bolsa_de_couro.glb",
+"symbol": "res://assets/simbolos/bolsa_de_couro.png"
+},
+"botas_de_junco": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/botas_de_junco.glb",
+"symbol": "res://assets/simbolos/botas_de_junco.png"
+},
+"bussola_de_cobre": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/bussola_de_cobre.glb",
+"symbol": "res://assets/simbolos/bussola_de_cobre.png"
+},
+"casco_de_tartaruga": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/casco_de_tartaruga.glb",
+"symbol": "res://assets/simbolos/casco_de_tartaruga.png"
+},
+"concha_dourada": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/concha_dourada.glb",
+"symbol": "res://assets/simbolos/concha_dourada.png"
+},
+"concha_vital": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/concha_vital.glb",
+"symbol": "res://assets/simbolos/concha_vital.png"
+},
+"coracao_do_rio": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/coracao_do_rio.glb",
+"symbol": "res://assets/simbolos/coracao_do_rio.png"
+},
+"corda_tensa": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/corda_tensa.glb",
+"symbol": "res://assets/simbolos/corda_tensa.png"
+},
+"escama_reativa": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/escama_reativa.glb",
+"symbol": "res://assets/simbolos/escama_reativa.png"
+},
+"lagrima_da_lua": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/lagrima_da_lua.glb",
+"symbol": "res://assets/simbolos/lagrima_da_lua.png"
+},
+"lasca_de_vidro_marinho": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/lasca_de_vidro_marinho.glb",
+"symbol": "res://assets/simbolos/lasca_de_vidro_marinho.png"
+},
+"olho_de_coral": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/olho_de_coral.glb",
+"symbol": "res://assets/simbolos/olho_de_coral.png"
+},
+"pedra_de_amolar": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/pedra_de_amolar.glb",
+"symbol": "res://assets/simbolos/pedra_de_amolar.png"
+},
+"rede_de_pesca": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/rede_de_pesca.glb",
+"symbol": "res://assets/simbolos/rede_de_pesca.png"
+},
+"seiva_de_salgueiro": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/seiva_de_salgueiro.glb",
+"symbol": "res://assets/simbolos/seiva_de_salgueiro.png"
+},
+"seixo_saltitante": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/seixo_saltitante.glb",
+"symbol": "res://assets/simbolos/seixo_saltitante.png"
+},
+"trevo_do_brejo": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/trevo_do_brejo.glb",
+"symbol": "res://assets/simbolos/trevo_do_brejo.png"
+},
+"tridente_partido": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/tridente_partido.glb",
+"symbol": "res://assets/simbolos/tridente_partido.png"
+},
+"veu_de_nevoa": {
+"scale": 1.0,
+"scene": "res://assets/itens_partida/veu_de_nevoa.glb",
+"symbol": "res://assets/simbolos/veu_de_nevoa.png"
+}
+}
+pedestal = "res://assets/itens/pedestal_quedas.glb"

@@ -12,6 +12,11 @@ blue/red potion, violet ribbon, water/frost/violet crystals), scales the longest
 and the origin at the bounding box center (the grip for the hand / the float point on the
 map), and exports game/assets/<armas|itens>/<name>.glb plus a manifest.json (source, tris,
 materials, size, colors). Edit the MODELS table here, never the .glb.
+D-163: every weapon material becomes a Poly Haven CC0 photo texture tinted with that pack colour
+(art/blender/lib/kit_d163.py; realistic, matte, no emission), UV smart-projected; the cannon is a
+scripted naval cannon (long barrel on a wheeled carriage, so it reads apart from the round shield
+from above) instead of the round Kenney tower cannon. The upgrade objects (potions/scroll of the
+D-120) moved to art/blender/drops.py (boot, dagger, hourglass).
 
 Run (headless, never a window):
     .\\scripts\\itens.ps1
@@ -27,6 +32,9 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import kit_d163 as K  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -62,23 +70,66 @@ RIBBON = (0.55, 0.36, 0.92)
 MODELS = [
     ("cajado_mare", "armas", "weapons", "Spear.fbx", 1.7, {
         "drop": [STEEL_L, STEEL], "crystal": ("kenney", "detail-crystal.glb", 0.32, WATER)}),
-    ("bow_wooden", "armas", "weapons", "Bow_Wooden.fbx", 1.3, {}),
+    ("bow_wooden", "armas", "weapons", "Bow_Wooden.fbx", 1.3, {"inflate": 0.012}),
     ("bow_golden", "armas", "weapons", "Bow_Golden.fbx", 1.05, {}),
-    ("cannon", "armas", "kenney", "weapon-cannon.glb", 0.6, {"keep_texture": True, "keep_axes": True}),
+    ("cannon", "armas", "script", "cannon", 0.8, {"keep_axes": True}),
     ("shield_round", "armas", "weapons", "Shield_Round.fbx", 0.7, {"merge": STEEL_TO_ONE}),
     ("orb_crystal", "armas", "kenney", "detail-crystal.glb", 0.36, {"flat": ("Gem", ORB)}),
     ("spear_frost", "armas", "weapons", "Spear.fbx", 2.0, {"merge": {STEEL_L: ("Frost", FROST), STEEL: ("Frost", FROST)}}),
-    ("potion_velocidade", "itens", "megakit", "Potion_1.gltf", 0.62, {"clusters": [
-        ((0.19, 0.36, 0.08), "Liquid", POTION_BLUE),
-        ((0.33, 0.47, 0.2), "LiquidLight", POTION_BLUE_LIGHT),
-        ((0.25, 0.18, 0.08), "Cork", None)]}),
-    ("potion_furia", "itens", "megakit", "Potion_2.gltf", 0.8, {"clusters": [
-        ((0.39, 0.05, 0.0), "Liquid", POTION_RED),
-        ((0.36, 0.27, 0.09), "Cork", None)]}),
-    ("scroll_recarga", "itens", "megakit", "Scroll_1.gltf", 0.8, {"clusters": [
-        ((0.76, 0.71, 0.65), "Paper", None),
-        ((0.28, 0.46, 0.0), "Ribbon", RIBBON)], "keep_axes": True}),
 ]
+PACKS["script"] = "script (art/blender/itens.py) + Fantasy Props MegaKit textures (Quaternius, CC0)"
+
+## D-163: photo of each weapon material (by the material name) and how much of its grain shows.
+PHOTO_OF = [("Wood", "old_planks_02", 0.8), ("Steel", "metal_plate_02", 0.7), ("Gold", "metal_plate_02", 0.6),
+            ("White", "rough_linen", 0.5), ("Frost", "marble_rock_02", 0.45), ("Crystal", "marble_rock_02", 0.45),
+            ("Gem", "marble_rock_02", 0.45)]
+
+
+def inflate(obj, d):
+    """D-163: thicker limbs (a bow is a few cm thin and vanishes from the top camera): every vertex
+    moves d m along its normal (sizes stay the same within 2d)."""
+    me = obj.data
+    for v in me.vertices:
+        v.co += v.normal * d
+    me.update()
+
+
+def texturize(obj):
+    """D-163: each flat material -> the same colour as a photo texture (matte), plus smart UVs."""
+    for s in obj.material_slots:
+        src = s.material
+        b = principled(src)
+        if b is None or b.inputs["Base Color"].links:
+            continue
+        col = b.inputs["Base Color"].default_value
+        tint = tuple(lin_to_srgb(max(0.0, min(1.0, c))) for c in col[:3])
+        photo, strength = "old_planks_02", 0.6
+        for key, ph, st in PHOTO_OF:
+            if key in src.name:
+                photo, strength = ph, st
+                break
+        rough = b.inputs["Roughness"].default_value
+        s.material = K.material(src.name, photo, tint, rough, 0.0, strength)
+    K.smart_uv(obj)
+
+
+def build_cannon(name):
+    """D-163: naval cannon. Barrel along Blender -Y (Godot +Z, the muzzle), on a wooden carriage with
+    two pairs of wheels; seen from the side (the drop shows it so) it is long and low."""
+    p = K.Part(name)
+    iron = K.material(name + "_Iron", "mk_metal", (0.36, 0.37, 0.38), 0.55, 0.0, 0.9)
+    wood = K.material(name + "_Wood", "mk_wood", (0.50, 0.35, 0.23), 0.8, 0.0, 0.8)
+    barrel = [(0.0, 0.0), (0.09, 0.0), (0.12, 0.03), (0.135, 0.08), (0.12, 0.12), (0.115, 0.50), (0.10, 0.78),
+              (0.115, 0.80), (0.115, 0.86), (0.07, 0.86), (0.07, 0.84), (0.0, 0.84)]
+    p.lathe(barrel, iron, 12, xf=K.move(0.0, 0.30, 0.30) @ K.rot_x(90.0), smooth=True)
+    p.sphere((0.0, 0.34, 0.30), 0.06, iron, 8, 4)
+    p.box((0.0, 0.0, 0.17), (0.24, 0.62, 0.12), wood)
+    p.box((0.0, 0.12, 0.25), (0.20, 0.30, 0.10), wood)
+    for y in (-0.18, 0.18):
+        for x in (-0.15, 0.15):
+            p.lathe([(0.0, -0.03), (0.11, -0.03), (0.11, 0.03), (0.0, 0.03)], wood, 10,
+                    xf=K.move(x, y, 0.11) @ K.rot_y(90.0), smooth=False)
+    return K.to_object(p)
 
 
 def parse():
@@ -273,8 +324,10 @@ def add_crystal(obj, name, dirs, spec):
 def build_one(spec, dirs):
     name, out, pack, file, size, opt = spec
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    src = os.path.join(dirs[pack], file)
-    obj = import_any(src)
+    if pack == "script":
+        obj = build_cannon(name)
+    else:
+        obj = import_any(os.path.join(dirs[pack], file))
     if "drop" in opt:
         drop_faces(obj, opt["drop"])
     if pack == "weapons":
@@ -292,6 +345,8 @@ def build_one(spec, dirs):
         obj.data.transform(Matrix.Translation(Vector((0.0, 0.0, -lo.z))))
         obj = add_crystal(obj, name, dirs, opt["crystal"])
     normalize(obj, size, opt.get("keep_axes", False))
+    if opt.get("inflate"):
+        inflate(obj, opt["inflate"])
     # Matte everywhere (the kept Kenney colormap too), so a later style pass can tint them.
     for s in obj.material_slots:
         b = principled(s.material)
@@ -302,6 +357,8 @@ def build_one(spec, dirs):
     if not opt.get("keep_texture"):
         for attr in list(obj.data.color_attributes):
             obj.data.color_attributes.remove(attr)
+    if pack != "script":
+        texturize(obj)
     tris = tri_count(obj)
     mats = len({s.material.name for s in obj.material_slots if s.material})
     lo, hi = bounds(obj)
@@ -319,6 +376,7 @@ def build_one(spec, dirs):
         export_yup=True,
         export_animations=False,
         export_vertex_color="NONE",
+        export_image_format="JPEG",
         use_selection=False,
     )
     colors = []

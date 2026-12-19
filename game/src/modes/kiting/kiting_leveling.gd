@@ -10,8 +10,8 @@ extends Node
 ## The tomes velocidade/ataque/recarga are the D-157 upgrades: same PickupItem, same stack,
 ## same cap. A boss destroyed by her adds boss_extra_choices choices (its D-157 drop goes on).
 ## A phase restart keeps everything; a new match (a new mode) starts at level 1.
-## D-002: the orbs are one MultiMesh (node "XpOrbs", orb_max instances) built once; dropping
-## and collecting only move instances, nothing is created or freed per frame.
+## D-002: the orbs are a node pool (node "XpOrbs", orb_max small nodes, D-163) built once; dropping
+## and collecting only move and show/hide them, nothing is created or freed per frame.
 ## Contract: tests/CONTRATO_progressao_d158_f2.md.
 
 signal leveled_up(level: int)
@@ -36,9 +36,12 @@ const ORB_HOVER: float = 0.45
 const ORB_BOB: float = 0.08
 const ORB_BOB_HZ: float = 1.1
 const ORB_SPIN: float = 2.4
-const ORB_RADIUS: float = 0.24
+const ORB_RADIUS: float = 0.19
 const ORB_EMISSION: float = 0.8
-const ORB_HIDDEN_SCALE: float = 0.0
+## D-163: metas on the root of each orb visual (drop_kind = drop_id = "xp").
+const META_KIND: StringName = &"drop_kind"
+const META_ID: StringName = &"drop_id"
+const KIND_XP: String = "xp"
 ## HUD: experience bar (top left) and the card panel (over the HUD, under the pause menu).
 const BAR_LAYER: int = 2
 const PANEL_LAYER: int = 7
@@ -123,8 +126,8 @@ var _lock_left: float = 0.0
 var _frozen: Dictionary = {}
 var _shown: bool = false
 # orbs (pool)
-var _orbs: MultiMeshInstance3D
-var _mm: MultiMesh
+var _orbs: Node3D
+var _orb_nodes: Array[Node3D] = []
 var _orb_pos: PackedVector3Array = PackedVector3Array()
 var _orb_xp: PackedFloat32Array = PackedFloat32Array()
 var _orb_seq: PackedInt64Array = PackedInt64Array()
@@ -263,6 +266,18 @@ func get_orbs() -> Array:
 
 func get_orbs_node() -> Node3D:
 	return _orbs
+
+
+## D-163: the visual of the `i`-th orb of get_orbs() (null when there is no such orb).
+func get_orb_visual(i: int) -> Node3D:
+	var idx: Array = []
+	for k: int in _orb_on.size():
+		if _orb_on[k] == 1:
+			idx.append(k)
+	if i < 0 or i >= idx.size():
+		return null
+	idx.sort_custom(func(a: int, b: int) -> bool: return _orb_seq[a] < _orb_seq[b])
+	return _orb_nodes[int(idx[i])]
 
 
 func get_bar() -> Control:
@@ -440,9 +455,9 @@ func _process(delta: float) -> void:
 	_update_bar()
 
 
-## Instances of the orbs on the floor and in sight bob and spin; the rest have zero scale.
+## The orbs on the floor and in sight are shown, bob and spin; the rest are hidden.
 func _update_orbs() -> void:
-	if _mm == null:
+	if _orb_nodes.is_empty():
 		return
 	var bob_w: float = TAU * ORB_BOB_HZ
 	for i: int in _orb_on.size():
@@ -450,16 +465,19 @@ func _update_orbs() -> void:
 		if on:
 			var q: Vector3 = _orb_pos[i]
 			on = _fog == null or _fog.is_point_visible(q.x, q.z)
+		var n: Node3D = _orb_nodes[i]
 		if not on:
 			if _orb_drawn[i] == 1:
 				_orb_drawn[i] = 0
-				_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * ORB_HIDDEN_SCALE), Vector3.ZERO))
+				n.visible = false
 			continue
-		_orb_drawn[i] = 1
+		if _orb_drawn[i] == 0:
+			_orb_drawn[i] = 1
+			n.visible = true
 		var p: Vector3 = _orb_pos[i]
 		var phase: float = float(i) * 0.9
 		p.y += ORB_HOVER + sin(_time * bob_w + phase) * ORB_BOB
-		_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _time * ORB_SPIN + phase), p))
+		n.transform = Transform3D(Basis(Vector3.UP, _time * ORB_SPIN + phase), p)
 
 
 func _update_bar() -> void:
@@ -743,26 +761,29 @@ func _build_orbs(mode: Node) -> void:
 	_orb_seq.resize(n)
 	_orb_on.resize(n)
 	_orb_drawn.resize(n)
-	_mm = MultiMesh.new()
-	_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_mm.mesh = _mesh()
-	_mm.instance_count = n
-	for i: int in n:
-		_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * ORB_HIDDEN_SCALE), Vector3.ZERO))
-	_orbs = MultiMeshInstance3D.new()
+	_orbs = Node3D.new()
 	_orbs.name = ORBS_NODE
-	_orbs.multimesh = _mm
-	_orbs.material_override = _material()
-	_orbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if _map != null:
-		var b: Rect2 = _map.bounds
-		_orbs.custom_aabb = AABB(Vector3(b.position.x, -50.0, b.position.y), Vector3(b.size.x, 100.0, b.size.y))
+	for i: int in n:
+		# D-163: one small node per slot, so each orb on the floor is its own visual (meta drop_kind).
+		var root: Node3D = Node3D.new()
+		root.name = "Orb%d" % i
+		root.visible = false
+		root.set_meta(META_KIND, KIND_XP)
+		root.set_meta(META_ID, KIND_XP)
+		var gem: MeshInstance3D = MeshInstance3D.new()
+		gem.name = "Gema"
+		gem.mesh = _mesh()
+		gem.material_override = _material()
+		gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(gem)
+		_orbs.add_child(root)
+		_orb_nodes.append(root)
 	mode.add_child(_orbs)
 
 
 static func _material() -> StandardMaterial3D:
 	if _orb_material == null:
-		var c: Color = HudTheme.get_default().destaque
+		var c: Color = LevelingParams.get_default().orb_color  # D-163 (was the HUD accent)
 		_orb_material = StandardMaterial3D.new()
 		_orb_material.albedo_color = c
 		_orb_material.emission_enabled = true

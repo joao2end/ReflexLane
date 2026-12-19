@@ -35,6 +35,8 @@ const BOSS_REWARD_CHOICE: String = "escolha"
 @export var orb_magnet_speed: float = 12.0
 ## Orbs lying on the floor at once (pool); a new one past it adds to the oldest.
 @export var orb_max: int = 48
+## D-163: colour of the orb (palette, no neon, far from the gold of the coins: a sea green).
+@export var orb_color: Color = Color.WHITE
 @export_group("Cartas")
 @export var cards_per_level: int = 3
 ## Card kind -> weight of the draw (uniform inside the kind).

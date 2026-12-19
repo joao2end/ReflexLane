@@ -66,6 +66,14 @@ O build de assets (`scripts/assets.ps1`) falha se um asset passar do orçamento 
 - Temas: Maré (couro azul-petróleo, capuz e capa de linho), Vento (couro claro, ombreira esquerda, faixas e tiara de linho), Pedra (placas de rocha facetadas, ombreiras largas, elmo, couro marrom), Relâmpago (aço escuro em lâminas, ombreiras com espigão, elmo com crista, cobre). Texturas Poly Haven 1K (CC0), foscas, sem emissão.
 - O peitoral cobre do cinto ao peito (não sobe até a clavícula) para não cobrir a boca do arco na pose de tiro (D-126).
 
+## Quedas legíveis (D-163)
+
+- Armas (`art/blender/itens.py`) e melhorias, tomo, pedestal e os 20 itens da fase 3 (`art/blender/drops.py`, `scripts/drops.ps1`) usam fotos CC0 do Poly Haven reduzidas a 256 px e tingidas com a cor do objeto (`art/blender/lib/kit_d163.py`): textura fotográfica, fosca, sem emissão, sem neon.
+- Melhorias como o objeto do efeito: bota alada (velocidade), adaga (velocidade de ataque), ampulheta (recarga). Tomos: um livro (`itens/livro_tomo.glb`), a cor da capa e o símbolo vêm dos dados. Canhão da Maré: canhão naval de cano longo sobre carreta, para não virar um disco de cima.
+- No chão: pedestal de pedra baixo (`Suporte`), modelo flutuando sobre ele de frente para a câmera do Kiting com um leve balanço (arma 1,25 m, melhoria 0,95 m, item 0,85 m de maior lado: ≥ 48/36/32 px em 1080p), símbolo (`Simbolo`, `assets/simbolos/*.png`, 0,72 m, billboard) por cima na cor dos dados (itens: cor da raridade clareada). Anel com raio ≤ 0,75 m e energia ≤ 1; o brilho (`Halo`) fica achatado no chão.
+- Orbe de experiência (verde-mar, `orb_color` em `nivel_partida.tres`) e moeda (ouro dos dados) pequenos, sem pedestal nem símbolo, cada um num nó próprio do pool.
+- Símbolos: forma branca com contorno escuro desenhada pelo script (128×128); o jogo tinge com `modulate`.
+
 ## Estilo B: Ruínas bioluminescentes (D-104)
 
 Referência: `docs/img/estilo/estilo_B_bioluminescente.png`. Ruínas antigas na floresta à noite; o "futurista" é tecnologia antiga embutida na pedra.

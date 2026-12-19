@@ -789,8 +789,12 @@ func _build_prewarm(at: Vector3) -> void:
 			Prewarm.add_all(list, ItemModels.scenes_of(models.items))
 	if _leveling_enabled:
 		Prewarm.add_all(list, KitingLeveling.shared_materials())  # D-158: experience orbs
+	if models != null and (_pickups_enabled or _loot_enabled) and ResourceLoader.exists(models.pedestal):
+		Prewarm.add_all(list, [load(models.pedestal)])  # D-163: the drop stand
 	if _loot_enabled:
 		Prewarm.add_all(list, KitingLoot.shared_materials(LootParams.get_default()))  # D-158 phase 3
+		if models != null:
+			Prewarm.add_all(list, ItemModels.scenes_of(models.passives))  # D-163: the 20 item models
 	_prewarm_list = list
 	var warm: Prewarm = Prewarm.attach(self, list, at)
 	ProjectileVfx.add_prewarm_copies(warm, KitingProjectile.VFX_STYLES)
