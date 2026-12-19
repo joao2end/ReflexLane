@@ -42,7 +42,10 @@ func test_save_novo_comeca_com_os_itens_liberados() -> void:
 	var st: Object = _fresh()
 	if st == null:
 		return
-	assert_eq(ids(st.call(&"unlocked_items")), Array(I.starting_ids()), "save novo: os 10 itens que comecam liberados")
+	# D-158 fase 3: compara como conjuntos (ids() ordena; starting_ids() vem na ordem dos dados).
+	var esperados: Array = Array(I.starting_ids())
+	esperados.sort()
+	assert_eq(ids(st.call(&"unlocked_items")), esperados, "save novo: os 10 itens que comecam liberados")
 	for id: String in I.starting_ids():
 		assert_eq(state_of(st, id), OWNED, "%s comeca liberado (ja e da heroina)" % id)
 	for id: String in I.locked_ids():
