@@ -103,6 +103,10 @@ Mundo aberto de ≈250 × 250 m gerado por semente (D-115), com relevo natural (
 
 A heroína veste a armadura escolhida na montagem (D-116): peças presas aos ossos (peitoral, ombreiras, braçadeiras, caneleiras, cinto e capuz/elmo ou capa conforme o tema) que acompanham as animações, com materiais realistas foscos e sem neon. Cada armadura tem silhueta e cor próprias, distinguíveis de cima e na montagem: Traje da Maré (couro escamado azul-petróleo, capa e capuz), Vento (couro claro, leve e assimétrico), Pedra (placas largas, elmo) e Relâmpago (metal escuro e cobre, elmo com crista). As peças não cobrem a arma nem a barra de vida, e o anel antigo da cintura virou o emblema do cinto, na cor da armadura.
 
+### Quedas legíveis (D-163)
+
+Tudo o que cai dos monstros parece o que é, de cima e de perto. Armas: o modelo da mão em tamanho legível (maior lado ≥ 48 px na câmera em 1080p, em todo o giro) deitado ou girando sobre um pedestal baixo, com silhuetas diferentes entre si. Melhorias: o objeto do efeito (bota/pena para velocidade, lâmina ou pedra de amolar para ataque, ampulheta para recarga) sobre o pedestal, com um símbolo no topo legível de cima, na cor da melhoria. Tomos (cartas da subida de nível): livros com capa de cor e símbolo próprios. Itens passivos da fase 3: o modelo e o símbolo do item, com o pedestal ou anel na cor da raridade. Orbes de experiência e moedas de ouro: pequenos, sem pedestal nem símbolo, cores distintas (a moeda é dourada). O anel e o brilho ficam no chão e fracos, sem engolir o modelo; materiais realistas, foscos e sem neon, no orçamento de triângulos e draws.
+
 ### Menu principal (D-122, D-145)
 
 O menu fica sobre o fundo vivo da clareira, com a heroína em destaque no lado direito. À esquerda, uma coluna na linguagem do HUD da D-137: título "REFLEX LANE" creme, painel musgo translúcido com seletores segmentados de submodo, duração e dificuldade, "Jogar" verde-folha em destaque e os botões Histórico, Controles, Opções e Sair discretos numa linha abaixo. Sem neon nem ciano/roxo; navegável por teclado; legível em 1280×720 e 1920×1080.

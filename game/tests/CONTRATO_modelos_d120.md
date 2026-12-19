@@ -67,3 +67,7 @@ Dentro dos orçamentos de `scripts/perf-budget.json` (≤ 600 draw calls, p99 �
 n## D-133 (gerente, 2026-12-18)
 
 Os testes de `test_itens_modelos_d120.gd` soltam os 3 aprimoramentos com `drop_item` antes de conferir (nada existe no mapa no início, D-133).
+
+## D-163 (quedas que parecem o que são)
+
+As 3 melhorias deixam as poções e o pergaminho e viram o objeto do efeito (bota/pena, lâmina/pedra de amolar, ampulheta), com símbolo no topo; os dados ganham `tomes`, `passives` e `pedestal`. A tabela de modelos acima vale com essa troca; o resto (arma na mão, pool, orçamento) continua. Ver `tests/CONTRATO_visual_drops_d163.md` (inclui o ajuste de `HINTS` em `tests/arsenal/test_arma_na_mao_d120.gd`).
