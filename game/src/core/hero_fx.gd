@@ -204,6 +204,8 @@ class Shot extends RefCounted:
 	var damage: float = 0.0
 	var proc: bool = false
 	var empowered: bool = false
+	## D-158 phase 3: the attack rolled a critical hit (damage already multiplied).
+	var crit: bool = false
 	## Physics frame of the launch: the skeleton pose of that frame re-snaps it (D-126).
 	var launched_at: int = -1
 	## HeroFx.tick count at the launch: during that tick the shot stays on the muzzle (D-126).
@@ -273,9 +275,10 @@ func free_unattached() -> void:
 ## D-116: `weapon` (the WeaponDef in her hand, or null) decides the flight: a Disco flies in a
 ## line to `reach` and back through enemies, an Orbe jumps up to `bounces` times after the hit.
 func fire_attack(target: Unit, damage: float, proc: bool, empowered: bool, speed: float,
-		weapon: WeaponDef = null, reach: float = 0.0, bounces: int = 0) -> void:
+		weapon: WeaponDef = null, reach: float = 0.0, bounces: int = 0, crit: bool = false) -> void:
 	var s: Shot = _idle_shot(KIND_ATTACK, _weapon_style)
 	s.damage = damage
+	s.crit = crit
 	s.proc = proc
 	s.empowered = empowered
 	s.node.scale = Vector3.ONE * (EMPOWERED_SCALE if empowered else 1.0)
@@ -648,7 +651,7 @@ func _advance(s: Shot, delta: float) -> void:
 		var hop: int = s.hop
 		if hop == 0:
 			_finish(s)
-			_player._shot_arrived(s.kind, t, s.damage, s.proc, s.empowered, weapon)
+			_player._shot_arrived(s.kind, t, s.damage, s.proc, s.empowered, weapon, s.crit)
 		else:
 			_finish(s)
 			_player._shot_bounced(t, hop, weapon)
@@ -660,11 +663,11 @@ func _advance(s: Shot, delta: float) -> void:
 ## D-116 Orbe: after the hit on `t`, the next jump (a fresh flight from `t` to the nearest living
 ## enemy not hit yet within bounce_radius), while jumps are left.
 func _bounce(s: Shot, t: Unit, weapon: WeaponDef, hop: int) -> void:
-	if weapon == null or s.hops_left <= 0:
+	if s.hops_left <= 0:
 		return
 	var hit: Array[Unit] = s.hit_chain.duplicate()
 	hit.append(t)
-	var next: Unit = _player._next_bounce(t.global_position, weapon.bounce_radius, hit)
+	var next: Unit = _player._next_bounce(t.global_position, _player.get_bounce_radius(weapon), hit)
 	if next == null:
 		return
 	var n: Shot = _idle_shot(KIND_ATTACK, s.style)
@@ -672,6 +675,7 @@ func _bounce(s: Shot, t: Unit, weapon: WeaponDef, hop: int) -> void:
 	n.weapon = weapon
 	n.disc = false
 	n.damage = 0.0
+	n.crit = false
 	n.proc = false
 	n.empowered = false
 	n.node.scale = Vector3.ONE
@@ -721,7 +725,7 @@ func _disc_hits(s: Shot, a: Vector3, b: Vector3) -> void:
 		list.append(u)
 		_impact_at(s, u.global_position)
 		if s.leg == 0 and u == s.target:
-			_player._shot_arrived(s.kind, u, s.damage, s.proc, s.empowered, s.weapon)
+			_player._shot_arrived(s.kind, u, s.damage, s.proc, s.empowered, s.weapon, s.crit)
 		else:
 			_player._shot_pierced(u, s.damage, s.weapon)
 		if not s.active:
@@ -797,10 +801,13 @@ func _idle_shot(kind: int, style: int = -1) -> Shot:
 	for s: Shot in _shots:
 		if not s.active and s.kind == kind:
 			if s.style == style:
+				s.crit = false
 				return s
 			if any == null:
 				any = s
-	return any if any != null else _new_shot(kind)
+	var out: Shot = any if any != null else _new_shot(kind)
+	out.crit = false
+	return out
 
 
 func _new_shot(kind: int) -> Shot:

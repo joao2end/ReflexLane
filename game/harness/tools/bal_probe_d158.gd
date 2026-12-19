@@ -1,7 +1,10 @@
 extends Node
 ## Temporary probe (D-158 phase 2 tuning): win rate of the typical bot per submode x level with
 ## the progression on (or drops only), plus the level curve. Args after "--":
-##   mode=leveling|drops subs=misto,range levels=facil,medio seeds=8
+##   mode=leveling|drops|loot subs=misto,range levels=facil,medio seeds=8
+## D-158 phase 3 (mode=loot): lp_<field>=<value> overrides a number of the LootParams
+## (lp_chest_base_price=25, lp_item_drop_chance=0.03, ...) and lpw=comum:0.5,incomum:1 the
+## pressure_weight_by_rarity; prints items / gold / paid chests per 5 min too.
 
 const LEVELS_MS: Dictionary = {"facil": 400.0, "medio": 300.0, "dificil": 200.0, "expert": 140.0}
 
@@ -31,6 +34,7 @@ func _go() -> void:
 			"seeds":
 				seeds = int(kv[1])
 	var p: LevelingParams = LevelingParams.get_default()
+	var lp: LootParams = LootParams.get_default()
 	for a: String in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.split("=")
 		if kv.size() != 2:
@@ -68,10 +72,27 @@ func _go() -> void:
 					p.pressure_level_mult[q[0]] = float(q[1])
 			"bs":
 				p.pressure_boss_share = float(kv[1])
+			"lpc":
+				for pair: String in kv[1].split(","):
+					var q: PackedStringArray = pair.split(":")
+					lp.stat_caps[q[0]] = float(q[1])
+			"lpl":
+				for pair: String in kv[1].split(","):
+					var q: PackedStringArray = pair.split(":")
+					lp.pressure_item_mult[q[0] if q.size() == 2 else q[0] + ":" + q[1]] = float(q[q.size() - 1])
+			"lpw":
+				for pair: String in kv[1].split(","):
+					var q: PackedStringArray = pair.split(":")
+					lp.pressure_weight_by_rarity[q[0]] = float(q[1])
 			"perfect":
 				perfect = kv[1] == "1"
 			"up":
 				up = kv[1] == "1"
+			_:
+				if kv[0].begins_with("lp_"):
+					var f: String = kv[0].trim_prefix("lp_")
+					var cur: Variant = lp.get(f)
+					lp.set(f, int(kv[1]) if cur is int else float(kv[1]))
 	var all_levels: PackedStringArray = ["facil", "medio", "dificil", "expert"]
 	for sub: String in subs:
 		for lv0: String in levels:
@@ -89,13 +110,21 @@ func _go() -> void:
 			var ups5: float = 0.0
 			var first: float = 0.0
 			var picks: Dictionary = {}
+			var items5: float = 0.0
+			var gold5: float = 0.0
+			var chests5: float = 0.0
+			var first_items: float = 0.0
 			for s: int in seeds:
 				var r: BalanceRunner = BalanceRunner.new()
 				r.leveling = mode == "leveling"
 				r.drops = mode == "drops"
+				r.loot = mode == "loot"
 				var res: Dictionary = r.run_kiting(self, lv, ms, acc, 1 + s, sub)
 				if bool(res["won"]):
 					won += 1
+				if OS.get_cmdline_user_args().has("dump=1"):
+					print("DUMP seed=%d won=%s phase=%d restarts=%d hits=%d s=%.0f items=%s" % [1 + s, res["won"], res["phase"],
+						res["restarts"], res["hits"], res["seconds"], res["items"]])
 				lvsum += float(res["level"])
 				var sec: float = maxf(float(res["seconds"]), 1.0)
 				var xp5: float = float(res["xp_total"]) / (sec / 60.0) * 5.0
@@ -110,7 +139,17 @@ func _go() -> void:
 						first += 1.0
 				for k: Variant in res["picks"] as Array:
 					picks[k] = int(picks.get(k, 0)) + 1
+				var mins: float = sec / 60.0
+				items5 += float((res["items"] as Array).size()) / mins * 5.0
+				gold5 += float(res["gold_total"]) / mins * 5.0
+				chests5 += float(res["chests_opened"]) / mins * 5.0
+				for t: Variant in res["item_times"] as Array:
+					if float(t) < 60.0:
+						first_items += 1.0
 			print("PROBE %s %s %s%s win=%d%% level=%.1f ups5=%.1f first=%.1f" % [mode, sub, lv0, (" up" if up else "") + (" perfect" if perfect else ""),
 				roundi(100.0 * won / seeds), lvsum / seeds, ups5 / seeds, first / seeds])
 			print("PROBE picks ", picks)
+			if mode == "loot":
+				print("PROBE loot items5=%.1f gold5=%.0f chests5=%.1f first_items=%.1f" % [items5 / seeds, gold5 / seeds,
+					chests5 / seeds, first_items / seeds])
 	get_tree().quit(0)

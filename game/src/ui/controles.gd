@@ -24,6 +24,7 @@ const ACTION_NAMES: Dictionary = {
 	"toggle_camera_lock": "Travar/soltar câmera",
 	"camera_drag": "Mover câmera livre",
 	"menu_back": "Voltar ao menu",
+	"interact": "Interagir",
 }
 const MOUSE_TEXTS: Dictionary = {
 	"move_command": "Clique direito",

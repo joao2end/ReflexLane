@@ -70,6 +70,11 @@ var drops: bool = false
 ## D-158 phase 2: true plays with everything of `drops` plus experience and level (xp_auto_collect:
 ## no orb is left behind, worst case); the bot takes each card by the fixed rule pick_card.
 var leveling: bool = false
+## D-158 phase 3: true plays with everything of `leveling` plus the gold, the passive items and the
+## chests, worst case: every item unlocked, coins and floor items collected at once, free chests
+## opened as they appear and paid ones whenever the gold pays (loot_auto_open; the bot never walks
+## to them).
+var loot: bool = false
 ## D-157: match clock (s) at each upgrade stack of the current match.
 var _upgrade_times: Array[float] = []
 var _run_clock: KitingRun = null
@@ -132,7 +137,19 @@ func _run_kiting(parent: Node, level: String, reaction_ms: float, accuracy: floa
 		"xp_total": lv.get_total_xp() if lv != null else 0.0,
 		"level_times": lv.get_level_times() if lv != null else [],
 		"picks": lv.get_picks() if lv != null else [],
+		"gold_total": 0.0,
+		"items": [],
+		"item_times": [],
+		"chests_opened": 0,
+		"item_bonus": {},
 	}
+	var lt: KitingLoot = mode.call(&"get_loot") as KitingLoot
+	if lt != null:
+		out["gold_total"] = lt.get_gold_total()
+		out["items"] = lt.get_item_history()
+		out["item_times"] = lt.get_item_times()
+		out["chests_opened"] = lt.get_chests_opened()
+		out["item_bonus"] = lt.get_bonuses()
 	for id: String in UPGRADE_IDS:
 		(out["upgrades"] as Dictionary)[id] = player.get_upgrade_stacks(id)
 	_run_clock = null
@@ -233,15 +250,20 @@ func _start(scene_path: String, parent: Node, level: String, submode: String = "
 	var mode: Node = packed.instantiate()
 	# D-093: the validated balance table is played without the map collectibles.
 	var cfg: Dictionary = {"submode": submode, "pickups": false, "map_seed": map_seed}
-	if drops or leveling:
+	if drops or leveling or loot:
 		# D-157: drops on, every upgrade picked the moment it drops (the bot never knows items);
 		# only the default weapon is unlocked in the simulation, so only upgrades drop.
 		cfg["pickups"] = true
 		cfg["pickup_auto_collect"] = true
 		cfg["unlocked_weapons"] = [PickupSet.DEFAULT_WEAPON_ID]
-	if leveling:
+	if leveling or loot:
 		cfg["leveling"] = true
 		cfg["xp_auto_collect"] = true
+	if loot:
+		cfg["loot"] = true
+		cfg["loot_auto_collect"] = true
+		cfg["loot_auto_open"] = true
+		cfg["unlocked_items"] = Array(LootParams.get_default().item_ids())
 	cfg["level" if Difficulty.has_level(level) else "elo"] = level
 	cfg.merge(extra, true)
 	mode.call(&"scenario_setup", cfg)
