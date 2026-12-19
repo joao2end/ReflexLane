@@ -86,6 +86,10 @@ Mundo aberto de ≈250 × 250 m gerado por semente (D-115), com relevo natural (
 
 Água (D-156): rios, vaus e água parada (borda funda e "poços") ganham uma superfície de água na altura da água do gerador, com um material só: normal animado em duas camadas (nos rios a primeira segue o fluxo da nascente para a foz e a segunda corre de lado; na água parada quase param), cor por profundidade (rasa translúcida mostrando o leito de lama e pedras, funda escura), fresnel e reflexo do céu do ciclo de dia e noite, brilho do sol e da lua contido e espuma suave na margem e nas pedras dos vaus. Mapas de normal gerados por ruído; nada muda em onde se anda.
 
+### Armadura vestida (D-159)
+
+A heroína veste a armadura escolhida na montagem (D-116): peças presas aos ossos (peitoral, ombreiras, braçadeiras, caneleiras, cinto e capuz/elmo ou capa conforme o tema) que acompanham as animações, com materiais realistas foscos e sem neon. Cada armadura tem silhueta e cor próprias, distinguíveis de cima e na montagem: Traje da Maré (couro escamado azul-petróleo, capa e capuz), Vento (couro claro, leve e assimétrico), Pedra (placas largas, elmo) e Relâmpago (metal escuro e cobre, elmo com crista). As peças não cobrem a arma nem a barra de vida, e o anel antigo da cintura virou o emblema do cinto, na cor da armadura.
+
 ### Menu principal (D-122, D-145)
 
 O menu fica sobre o fundo vivo da clareira, com a heroína em destaque no lado direito. À esquerda, uma coluna na linguagem do HUD da D-137: título "REFLEX LANE" creme, painel musgo translúcido com seletores segmentados de submodo, duração e dificuldade, "Jogar" verde-folha em destaque e os botões Histórico, Controles, Opções e Sair discretos numa linha abaixo. Sem neon nem ciano/roxo; navegável por teclado; legível em 1280×720 e 1920×1080.

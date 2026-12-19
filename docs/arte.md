@@ -34,6 +34,7 @@ Proposta até o usuário aprovar; ao aprovar, registre em `decisoes.md`.
 | Asset | Triângulos | Ossos | Materiais |
 | --- | --- | --- | --- |
 | Personagem jogável (heroína Quaternius, D-042) | ≤ 15.000 | rig da Quaternius | ≤ 4 |
+| Armadura vestida da heroína (um conjunto, D-159) | ≤ 3.000 (heroína vestida, com arma, ≤ 20.000) | ossos da heroína | ≤ 3 (≤ 10 superfícies) |
 | Inimigo (Imp, D-042) | ≤ 8.000 | rig da Quaternius | ≤ 3 |
 | Minion (Puglin, D-042) | ≤ 4.000 | rig da Quaternius | ≤ 2 |
 | Projétil / efeito em malha | ≤ 300 | 0 | 1 |
