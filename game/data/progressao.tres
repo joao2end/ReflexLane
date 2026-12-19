@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Progression" load_steps=15 format=3]
+[gd_resource type="Resource" script_class="Progression" load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://src/core/progression.gd" id="1_prog"]
 [ext_resource type="Script" path="res://src/core/shop_item_def.gd" id="2_item"]
@@ -45,27 +45,6 @@ kind = "arma"
 name = "Lança de Geada"
 price = 600
 
-[sub_resource type="Resource" id="i_armadura_vento"]
-script = ExtResource("2_item")
-id = "armadura_vento"
-kind = "armadura"
-name = "Armadura do Vento"
-price = 300
-
-[sub_resource type="Resource" id="i_armadura_pedra"]
-script = ExtResource("2_item")
-id = "armadura_pedra"
-kind = "armadura"
-name = "Armadura de Pedra"
-price = 400
-
-[sub_resource type="Resource" id="i_armadura_relampago"]
-script = ExtResource("2_item")
-id = "armadura_relampago"
-kind = "armadura"
-name = "Armadura do Relâmpago"
-price = 600
-
 [sub_resource type="Resource" id="i_slot_2"]
 script = ExtResource("2_item")
 id = "slot_2"
@@ -107,5 +86,5 @@ level_mult = {
 }
 survivor_mult = 1.0
 slot_missions = Array[int]([5, 15])
-shop = Array[ExtResource("2_item")]([SubResource("i_arco_longo"), SubResource("i_besta_rapida"), SubResource("i_canhao_mare"), SubResource("i_disco_bumerangue"), SubResource("i_orbe_ricochete"), SubResource("i_lanca_geada"), SubResource("i_armadura_vento"), SubResource("i_armadura_pedra"), SubResource("i_armadura_relampago"), SubResource("i_slot_2"), SubResource("i_slot_3")])
+shop = Array[ExtResource("2_item")]([SubResource("i_arco_longo"), SubResource("i_besta_rapida"), SubResource("i_canhao_mare"), SubResource("i_disco_bumerangue"), SubResource("i_orbe_ricochete"), SubResource("i_lanca_geada"), SubResource("i_slot_2"), SubResource("i_slot_3")])
 extras = Array[ExtResource("2_item")]([SubResource("i_seletor")])

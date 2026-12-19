@@ -27,6 +27,9 @@ const HINT_MISSION: String = "%s — %s (%d/%d)"
 const HINT_SLOT: String = "Conclua %d missões para liberar (%d/%d)."
 const HINT_BUY: String = "Liberada: compre por %d %s."
 const HINT_SHORT: String = "Liberada: faltam %d %s."
+## D-164: armors are conquered by their mission (no price, no purchase).
+const STATE_CONQUERED: String = "Conquistada"
+const HINT_CONQUERED: String = "Conquistada: escolha na montagem."
 const HINT_OWNED: String = "Já é sua: escolha na montagem."
 
 ## --- layout (px at the 1920x1080 reference) ---
@@ -223,6 +226,15 @@ func _panel() -> Control:
 		grid.columns = 2
 		grid.add_theme_constant_override(&"h_separation", GRID_GAP)
 		grid.add_theme_constant_override(&"v_separation", GRID_GAP)
+		if str(sec[0]) == ShopItemDef.KIND_ARMOR:
+			for ar: ArmorDef in _arsenal.armors:
+				var ab: Button = _card(ar.color)
+				ab.name = "Peca_" + ar.id
+				var ashow: Callable = func() -> void: _show_hint(ar.id)
+				ab.focus_entered.connect(ashow)
+				ab.mouse_entered.connect(ashow)
+				grid.add_child(ab)
+				_buttons[ar.id] = ab
 		for it: ShopItemDef in _items():
 			if it == null or it.kind != str(sec[0]):
 				continue
@@ -343,6 +355,8 @@ func _refresh() -> void:
 		return
 	var pearls: int = _store.pearls()
 	_balance.text = BALANCE % [pearls, _prog.currency_name]
+	for ar: ArmorDef in _arsenal.armors:
+		_refresh_armor(ar)
 	var done: int = _store.completed_missions().size()
 	for it: ShopItemDef in _items():
 		var b: Button = _buttons.get(it.id, null) as Button
@@ -384,8 +398,40 @@ func _refresh() -> void:
 			2 if affordable else 1, CARD_PAD))
 
 
+## D-164: an armor card has no price and no purchase: "Conquistada" or "Missão: <name>".
+func _refresh_armor(ar: ArmorDef) -> void:
+	var b: Button = _buttons.get(ar.id, null) as Button
+	if b == null:
+		return
+	var won: bool = _store.shop_state(ar.id) == ProgressStore.SHOP_CONQUERED
+	var line: String = STATE_CONQUERED
+	var tip: String = HINT_CONQUERED
+	if not won:
+		var m: MissionDef = _arsenal.mission_unlocking(ar.id)
+		line = STATE_MISSION % (m.name if m != null else "")
+		tip = m.description if m != null else ""
+	b.text = ar.name + "
+" + line
+	b.tooltip_text = tip
+	b.disabled = true
+	b.add_theme_color_override(&"font_disabled_color", _t.destaque if won else HudTheme.with_alpha(_t.texto_suave, 0.8))
+	b.add_theme_stylebox_override(&"normal", _t.box(HudTheme.with_alpha(_t.slot, 0.92), CARD_RADIUS,
+		HudTheme.with_alpha(_t.contorno, 0.35), 1, CARD_PAD))
+
+
 ## The focused/hovered card tells how to get it (mission and progress, price, or that it is hers).
 func _show_hint(id: String) -> void:
+	if _arsenal.get_armor(id) != null:
+		if _hint == null:
+			return
+		if _store.shop_state(id) == ProgressStore.SHOP_CONQUERED:
+			_hint.text = HINT_CONQUERED
+		else:
+			var am: MissionDef = _arsenal.mission_unlocking(id)
+			if am != null:
+				_hint.text = HINT_MISSION % [am.name, am.description, int(_store.mission_progress(am.id)),
+					int(am.target)]
+		return
 	var it: ShopItemDef = _prog.get_item(id)
 	if _hint == null or it == null:
 		return
