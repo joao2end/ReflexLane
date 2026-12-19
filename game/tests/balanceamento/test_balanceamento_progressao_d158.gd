@@ -14,7 +14,7 @@ extends "res://tests/_support/contract_test.gd"
 ## Contrato: tests/CONTRATO_progressao_d158_f2.md (§10).
 
 const RUNNER: String = "res://src/sim/balance_runner.gd"
-const PARAMS: String = "res://data/progressao.tres"
+const PARAMS: String = "res://data/nivel_partida.tres"
 const PICKUPS: String = "res://data/coletaveis_kiting.tres"
 const SUBS: PackedStringArray = ["misto", "range", "melee"]
 const LEVELS: PackedStringArray = ["facil", "medio", "dificil", "expert"]

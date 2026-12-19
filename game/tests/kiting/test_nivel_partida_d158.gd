@@ -9,7 +9,7 @@ extends "res://tests/_support/contract_test.gd"
 ## test_balanceamento_progressao_d158.gd. Contrato: tests/CONTRATO_progressao_d158_f2.md.
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
-const PARAMS: String = "res://data/progressao.tres"
+const PARAMS: String = "res://data/nivel_partida.tres"
 const PARAMS_SCRIPT: String = "res://src/core/leveling_params.gd"
 const PICKUPS: String = "res://data/coletaveis_kiting.tres"
 const ARSENAL: String = "res://data/arsenal.tres"

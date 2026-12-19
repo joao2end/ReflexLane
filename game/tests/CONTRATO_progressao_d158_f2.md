@@ -7,14 +7,14 @@ Decisão: **D-158** (progressão no estilo do Megabonk, só a mecânica; nomes, 
 **Correção do usuário (2026-12-19)**: "Os itens são dropados ao matar os monstros." Os monstros continuam soltando itens ao morrer (melhorias da D-157 e armas liberadas da D-127/D-133), e os chefes continuam com a queda garantida da D-157. A experiência entra **além** disso. Nenhum teste travado da D-133/D-157 muda.
 
 Testes:
-- `tests/kiting/test_progressao_d158.gd` (novo): dados, orbes e coleta, subida de nível, cartas válidas, efeito de cada carta, pausa, determinismo das cartas, chefe, reinício, partida nova, `Flow`.
+- `tests/kiting/test_nivel_partida_d158.gd` (novo): dados, orbes e coleta, subida de nível, cartas válidas, efeito de cada carta, pausa, determinismo das cartas, chefe, reinício, partida nova, `Flow`.
 - `tests/hud/test_nivel_hud_d158.gd` (novo): barra de experiência, painel das cartas, teclado e mouse, trava ao abrir.
 - `tests/balanceamento/test_balanceamento_progressao_d158.gd` (novo): regra fixa do robô, determinismo, curva de níveis e faixas com a progressão ligada.
 - Testes travados alterados: **nenhum** (ver §11).
 
 Rodar:
 ```powershell
-.\scripts\test.ps1 -Filter test_progressao_d158
+.\scripts\test.ps1 -Filter test_nivel_partida_d158
 .\scripts\test.ps1 -Filter test_nivel_hud_d158
 .\scripts\test.ps1 -Filter test_balanceamento_progressao_d158   # ~175 partidas, ~9 min
 ```
@@ -31,9 +31,9 @@ Rodar:
 
 **Itens de arma do chão (D-127/D-133)**: continuam (correção do usuário). A carta "arma nova" é um segundo caminho: ela **soma** a arma ao segundo espaço da montagem (a mão não muda, troca com 2), enquanto pegar a arma do chão **troca a arma da mão** (D-127). Porquê: o chão é sorte e troca na hora; a carta é escolha planejada que monta o kit de 2 armas da D-116.
 
-## 2. Dados (`res://data/progressao.tres`)
+## 2. Dados (`res://data/nivel_partida.tres`)
 
-Script `res://src/core/leveling_params.gd`, `class_name LevelingParams extends Resource`, `const PATH := "res://data/progressao.tres"`.
+Script `res://src/core/leveling_params.gd`, `class_name LevelingParams extends Resource`, `const PATH := "res://data/nivel_partida.tres"`.
 
 | Campo | Regra | Proposta |
 | --- | --- | --- |
@@ -179,4 +179,4 @@ Nenhum. A versão anterior deste trabalho (antes da correção do usuário) prev
 
 ## Complemento sugerido para `docs/decisoes.md` (para o gerente juntar à D-158/D-157)
 
-> Complemento fase 2 (testador, 2026-12-19): experiência por orbes (valor por tipo e chefe em `data/progressao.tres`), barra no HUD e 3 cartas por nível (arma nova, melhoria de arma, tomo), com pausa e trava de 0,5 s. Os tomos de velocidade, ataque e recarga somam na mesma pilha das quedas da D-157, com o mesmo teto para a soma; as quedas da D-133/D-157 continuam (correção do usuário: "Os itens são dropados ao matar os monstros"). Chefe dá uma escolha extra garantida (gancho `boss_reward = "bau"` para a fase 3). Curva proposta `4 + 2·(nível − 1)` xp por nível, ≈ 10 subidas em 5 min no Médio; faixa dos robôs com progressão 35–90%. Contrato: `game/tests/CONTRATO_progressao_d158_f2.md`.
+> Complemento fase 2 (testador, 2026-12-19): experiência por orbes (valor por tipo e chefe em `data/nivel_partida.tres`), barra no HUD e 3 cartas por nível (arma nova, melhoria de arma, tomo), com pausa e trava de 0,5 s. Os tomos de velocidade, ataque e recarga somam na mesma pilha das quedas da D-157, com o mesmo teto para a soma; as quedas da D-133/D-157 continuam (correção do usuário: "Os itens são dropados ao matar os monstros"). Chefe dá uma escolha extra garantida (gancho `boss_reward = "bau"` para a fase 3). Curva proposta `4 + 2·(nível − 1)` xp por nível, ≈ 10 subidas em 5 min no Médio; faixa dos robôs com progressão 35–90%. Contrato: `game/tests/CONTRATO_progressao_d158_f2.md`.

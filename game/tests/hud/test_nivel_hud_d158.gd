@@ -5,7 +5,7 @@ extends "res://tests/_support/contract_test.gd"
 ## Contrato: tests/CONTRATO_progressao_d158_f2.md (§8, §9).
 
 const SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
-const PARAMS: String = "res://data/progressao.tres"
+const PARAMS: String = "res://data/nivel_partida.tres"
 const H := preload("res://tests/_support/hud_d137.gd")
 const MAP_SEED: int = 1001
 const EPS: float = 0.0005
