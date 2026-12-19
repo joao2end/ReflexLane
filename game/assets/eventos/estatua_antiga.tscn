@@ -1,0 +1,28 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Material" path="res://assets/estruturas/materiais/ponte_alvenaria.tres" id="1"]
+[ext_resource type="Material" path="res://assets/estruturas/materiais/ponte_tabuas_old.tres" id="2"]
+[ext_resource type="Material" path="res://assets/estruturas/materiais/ponte_tabuas_brown.tres" id="3"]
+[ext_resource type="Material" path="res://assets/eventos/pedra_lavrada.tres" id="4"]
+[ext_resource type="Material" path="res://assets/eventos/agua_evento.tres" id="5"]
+[ext_resource type="PackedScene" path="res://assets/estruturas/ruina_lavrada_bloco.glb" id="6"]
+[ext_resource type="PackedScene" path="res://assets/estruturas/ruina_lavrada_obelisco.glb" id="7"]
+[ext_resource type="PackedScene" path="res://assets/estruturas/ruina_lavrada_coluna_quebrada.glb" id="8"]
+[ext_resource type="PackedScene" path="res://assets/estruturas/vau_namaqualand_b.glb" id="9"]
+
+[node name="EstatuaAntiga" type="Node3D"]
+
+[node name="Base" parent="." instance=ExtResource("6")]
+transform = Transform3D(1.3816, 0, -0.5841, 0, 1.5, 0, 0.5841, 0, 1.3816, 0, 0, 0)
+metadata/material_override = ExtResource("4")
+
+[node name="Obelisco" parent="." instance=ExtResource("7")]
+transform = Transform3D(0.875, 0, -0.3699, 0, 0.95, 0, 0.3699, 0, 0.875, 0, 0.95, 0)
+metadata/material_override = ExtResource("4")
+
+[node name="Coluna" parent="." instance=ExtResource("8")]
+transform = Transform3D(0.1872, 0, -0.6745, 0, 0.7, 0, 0.6745, 0, 0.1872, 1.6, 0, -0.9)
+metadata/material_override = ExtResource("4")
+
+[node name="Pedra" parent="." instance=ExtResource("9")]
+transform = Transform3D(1.8356, 0, -1.5461, 0, 2.4, 0, 1.5461, 0, 1.8356, -1.4, 0, 1)

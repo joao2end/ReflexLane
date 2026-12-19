@@ -1,0 +1,149 @@
+[gd_resource type="Resource" script_class="MapEventsParams" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/core/map_events_params.gd" id="1_params"]
+[ext_resource type="Script" path="res://src/core/map_event_def.gd" id="2_def"]
+
+[sub_resource type="Resource" id="Ev_circulo"]
+script = ExtResource("2_def")
+id = "circulo_mare"
+name = "Círculo da Maré"
+description = "Fique 6 s dentro do anel de água: uma escolha de carta. O dourado dá um item raro. Ao começar, inimigos atacam."
+icon = "MAR"
+weight = 0.8
+max_per_match = 2
+needs_interact = false
+model_path = "res://assets/eventos/circulo_mare.tscn"
+params = {
+"golden_chance": 0.15,
+"radius": 4.0,
+"seconds": 6.0,
+"summon_units": 1.0
+}
+
+[sub_resource type="Resource" id="Ev_altar"]
+script = ExtResource("2_def")
+id = "altar_cobica"
+name = "Altar da Cobiça"
+description = "+25 de ouro agora, mas os inimigos ficam 5% mais fortes até o fim da partida."
+icon = "COB"
+weight = 1.4
+max_per_match = 1
+needs_interact = true
+model_path = "res://assets/eventos/altar_cobica.tscn"
+params = {
+"enemy_bonus": 0.05,
+"gold": 25.0
+}
+
+[sub_resource type="Resource" id="Ev_poco"]
+script = ExtResource("2_def")
+id = "poco_calmo"
+name = "Poço Calmo"
+description = "Puxa todos os orbes de experiência do mapa até a heroína."
+icon = "POC"
+weight = 1.0
+max_per_match = 1
+needs_interact = true
+model_path = "res://assets/eventos/poco_calmo.tscn"
+params = {
+"pull_seconds": 1.0
+}
+
+[sub_resource type="Resource" id="Ev_estatua"]
+script = ExtResource("2_def")
+id = "estatua_antiga"
+name = "Estátua Antiga"
+description = "Uma escolha de carta e um item, sem custo."
+icon = "EST"
+weight = 0.6
+max_per_match = 1
+needs_interact = true
+model_path = "res://assets/eventos/estatua_antiga.tscn"
+params = {
+"cards": 1.0,
+"items": 1.0
+}
+
+[sub_resource type="Resource" id="Ev_selo"]
+script = ExtResource("2_def")
+id = "selo_chefe"
+name = "Selo do Chefe"
+description = "O próximo chefe vem mais forte e com escolta maior, mas solta 2 baús grátis."
+icon = "SEL"
+weight = 1.6
+max_per_match = 1
+needs_interact = true
+model_path = "res://assets/eventos/selo_chefe.tscn"
+params = {
+"boss_damage_mult": 1.2,
+"boss_hp_mult": 1.5,
+"chests": 2.0,
+"extra_escort": 2.0
+}
+
+[sub_resource type="Resource" id="Ev_desafio"]
+script = ExtResource("2_def")
+id = "desafio_formacao"
+name = "Desafio da Formação"
+description = "Surge uma formação de elite: vença em 40 s sem levar dano e ganhe um item raro."
+icon = "DES"
+weight = 1.4
+max_per_match = 1
+needs_interact = true
+model_path = "res://assets/eventos/desafio_formacao.tscn"
+params = {
+"seconds": 40.0,
+"units": 3.0
+}
+
+[sub_resource type="Resource" id="Ev_mercador"]
+script = ExtResource("2_def")
+id = "mercador_nevoa"
+name = "Mercador da Névoa"
+description = "Aparece só à noite e vende 3 itens por ouro."
+icon = "MER"
+weight = 1.0
+max_per_match = 1
+needs_interact = true
+model_path = "res://assets/eventos/mercador_nevoa.tscn"
+params = {
+"offers": 3.0
+}
+
+[sub_resource type="Resource" id="Ev_lua"]
+script = ExtResource("2_def")
+id = "lua_cheia"
+name = "Noite de Lua Cheia"
+description = "Na primeira noite os inimigos se escondem mais na sombra, mas dão experiência em dobro."
+icon = "LUA"
+weight = 1.0
+max_per_match = 1
+needs_interact = false
+model_path = ""
+params = {}
+
+[resource]
+script = ExtResource("1_params")
+events = Array[ExtResource("2_def")]([SubResource("Ev_circulo"), SubResource("Ev_altar"), SubResource("Ev_poco"), SubResource("Ev_estatua"), SubResource("Ev_selo"), SubResource("Ev_desafio"), SubResource("Ev_mercador")])
+full_moon = SubResource("Ev_lua")
+min_events = 4
+max_events = 6
+min_from_start = 40.0
+min_spacing = 35.0
+map_margin = 10.0
+activate_radius = 2.5
+alert_radius = 20.0
+alert_seconds = 3.0
+full_moon_chance = 0.35
+full_moon_xp_mult = 2.0
+full_moon_hide_mult = 0.5
+golden_reward_rarity = "raro"
+challenge_reward_rarity = "raro"
+merchant_prices = {
+"comum": 30,
+"incomum": 50,
+"lendario": 150,
+"raro": 80
+}
+auto_first_s = 90.0
+auto_gap_s = 90.0

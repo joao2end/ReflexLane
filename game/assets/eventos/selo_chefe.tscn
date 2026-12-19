@@ -1,0 +1,65 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Material" path="res://assets/estruturas/materiais/ponte_alvenaria.tres" id="1"]
+[ext_resource type="Material" path="res://assets/estruturas/materiais/ponte_tabuas_old.tres" id="2"]
+[ext_resource type="Material" path="res://assets/estruturas/materiais/ponte_tabuas_brown.tres" id="3"]
+[ext_resource type="Material" path="res://assets/eventos/pedra_lavrada.tres" id="4"]
+[ext_resource type="Material" path="res://assets/eventos/agua_evento.tres" id="5"]
+[ext_resource type="PackedScene" path="res://assets/estruturas/ruina_lavrada_coluna_quebrada.glb" id="6"]
+
+[sub_resource type="BoxMesh" id="Laje"]
+size = Vector3(3.2, 0.28, 3.2)
+
+[sub_resource type="TorusMesh" id="Marca"]
+inner_radius = 0.85
+outer_radius = 1.05
+rings = 32
+ring_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="Entalhe"]
+albedo_color = Color(0.2, 0.17, 0.14, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="Risco"]
+size = Vector3(1.6, 0.04, 0.16)
+
+[node name="SeloChefe" type="Node3D"]
+
+[node name="Laje" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, 0)
+mesh = SubResource("Laje")
+material_override = ExtResource("4")
+
+[node name="Marca" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.12, 0, 0, 0, 1, 0, 0.29, 0)
+mesh = SubResource("Marca")
+material_override = SubResource("Entalhe")
+cast_shadow = 0
+
+[node name="RiscoA" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.7074, 0, -0.7068, 0, 1, 0, 0.7068, 0, 0.7074, 0, 0.29, 0)
+mesh = SubResource("Risco")
+material_override = SubResource("Entalhe")
+cast_shadow = 0
+
+[node name="RiscoB" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.7074, 0, 0.7068, 0, 1, 0, -0.7068, 0, 0.7074, 0, 0.29, 0)
+mesh = SubResource("Risco")
+material_override = SubResource("Entalhe")
+cast_shadow = 0
+
+[node name="Coluna0" parent="." instance=ExtResource("6")]
+transform = Transform3D(0.4386, 0, -0.4382, 0, 0.62, 0, 0.4382, 0, 0.4386, 1.3794, 0, 1.3783)
+metadata/material_override = ExtResource("4")
+
+[node name="Coluna1" parent="." instance=ExtResource("6")]
+transform = Transform3D(-0.4382, 0, -0.4386, 0, 0.62, 0, 0.4386, 0, -0.4382, -1.3783, 0, 1.3794)
+metadata/material_override = ExtResource("4")
+
+[node name="Coluna2" parent="." instance=ExtResource("6")]
+transform = Transform3D(-0.4386, 0, 0.4382, 0, 0.62, 0, -0.4382, 0, -0.4386, -1.3794, 0, -1.3783)
+metadata/material_override = ExtResource("4")
+
+[node name="Coluna3" parent="." instance=ExtResource("6")]
+transform = Transform3D(0.4382, 0, 0.4386, 0, 0.62, 0, -0.4386, 0, 0.4382, 1.3783, 0, -1.3794)
+metadata/material_override = ExtResource("4")

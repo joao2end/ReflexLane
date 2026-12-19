@@ -134,3 +134,7 @@ recortes das texturas de acabamento do Fantasy Props MegaKit (Quaternius, CC0; `
 | `itens_partida/tridente_partido.glb` | Tridente Partido | script + Poly Haven | CC0 |
 | `itens_partida/coracao_do_rio.glb` | Coração do Rio | script + Poly Haven | CC0 |
 | `itens_partida/concha_dourada.glb` | Concha Dourada | script + Poly Haven | CC0 |
+
+## Eventos da partida (D-161)
+
+Os 7 eventos de mapa (`assets/eventos/*.tscn`) são montados por `art/blender/eventos.py` só com o que já estava no projeto: as ruínas lavradas e as pedras de vau escaneadas de `assets/estruturas/` (D-153), a moeda e a bolsa de `assets/itens/` (D-120) e as texturas Poly Haven (CC0) já importadas — **Defense Wall 02** (pedra lavrada, `eventos/pedra_lavrada.tres`), **Mossy Stone Wall** (mureta do poço), **Old Planks 02** e **Brown Planks 05** (madeira do poço, do estandarte e da carroça do mercador). Nada novo foi baixado.
