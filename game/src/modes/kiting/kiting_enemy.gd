@@ -114,6 +114,9 @@ var _windup_left: float = -1.0
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_i: int = 0
 var _repath_left: float = 0.0
+## D-158 pressure: hp and damage of this enemy before the pressure factor of the match.
+var _base_max_hp: float = 0.0
+var _base_damage: float = 0.0
 
 
 func configure(p: EloParams, player: Player) -> void:
@@ -123,6 +126,8 @@ func configure(p: EloParams, player: Player) -> void:
 	attack_cooldown = p.enemy_attack_cooldown
 	attack_windup = p.enemy_attack_windup
 	_player = player
+	_base_max_hp = max_hp
+	_base_damage = attack_damage
 
 
 func body_radius() -> float:
@@ -137,8 +142,16 @@ func make_boss(p: EloParams, display_name: String, scale: float) -> void:
 	boss_name = display_name
 	size_mult = scale
 	max_hp = p.enemy_max_hp * p.boss_hp_mult
+	_base_max_hp = max_hp
 	move_speed = p.enemy_move_speed * p.boss_speed_mult
 	_scale_windup(p.boss_windup_mult)
+
+
+## D-158 pressure: hp and damage = the base x the factors (call before it enters the field; the
+## hp is reset to the new max by reset_state / _ready).
+func apply_pressure(hp_mult: float, damage_mult: float) -> void:
+	max_hp = _base_max_hp * hp_mult
+	attack_damage = _base_damage * damage_mult
 
 
 func is_boss() -> bool:

@@ -522,8 +522,9 @@ func set_weapons(defs: Array) -> void:
 
 
 ## D-158: the weapon card adds `def` to the loadout (the hand does not change); false when it is
-## already there or the loadout is full (Arsenal.max_weapons).
-func add_weapon(def: Resource) -> bool:
+## already there or the loadout is full (`slots` > 0: the player's weapon slots; never past
+## Arsenal.max_weapons).
+func add_weapon(def: Resource, slots: int = 0) -> bool:
 	var w: PickupItem = def as PickupItem
 	if w == null or get_weapon_ids().has(w.id):
 		return false
@@ -532,7 +533,10 @@ func add_weapon(def: Resource) -> bool:
 		var cur: PickupItem = _weapon if _weapon != null else a.get_weapon(get_weapon_id())
 		if cur != null:
 			_loadout.append(cur)
-	if _loadout.size() >= Arsenal.get_default().max_weapons:
+	var cap: int = Arsenal.get_default().max_weapons
+	if slots > 0:
+		cap = mini(cap, slots)
+	if _loadout.size() >= cap:
 		return false
 	_loadout.append(w)
 	Log.event(WEAPON_LOG, "added", {"id": w.id, "slot": _loadout.size() - 1})
@@ -699,6 +703,14 @@ func _upgrade_bonus(stat: String) -> float:
 		if _upgrades[i].buff_stat == stat:
 			b += _upgrades[i].bonus_for(_upgrade_stacks[i])
 	return b
+
+
+## D-158 pressure: every upgrade / tome stack of the match (drops and cards).
+func get_total_upgrade_stacks() -> int:
+	var n: int = 0
+	for s: int in _upgrade_stacks:
+		n += s
+	return n
 
 
 ## D-158: summed bonus (fraction) of the upgrades and tomes on `stat` (PickupItem.STAT_*).

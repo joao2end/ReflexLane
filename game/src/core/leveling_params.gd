@@ -52,6 +52,23 @@ const BOSS_REWARD_CHOICE: String = "escolha"
 ## Heal card (when fewer than cards_per_level valid cards): share of the max hp healed.
 @export var fallback_heal_frac: float = 0.3
 @export var heal_name: String = "Cura"
+@export_group("Pressao")
+## D-158 pressure (like the genre: the stronger she gets, the tougher the enemies that come in).
+## Power = pressure_level_weight x (level - 1) + pressure_stack_weight x upgrade/tome stacks.
+@export var pressure_level_weight: float = 1.0
+@export var pressure_stack_weight: float = 1.0
+## Enemy hp / damage x (1 + per_power x power), never above the max factor.
+@export var pressure_hp_per_power: float = 0.0
+@export var pressure_hp_max: float = 1.0
+@export var pressure_damage_per_power: float = 0.0
+@export var pressure_damage_max: float = 1.0
+## Share of the pressure the bosses (and their escort) take (0 = none, 1 = the same as the rest).
+@export var pressure_boss_share: float = 1.0
+## Submode (misto, range, melee, survivor) -> x the power (missing = 1): each submode feels the
+## heroine's power differently (like the D-147 per-submode Fácil).
+@export var pressure_submode_mult: Dictionary = {}
+## Difficulty level (facil, medio, dificil, expert) -> x the power (missing = 1).
+@export var pressure_level_mult: Dictionary = {}
 
 static var _default: LevelingParams
 
@@ -89,6 +106,19 @@ func tome_ids() -> PackedStringArray:
 		if t != null and not out.has(t.id):
 			out.append(t.id)
 	return out
+
+
+func power_of(level: int, stacks: int, submode: String = "", difficulty: String = "") -> float:
+	var p: float = pressure_level_weight * float(maxi(level, 1) - 1) + pressure_stack_weight * float(maxi(stacks, 0))
+	return p * float(pressure_submode_mult.get(submode, 1.0)) * float(pressure_level_mult.get(difficulty, 1.0))
+
+
+func pressure_hp(power: float) -> float:
+	return clampf(1.0 + pressure_hp_per_power * maxf(power, 0.0), 1.0, maxf(pressure_hp_max, 1.0))
+
+
+func pressure_damage(power: float) -> float:
+	return clampf(1.0 + pressure_damage_per_power * maxf(power, 0.0), 1.0, maxf(pressure_damage_max, 1.0))
 
 
 ## The weapon upgrade entry of `stat` ({} when missing).
