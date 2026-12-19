@@ -68,7 +68,7 @@ O jogador escolhe a dificuldade antes da partida entre 4 níveis; a dificuldade 
 
 Os níveis vivem em `game/data/dificuldades.tres`; cada um usa os números de uma linha da tabela interna de calibração `game/data/elos.tres` (Fácil = bronze, Médio = ouro, Difícil = diamante, Expert = desafiante), nunca espalhados no código e nunca mostrados ao jogador. Os valores são ajustados por testes de balanceamento automatizados (D-029): o robô típico de cada nível vence o próprio nível na faixa, vence menos o nível acima e o robô perfeito vence o Expert. O Survivor independe do nível (usa os números do Médio).
 
-## Progressão entre partidas (D-116, D-158)
+## Progressão entre partidas (D-116, D-158, D-161)
 
 Inspirada no Megabonk só na mecânica (nomes, arte e números próprios). Plano em 4 fases (D-158):
 
@@ -78,6 +78,8 @@ Inspirada no Megabonk só na mecânica (nomes, arte e números próprios). Plano
 4. **Seletor do sorteio (fase 4):** tirar do sorteio o que o jogador não quer.
 
 Na Loja e na Montagem cada peça mostra uma imagem quadrada (D-162): miniatura pré-renderizada do próprio modelo 3D (arma, armadura vestida na heroína, item), ícone simples para espaços de arma e Seletor; peça travada fica apagada. A Montagem fica nos 45% da largura (heroína à direita); a Loja usa a largura toda para caber as 22 peças com imagem.
+
+**Eventos na partida (D-161).** Cada partida sorteia 4–6 eventos de mapa pela semente (longe do início e entre si, ativados de perto e com G quando precisa): Círculo da Maré (6 s dentro do anel = carta; dourado = item raro), Altar da Cobiça (+25 de ouro, inimigos +5% até o fim), Poço Calmo (puxa os orbes), Estátua Antiga (carta + item grátis), Selo do Chefe (próximo chefe mais forte, escolta maior, 2 baús), Desafio da Formação (formação de elite: 40 s sem dano = item raro) e Mercador da Névoa (só à noite, 3 itens por ouro). Em parte das partidas a primeira noite é de Lua Cheia: inimigos mais escondidos na sombra e experiência em dobro. Alerta no HUD e marcador no mundo; números em `data/eventos.tres`.
 
 ## Resultado (D-136; substitui a pontuação por elo da D-009/D-036)
 
