@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://harness/miniaturas/gerar_miniaturas.gd" id="1_gerar"]
+
+[node name="GerarMiniaturas" type="Node"]
+script = ExtResource("1_gerar")

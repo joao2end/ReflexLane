@@ -9,6 +9,10 @@ extends Control
 ## the armor's colour, a moss column on the left. Contract: tests/CONTRATO_arsenal_d116.md.
 ## D-158 phase 4: a "Seletor" button opens the Seletor screen (seletor.tscn) once it is bought in the
 ## Loja; before that it shows disabled, its tip pointing to the Loja.
+## D-162: every armor/weapon card shows the piece's pre-rendered thumbnail (Miniaturas, the same
+## texture as the Loja) in a slot frame on its left; a piece not bought (locked, or available in the
+## Loja) has it dimmed. The column stays inside 45% of the width (D-145).
+## Contract: tests/CONTRATO_imagens_loja_d162.md, "Montagem".
 
 signal scene_requested(next: Node)
 
@@ -31,17 +35,25 @@ const SELECTOR_TIP_LOCKED: String = "Compre o Seletor na Loja (libera com %d mis
 const SLOT_LINE: String = "Q %s   ·   W %s   ·   E %s   ·   R %s\nPassiva: %s"
 
 ## --- layout (px at the 1920x1080 reference) ---
-const MARGIN: Vector2 = Vector2(96.0, 44.0)
-const COLUMN_W: float = 800.0
+## D-162: 64 + 760 = 824 px, inside 45% of 1920 (864).
+const MARGIN: Vector2 = Vector2(64.0, 32.0)
+const COLUMN_W: float = 760.0
 const PANEL_RADIUS: int = 20
 const PANEL_PAD: Vector2 = Vector2(28.0, 20.0)
-const PANEL_SEPARATION: int = 14
+const PANEL_SEPARATION: int = 8
 const GRID_GAP: int = 8
 const CARD_RADIUS: int = 12
-const CARD_PAD: Vector2 = Vector2(16.0, 6.0)
+const CARD_PAD: Vector2 = Vector2(10.0, 4.0)
 const ARMOR_H: float = 76.0
-const WEAPON_H: float = 58.0
-const DOT_SIZE: int = 18
+const WEAPON_H: float = 76.0
+## D-162: the thumbnail (>= 64 logical px, D-121), its frame padding and the gap to the text.
+const IMAGE_SIZE: float = 64.0
+const IMAGE_FRAME_PAD: float = 2.0
+const IMAGE_GAP: float = 12.0
+const IMAGE_RADIUS: int = 8
+## Not bought: neutral dark tint on the image (never hidden); bought: untinted.
+const IMAGE_DIM_SHADE: float = 0.5
+const IMAGE_DIM_ALPHA: float = 0.85
 const PLAY_H: float = 72.0
 const PLAY_RADIUS: int = 16
 const GHOST_H: float = 56.0
@@ -70,6 +82,8 @@ var _armor: String = ""
 var _weapons: Array = []
 var _armor_buttons: Dictionary = {}
 var _weapon_buttons: Dictionary = {}
+## D-162: piece id -> its TextureRect (inside the card's button).
+var _images: Dictionary = {}
 var _detail: Label
 var _hint: Label
 var _start_button: Button
@@ -113,6 +127,11 @@ func get_armor() -> String:
 
 func get_weapons() -> Array:
 	return _weapons.duplicate()
+
+
+## D-162: the image of piece `id`'s card (null for an unknown id).
+func get_item_image(id: String) -> TextureRect:
+	return _images.get(id, null) as TextureRect
 
 
 ## D-158: weapon slots bought (1 to max_weapons).
@@ -294,7 +313,7 @@ func _panel() -> Control:
 	v.add_child(_label(ARMOR_SECTION, SIZE_SECTION, _t.texto_suave, _caps_font))
 	var armors: GridContainer = _grid()
 	for a: ArmorDef in _arsenal.armors:
-		var b: Button = _card(a.color, ARMOR_H)
+		var b: Button = _card(a.id, ARMOR_H)
 		b.pressed.connect(_on_armor_pressed.bind(a.id))
 		_hover_hint(b, a.id)
 		armors.add_child(b)
@@ -309,7 +328,7 @@ func _panel() -> Control:
 	v.add_child(_label(WEAPON_SECTION[slots - 1], SIZE_SECTION, _t.texto_suave, _caps_font))
 	var weapons: GridContainer = _grid()
 	for w: WeaponDef in _arsenal.weapons:
-		var b: Button = _card(w.color, WEAPON_H)
+		var b: Button = _card(w.id, WEAPON_H)
 		b.pressed.connect(_on_weapon_pressed.bind(w.id))
 		_hover_hint(b, w.id)
 		weapons.add_child(b)
@@ -330,21 +349,16 @@ func _grid() -> GridContainer:
 	return g
 
 
-## A card: a toggle button with the item's colour dot; chosen = leaf fill and dark text.
-func _card(color: Color, h: float) -> Button:
+## A card: a toggle button with the piece's image on the left; chosen = leaf fill and dark text.
+func _card(id: String, h: float) -> Button:
 	var b: Button = Button.new()
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_ALL
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.custom_minimum_size = Vector2((COLUMN_W - PANEL_PAD.x * 2.0 - GRID_GAP) * 0.5, h)
 	b.add_theme_font_override(&"font", _bold)
 	b.add_theme_font_size_override(&"font_size", SIZE_CARD)
-	b.icon = HudTheme.disc(DOT_SIZE)
-	b.add_theme_constant_override(&"h_separation", 12)
-	for k: StringName in [&"icon_normal_color", &"icon_hover_color", &"icon_focus_color", &"icon_pressed_color",
-			&"icon_hover_pressed_color"]:
-		b.add_theme_color_override(k, color)
-	b.add_theme_color_override(&"icon_disabled_color", HudTheme.with_alpha(color, 0.35))
 	b.add_theme_color_override(&"font_color", _t.texto)
 	b.add_theme_color_override(&"font_hover_color", _t.texto)
 	b.add_theme_color_override(&"font_focus_color", _t.texto)
@@ -353,16 +367,55 @@ func _card(color: Color, h: float) -> Button:
 	b.add_theme_color_override(&"font_disabled_color", HudTheme.with_alpha(_t.texto_suave, 0.7))
 	var track: Color = HudTheme.with_alpha(_t.slot, 0.92)
 	var edge: Color = HudTheme.with_alpha(_t.contorno, 0.35)
-	b.add_theme_stylebox_override(&"normal", _t.box(track, CARD_RADIUS, edge, 1, CARD_PAD))
-	b.add_theme_stylebox_override(&"hover", _t.box(HudTheme.with_alpha(_t.slot, 1.0), CARD_RADIUS,
-		HudTheme.with_alpha(_t.contorno, 0.7), 1, CARD_PAD))
-	b.add_theme_stylebox_override(&"pressed", _t.box(_t.destaque, CARD_RADIUS, _t.texto, 0, CARD_PAD))
-	b.add_theme_stylebox_override(&"hover_pressed", _t.box(_ramp(2), CARD_RADIUS, _t.texto, 0, CARD_PAD))
-	b.add_theme_stylebox_override(&"disabled", _t.box(HudTheme.with_alpha(_t.painel, 0.5), CARD_RADIUS,
-		HudTheme.with_alpha(_t.contorno, 0.2), 1, CARD_PAD))
+	b.add_theme_stylebox_override(&"normal", _card_box(track, edge, 1))
+	b.add_theme_stylebox_override(&"hover", _card_box(HudTheme.with_alpha(_t.slot, 1.0),
+		HudTheme.with_alpha(_t.contorno, 0.7), 1))
+	b.add_theme_stylebox_override(&"pressed", _card_box(_t.destaque, _t.texto, 0))
+	b.add_theme_stylebox_override(&"hover_pressed", _card_box(_ramp(2), _t.texto, 0))
+	b.add_theme_stylebox_override(&"disabled", _card_box(HudTheme.with_alpha(_t.painel, 0.5),
+		HudTheme.with_alpha(_t.contorno, 0.2), 1))
 	b.add_theme_stylebox_override(&"focus", _t.focus_ring(CARD_RADIUS))
 	b.pressed.connect(func() -> void: Sfx.play("ui_click"))
+	_images[id] = _add_image(b, id)
 	return b
+
+
+## D-162: the dimmed tint of a piece that cannot be taken yet (grey, still visible).
+static func _image_dim() -> Color:
+	return HudTheme.with_alpha(Color.WHITE.darkened(IMAGE_DIM_SHADE), IMAGE_DIM_ALPHA)
+
+
+## A card box whose text starts right of the image.
+func _card_box(bg: Color, edge: Color, edge_w: int) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = _t.box(bg, CARD_RADIUS, edge, edge_w, CARD_PAD)
+	sb.content_margin_left = CARD_PAD.x + IMAGE_SIZE + IMAGE_FRAME_PAD * 2.0 + IMAGE_GAP
+	return sb
+
+
+## D-162: the piece's thumbnail in a slot frame, pinned to the left of the card (vertically centred).
+func _add_image(b: Button, id: String) -> TextureRect:
+	var side: float = IMAGE_SIZE + IMAGE_FRAME_PAD * 2.0
+	var frame: PanelContainer = PanelContainer.new()
+	frame.name = "Moldura"
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override(&"panel", _t.box(HudTheme.with_alpha(_t.slot, 1.0), IMAGE_RADIUS,
+		HudTheme.with_alpha(_t.contorno, 0.45), 1, Vector2(IMAGE_FRAME_PAD, IMAGE_FRAME_PAD)))
+	frame.anchor_top = 0.5
+	frame.anchor_bottom = 0.5
+	frame.offset_left = CARD_PAD.x
+	frame.offset_right = CARD_PAD.x + side
+	frame.offset_top = -side * 0.5
+	frame.offset_bottom = side * 0.5
+	var img: TextureRect = TextureRect.new()
+	img.name = "Imagem"
+	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	img.texture = Miniaturas.texture_for(id)
+	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	img.custom_minimum_size = Vector2(IMAGE_SIZE, IMAGE_SIZE)
+	frame.add_child(img)
+	b.add_child(frame)
+	return img
 
 
 func _actions() -> Control:
@@ -548,6 +601,9 @@ func _refresh() -> void:
 func _paint(b: Button, id: String, item_name: String, chosen: bool, prefix: String) -> void:
 	var unlocked: bool = _store.is_unlocked(id)
 	b.disabled = not unlocked
+	var img: TextureRect = _images.get(id, null) as TextureRect
+	if img != null:
+		img.modulate = Color.WHITE if unlocked else _image_dim()
 	b.set_pressed_no_signal(chosen and unlocked)
 	var m: MissionDef = _arsenal.mission_unlocking(id)
 	if unlocked:
