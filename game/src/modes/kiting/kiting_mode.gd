@@ -17,8 +17,12 @@ extends Node3D
 ## D-096 Survivor: no phases, level or duration; enemies spawn without end outside the
 ## heroine's sight (curve in res://data/survivor.tres, units of its base_level), hits only
 ## take hp, and the match ends when she dies (time survived + kills, record saved).
-## D-093: pickups (bool, default true: collectible weapons/buffs on the map, KitingPickups;
-## false = none, e.g. BalanceRunner) and pickup_respawn_seconds (float, tests only).
+## D-093: pickups (bool, default true: collectible weapons/buffs, KitingPickups; false = none,
+## e.g. BalanceRunner). D-133: they drop from the enemies the heroine destroys; tests only:
+## pickup_drop_chance (float, replaces every drop chance), pickup_lifetime_seconds (float) and
+## unlocked_weapons (Array of weapon ids; missing = the save's, D-127/D-116). D-157:
+## pickup_auto_collect (bool, tests and the balance bot only: upgrades apply the moment they
+## drop); bosses destroyed by the heroine always drop upgrades.
 ## The pickups exist in every submode (D-096), the Survivor included.
 ## D-107: map_seed (int, fixes the seed of the semantic map; else the data's map_seed, and
 ## with -1 a new seed every match).
@@ -168,7 +172,11 @@ var _impact: ImpactFeedback
 var _click_feedback: ClickFeedback
 ## D-093: collectibles on the map (null when scenario_setup "pickups" is false).
 var _pickups_enabled: bool = true
-var _pickup_respawn_override: float = -1.0
+var _pickup_lifetime_override: float = -1.0
+var _pickup_chance_override: float = -1.0
+var _pickup_auto_collect: bool = false
+## D-127: weapon ids that may drop (null = read the save).
+var _unlocked_weapons: Variant = null
 var _pickups: KitingPickups
 ## D-107: seed asked by scenario_setup ("map_seed", -1 = none), seed in use and the terrain
 ## field of this match.
@@ -241,7 +249,10 @@ func scenario_setup(cfg: Dictionary) -> void:
 	_player_start = Arena.to_vec3(cfg.get("player_pos", null), Vector3.ZERO)
 	_enemies_passive = bool(cfg.get("enemies_passive", false))
 	_pickups_enabled = bool(cfg.get("pickups", true))
-	_pickup_respawn_override = float(cfg.get("pickup_respawn_seconds", -1.0))
+	_pickup_lifetime_override = float(cfg.get("pickup_lifetime_seconds", -1.0))
+	_pickup_chance_override = float(cfg.get("pickup_drop_chance", -1.0))
+	_pickup_auto_collect = bool(cfg.get("pickup_auto_collect", false))
+	_unlocked_weapons = cfg.get("unlocked_weapons", null)
 	if cfg.has("map_seed"):
 		_seed_override = maxi(int(cfg["map_seed"]), 0)
 	_day_night_start = float(cfg.get("day_night_start", 0.0))
@@ -408,7 +419,8 @@ func _ready() -> void:
 	# D-093/D-096: the map collectibles exist in every submode, the Survivor included.
 	if _pickups_enabled:
 		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
-				_pickup_respawn_override, _map_seed)
+				_weapons_that_drop(), _map_seed, _pickup_lifetime_override, _pickup_chance_override,
+				_pickup_auto_collect)
 	_build_boss_pool()
 	_arsenal_run = KitingArsenal.attach(self, _player, _submode)  # D-116: missions + weapon HUD
 	Log.event("kiting", "started", {"level": _level, "phase": _run.phase, "submode": _submode,
@@ -446,6 +458,14 @@ func get_click_feedback() -> ClickFeedback:
 ## D-148: red edge vignette shown when the heroine takes damage (below every HUD layer).
 func get_damage_vignette() -> DamageVignette:
 	return _impact.get_vignette() if _impact != null else null
+
+
+## D-127/D-116: the weapons that may drop: the scenario's list, else the ones the save has
+## unlocked by the missions.
+func _weapons_that_drop() -> Array:
+	if _unlocked_weapons is Array:
+		return _unlocked_weapons as Array
+	return ProgressStore.new().unlocked_weapons()
 
 
 ## D-093: the collectibles of the map (node "Pickups"), or null without them.
@@ -1440,6 +1460,8 @@ func _on_boss_died(by_player: bool) -> void:
 	if by_player:
 		_kills += 1
 		_arsenal_run.on_kill()  # D-116
+	if _pickups != null:
+		_pickups.on_boss_died(b, by_player)  # D-157: guaranteed upgrades
 	b.reparent(_dying_root)
 	_dismiss_escort()  # D-138: the escort leaves with its boss
 	if not _run.is_survivor():
@@ -1591,6 +1613,8 @@ func _on_enemy_died(by_player: bool, e: Unit) -> void:
 	if by_player:
 		_kills += 1
 		_arsenal_run.on_kill()  # D-116
+	if _pickups != null:
+		_pickups.on_enemy_died(e, by_player)  # D-133: items drop from the destroyed enemies
 	# The body stays until its death animation ends (Unit frees itself), but it leaves
 	# the Enemies container now so counts only see living enemies.
 	e.reparent(_dying_root)
@@ -1774,7 +1798,7 @@ func _on_phase_restarted(phase: int) -> void:
 	_hazards.clear()
 	_break_left = -1.0
 	_player.reset_to(_phase_player_position)
-	# D-093: default weapon again, buffs over (the items on the map stay as they are).
+	# D-093: default weapon again (D-157: the upgrade stacks stay; the items on the floor too).
 	_player.reset_pickups()
 	_player.grant_invulnerability(RESTART_GRACE_SECONDS)
 	_place_enemies()

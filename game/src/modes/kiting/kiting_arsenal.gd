@@ -3,7 +3,8 @@ extends Node
 ## D-116 in the Kiting match: the mission counters of this match (any submode), the missions
 ## completed on the spot (log, toast, unlock saved right away), the counters saved at the end
 ## (flush: end of match, back to the menu, mode leaving the tree; never per kill, D-002), and the
-## weapon HUD of the loadout ("HudArma": weapon in her hand, keys 1/2, buff timers; D-137 look).
+## weapon HUD of the loadout ("HudArma": weapon in her hand, keys 1/2 and, D-157, the permanent
+## upgrade stacks "UpgradeStacks"; D-137 look).
 ## Contract: tests/CONTRATO_arsenal_d116.md, "Missoes na partida".
 
 const NODE_NAME: String = "Arsenal"
@@ -22,7 +23,9 @@ const HUD_DOT_SIZE: Vector2 = Vector2(12.0, 12.0)
 const HUD_GAP: int = 9
 const HUD_SLOT_GAP: int = 18
 const HUD_ICON_CORNER: int = 8
-const HUD_SECONDS_SUFFIX: String = " s"
+## D-157: upgrade row text (name, stacks, bonus %) and the cap mark.
+const HUD_UPGRADE_FORMAT: String = "%s x%d  +%d%%"
+const HUD_UPGRADE_MAX: String = "  máx"
 ## Toast (top centre, under the top panel and the boss bar).
 const TOAST_NODE: String = "MissaoToast"
 const TOAST_TOP_FRACTION: float = 0.2
@@ -66,11 +69,11 @@ var _other_key_panel: Control
 var _other_label: Label
 var _shown_weapon: String = "-"
 var _shown_slot: int = -1
-var _buff_items: Array[PickupItem] = []
-var _buff_labels: Array[Label] = []
-var _buff_rows: Array[Control] = []
-var _buff_box: Control
-var _buff_shown: PackedInt32Array = PackedInt32Array()
+var _up_items: Array[PickupItem] = []
+var _up_labels: Array[Label] = []
+var _up_rows: Array[Control] = []
+var _up_box: Control
+var _up_shown: PackedInt32Array = PackedInt32Array()
 
 
 static func attach(mode: Node, player: Player, submode: String) -> KitingArsenal:
@@ -266,7 +269,7 @@ func _build_toast() -> void:
 
 # --- weapon HUD ----------------------------------------------------------------------------
 
-## Bottom-left (D-137): buff timers on top, then the weapons: the key of the slot in her hand,
+## Bottom-left (D-137): the upgrade stacks on top (D-157), then the weapons: the key of the slot in her hand,
 ## the weapon's colour chip and its name ("WeaponLabel"), and, dimmer, the other key and weapon.
 func _build_hud() -> void:
 	var t: HudTheme = HudTheme.get_default()
@@ -295,7 +298,7 @@ func _build_hud() -> void:
 	col.add_theme_constant_override(&"separation", HUD_GAP)
 	col.alignment = BoxContainer.ALIGNMENT_END
 	panel.add_child(col)
-	_build_buffs(t, col)
+	_build_upgrades(t, col)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "WeaponSlots"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -355,14 +358,16 @@ func _key_chip(t: HudTheme, active: bool) -> PanelContainer:
 	return p
 
 
-func _build_buffs(t: HudTheme, col: Container) -> void:
-	var timers: VBoxContainer = VBoxContainer.new()
-	timers.name = "BuffTimers"
-	timers.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	timers.add_theme_constant_override(&"separation", 2)
-	timers.visible = false
-	col.add_child(timers)
-	_buff_box = timers
+## D-157: one row per upgrade (a dot of its colour + name, stacks and bonus, in cream), shown
+## only with stacks; the rows change only when a stack is added or reset.
+func _build_upgrades(t: HudTheme, col: Container) -> void:
+	var box: VBoxContainer = VBoxContainer.new()
+	box.name = "UpgradeStacks"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override(&"separation", 2)
+	box.visible = false
+	col.add_child(box)
+	_up_box = box
 	var set: PickupSet = PickupSet.get_default()
 	if set == null:
 		return
@@ -370,7 +375,8 @@ func _build_buffs(t: HudTheme, col: Container) -> void:
 		if it.is_weapon():
 			continue
 		var row: HBoxContainer = HBoxContainer.new()
-		row.name = "BuffRow_" + it.id
+		row.name = "Upgrade_" + it.id
+		row.set_meta(&"upgrade_id", it.id)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override(&"separation", HUD_GAP)
 		row.visible = false
@@ -382,13 +388,13 @@ func _build_buffs(t: HudTheme, col: Container) -> void:
 		dot.add_theme_stylebox_override(&"panel", t.flat_box(it.color, roundi(HUD_DOT_SIZE.y * 0.5)))
 		row.add_child(dot)
 		var l: Label = t.label("", HUD_FONT_SIZE)
-		l.name = "Buff_" + it.id
+		l.name = "UpgradeText_" + it.id
 		row.add_child(l)
-		timers.add_child(row)
-		_buff_items.append(it)
-		_buff_labels.append(l)
-		_buff_rows.append(row)
-		_buff_shown.append(0)
+		box.add_child(row)
+		_up_items.append(it)
+		_up_labels.append(l)
+		_up_rows.append(row)
+		_up_shown.append(0)
 
 
 func _update_hud() -> void:
@@ -398,11 +404,10 @@ func _update_hud() -> void:
 	var slot: int = _player.get_weapon_slot()
 	if id != _shown_weapon or slot != _shown_slot:
 		_show_weapons(id, slot)
-	for k: int in _buff_items.size():
-		var left: float = _player.get_buff_time_left(_buff_items[k].id)
-		var secs: int = ceili(left) if left > 0.0 else 0
-		if secs != _buff_shown[k]:
-			_show_buff(k, secs)
+	for k: int in _up_items.size():
+		var stacks: int = _player.get_upgrade_stacks(_up_items[k].id)
+		if stacks != _up_shown[k]:
+			_show_upgrade(k, stacks)
 
 
 func _show_weapons(id: String, slot: int) -> void:
@@ -425,13 +430,18 @@ func _show_weapons(id: String, slot: int) -> void:
 		_other_label.text = _arsenal.item_name(str(ids[other]))
 
 
-func _show_buff(k: int, secs: int) -> void:
-	_buff_shown[k] = secs
-	var l: Label = _buff_labels[k]
-	_buff_rows[k].visible = secs > 0
-	if secs > 0:
-		l.text = _buff_items[k].name + "  " + str(secs) + HUD_SECONDS_SUFFIX
+## D-157: "Velocidade x2  +9%" (and "máx" at the cap); hidden without stacks.
+func _show_upgrade(k: int, stacks: int) -> void:
+	_up_shown[k] = stacks
+	var it: PickupItem = _up_items[k]
+	_up_rows[k].visible = stacks > 0
+	if stacks > 0:
+		var bonus: float = it.bonus_for(stacks)
+		var txt: String = HUD_UPGRADE_FORMAT % [it.name, stacks, roundi(bonus * 100.0)]
+		if bonus >= it.stack_cap - 0.0001:
+			txt += HUD_UPGRADE_MAX
+		_up_labels[k].text = txt
 	var any: bool = false
-	for row: Control in _buff_rows:
+	for row: Control in _up_rows:
 		any = any or row.visible
-	_buff_box.visible = any
+	_up_box.visible = any

@@ -29,6 +29,8 @@ signal hit_blocked(kind: String)
 ## "ataque", the clicked ground point and the attacked enemy (null without one). Only the mouse
 ## orders emit it: command_move/command_attack called directly (bots, simulations) do not.
 signal order_marked(kind: String, point: Vector3, target: Node3D)
+## D-157: a permanent upgrade stack was added (upgrade id, its stacks now).
+signal upgrade_added(id: String, stacks: int)
 
 const BODY_RADIUS: float = 0.4
 ## Heroine model (D-041, art/blender/assets/heroina.py).
@@ -221,15 +223,14 @@ var _weapon_speed_mult: float = 1.0
 var _weapon_damage_mult: float = 1.0
 var _weapon_projectile_mult: float = 1.0
 var _weapon_aoe: float = 0.0
-## D-093 active buffs, one entry per buff id ever started (seconds left 0 = off).
-var _buffs: Array[PickupItem] = []
-var _buff_left: PackedFloat32Array = PackedFloat32Array()
-## Cached products of the active buffs (recomputed only when a buff starts or ends) and the
-## number running, so the per-frame stat queries cost nothing extra without buffs.
-var _buff_move_mult: float = 1.0
-var _buff_cooldown_mult: float = 1.0
-var _buff_attack_mult: float = 1.0
-var _buffs_running: int = 0
+## D-157 permanent upgrades of the match: one entry per upgrade id ever picked and its stacks.
+var _upgrades: Array[PickupItem] = []
+var _upgrade_stacks: PackedInt32Array = PackedInt32Array()
+## Cached factors of the upgrades (recomputed only when a stack is added or reset), so the
+## per-frame stat queries cost nothing extra.
+var _up_move_mult: float = 1.0
+var _up_cooldown_mult: float = 1.0
+var _up_attack_mult: float = 1.0
 
 
 func _init() -> void:
@@ -394,13 +395,13 @@ func _slot_cooldown(i: int) -> float:
 		SLOT_W:
 			base = kit.w_cooldown
 	if _armor_kit == null:
-		return base * _stat(STAT_COOLDOWN_MULT) * _buff_cooldown_mult
+		return base * _stat(STAT_COOLDOWN_MULT) * _up_cooldown_mult
 	# D-116: Q/W/E/R of the armor (Q only replaces the kit's base; augments still apply).
 	var slot: String = SLOT_KEYS[i]
 	var own: float = _armor_kit.base_cooldown(slot)
 	if own >= 0.0:
 		base = own
-	return base * _stat(STAT_COOLDOWN_MULT) * _buff_cooldown_mult * _armor_kit.cooldown_mult(slot)
+	return base * _stat(STAT_COOLDOWN_MULT) * _up_cooldown_mult * _armor_kit.cooldown_mult(slot)
 
 
 ## Seconds until `slot` ("q", "w", "e", "r", "d", "f") can be used again; 0 = ready.
@@ -433,7 +434,7 @@ func get_attack_range() -> float:
 
 ## D-093: seconds between basic attacks: attack_cooldown / (weapon x "attack_speed" buff).
 func get_attack_interval() -> float:
-	return attack_cooldown / (_weapon_speed_mult * _buff_attack_mult)
+	return attack_cooldown / (_weapon_speed_mult * _up_attack_mult)
 
 
 func get_attack_projectile_speed() -> float:
@@ -624,69 +625,66 @@ func _sync_fx_weapon() -> void:
 	_fx.set_weapon(id, _held.muzzle_of(id) if _held != null else null)
 
 
-## D-093: starts (or renews to `seconds`, never stacking) the buff `item`.
-func start_buff(item: Resource, seconds: float) -> void:
-	var b: PickupItem = item as PickupItem
-	if b == null:
+## D-157: adds one permanent stack of the upgrade `item` (velocidade, ataque, recarga).
+func add_upgrade(item: Resource) -> void:
+	var u: PickupItem = item as PickupItem
+	if u == null:
 		return
-	var i: int = _buff_index(b.id)
+	var i: int = _upgrade_index(u.id)
 	if i < 0:
-		_buffs.append(b)
-		_buff_left.append(0.0)
-		i = _buffs.size() - 1
-	_buffs[i] = b
-	_buff_left[i] = maxf(seconds, 0.0)
-	_refresh_buff_mults()
-	Log.event(PICKUP_LOG, "buff_start", {"id": b.id, "seconds": seconds})
+		_upgrades.append(u)
+		_upgrade_stacks.append(0)
+		i = _upgrades.size() - 1
+	_upgrade_stacks[i] += 1
+	_refresh_upgrade_mults()
+	Log.event(PICKUP_LOG, "upgrade", {"id": u.id, "stacks": _upgrade_stacks[i], "bonus": u.bonus_for(_upgrade_stacks[i])})
+	upgrade_added.emit(u.id, _upgrade_stacks[i])
 
 
-## Seconds left of the buff `id` (0 = off).
-func get_buff_time_left(id: String) -> float:
-	var i: int = _buff_index(id)
-	return _buff_left[i] if i >= 0 else 0.0
+## D-157: stacks of the upgrade `id` (0 without any).
+func get_upgrade_stacks(id: String) -> int:
+	var i: int = _upgrade_index(id)
+	return _upgrade_stacks[i] if i >= 0 else 0
 
 
-## D-037 phase restart: no buffs. D-116: the loadout and the weapon in her hand stay.
+## D-157: current bonus (fraction) of the upgrade `id`.
+func get_upgrade_bonus(id: String) -> float:
+	var i: int = _upgrade_index(id)
+	return _upgrades[i].bonus_for(_upgrade_stacks[i]) if i >= 0 else 0.0
+
+
+## D-157: a new match starts without stacks.
+func reset_upgrades() -> void:
+	_upgrade_stacks.fill(0)
+	_refresh_upgrade_mults()
+
+
+## D-037 phase restart. D-116: the loadout and the weapon in her hand stay; D-157: the
+## upgrade stacks stay too (nothing to reset).
 func reset_pickups() -> void:
-	_buff_left.fill(0.0)
-	_refresh_buff_mults()
+	pass
 
 
-func _buff_index(id: String) -> int:
-	for i: int in _buffs.size():
-		if _buffs[i].id == id:
+func _upgrade_index(id: String) -> int:
+	for i: int in _upgrades.size():
+		if _upgrades[i].id == id:
 			return i
 	return -1
 
 
-## Product of the multipliers of the active buffs on `stat` (1 without any).
-func _buff_mult(stat: String) -> float:
-	var m: float = 1.0
-	for i: int in _buffs.size():
-		if _buff_left[i] > 0.0 and _buffs[i].buff_stat == stat:
-			m *= _buffs[i].buff_mult
-	return m
+## Sum of the bonuses of the upgrades on `stat`.
+func _upgrade_bonus(stat: String) -> float:
+	var b: float = 0.0
+	for i: int in _upgrades.size():
+		if _upgrades[i].buff_stat == stat:
+			b += _upgrades[i].bonus_for(_upgrade_stacks[i])
+	return b
 
 
-func _refresh_buff_mults() -> void:
-	_buff_move_mult = _buff_mult(PickupItem.STAT_MOVE_SPEED)
-	_buff_cooldown_mult = _buff_mult(PickupItem.STAT_COOLDOWN)
-	_buff_attack_mult = _buff_mult(PickupItem.STAT_ATTACK_SPEED)
-	_buffs_running = 0
-	for i: int in _buffs.size():
-		if _buff_left[i] > 0.0:
-			_buffs_running += 1
-
-
-func _tick_buffs(delta: float) -> void:
-	if _buffs_running == 0:
-		return
-	for i: int in _buffs.size():
-		if _buff_left[i] > 0.0:
-			_buff_left[i] = maxf(_buff_left[i] - delta, 0.0)
-			if _buff_left[i] <= 0.0:
-				_refresh_buff_mults()
-				Log.event(PICKUP_LOG, "buff_end", {"id": _buffs[i].id})
+func _refresh_upgrade_mults() -> void:
+	_up_move_mult = 1.0 + _upgrade_bonus(PickupItem.STAT_MOVE_SPEED)
+	_up_cooldown_mult = 1.0 - _upgrade_bonus(PickupItem.STAT_COOLDOWN)
+	_up_attack_mult = 1.0 + _upgrade_bonus(PickupItem.STAT_ATTACK_SPEED)
 
 
 ## The range rings (RangeMarker, AttackMoveIndicator) follow get_attack_range().
@@ -716,7 +714,7 @@ func current_move_speed() -> float:
 	var speed: float = _stat(STAT_MOVE_SPEED) + (_stat(STAT_HEAL_SPEED_BONUS) if _haste_left > 0.0 else 0.0)
 	if _w_left > 0.0:
 		speed *= 1.0 + kit.w_speed_bonus
-	speed *= _buff_move_mult
+	speed *= _up_move_mult
 	if _armor_kit != null:
 		speed *= _armor_kit.speed_mult()
 		if _armor_kit.ignores_crowd_control():
@@ -1318,8 +1316,6 @@ func _tick_kit(delta: float) -> void:
 			Log.event("combat", "e_shield_end", {})
 	_slow_left = maxf(_slow_left - delta, 0.0)
 	_empowered_left = maxf(_empowered_left - delta, 0.0)
-	if _buffs_running > 0:
-		_tick_buffs(delta)
 	if _stealth_left > 0.0:
 		_stealth_left = maxf(_stealth_left - delta, 0.0)
 		if _stealth_left <= 0.0:

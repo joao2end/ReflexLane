@@ -1,20 +1,25 @@
 class_name KitingPickups
 extends Node3D
-## D-093: collectible weapons and buffs lying on the Kiting map
-## (res://data/coletaveis_kiting.tres). D-115 (open world): no fixed points; each item lies
-## scattered around the heroine (PickupSet.scatter_distance from her, scatter_spacing apart,
-## on walkable ground with room, around her), comes back around where she is when it
-## respawns, and an item lying farther than recall_distance is laid down near her again.
-## Same map seed and same actions, same places (seeded RNG). Walking over one
-## (ground distance <= pickup_radius) applies it to the heroine (weapon: one at a time;
-## buff: buff_seconds, renewed when picked again), hides it and starts its respawn timer;
-## it comes back after respawn_seconds. Each item is a piece (D-120: the augments show their
-## CC0 model from res://data/modelos_itens.tres, node with meta "modelo"; the rest a glowing
-## primitive, shape and colour per item) with a glow halo, floating and spinning over a ring
-## on the floor, drawn only inside the heroine's
-## sight (fog of war, D-075/D-078). D-116: the weapon/buff HUD is KitingArsenal's. Contract: tests/CONTRATO_coletaveis_kiting.md.
-## D-002: every node, mesh and material is built once (pool); collecting/respawning only
-## toggles visibility, and the per-frame updates allocate nothing.
+## D-093: collectible weapons and buffs of the Kiting (res://data/coletaveis_kiting.tres).
+## D-133: nothing lies on the map by itself. An enemy destroyed by the heroine drops one item
+## where it died (PickupSet.drop_chance, per enemy type in drop_chance_by_type), snapped to a
+## walkable spot with room, inside the map and reachable on foot. At most max_items lie on the
+## floor at once (D-127); with the floor full a death drops nothing. Each item vanishes by
+## itself after lifetime_seconds, blinking in its last blink_seconds (still collectable).
+## Buffs and the weapons already unlocked (D-127/D-116) can drop; locked weapons never do.
+## Same map seed and same deaths in the same order, same items at the same spots (own RNG).
+## Walking over one (ground distance <= pickup_radius) applies it to the heroine (weapon: one
+## at a time, the hand shows its model; D-157 upgrade: one more permanent stack). D-157: a boss
+## destroyed by her always drops boss_drop_count upgrades (never a weapon), taking the slot of
+## the item closest to vanishing when the floor is full.
+## Each slot is a piece (D-120: the CC0 model of the item, node with meta "modelo"; D-127: a
+## weapon on the floor uses the very model the hand holds; the rest a glowing primitive)
+## with a glow halo, floating and spinning over a ring on the floor, with a small hop when it
+## drops, drawn only inside the heroine's sight (fog of war, D-075/D-078). D-116: the weapon and
+## upgrade HUD is KitingArsenal's. Contract: tests/CONTRATO_coletaveis_kiting.md.
+## D-002: the pool (max_items slots, each with one piece per item that can drop) is built
+## once; dropping, collecting and expiring only toggle visibility, and the per-frame updates
+## allocate nothing.
 
 const NODE_NAME: String = "Pickups"
 const LOG_CAT: String = "pickup"
@@ -35,18 +40,31 @@ const PIECE_SCALE: float = 1.5
 const HALO_RADIUS: float = 0.5
 const HALO_ALPHA: float = 0.3
 const HALO_ENERGY: float = 1.5
-## D-120: meta of the node holding an augment's CC0 model (value: its res:// scene path).
+## D-120: meta of the node holding an item's CC0 model (value: its res:// scene path). Only the
+## piece of the item lying in the slot carries it.
 const META_MODEL: StringName = &"modelo"
-## A respawn timer at or under this is done (float steps of 1/60 s never land on 0 exactly).
-const RESPAWN_EPS: float = 0.0001
-## D-115: scatter RNG seed (mixed with the map seed), tries per item, room (m) kept from the
-## non-walkable ground (8 directions), the inset (m) inside the scatter band and how often (s)
-## the far items are recalled.
-const SCATTER_SEED: int = 93
-const SCATTER_TRIES: int = 48
-const SCATTER_CLEARANCE: float = 0.6
-const SCATTER_INSET: float = 0.3
-const RECALL_PERIOD: float = 0.25
+## D-127: longest side (m) of a weapon model on the floor (the hand's grip/offset do not apply).
+const WEAPON_FLOOR_MIN: float = 0.6
+const WEAPON_FLOOR_MAX: float = 1.2
+## A timer at or under this is done (float steps of 1/60 s never land on 0 exactly).
+const TIME_EPS: float = 0.0001
+## D-133: drop RNG seed (mixed with the map seed).
+const DROP_SEED: int = 133
+## D-133: room (m) kept from the non-walkable ground (8 directions), inset (m) from the map
+## edge, search rings (m) around the death spot and the most path checks per drop.
+const SNAP_CLEARANCE: float = 0.5
+const SNAP_EDGE: float = 1.0
+const SNAP_STEP: float = 0.25
+const SNAP_MAX: float = 4.0
+const SNAP_DIRS: int = 16
+const SNAP_PATH_CHECKS: int = 8
+## A path that ends this close (m) to the spot reaches it.
+const REACH_EPS: float = 0.2
+## D-133: hop when it drops (m over the hover, seconds) and the blink (period, hidden part, s).
+const POP_HEIGHT: float = 0.6
+const POP_SECONDS: float = 0.6
+const BLINK_PERIOD: float = 0.4
+const BLINK_OFF: float = 0.14
 
 ## Shared resources: one emissive material per item id and one mesh per shape.
 static var _materials: Dictionary = {}
@@ -56,40 +74,80 @@ static var _meshes: Dictionary = {}
 static var _ring_mesh: TorusMesh
 
 var _set: PickupSet
+## D-116: a weapon picked from the floor goes to her hand as the arsenal's definition.
+var _arsenal: Arsenal
 var _player: Player
 var _fog: FogOfWar
 var _run: KitingRun
-var _respawn_seconds: float = 30.0
-var _radius: float = 1.2
 var _map: TerrainMap
+var _radius: float = 1.2
+var _lifetime: float = 20.0
+var _blink: float = 3.0
+## < 0: the chances of the data.
+var _chance_override: float = -1.0
+## D-157 (tests and the balance bot only): upgrades are applied the moment they drop.
+var _auto_collect: bool = false
+## Two streams (chance roll, item roll): interleaving both in one RNG correlates them.
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _recall_left: float = 0.0
+var _item_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Items that can drop: every buff, and the unlocked weapons other than the default one.
+var _buff_pool: Array[PickupItem] = []
+## Shuffle bag over _buff_pool (indices): every upgrade drops once per round, in a seeded
+## order, so no upgrade is starved or repeated in long streaks.
+var _bag: PackedInt32Array = PackedInt32Array()
+var _bag_left: int = 0
+var _weapon_pool: Array[PickupItem] = []
+## Per slot (pool of max_items): item lying there (null = free), point, timers, nodes.
 var _items: Array[PickupItem] = []
 var _points: PackedVector3Array = PackedVector3Array()
 var _available: PackedByteArray = PackedByteArray()
-var _respawn_left: PackedFloat32Array = PackedFloat32Array()
+var _life_left: PackedFloat32Array = PackedFloat32Array()
+var _pop_left: PackedFloat32Array = PackedFloat32Array()
+var _active: int = 0
 var _visuals: Array[Node3D] = []
 var _pieces: Array[Node3D] = []
-var _tilts: PackedFloat32Array = PackedFloat32Array()
+var _rings: Array[MeshInstance3D] = []
+var _halos: Array[MeshInstance3D] = []
+## Per slot: item id -> its piece variant (built once); the variant shown now.
+var _variants: Array[Dictionary] = []
+var _shown_variant: Array[Node3D] = []
+## Item id -> tilt of its piece and res:// path of its model ("" = primitive).
+var _tilt_of: Dictionary = {}
+var _model_of: Dictionary = {}
+var _path_buf: PackedVector3Array = PackedVector3Array()
 var _time: float = 0.0
 
 
-## Builds the items of `set` under `mode` (node "Pickups", direct child). `respawn_override`
-## > 0 replaces respawn_seconds (tests only). `map` gives the floor height of each point.
+## Builds the empty pool of `set` under `mode` (node "Pickups", direct child). `unlocked` =
+## the weapon ids already unlocked (D-127/D-116: only those can drop). `lifetime_override` > 0
+## replaces lifetime_seconds and `chance_override` >= 0 replaces every drop chance (tests only).
 static func attach(mode: Node, set: PickupSet, player: Player, fog: FogOfWar, run: KitingRun,
-		map: TerrainMap, respawn_override: float = -1.0, map_seed: int = 0) -> KitingPickups:
+		map: TerrainMap, unlocked: Array, map_seed: int = 0, lifetime_override: float = -1.0,
+		chance_override: float = -1.0, auto_collect: bool = false) -> KitingPickups:
 	var pk: KitingPickups = KitingPickups.new()
 	pk.name = NODE_NAME
 	pk._set = set
+	pk._arsenal = Arsenal.get_default()
 	pk._player = player
 	pk._fog = fog
 	pk._run = run
 	pk._map = map
-	pk._rng.seed = hash([SCATTER_SEED, map_seed])
-	pk._respawn_seconds = respawn_override if respawn_override > 0.0 else set.respawn_seconds
+	pk._rng.seed = hash([DROP_SEED, map_seed])
+	pk._item_rng.seed = hash([DROP_SEED, map_seed, NODE_NAME])
+	pk._lifetime = lifetime_override if lifetime_override > 0.0 else set.lifetime_seconds
+	pk._blink = minf(set.blink_seconds, pk._lifetime * 0.5)
+	pk._chance_override = chance_override
+	pk._auto_collect = auto_collect
 	pk._radius = set.pickup_radius
-	pk._build(map)
-	pk._scatter_all()
+	for it: PickupItem in set.items:
+		if it == null:
+			continue
+		if not it.is_weapon():
+			pk._buff_pool.append(it)
+		elif it.id != PickupSet.DEFAULT_WEAPON_ID and unlocked.has(it.id):
+			pk._weapon_pool.append(it)
+	pk._bag.resize(pk._buff_pool.size())
+	pk._build()
 	mode.add_child(pk)
 	return pk
 
@@ -103,19 +161,26 @@ static func shared_materials(set: PickupSet) -> Array:
 	return out
 
 
+## Pool size (max_items).
 func get_count() -> int:
 	return _items.size()
 
 
+## Slots with an item on the floor.
+func get_active_count() -> int:
+	return _active
+
+
+## Id of the item lying in slot `i` ("" when the slot is free).
 func get_item_id(i: int) -> String:
-	return _items[i].id if i >= 0 and i < _items.size() else ""
+	return _items[i].id if i >= 0 and i < _items.size() and _items[i] != null else ""
 
 
 func get_item(i: int) -> PickupItem:
 	return _items[i] if i >= 0 and i < _items.size() else null
 
 
-## Map point of item `i` (x, z from the data, y = floor height).
+## Floor point of slot `i` (the last item that lay there).
 func get_point(i: int) -> Vector3:
 	return _points[i]
 
@@ -124,9 +189,9 @@ func is_available(i: int) -> bool:
 	return _available[i] == 1
 
 
-## Seconds until item `i` comes back (0 while it lies on the map).
-func get_respawn_left(i: int) -> float:
-	return 0.0 if _available[i] == 1 else maxf(_respawn_left[i], 0.0)
+## Seconds until the item of slot `i` vanishes (0 when the slot is free).
+func get_lifetime_left(i: int) -> float:
+	return maxf(_life_left[i], 0.0) if _available[i] == 1 else 0.0
 
 
 func get_visual(i: int) -> Node3D:
@@ -139,16 +204,16 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	var can_collect: bool = _player != null and not _player.is_frozen() and (_run == null or _run.is_running())
 	var hero: Vector3 = _player.global_position if _player != null else Vector3.INF
-	_recall_left -= delta
-	if _recall_left <= 0.0 and _player != null:
-		_recall_left = RECALL_PERIOD
-		_recall(hero)
 	for i: int in _items.size():
 		if _available[i] == 0:
-			_respawn_left[i] -= delta
-			if _respawn_left[i] <= RESPAWN_EPS:
-				_respawn(i)
-		if _available[i] == 1 and can_collect:
+			continue
+		_life_left[i] -= delta
+		if _life_left[i] <= TIME_EPS:
+			_expire(i)
+			continue
+		if _pop_left[i] > 0.0:
+			_pop_left[i] = maxf(_pop_left[i] - delta, 0.0)
+		if can_collect:
 			var q: Vector3 = _points[i]
 			var dx: float = hero.x - q.x
 			var dz: float = hero.z - q.z
@@ -157,214 +222,359 @@ func _physics_process(delta: float) -> void:
 	_update_visuals()
 
 
-## Visible = lying on the map and inside the heroine's sight; only visible pieces animate.
+## Drawn = lying on the floor, inside the heroine's sight and not in the off part of the blink
+## (last blink_seconds). Every item on the floor animates (a handful at most).
 func _update_visuals() -> void:
 	var bob_w: float = TAU * BOB_HZ
 	for i: int in _items.size():
-		var q: Vector3 = _points[i]
-		var show: bool = _available[i] == 1 and (_fog == null or _fog.is_point_visible(q.x, q.z))
 		var v: Node3D = _visuals[i]
+		if _available[i] == 0:
+			if v.visible:
+				v.visible = false
+			continue
+		var q: Vector3 = _points[i]
+		var left: float = _life_left[i]
+		var off: bool = left < _blink and fposmod(left, BLINK_PERIOD) < BLINK_OFF
+		var show: bool = not off and (_fog == null or _fog.is_point_visible(q.x, q.z))
 		if v.visible != show:
 			v.visible = show
 			if show:
 				v.reset_physics_interpolation()
-		if not show:
-			continue
 		var phase: float = float(i) * 1.3
+		var hop: float = 0.0
+		if _pop_left[i] > 0.0:
+			hop = sin(PI * (1.0 - _pop_left[i] / POP_SECONDS)) * POP_HEIGHT
 		var piece: Node3D = _pieces[i]
-		piece.rotation = Vector3(_tilts[i], _time * SPIN_SPEED + phase, 0.0)
-		piece.position.y = HOVER_HEIGHT + sin(_time * bob_w + phase) * BOB_AMPLITUDE
+		var it: PickupItem = _items[i]
+		piece.rotation = Vector3(float(_tilt_of.get(it.id, 0.0)), _time * SPIN_SPEED + phase, 0.0)
+		piece.position.y = HOVER_HEIGHT + sin(_time * bob_w + phase) * BOB_AMPLITUDE + hop
 
 
+# --- D-133: drop / collect / expire --------------------------------------------------
 
-# --- collect / respawn -------------------------------------------------------------
-
-func _collect(i: int) -> void:
-	var it: PickupItem = _items[i]
-	_available[i] = 0
-	_respawn_left[i] = _respawn_seconds
-	_visuals[i].visible = false
-	var q: Vector3 = _points[i]
-	Log.event(LOG_CAT, "collected", {"id": it.id, "kind": it.kind, "index": i, "x": q.x, "z": q.z})
-	if it.is_weapon():
-		_player.equip_weapon(it)
-	else:
-		_player.start_buff(it, _set.buff_seconds)
-	Sfx.play(it.sound, q)
-
-
-## D-115: back where it was while she is still around it (scatter band), else around her.
-func _respawn(i: int) -> void:
-	if _player != null:
-		var hero: Vector3 = _player.global_position
-		var q: Vector3 = _points[i]
-		if Vector2(q.x - hero.x, q.z - hero.z).length() > _set.scatter_distance.y:
-			_place(i, hero)
-	_available[i] = 1
-	_respawn_left[i] = 0.0
-	Log.event(LOG_CAT, "respawned", {"id": _items[i].id, "index": i})
+## Called by the mode when enemy `e` dies. Only a death caused by the heroine may drop, with
+## the chance of its type; nothing with the floor full.
+func on_enemy_died(e: Node3D, by_player: bool) -> void:
+	if not by_player or e == null:
+		return
+	var chance: float = _chance_override
+	if chance < 0.0:
+		chance = _set.chance_for(str(e.get(&"enemy_type")))
+	if _rng.randf() >= chance or _active >= _items.size():
+		return
+	var it: PickupItem = _roll_item()
+	if it != null:
+		var at: Vector3 = e.global_position
+		_drop(it, at.x, at.z, false)
 
 
-# --- D-115: scatter around the heroine -----------------------------------------------
+## D-157: a boss destroyed by the heroine always drops boss_drop_count upgrades (no chance
+## roll, never a weapon) where it died; with the floor full each one takes the slot of the item
+## closest to vanishing.
+func on_boss_died(e: Node3D, by_player: bool) -> void:
+	if not by_player or e == null or _buff_pool.is_empty() or _items.is_empty():
+		return
+	var at: Vector3 = e.global_position
+	for k: int in maxi(_set.boss_drop_count, 0):
+		var it: PickupItem = _next_upgrade()
+		if _active >= _items.size():
+			_expire(_oldest_slot())
+		_drop(it, at.x, at.z, true)
 
-## Lays every item around where she starts.
-func _scatter_all() -> void:
-	var hero: Vector3 = _player.position if _player != null else Vector3.ZERO
+
+## Slot whose item has the least lifetime left.
+func _oldest_slot() -> int:
+	var best: int = 0
+	var left: float = INF
 	for i: int in _items.size():
-		_available[i] = 0
-	for i: int in _items.size():
-		_place(i, hero)
-		_available[i] = 1
-
-
-## Items lying farther than recall_distance from her are laid down near her again.
-func _recall(hero: Vector3) -> void:
-	var far2: float = _set.recall_distance * _set.recall_distance
-	for i: int in _items.size():
-		if _available[i] == 0:
-			continue
-		var q: Vector3 = _points[i]
-		if Vector2(q.x - hero.x, q.z - hero.z).length_squared() > far2:
-			_available[i] = 0
-			_place(i, hero)
-			_available[i] = 1
-			Log.event(LOG_CAT, "recalled", {"id": _items[i].id, "index": i})
-
-
-## Moves item `i` to a free spot around `hero` (the item must not count as available).
-func _place(i: int, hero: Vector3) -> void:
-	var q: Vector3 = _find_spot(hero, i)
-	_points[i] = q
-	var v: Node3D = _visuals[i]
-	v.position = q
-	v.reset_physics_interpolation()
-
-
-## A walkable spot with room, scatter_distance from `hero`, scatter_spacing from the items
-## lying on the map; the item's own sector around her first (spread around her).
-func _find_spot(hero: Vector3, i: int) -> Vector3:
-	var sd: Vector2 = _set.scatter_distance
-	var n: int = maxi(_items.size(), 1)
-	var sector: float = TAU / float(n)
-	var best: Vector3 = Vector3(hero.x, 0.0, hero.z)
-	var best_gap: float = -INF
-	for t: int in SCATTER_TRIES:
-		var wide: bool = t >= SCATTER_TRIES / 3
-		var a: float = (sector * (float(i) + _rng.randf()) if not wide else _rng.randf() * TAU)
-		var d: float = _rng.randf_range(sd.x + SCATTER_INSET, sd.y - SCATTER_INSET)
-		var x: float = hero.x + cos(a) * d
-		var z: float = hero.z + sin(a) * d
-		if not _roomy(x, z):
-			continue
-		var gap: float = _gap(x, z)
-		if gap >= _set.scatter_spacing:
-			return Vector3(x, _ground(x, z), z)
-		if gap > best_gap:
-			best_gap = gap
-			best = Vector3(x, _ground(x, z), z)
+		if _available[i] == 1 and _life_left[i] < left:
+			left = _life_left[i]
+			best = i
 	return best
 
 
-## Walkable at (x, z) and SCATTER_CLEARANCE around it.
-func _roomy(x: float, z: float) -> bool:
+## Drops item `item_id` at (x, z) (same snapping and log as a real drop, no chance roll).
+## Returns the slot, or -1 when the id is unknown, the weapon is locked or the floor is full.
+func drop_item(item_id: String, x: float, z: float) -> int:
+	var it: PickupItem = _set.get_item(item_id)
+	if it == null:
+		return -1
+	if it.is_weapon() and not _weapon_pool.has(it):
+		return -1
+	return _drop(it, x, z, false)
+
+
+## A buff, or (weapon_drop_share of the time, when some unlocked weapon can drop) a weapon.
+func _roll_item() -> PickupItem:
+	if not _weapon_pool.is_empty() and _item_rng.randf() < _set.weapon_drop_share:
+		return _weapon_pool[_item_rng.randi_range(0, _weapon_pool.size() - 1)]
+	if _buff_pool.is_empty():
+		return null
+	return _next_upgrade()
+
+
+## Next upgrade of the shuffle bag (refilled and reshuffled when empty; no allocation).
+func _next_upgrade() -> PickupItem:
+	if _bag_left <= 0:
+		for k: int in _bag.size():
+			_bag[k] = k
+		for k: int in range(_bag.size() - 1, 0, -1):
+			var j: int = _item_rng.randi_range(0, k)
+			var t: int = _bag[k]
+			_bag[k] = _bag[j]
+			_bag[j] = t
+		_bag_left = _bag.size()
+	_bag_left -= 1
+	return _buff_pool[_bag[_bag_left]]
+
+
+func _drop(it: PickupItem, x: float, z: float, boss: bool) -> int:
+	var i: int = -1
+	for k: int in _items.size():
+		if _available[k] == 0:
+			i = k
+			break
+	if i < 0:
+		return -1
+	var q: Vector3 = _snap(x, z)
+	if not q.is_finite():
+		return -1
+	_items[i] = it
+	_points[i] = q
+	_available[i] = 1
+	_life_left[i] = _lifetime
+	_pop_left[i] = POP_SECONDS
+	_active += 1
+	_show_variant(i, it)
+	_rings[i].material_override = _material(it)
+	_halos[i].material_override = _halo_material(it)
+	var v: Node3D = _visuals[i]
+	v.position = q
+	v.reset_physics_interpolation()
+	Log.event(LOG_CAT, "dropped", {"id": it.id, "kind": it.kind, "index": i, "x": q.x, "z": q.z, "boss": boss})
+	if _auto_collect and not it.is_weapon():
+		_collect(i)
+	return i
+
+
+## Shows the piece variant of `it` in slot `i` (hides the previous one; only the shown model
+## carries the "modelo" meta).
+func _show_variant(i: int, it: PickupItem) -> void:
+	var prev: Node3D = _shown_variant[i]
+	var next: Node3D = _variants[i].get(it.id, null) as Node3D
+	if prev != null and prev != next:
+		prev.visible = false
+		if prev.has_meta(META_MODEL):
+			prev.remove_meta(META_MODEL)
+	if next != null:
+		next.visible = true
+		var path: String = str(_model_of.get(it.id, ""))
+		if path != "":
+			next.set_meta(META_MODEL, path)
+	_shown_variant[i] = next
+
+
+func _collect(i: int) -> void:
+	var it: PickupItem = _items[i]
+	_free_slot(i)
+	var q: Vector3 = _points[i]
+	Log.event(LOG_CAT, "collected", {"id": it.id, "kind": it.kind, "index": i, "x": q.x, "z": q.z})
+	if it.is_weapon():
+		var def: PickupItem = _arsenal.get_weapon(it.id) if _arsenal != null else null
+		_player.equip_weapon(def if def != null else it)
+	else:
+		_player.add_upgrade(it)
+	Sfx.play(it.sound, q)
+
+
+func _expire(i: int) -> void:
+	var it: PickupItem = _items[i]
+	_free_slot(i)
+	Log.event(LOG_CAT, "expired", {"id": it.id, "index": i})
+
+
+func _free_slot(i: int) -> void:
+	_available[i] = 0
+	_life_left[i] = 0.0
+	_pop_left[i] = 0.0
+	_active -= 1
+	_visuals[i].visible = false
+	_items[i] = null
+
+
+## Nearest spot to (x, z) that is walkable with room, inside the map and reachable on foot
+## from the heroine (rings up to SNAP_MAX m); Vector3.INF when there is none.
+func _snap(x: float, z: float) -> Vector3:
 	if _map == null:
-		return true
+		return Vector3(x, 0.0, z)
+	var from: Vector3 = _player.global_position if _player != null else Vector3(x, 0.0, z)
+	var checks: int = 0
+	var fallback: Vector3 = Vector3.INF
+	var r: float = 0.0
+	while r <= SNAP_MAX + 0.001:
+		var dirs: int = 1 if r == 0.0 else SNAP_DIRS
+		for k: int in dirs:
+			var a: float = TAU * float(k) / float(dirs)
+			var cx: float = x + cos(a) * r
+			var cz: float = z + sin(a) * r
+			if not _snap_ok(cx, cz):
+				continue
+			var q: Vector3 = Vector3(cx, _map.get_ground_height(cx, cz), cz)
+			if not fallback.is_finite():
+				fallback = q
+			if checks >= SNAP_PATH_CHECKS:
+				return fallback
+			checks += 1
+			var end: Vector3 = _map.find_path(from, q, _path_buf)
+			if Vector2(end.x - cx, end.z - cz).length() <= REACH_EPS:
+				return q
+		r += SNAP_STEP
+	return fallback
+
+
+## Walkable at (x, z) with SNAP_CLEARANCE around it, SNAP_EDGE inside the map.
+func _snap_ok(x: float, z: float) -> bool:
+	if not _map.bounds.grow(-SNAP_EDGE).has_point(Vector2(x, z)):
+		return false
 	if not _map.is_walkable(x, z):
 		return false
 	for k: int in 8:
 		var a: float = TAU * float(k) / 8.0
-		if not _map.is_walkable(x + cos(a) * SCATTER_CLEARANCE, z + sin(a) * SCATTER_CLEARANCE):
+		if not _map.is_walkable(x + cos(a) * SNAP_CLEARANCE, z + sin(a) * SNAP_CLEARANCE):
 			return false
 	return true
 
 
-## Ground distance from (x, z) to the nearest item lying on the map (INF when none).
-func _gap(x: float, z: float) -> float:
-	var best: float = INF
-	for j: int in _items.size():
-		if _available[j] == 0:
-			continue
-		var q: Vector3 = _points[j]
-		best = minf(best, Vector2(q.x - x, q.z - z).length())
-	return best
-
-
-func _ground(x: float, z: float) -> float:
-	return _map.get_ground_height(x, z) if _map != null else 0.0
-
-
 # --- build (once) ------------------------------------------------------------------
 
-func _build(map: TerrainMap) -> void:
+## max_items slots, each with one hidden piece variant per item that can drop.
+func _build() -> void:
 	var models: ItemModels = ItemModels.load_default()
-	for v: Variant in _set.spawns:
-		var s: Dictionary = v as Dictionary
-		var it: PickupItem = _set.get_item(str(s.get("item", "")))
-		if it == null:
-			push_warning("pickups: unknown item '%s'" % s.get("item", ""))
-			continue
-		var x: float = 0.0
-		var z: float = 0.0
-		var y: float = map.get_ground_height(x, z) if map != null else 0.0
-		var i: int = _items.size()
-		_items.append(it)
-		_points.append(Vector3(x, y, z))
-		_available.append(1)
-		_respawn_left.append(0.0)
+	var droppable: Array[PickupItem] = []
+	droppable.append_array(_buff_pool)
+	droppable.append_array(_weapon_pool)
+	for it: PickupItem in droppable:
+		_tilt_of[it.id] = 0.0
+		_model_of[it.id] = ""
+	for i: int in maxi(_set.max_items, 0):
+		_items.append(null)
+		_points.append(Vector3.ZERO)
+		_available.append(0)
+		_life_left.append(0.0)
+		_pop_left.append(0.0)
 		var root: Node3D = Node3D.new()
 		root.name = "Item%d" % i
-		root.position = Vector3(x, y, z)
-		var piece: Node3D = _model_piece(models, it)
-		if piece == null:
-			var prim: MeshInstance3D = MeshInstance3D.new()
-			prim.mesh = _mesh(it.shape)
-			prim.material_override = _material(it)
-			prim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			prim.scale = Vector3.ONE * PIECE_SCALE
-			piece = prim
-		piece.name = "Piece"
-		piece.position = Vector3(0.0, HOVER_HEIGHT, 0.0)
-		root.add_child(piece)
-		var halo: MeshInstance3D = MeshInstance3D.new()
-		halo.name = "Halo"
-		halo.mesh = _halo()
-		halo.material_override = _halo_material(it)
-		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		halo.position = Vector3(0.0, HOVER_HEIGHT, 0.0)
-		root.add_child(halo)
+		# Ring first: its emissive colour is the item's (the first emissive drawing of the slot).
 		var ring: MeshInstance3D = MeshInstance3D.new()
 		ring.name = "Ring"
 		ring.mesh = _ring()
-		ring.material_override = _material(it)
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.position = Vector3(0.0, RING_HEIGHT, 0.0)
 		root.add_child(ring)
+		var halo: MeshInstance3D = MeshInstance3D.new()
+		halo.name = "Halo"
+		halo.mesh = _halo()
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		halo.position = Vector3(0.0, HOVER_HEIGHT, 0.0)
+		root.add_child(halo)
+		var piece: Node3D = Node3D.new()
+		piece.name = "Piece"
+		piece.position = Vector3(0.0, HOVER_HEIGHT, 0.0)
+		root.add_child(piece)
+		var variants: Dictionary = {}
+		for it: PickupItem in droppable:
+			var v: Node3D = _variant(models, it)
+			v.name = it.id
+			v.visible = false
+			piece.add_child(v)
+			variants[it.id] = v
+		if not droppable.is_empty():
+			ring.material_override = _material(droppable[0])
+			halo.material_override = _halo_material(droppable[0])
 		root.visible = false
 		add_child(root)
 		_visuals.append(root)
 		_pieces.append(piece)
-		if piece.has_meta(META_MODEL):
-			_tilts.append(0.0)
-		else:
-			_tilts.append(TILT if it.shape in [PickupItem.SHAPE_CAPSULE, PickupItem.SHAPE_BOX] else
-					(PI * 0.5 if it.shape == PickupItem.SHAPE_TORUS else 0.0))
+		_rings.append(ring)
+		_halos.append(halo)
+		_variants.append(variants)
+		_shown_variant.append(null)
 
 
-## D-120: the CC0 model of `it` (res://data/modelos_itens.tres) inside a node with meta
-## "modelo" = its scene path, or null when the item has no model (it keeps its primitive).
-static func _model_piece(models: ItemModels, it: PickupItem) -> Node3D:
-	if models == null:
-		return null
-	var entry: Dictionary = models.get_item(it.id)
+## The piece of `it`: its CC0 model (weapon: the hand's model, D-127; buff: D-120), or a
+## glowing primitive when it has none.
+func _variant(models: ItemModels, it: PickupItem) -> Node3D:
+	if models != null:
+		var entry: Dictionary = models.get_weapon(it.id) if it.is_weapon() else models.get_item(it.id)
+		var holder: Node3D = _weapon_model(entry) if it.is_weapon() else _buff_model(entry)
+		if holder != null:
+			_model_of[it.id] = str(entry.get(ItemModels.KEY_SCENE, ""))
+			return holder
+	var prim: MeshInstance3D = MeshInstance3D.new()
+	prim.mesh = _mesh(it.shape)
+	prim.material_override = _material(it)
+	prim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	prim.scale = Vector3.ONE * PIECE_SCALE
+	_tilt_of[it.id] = (TILT if it.shape in [PickupItem.SHAPE_CAPSULE, PickupItem.SHAPE_BOX] else
+			(PI * 0.5 if it.shape == PickupItem.SHAPE_TORUS else 0.0))
+	return prim
+
+
+## D-120: an augment's CC0 model (entry scale/offset/rotation applied) in a holder.
+static func _buff_model(entry: Dictionary) -> Node3D:
 	var model: Node3D = ItemModels.instance(entry)
 	if model == null:
 		return null
-	for g: Node in model.find_children("*", "GeometryInstance3D", true, false):
-		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_no_shadows(model)
 	var holder: Node3D = Node3D.new()
-	holder.set_meta(META_MODEL, str(entry.get(ItemModels.KEY_SCENE, "")))
 	holder.add_child(model)
 	return holder
+
+
+## D-127: the very scene the hand holds (same .glb, so the same meshes), without the hand's
+## grip/offset/rotation: centred on the holder and scaled to a readable floor size.
+static func _weapon_model(entry: Dictionary) -> Node3D:
+	var path: String = str(entry.get(ItemModels.KEY_SCENE, ""))
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	var ps: PackedScene = load(path) as PackedScene
+	var model: Node3D = ps.instantiate() as Node3D if ps != null else null
+	if model == null:
+		return null
+	_no_shadows(model)
+	var box: AABB = _local_aabb(model, model.transform)
+	var side: float = maxf(box.size.x, maxf(box.size.y, box.size.z))
+	var holder: Node3D = Node3D.new()
+	if side > 0.0:
+		holder.scale = Vector3.ONE * (clampf(side, WEAPON_FLOOR_MIN, WEAPON_FLOOR_MAX) / side)
+	model.position -= box.get_center()
+	holder.add_child(model)
+	return holder
+
+
+static func _no_shadows(model: Node3D) -> void:
+	for g: Node in model.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Bounds of every mesh under `n` (not in the tree yet), in the space `xf` maps `n` into.
+static func _local_aabb(n: Node, xf: Transform3D) -> AABB:
+	var box: AABB = AABB()
+	var first: bool = true
+	var mi: MeshInstance3D = n as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		box = xf * mi.mesh.get_aabb()
+		first = false
+	for c: Node in n.get_children():
+		var c3: Node3D = c as Node3D
+		if c3 == null:
+			continue
+		var b: AABB = _local_aabb(c3, xf * c3.transform)
+		if b.size == Vector3.ZERO and b.position == Vector3.ZERO:
+			continue
+		box = b if first else box.merge(b)
+		first = false
+	return box
 
 
 static func _material(it: PickupItem) -> StandardMaterial3D:

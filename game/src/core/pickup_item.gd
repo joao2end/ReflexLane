@@ -1,8 +1,10 @@
 class_name PickupItem
 extends Resource
 ## D-093: one collectible of the Kiting map (res://data/coletaveis_kiting.tres): a weapon
-## (kind "arma", one at a time, replaces the current one) or a buff (kind "aprimoramento",
-## buff_seconds long, picking it again renews it). Contract: tests/CONTRATO_coletaveis_kiting.md.
+## (kind "arma", one at a time, replaces the current one) or an upgrade (kind "aprimoramento").
+## D-157: each upgrade picked adds one permanent stack for the match; n stacks give
+## min(stack_cap, stack_bonus * (1 - stack_decay^n) / (1 - stack_decay)) on buff_stat.
+## Contracts: tests/CONTRATO_coletaveis_kiting.md, tests/CONTRATO_melhorias_d157.md.
 
 const KIND_WEAPON: String = "arma"
 const KIND_BUFF: String = "aprimoramento"
@@ -40,8 +42,22 @@ const SHAPE_BOX: String = "box"
 
 @export_group("Aprimoramento")
 @export var buff_stat: String = ""
-@export var buff_mult: float = 1.0
+## D-157: bonus (fraction) of the first stack, each next stack worth stack_decay x the one
+## before, never above stack_cap.
+@export var stack_bonus: float = 0.05
+@export var stack_decay: float = 0.8
+@export var stack_cap: float = 0.2
 
 
 func is_weapon() -> bool:
 	return kind == KIND_WEAPON
+
+
+## D-157: bonus (fraction) of `stacks` stacks of this upgrade.
+func bonus_for(stacks: int) -> float:
+	if stacks <= 0:
+		return 0.0
+	var raw: float = stack_bonus * float(stacks)
+	if absf(1.0 - stack_decay) > 1.0e-6:
+		raw = stack_bonus * (1.0 - pow(stack_decay, float(stacks))) / (1.0 - stack_decay)
+	return minf(stack_cap, raw)

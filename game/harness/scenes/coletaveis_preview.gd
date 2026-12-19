@@ -3,7 +3,7 @@ extends Node
 ##   .\scripts\shot.ps1 -Name coletaveis_mapa -Scene res://harness/scenes/coletaveis_preview.tscn -Frames 45
 ##   .\scripts\shot.ps1 -Name coletaveis_hud -Scene res://harness/scenes/coletaveis_preview.tscn -Frames 45 -ExtraArgs '--case=hud'
 ## mapa: heroine between three items in the west of the map (others hidden by the fog).
-## hud: same view with the Canhao da Mare equipped and two buffs running.
+## hud: same view with the Canhao da Mare equipped and upgrade stacks (D-157).
 ## arma (D-120): the heroine holding the Arco Longo near the augment models.
 ##   .\scripts\shot.ps1 -Name d120_arma_e_itens -Scene res://harness/scenes/coletaveis_preview.tscn -Frames 45 -ExtraArgs '--case=arma'
 
@@ -27,16 +27,30 @@ func _ready() -> void:
 	})
 	_mode.set(&"auto_navigate", false)
 	add_child(_mode)
+	_drop_items()
 	if _case == "hud":
 		var set: PickupSet = PickupSet.get_default()
 		var p: Player = _mode.call(&"get_player") as Player
 		p.equip_weapon(set.get_item("canhao_mare"))
-		p.start_buff(set.get_item("velocidade"), 20.0)
-		p.start_buff(set.get_item("ataque"), 9.0)
+		p.add_upgrade(set.get_item("velocidade"))
+		p.add_upgrade(set.get_item("velocidade"))
+		p.add_upgrade(set.get_item("ataque"))
 	elif _case == "arma":
 		var p2: Player = _mode.call(&"get_player") as Player
 		p2.equip_weapon(PickupSet.get_default().get_item("arco_longo"))
 		_close_up.call_deferred(p2)
+
+
+## D-133: nothing lies on the map by itself; the preview drops the 3 buffs around her.
+func _drop_items() -> void:
+	var pk: KitingPickups = _mode.call(&"get_pickups") as KitingPickups
+	if pk == null:
+		return
+	var k: int = 0
+	for id: String in ["velocidade", "recarga", "ataque"]:
+		var a: float = TAU * float(k) / 3.0 + 0.4
+		k += 1
+		pk.drop_item(id, HERO.x + cos(a) * 5.0, HERO.z + sin(a) * 5.0)
 
 
 ## D-120 close-up: the heroine 2.2 m from the velocidade potion, camera zoomed in.
