@@ -22,6 +22,8 @@ const SUBMODE_SURVIVOR: String = "survivor"
 ## Missions done that make the 2nd and the 3rd weapon slot available.
 @export var slot_missions: Array[int] = [5, 15]
 @export var shop: Array[ShopItemDef] = []
+## D-158 phase 4: shop items that are not loadout pieces (the Seletor), shown apart.
+@export var extras: Array[ShopItemDef] = []
 
 static var _default: Progression
 
@@ -34,6 +36,9 @@ static func get_default() -> Progression:
 
 func get_item(id: String) -> ShopItemDef:
 	for it: ShopItemDef in shop:
+		if it != null and it.id == id:
+			return it
+	for it: ShopItemDef in extras:
 		if it != null and it.id == id:
 			return it
 	return null

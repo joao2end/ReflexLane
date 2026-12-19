@@ -7,6 +7,8 @@ extends Control
 ## choices; "Voltar" goes back to the menu. Same visual language as the menu (D-145) and the HUD
 ## (D-137): the live clearing behind (D-122) with the heroine holding weapon 1 (D-120) and wearing
 ## the armor's colour, a moss column on the left. Contract: tests/CONTRATO_arsenal_d116.md.
+## D-158 phase 4: a "Seletor" button opens the Seletor screen (seletor.tscn) once it is bought in the
+## Loja; before that it shows disabled, its tip pointing to the Loja.
 
 signal scene_requested(next: Node)
 
@@ -22,6 +24,10 @@ const IN_SHOP: String = "Liberada · compre na Loja"
 const LOCKED_PREFIX: String = "Missão: %s"
 const HINT_LOCKED: String = "%s — %s (%d/%d)"
 const HINT_DEFAULT: String = "Escolha 1 armadura e as armas. As missões liberam peças na Loja."
+const SELECTOR_SCENE: String = "res://src/ui/seletor.tscn"
+const SELECTOR_TEXT: String = "Seletor"
+const SELECTOR_TIP: String = "Tire armas e tomos do sorteio das cartas."
+const SELECTOR_TIP_LOCKED: String = "Compre o Seletor na Loja (libera com %d missões) para tirar armas e tomos do sorteio."
 const SLOT_LINE: String = "Q %s   ·   W %s   ·   E %s   ·   R %s\nPassiva: %s"
 
 ## --- layout (px at the 1920x1080 reference) ---
@@ -67,6 +73,7 @@ var _weapon_buttons: Dictionary = {}
 var _detail: Label
 var _hint: Label
 var _start_button: Button
+var _selector_button: Button
 var _background: Node
 var _held: HeldWeapon
 ## D-159: the outfit of the 4 armors on the heroine of the background (the same pool as in the match).
@@ -159,6 +166,20 @@ func confirm() -> Node:
 	var extra: Dictionary = Flow.play_extra("kiting", float(_setup.get("duration_s", 0.0)), submode)
 	extra.merge(Flow.loadout_extra(_armor, _weapons), true)
 	var next: Node = Flow.build_mode("kiting", level, extra)
+	_request(next)
+	return next
+
+
+## D-158 phase 4: opens the Seletor (only with it bought; else nothing). The menu choices go along so
+## its "Voltar" comes back to this same montagem.
+func open_selector() -> Node:
+	if not _store.selector_unlocked():
+		return null
+	var packed: PackedScene = load(SELECTOR_SCENE) as PackedScene
+	if packed == null:
+		return null
+	var next: Node = packed.instantiate()
+	next.call(&"setup", _setup)
 	_request(next)
 	return next
 
@@ -364,6 +385,16 @@ func _actions() -> Control:
 		Sfx.play("ui_click")
 		confirm())
 	row.add_child(_start_button)
+	_selector_button = _ghost_button(SELECTOR_TEXT)
+	var unlocked: bool = _store.selector_unlocked()
+	_selector_button.disabled = not unlocked
+	var sel_item: ShopItemDef = Progression.get_default().get_item(ProgressStore.SELECTOR_ID)
+	var need: int = sel_item.missions_required if sel_item != null else 0
+	_selector_button.tooltip_text = SELECTOR_TIP if unlocked else SELECTOR_TIP_LOCKED % need
+	_selector_button.pressed.connect(func() -> void:
+		Sfx.play("ui_click")
+		open_selector())
+	row.add_child(_selector_button)
 	var back_button: Button = Button.new()
 	back_button.text = "Voltar"
 	back_button.focus_mode = Control.FOCUS_ALL
@@ -387,6 +418,33 @@ func _actions() -> Control:
 		back())
 	row.add_child(back_button)
 	return row
+
+
+## A quiet moss button like "Voltar" (cream text; dimmed when disabled).
+func _ghost_button(text: String) -> Button:
+	var b: Button = Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_ALL
+	b.custom_minimum_size = Vector2(180.0, GHOST_H)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.add_theme_font_override(&"font", _bold)
+	b.add_theme_font_size_override(&"font_size", SIZE_GHOST)
+	b.add_theme_color_override(&"font_color", _t.texto_suave)
+	b.add_theme_color_override(&"font_hover_color", _t.texto)
+	b.add_theme_color_override(&"font_focus_color", _t.texto)
+	b.add_theme_color_override(&"font_pressed_color", _t.texto)
+	b.add_theme_color_override(&"font_disabled_color", HudTheme.with_alpha(_t.texto_suave, 0.5))
+	var pad: Vector2 = Vector2(22.0, 6.0)
+	b.add_theme_stylebox_override(&"normal", _t.box(HudTheme.with_alpha(_t.painel, 0.55), GHOST_RADIUS,
+		_t.texto, 0, pad))
+	b.add_theme_stylebox_override(&"disabled", _t.box(HudTheme.with_alpha(_t.painel, 0.35), GHOST_RADIUS,
+		_t.texto, 0, pad))
+	var h: StyleBoxFlat = _t.box(HudTheme.with_alpha(_t.painel, _t.painel_alpha), GHOST_RADIUS,
+		HudTheme.with_alpha(_t.contorno, 0.5), 1, pad)
+	b.add_theme_stylebox_override(&"hover", h)
+	b.add_theme_stylebox_override(&"pressed", h)
+	b.add_theme_stylebox_override(&"focus", _t.focus_ring(GHOST_RADIUS))
+	return b
 
 
 func _hairline() -> Control:

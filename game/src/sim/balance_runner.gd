@@ -242,6 +242,7 @@ func _start(scene_path: String, parent: Node, level: String, submode: String = "
 	if leveling:
 		cfg["leveling"] = true
 		cfg["xp_auto_collect"] = true
+		cfg["selector_off"] = []  # D-158 phase 4: the bots never use the Seletor
 	cfg["level" if Difficulty.has_level(level) else "elo"] = level
 	cfg.merge(extra, true)
 	mode.call(&"scenario_setup", cfg)

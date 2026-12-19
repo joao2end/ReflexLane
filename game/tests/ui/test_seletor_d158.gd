@@ -54,7 +54,10 @@ func test_loja_compra_o_seletor() -> void:
 	if st == null or cost <= 0:
 		return
 	complete_missions(st, SELECTOR_MISSIONS)
-	st.call(&"add_pearls", cost + 7)
+	# D-158 fase 4 (+ fase 1): as missoes ja pagam Perolas; o saldo e medido, nao suposto zero.
+	var base: int = int(st.call(&"pearls"))
+	st.call(&"add_pearls", maxi(cost - base, 0) + 7)
+	var expected: int = maxi(base, cost) + 7 - cost
 	var s: Node = await _shop()
 	if s == null:
 		return
@@ -66,7 +69,7 @@ func test_loja_compra_o_seletor() -> void:
 	assert_false(b.disabled, "liberado e com saldo: ativo")
 	b.pressed.emit()
 	await step(1)
-	assert_eq(int(s.call(&"get_pearls")), 7, "gasta o preco")
+	assert_eq(int(s.call(&"get_pearls")), expected, "gasta o preco")
 	assert_eq(str(s.call(&"item_state", SELECTOR_ID)), OWNED)
 	var after: Button = _shop_button(s)
 	if after != null:

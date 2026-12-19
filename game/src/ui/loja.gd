@@ -1,6 +1,7 @@
 extends Control
 ## D-158 (phase 1): the shop (Loja), opened from the menu. Every piece of res://data/progressao.tres
-## (the weapons and armors that are not default, and the 2nd/3rd weapon slots) as a card in one of
+## (the weapons and armors that are not default, the 2nd/3rd weapon slots and, D-158 phase 4, the
+## Seletor under RECURSOS) as a card in one of
 ## three states: travada (disabled, with the mission that makes it available, or the number of
 ## missions for a slot), liberada (its price in Pearls; active only with enough Pearls) and comprada
 ## (disabled). Pressing a card buys it (ProgressStore.buy) and the balance/states change at once.
@@ -15,7 +16,7 @@ const ACTION_BACK: StringName = &"menu_back"
 const KICKER: String = "ENTRE AS PARTIDAS"
 const TITLE: String = "LOJA"
 const SECTIONS: Array = [[ShopItemDef.KIND_WEAPON, "ARMAS"], [ShopItemDef.KIND_ARMOR, "ARMADURAS"],
-	[ShopItemDef.KIND_SLOT, "ESPAÇOS DE ARMA"]]
+	[ShopItemDef.KIND_SLOT, "ESPAÇOS DE ARMA"], [ShopItemDef.KIND_RESOURCE, "RECURSOS"]]
 const BALANCE: String = "%d %s"
 const STATE_OWNED: String = "Comprada"
 const STATE_PRICE: String = "%d %s"
@@ -222,7 +223,7 @@ func _panel() -> Control:
 		grid.columns = 2
 		grid.add_theme_constant_override(&"h_separation", GRID_GAP)
 		grid.add_theme_constant_override(&"v_separation", GRID_GAP)
-		for it: ShopItemDef in _prog.shop:
+		for it: ShopItemDef in _items():
 			if it == null or it.kind != str(sec[0]):
 				continue
 			var b: Button = _card(_item_color(it))
@@ -239,6 +240,19 @@ func _panel() -> Control:
 	_hint.custom_minimum_size = Vector2(COLUMN_W - PANEL_PAD.x * 2.0, 0.0)
 	v.add_child(_hint)
 	return panel
+
+
+## D-158 phase 4: the loadout pieces, then the extras (the Seletor).
+func _items() -> Array[ShopItemDef]:
+	var out: Array[ShopItemDef] = []
+	out.append_array(_prog.shop)
+	out.append_array(_prog.extras)
+	return out
+
+
+## Slots and resources are made available by the number of missions done (not by one mission).
+static func _by_count(it: ShopItemDef) -> bool:
+	return it.kind == ShopItemDef.KIND_SLOT or it.kind == ShopItemDef.KIND_RESOURCE
 
 
 func _item_color(it: ShopItemDef) -> Color:
@@ -330,7 +344,7 @@ func _refresh() -> void:
 	var pearls: int = _store.pearls()
 	_balance.text = BALANCE % [pearls, _prog.currency_name]
 	var done: int = _store.completed_missions().size()
-	for it: ShopItemDef in _prog.shop:
+	for it: ShopItemDef in _items():
 		var b: Button = _buttons.get(it.id, null) as Button
 		if b == null:
 			continue
@@ -348,7 +362,7 @@ func _refresh() -> void:
 				tip = HINT_BUY % [it.price, _prog.currency_name] if affordable else \
 					HINT_SHORT % [it.price - pearls, _prog.currency_name]
 			_:
-				if it.kind == ShopItemDef.KIND_SLOT:
+				if _by_count(it):
 					line = STATE_SLOT % [it.missions_required, mini(done, it.missions_required), it.missions_required]
 					tip = line
 				else:
@@ -383,7 +397,7 @@ func _show_hint(id: String) -> void:
 			_hint.text = HINT_BUY % [it.price, _prog.currency_name] if pearls >= it.price else \
 				HINT_SHORT % [it.price - pearls, _prog.currency_name]
 		_:
-			if it.kind == ShopItemDef.KIND_SLOT:
+			if _by_count(it):
 				var done: int = _store.completed_missions().size()
 				_hint.text = HINT_SLOT % [it.missions_required, mini(done, it.missions_required), it.missions_required]
 			else:
