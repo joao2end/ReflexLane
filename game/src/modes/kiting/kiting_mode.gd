@@ -28,6 +28,8 @@ extends Node3D
 ## D-158 phase 2: leveling (bool, default false: experience orbs, level ups and the card panel,
 ## KitingLeveling; Flow.play_extra turns it on in the real game) and xp_auto_collect (bool, tests
 ## and the balance bot only: the experience of a death goes in at once, no orb).
+## D-158 phase 4: selector_off (Array of "category:id" keys the Seletor took out of the card draw;
+## tests/scenarios only, taken as is; missing = the save's, ProgressStore.selector_off()).
 ## D-107: map_seed (int, fixes the seed of the semantic map; else the data's map_seed, and
 ## with -1 a new seed every match).
 ## D-125: day_night_start (float, seconds into the day and night cycle where the match starts).
@@ -187,6 +189,8 @@ var _leveling_enabled: bool = false
 var _xp_auto_collect: bool = false
 ## D-158: weapon slots of this match (scenario "weapon_slots"; 0 = the save's, ProgressStore).
 var _weapon_slots: int = 0
+## D-158 phase 4: the scenario's Seletor off list (null = read the save).
+var _selector_off: Variant = null
 var _leveling: KitingLeveling
 ## D-107: seed asked by scenario_setup ("map_seed", -1 = none), seed in use and the terrain
 ## field of this match.
@@ -266,6 +270,7 @@ func scenario_setup(cfg: Dictionary) -> void:
 	_xp_auto_collect = bool(cfg.get("xp_auto_collect", false))
 	_weapon_slots = int(cfg.get("weapon_slots", 0))
 	_unlocked_weapons = cfg.get("unlocked_weapons", null)
+	_selector_off = cfg.get("selector_off", null)
 	if cfg.has("map_seed"):
 		_seed_override = maxi(int(cfg["map_seed"]), 0)
 	_day_night_start = float(cfg.get("day_night_start", 0.0))
@@ -438,6 +443,8 @@ func _ready() -> void:
 		_leveling = KitingLeveling.attach(self, LevelingParams.get_default(), _player, _run, _map, _fog,
 				_weapons_that_drop(), _map_seed, _xp_auto_collect,
 				_weapon_slots if _weapon_slots > 0 else ProgressStore.new().weapon_slots())
+		var off: Array = _selector_off as Array if _selector_off is Array else ProgressStore.new().selector_off()
+		_leveling.set_selector_off(off)
 	_build_boss_pool()
 	_arsenal_run = KitingArsenal.attach(self, _player, _submode)  # D-116: missions + weapon HUD
 	Log.event("kiting", "started", {"level": _level, "phase": _run.phase, "submode": _submode,
