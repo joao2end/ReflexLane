@@ -77,6 +77,8 @@ Inspirada no Megabonk só na mecânica (nomes, arte e números próprios). Plano
 3. **Itens passivos com raridade (fase 3):** baús pagos com o ouro da partida; chefes e elites soltam baú grátis.
 4. **Seletor do sorteio (fase 4):** tirar do sorteio o que o jogador não quer.
 
+Na Loja e na Montagem cada peça mostra uma imagem quadrada (D-162): miniatura pré-renderizada do próprio modelo 3D (arma, armadura vestida na heroína, item), ícone simples para espaços de arma e Seletor; peça travada fica apagada. A Montagem fica nos 45% da largura (heroína à direita); a Loja usa a largura toda para caber as 22 peças com imagem.
+
 ## Resultado (D-136; substitui a pontuação por elo da D-009/D-036)
 
 O resultado da partida mostra a dificuldade jogada, as fases vencidas, os reinícios, a duração e o tempo; não há nota. Desde a D-158 mostra também as Pérolas ganhas e as missões concluídas na partida. O histórico lista as últimas partidas com o nível jogado (saves antigos aparecem com o nível equivalente ao elo jogado: ferro a prata = Fácil, ouro e platina = Médio, esmeralda a mestre = Difícil, grão-mestre e desafiante = Expert).
