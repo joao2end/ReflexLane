@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://harness/scenes/d161_eventos.gd" id="1_tour"]
+
+[node name="D161Eventos" type="Node"]
+script = ExtResource("1_tour")

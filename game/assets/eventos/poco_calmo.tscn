@@ -1,0 +1,123 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Material" path="res://assets/estruturas/materiais/ponte_alvenaria.tres" id="1"]
+[ext_resource type="Material" path="res://assets/estruturas/materiais/ponte_tabuas_old.tres" id="2"]
+[ext_resource type="Material" path="res://assets/estruturas/materiais/ponte_tabuas_brown.tres" id="3"]
+[ext_resource type="Material" path="res://assets/eventos/pedra_lavrada.tres" id="4"]
+[ext_resource type="Material" path="res://assets/eventos/agua_evento.tres" id="5"]
+
+[sub_resource type="BoxMesh" id="Bloco"]
+size = Vector3(0.62, 0.78, 0.36)
+
+[sub_resource type="CylinderMesh" id="Agua"]
+top_radius = 1.08
+bottom_radius = 1.08
+height = 0.04
+radial_segments = 24
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Poste"]
+top_radius = 0.08
+bottom_radius = 0.09
+height = 2.1
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="Trave"]
+size = Vector3(2.8, 0.16, 0.16)
+
+[sub_resource type="BoxMesh" id="Telhado"]
+size = Vector3(3.0, 0.08, 1.0)
+
+[node name="PocoCalmo" type="Node3D"]
+
+[node name="Muro0" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1.25, 0.39, 0)
+mesh = SubResource("Bloco")
+material_override = ExtResource("1")
+
+[node name="Muro1" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.5, 0, -0.866, 0, 1, 0, 0.866, 0, 0.5, 1.0825, 0.39, 0.625)
+mesh = SubResource("Bloco")
+material_override = ExtResource("1")
+
+[node name="Muro2" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.866, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866, 0.625, 0.39, 1.0825)
+mesh = SubResource("Bloco")
+material_override = ExtResource("1")
+
+[node name="Muro3" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.39, 1.25)
+mesh = SubResource("Bloco")
+material_override = ExtResource("1")
+
+[node name="Muro4" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, -0.625, 0.39, 1.0825)
+mesh = SubResource("Bloco")
+material_override = ExtResource("1")
+
+[node name="Muro5" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.5, 0, 0.866, 0, 1, 0, -0.866, 0, 0.5, -1.0825, 0.39, 0.625)
+mesh = SubResource("Bloco")
+material_override = ExtResource("1")
+
+[node name="Muro6" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -1.25, 0.39, 0)
+mesh = SubResource("Bloco")
+material_override = ExtResource("1")
+
+[node name="Muro7" type="MeshInstance3D" parent="."]
+transform = Transform3D(-0.5, 0, 0.866, 0, 1, 0, -0.866, 0, -0.5, -1.0825, 0.39, -0.625)
+mesh = SubResource("Bloco")
+material_override = ExtResource("1")
+
+[node name="Muro8" type="MeshInstance3D" parent="."]
+transform = Transform3D(-0.866, 0, 0.5, 0, 1, 0, -0.5, 0, -0.866, -0.625, 0.39, -1.0825)
+mesh = SubResource("Bloco")
+material_override = ExtResource("1")
+
+[node name="Muro9" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.39, -1.25)
+mesh = SubResource("Bloco")
+material_override = ExtResource("1")
+
+[node name="Muro10" type="MeshInstance3D" parent="."]
+transform = Transform3D(-0.866, 0, -0.5, 0, 1, 0, 0.5, 0, -0.866, 0.625, 0.39, -1.0825)
+mesh = SubResource("Bloco")
+material_override = ExtResource("1")
+
+[node name="Muro11" type="MeshInstance3D" parent="."]
+transform = Transform3D(-0.5, 0, -0.866, 0, 1, 0, 0.866, 0, -0.5, 1.0825, 0.39, -0.625)
+mesh = SubResource("Bloco")
+material_override = ExtResource("1")
+
+[node name="Agua" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("Agua")
+material_override = ExtResource("5")
+cast_shadow = 0
+
+[node name="PosteA" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.25, 1.05, 0)
+mesh = SubResource("Poste")
+material_override = ExtResource("2")
+
+[node name="PosteB" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.25, 1.05, 0)
+mesh = SubResource("Poste")
+material_override = ExtResource("2")
+
+[node name="Trave" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 0)
+mesh = SubResource("Trave")
+material_override = ExtResource("2")
+
+[node name="TelhadoA" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.8525, 0.5227, 0, -0.5227, 0.8525, 0, 2.3, 0.4)
+mesh = SubResource("Telhado")
+material_override = ExtResource("3")
+
+[node name="TelhadoB" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.8525, -0.5227, 0, 0.5227, 0.8525, 0, 2.3, -0.4)
+mesh = SubResource("Telhado")
+material_override = ExtResource("3")

@@ -122,6 +122,10 @@ var _lock_left: float = 0.0
 ## Mode children frozen while the panel is up (child -> its process mode before).
 var _frozen: Dictionary = {}
 var _shown: bool = false
+## D-161: multiplier of the experience of each kill (the full moon); invalid = 1.
+var xp_mult_source: Callable
+## D-161 (Poco Calmo): seconds left of the pull that brings every orb to her (-1 = none).
+var _pull_left: float = -1.0
 # orbs (pool)
 var _orbs: MultiMeshInstance3D
 var _mm: MultiMesh
@@ -306,6 +310,20 @@ func add_xp(amount: float) -> void:
 		_open_next(false)
 
 
+## D-161: `n` free choices (a card panel, like the boss's), opened now.
+func grant_choices(n: int) -> void:
+	if n <= 0:
+		return
+	_pending += n
+	Log.event(LOG_CAT, "choices_granted", {"n": n})
+	_open_next(false)
+
+
+## D-161 (Poco Calmo): every orb on the map flies to her and is collected within `seconds`.
+func pull_orbs(seconds: float) -> void:
+	_pull_left = maxf(seconds, 0.05)
+
+
 ## Drops one orb of `amount` at (x, z) (walkable spot nearby, on the ground). With orb_max orbs
 ## on the floor the value adds to the oldest one (nothing is lost).
 func drop_xp(x: float, z: float, amount: float) -> bool:
@@ -349,6 +367,8 @@ func on_boss_died(e: Node3D, by_player: bool) -> void:
 
 
 func _give(e: Node3D, amount: float) -> void:
+	if xp_mult_source.is_valid():
+		amount *= float(xp_mult_source.call())  # D-161: the full moon
 	if _auto_collect:
 		add_xp(amount)
 		Log.event(LOG_CAT, "xp_collected", {"xp": amount, "total": _total})
@@ -396,6 +416,8 @@ func _snap(x: float, z: float) -> Vector3:
 # --- per frame -----------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if _pull_left >= 0.0 and _player != null:
+		_tick_pull(delta)
 	if _orb_active == 0 or _open or _player == null or _player.is_frozen():
 		return
 	if _run != null and not _run.is_running():
@@ -427,6 +449,29 @@ func _physics_process(delta: float) -> void:
 			_collect(i)
 			if _open:
 				return
+
+
+## D-161: the pulled orbs close the distance to her evenly over what is left of the pull; at the end
+## the rest is collected.
+func _tick_pull(delta: float) -> void:
+	if _run != null and not _run.is_running():
+		return
+	var hero: Vector3 = _player.global_position
+	var f: float = clampf(delta / maxf(_pull_left, 1.0e-4), 0.0, 1.0)
+	_pull_left -= delta
+	for i: int in _orb_on.size():
+		if _orb_on[i] == 0:
+			continue
+		if _pull_left <= 0.0:
+			_collect(i)
+			continue
+		var q: Vector3 = _orb_pos[i]
+		q.x += (hero.x - q.x) * f
+		q.z += (hero.z - q.z) * f
+		q.y = _map.get_ground_height(q.x, q.z) if _map != null else q.y
+		_orb_pos[i] = q
+	if _pull_left <= 0.0:
+		_pull_left = -1.0
 
 
 func _process(delta: float) -> void:

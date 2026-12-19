@@ -35,6 +35,11 @@ extends Node3D
 ## loot_auto_open (tests and the balance bot), unlocked_items (Array; missing = the save's),
 ## item_drop_chance, elite_chance, elite_chest_chance, chest_count (-1/missing = the data) and
 ## enemies[i].elite (bool, only with loot).
+## D-161: events (bool, default false: the map events and the full moon, KitingEvents; Flow.play_extra
+## turns it on in the real game), events_auto (the robot's fixed rule), events_auto_first_s,
+## events_auto_gap_s, event_kinds (Array, replaces the draw), event_positions (Array of [x,y,z]),
+## full_moon (bool, forces the draw), circle_seconds, circle_golden_chance, circle_summon_units and
+## challenge_seconds (-1/missing = the data).
 ## D-107: map_seed (int, fixes the seed of the semantic map; else the data's map_seed, and
 ## with -1 a new seed every match).
 ## D-125: day_night_start (float, seconds into the day and night cycle where the match starts).
@@ -205,6 +210,14 @@ var _leveling: KitingLeveling
 var _loot_enabled: bool = false
 var _loot_cfg: Dictionary = {}
 var _loot: KitingLoot
+## D-161: map events (null when scenario_setup "events" is false) and the boss escort's extra
+## guards of the Selo do Chefe (pooled at load).
+var _events_enabled: bool = false
+var _events_cfg: Dictionary = {}
+var _events: KitingEvents
+var _escort_extra_pool: Array[KitingEnemy] = []
+var _escort_guards: Array[KitingEnemy] = []
+var _event_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## D-107: seed asked by scenario_setup ("map_seed", -1 = none), seed in use and the terrain
 ## field of this match.
 var _seed_override: int = -1
@@ -287,6 +300,21 @@ func scenario_setup(cfg: Dictionary) -> void:
 	for k: String in ["unlocked_items", "item_drop_chance", "elite_chance", "elite_chest_chance", "chest_count"]:
 		if cfg.has(k) and cfg[k] != null:
 			_loot_cfg[k] = cfg[k]
+	_events_enabled = bool(cfg.get("events", false))
+	_events_cfg = {"auto": bool(cfg.get("events_auto", false)),
+		"day_night_start": float(cfg.get("day_night_start", 0.0))}
+	for k: String in ["events_auto_first_s", "events_auto_gap_s"]:
+		if cfg.has(k) and cfg[k] != null:
+			_events_cfg[k.trim_prefix("events_")] = float(cfg[k])
+	for k: String in ["circle_seconds", "circle_golden_chance", "circle_summon_units", "challenge_seconds"]:
+		if cfg.has(k) and cfg[k] != null:
+			_events_cfg[k] = cfg[k]
+	if cfg.has("event_kinds") and cfg["event_kinds"] is Array:
+		_events_cfg["kinds"] = cfg["event_kinds"]
+	if cfg.has("event_positions") and cfg["event_positions"] is Array:
+		_events_cfg["positions"] = cfg["event_positions"]
+	if cfg.has("full_moon") and cfg["full_moon"] != null:
+		_events_cfg["full_moon"] = bool(cfg["full_moon"])
 	_weapon_slots = int(cfg.get("weapon_slots", 0))
 	_unlocked_weapons = cfg.get("unlocked_weapons", null)
 	_selector_off = cfg.get("selector_off", null)
@@ -470,6 +498,14 @@ func _ready() -> void:
 	if _loot_enabled:
 		_loot = KitingLoot.attach(self, LootParams.get_default(), _player, _run, _map, _fog, _leveling, _map_seed,
 				_loot_cfg)
+	if _events_enabled:
+		_event_rng.seed = hash([SPAWN_SEED, _map_seed, 161])
+		_events = KitingEvents.attach(self, MapEventsParams.get_default(), _player, _run, _map, _leveling, _loot,
+				_day_night, _map_seed, _submode, _enemies_passive, _events_cfg)
+		if _leveling != null:
+			_leveling.xp_mult_source = _events.get_xp_mult
+		if _concealment != null:
+			_concealment.shade_mult_source = _events.get_hide_mult
 	_build_boss_pool()
 	_arsenal_run = KitingArsenal.attach(self, _player, _submode)  # D-116: missions + weapon HUD
 	Log.event("kiting", "started", {"level": _level, "phase": _run.phase, "submode": _submode,
@@ -531,6 +567,98 @@ func get_loot() -> KitingLoot:
 	return _loot
 
 
+## D-161: the map events of the match (node "MapEvents"; null without "events").
+func get_map_events() -> KitingEvents:
+	return _events
+
+
+func get_enemy_move_speed() -> float:
+	return _params.enemy_move_speed
+
+
+## D-161: a pooled enemy of type `kind` called by the event `event_id` (meta "evento"), built at load.
+func new_event_enemy(kind: String, event_id: String) -> KitingEnemy:
+	var e: KitingEnemy = _new_enemy(kind)
+	e.pooled = true
+	e.set_meta(KitingEvents.ENEMY_META, event_id)
+	e.name = "Evento_%s" % kind
+	return e
+
+
+## D-161: an event enemy enters the field at `at` (the pressure of now, full hp).
+func place_event_enemy(e: KitingEnemy, at: Vector3) -> void:
+	if e == null or _enemies.has(e):
+		return
+	var parent: Node = e.get_parent()
+	if parent != null:
+		parent.remove_child(e)
+	_press(e)
+	e.position = _on_ground(at)
+	if e.is_dead():
+		e.revive()
+	elif e.is_node_ready():
+		e.reset_state()
+	e.passive = _enemies_passive
+	e.active = true
+	_enemies_root.add_child(e)
+	e.reset_physics_interpolation()
+	_enemies.append(e)
+	Metricas.add_count(MetricsRecorder.C_ENEMIES_SPAWNED)  # D-150
+	_fog.sync()
+
+
+## D-161: an event enemy leaves the field (phase restart), back to the pool.
+func remove_event_enemy(e: Variant) -> void:
+	var k: KitingEnemy = e as KitingEnemy
+	if k == null or not _enemies.has(k):
+		return
+	_enemies.erase(k)
+	k.active = false
+	k.leave_formation()
+	var parent: Node = k.get_parent()
+	if parent != null:
+		parent.remove_child(k)
+
+
+## D-161: `n` points of the spawn ring around her (D-115) for the enemies of an event.
+func event_ring_points(n: int) -> Array:
+	return _ring_spawns(n, _player.position, _event_rng)
+
+
+## D-161: the spawn of an event formation `id` of `types` around her: {points, toward, radius}.
+func event_formation_points(id: String, types: Array[String]) -> Dictionary:
+	var hero: Vector3 = _player.position
+	if id == "":
+		return {"points": _ring_spawns(types.size(), hero, _event_rng), "toward": Vector3(1.0, 0.0, 0.0),
+			"radius": _formation_radius()}
+	var r: float = _formation_radius()
+	var best: Array = []
+	var best_bad: int = types.size() + 1
+	var best_toward: Vector3 = Vector3(1.0, 0.0, 0.0)
+	for attempt: int in FORMATION_SPAWN_ATTEMPTS:
+		var a: float = _event_rng.randf() * TAU
+		var tw: Vector3 = Vector3(cos(a), 0.0, sin(a))
+		var slots: Array = EnemyFormations.layout_slots(id, types, hero, tw, r)
+		var out: Array = []
+		var bad: int = 0
+		for sl: Variant in slots:
+			var p: Variant = _snap_spawn(sl as Vector3, hero, true)
+			if p == null:
+				bad += 1
+				var q: Variant = _ring_point_near(hero, atan2((sl as Vector3).z - hero.z, (sl as Vector3).x - hero.x),
+						_event_rng, SPAWN_ANY_TRIES)
+				out.append(q as Vector3 if q != null else _fallback_spawn(hero))
+			else:
+				out.append(p as Vector3)
+		if bad < best_bad:
+			best_bad = bad
+			best = out
+			best_toward = tw
+		if bad == 0:
+			break
+	return {"points": best, "toward": best_toward, "radius": r}
+
+
 ## D-158 pressure: the heroine's power in the match (level ups + upgrade/tome stacks) and the
 ## enemy factors it gives (hp, damage), from res://data/nivel_partida.tres. Only with the drops or
 ## the progression on; without items (pickups false and no leveling) it is always 1.
@@ -552,10 +680,12 @@ func get_power() -> float:
 
 func get_pressure() -> Vector2:
 	var p: float = get_power()
+	# D-161: the Altar da Cobica adds its bonus to both parts, for whoever enters from now on.
+	var bonus: float = _events.get_enemy_bonus() if _events != null else 0.0
 	if p <= 0.0:
-		return Vector2.ONE
+		return Vector2.ONE + Vector2(bonus, bonus)
 	var d: LevelingParams = LevelingParams.get_default()
-	return Vector2(d.pressure_hp(p), d.pressure_damage(p))
+	return Vector2(d.pressure_hp(p) + bonus, d.pressure_damage(p) + bonus)
 
 
 ## Puts the pressure of now on `e` before it enters the field (its hp refills to the new max);
@@ -791,6 +921,8 @@ func _build_prewarm(at: Vector3) -> void:
 		Prewarm.add_all(list, KitingLeveling.shared_materials())  # D-158: experience orbs
 	if _loot_enabled:
 		Prewarm.add_all(list, KitingLoot.shared_materials(LootParams.get_default()))  # D-158 phase 3
+	if _events_enabled and can_process():  # nothing to draw in a hand-stepped simulation
+		Prewarm.add_all(list, KitingEvents.prewarm_items(MapEventsParams.get_default()))  # D-161
 	_prewarm_list = list
 	var warm: Prewarm = Prewarm.attach(self, list, at)
 	ProjectileVfx.add_prewarm_copies(warm, KitingProjectile.VFX_STYLES)
@@ -933,10 +1065,11 @@ func _notification(what: int) -> void:
 			if is_instance_valid(b) and b.get_parent() == null:
 				b.free()
 		_boss_pool.clear()
-		for e: KitingEnemy in _escort_pool:
+		for e: KitingEnemy in _escort_pool + _escort_extra_pool:
 			if is_instance_valid(e) and e.get_parent() == null:
 				e.free()
 		_escort_pool.clear()
+		_escort_extra_pool.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -1189,15 +1322,21 @@ func _spawn_escort(b: KitingEnemy) -> void:
 	var v: Vector3 = Vector3(b.position.x - hero.x, 0.0, b.position.z - hero.z)
 	var r: float = maxf(v.length(), 0.1)
 	var tw: Vector3 = v / r
+	# D-161: the Selo do Chefe adds its extra guards (pooled at load).
+	_escort_guards.clear()
+	_escort_guards.append_array(_escort_pool)
+	var extra: int = mini(_events.extra_escort(), _escort_extra_pool.size()) if _events != null else 0
+	for k: int in extra:
+		_escort_guards.append(_escort_extra_pool[k])
 	var types: Array[String] = []
-	for e: KitingEnemy in _escort_pool:
+	for e: KitingEnemy in _escort_guards:
 		types.append(e.enemy_type)
 	var slots: Array = EnemyFormations.layout_slots(EnemyFormations.ESCOLTA, types, hero, tw, r)
 	_escort = KitingFormation.new(EnemyFormations.ESCOLTA, types, tw, r, hero, _formation_level(), _run.phase,
 			_submode, _player, _params.enemy_move_speed)
 	_escort.boss = b
-	for i: int in _escort_pool.size():
-		var e: KitingEnemy = _escort_pool[i]
+	for i: int in _escort_guards.size():
+		var e: KitingEnemy = _escort_guards[i]
 		var parent: Node = e.get_parent()
 		if parent != null:
 			parent.remove_child(e)
@@ -1223,7 +1362,7 @@ func _spawn_escort(b: KitingEnemy) -> void:
 func _dismiss_escort() -> void:
 	_escort = null
 	_escort_pending = null
-	for e: KitingEnemy in _escort_pool:
+	for e: KitingEnemy in _escort_pool + _escort_extra_pool:
 		_enemies.erase(e)
 		e.active = false
 		e.leave_formation()
@@ -1517,6 +1656,12 @@ func _build_boss_pool() -> void:
 		g.pooled = true
 		g.name = "Escolta%d" % i
 		_escort_pool.append(g)
+	if _events != null:
+		for i: int in _events.extra_escort_max():
+			var g: KitingEnemy = _new_enemy(kind)
+			g.pooled = true
+			g.name = "EscoltaSelo%d" % i
+			_escort_extra_pool.append(g)
 
 
 ## D-134: the regulars of the phase are down: its boss comes in at once.
@@ -1547,6 +1692,8 @@ func _spawn_boss(kind: String, rng: RandomNumberGenerator) -> void:
 	var pos: Vector3 = at as Vector3 if at != null else _fallback_spawn(hero)
 	b.position = _on_ground(pos)
 	_press(b)  # D-158
+	if _events != null:
+		_events.on_boss_spawn(b)  # D-161: the Selo do Chefe
 	if b.is_dead():
 		b.revive()
 	elif b.is_node_ready():
@@ -1586,6 +1733,8 @@ func _on_boss_died(by_player: bool) -> void:
 		_leveling.on_boss_died(b, by_player)  # D-158: its orb and an extra choice
 	if _loot != null:
 		_loot.on_boss_died(b, by_player)  # D-158 phase 3: gold and a free chest
+	if _events != null:
+		_events.on_boss_died(b, by_player)  # D-161: the seal's extra chests
 	b.reparent(_dying_root)
 	_dismiss_escort()  # D-138: the escort leaves with its boss
 	if not _run.is_survivor():
@@ -1771,10 +1920,23 @@ func _on_enemy_died(by_player: bool, e: Unit) -> void:
 	# the Enemies container now so counts only see living enemies.
 	e.reparent(_dying_root)
 	Log.event("kiting", "enemy_killed", {"by_player": by_player, "left": _enemies.size()})
-	# D-134: the regulars are down: the boss of the phase comes in (_on_boss_called).
-	if _enemies.is_empty() and _run.is_running() and not _run.is_survivor():
+	# D-134: the regulars are down: the boss of the phase comes in (_on_boss_called). D-161: the
+	# enemies of the events never hold the phase.
+	if not e.has_meta(KitingEvents.ENEMY_META) and _regulars_left() == 0 and _run.is_running() \
+			and not _run.is_survivor():
 		_run.on_regulars_cleared()
 	_update_hud()
+
+
+## Enemies on the field that hold the phase (all but the ones called by events).
+func _regulars_left() -> int:
+	if _events == null:
+		return _enemies.size()
+	var n: int = 0
+	for x: Unit in _enemies:
+		if not x.has_meta(KitingEvents.ENEMY_META):
+			n += 1
+	return n
 
 
 func _take_projectile() -> KitingProjectile:
@@ -1945,6 +2107,8 @@ func _on_player_hit(_amount: float, kind: String) -> void:
 ## D-023/D-037: same phase again, everything back to where the phase began.
 func _on_phase_restarted(phase: int) -> void:
 	_dismiss_boss()  # D-134: the whole phase restarts, the boss goes back to the pool
+	if _events != null:
+		_events.on_phase_restarted()  # D-161: the event enemies leave the field
 	_clear_enemies()
 	_clear_projectiles()
 	_hazards.clear()

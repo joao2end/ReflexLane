@@ -78,6 +78,8 @@ const HUD_RIGHT: float = 24.0
 const HUD_BOTTOM: float = 34.0
 ## Screen px kept free under the column for the experience bar at its thinnest (KitingLeveling).
 const HUD_BOTTOM_MIN_PX: float = 4.5
+## D-161: least screen height (px) of the gold counter.
+const GOLD_MIN_SCREEN_PX: float = 2.5
 const HUD_GAP: int = 8
 const GOLD_FONT: int = 30
 const GOLD_ICON: int = 24
@@ -261,6 +263,19 @@ func add_gold(amount: float) -> void:
 	var g: float = amount * (1.0 + get_bonus(LootParams.STAT_GOLD))
 	_gold += g
 	_gold_total += g
+
+
+## D-161 (merchant): takes `amount` of the balance when it pays; false (nothing taken) otherwise.
+func spend_gold(amount: int) -> bool:
+	if amount < 0 or get_gold() < amount:
+		return false
+	_gold -= float(amount)
+	return true
+
+
+## D-161: gives back gold already counted (a refused purchase): no item bonus, not in the total.
+func add_gold_raw(amount: float) -> void:
+	_gold += maxf(amount, 0.0)
 
 
 func get_coin_pickup_radius() -> float:
@@ -1279,6 +1294,7 @@ func _build_hud() -> void:
 	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_list.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_list.add_theme_constant_override(&"separation", ROW_GAP)
+	_list.visible = false
 	col.add_child(_list)
 	for i: int in _p.items.size():
 		_list.add_child(_build_row(t, i))
@@ -1345,6 +1361,7 @@ func _build_row(t: HudTheme, i: int) -> PanelContainer:
 
 ## The rows follow the inventory (order they came; colour, name, stacks).
 func _refresh_rows() -> void:
+	_list.visible = not _order.is_empty()  # D-161: an empty list takes no room on the HUD
 	for i: int in _rows.size():
 		var r: PanelContainer = _rows[i]
 		if i >= _order.size():
@@ -1379,4 +1396,6 @@ func _fit_roots() -> void:
 	_hud_root.size = vp / s
 	var bottom: float = maxf(HUD_BOTTOM, HUD_BOTTOM_MIN_PX / s)
 	_hud_col.offset_top = -bottom
+	# D-161: never thinner than GOLD_MIN_SCREEN_PX on a tiny screen (its rect stays a real one).
+	_gold_box.custom_minimum_size.y = GOLD_MIN_SCREEN_PX / s
 	_hud_col.offset_bottom = -bottom

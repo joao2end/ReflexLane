@@ -40,6 +40,8 @@ var _clock: DayNightClock
 var _hero_id: int = -1
 ## Physics frame of the last refresh() (that frame is already up to date: no second step).
 var _refreshed_frame: int = -1
+## D-161 (full moon): out of the lit zone the visibility becomes min + (v - min) x this; invalid = 1.
+var shade_mult_source: Callable
 
 
 ## Builds the node under `mode`: the registry with the heroine's light (`hero`, `radius`).
@@ -128,11 +130,15 @@ func _update(delta: float, snap: bool) -> void:
 		var rec: Array = _record(e)
 		var level: float = clampf(ambient + _registry.sample(e.global_position), 0.0, 1.0)
 		var target: float = LightConcealment.visibility_for_light(_params, level)
+		var zone: StringName = LightConcealment.zone_for_light(_params, level)
+		if shade_mult_source.is_valid() and zone != LightConcealment.ZONE_LIT:
+			var vmin: float = _params.min_visibility
+			target = vmin + (target - vmin) * float(shade_mult_source.call())
 		var ke: KitingEnemy = e as KitingEnemy
 		if ke != null and ke.is_winding_up():
 			target = maxf(target, _params.telegraph_min_visibility)
 		rec[R_TARGET] = target
-		rec[R_ZONE] = LightConcealment.zone_for_light(_params, level)
+		rec[R_ZONE] = zone
 		var shown: float = float(rec[R_SHOWN])
 		# Out of sight (the fog hides it) it is already where it should be when it shows; a
 		# telegraph shows at once (never waits for the fade).

@@ -1,0 +1,63 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Material" path="res://assets/estruturas/materiais/ponte_alvenaria.tres" id="1"]
+[ext_resource type="Material" path="res://assets/estruturas/materiais/ponte_tabuas_old.tres" id="2"]
+[ext_resource type="Material" path="res://assets/estruturas/materiais/ponte_tabuas_brown.tres" id="3"]
+[ext_resource type="Material" path="res://assets/eventos/pedra_lavrada.tres" id="4"]
+[ext_resource type="Material" path="res://assets/eventos/agua_evento.tres" id="5"]
+[ext_resource type="PackedScene" path="res://assets/estruturas/vau_stone_01.glb" id="6"]
+[ext_resource type="PackedScene" path="res://assets/estruturas/vau_namaqualand_b.glb" id="7"]
+[ext_resource type="PackedScene" path="res://assets/estruturas/vau_rock_07.glb" id="8"]
+[ext_resource type="PackedScene" path="res://assets/estruturas/vau_namaqualand_e.glb" id="9"]
+[ext_resource type="PackedScene" path="res://assets/estruturas/vau_rock_09.glb" id="10"]
+
+[sub_resource type="CylinderMesh" id="Agua"]
+top_radius = 3.7
+bottom_radius = 3.7
+height = 0.04
+radial_segments = 40
+rings = 1
+
+[node name="CirculoMare" type="Node3D"]
+
+[node name="Agua" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+mesh = SubResource("Agua")
+material_override = ExtResource("5")
+cast_shadow = 0
+
+[node name="Pedra0" parent="." instance=ExtResource("6")]
+transform = Transform3D(2.2, 0, 0, 0, 2.2, 0, 0, 0, 2.2, 4, -0.05, 0)
+
+[node name="Pedra1" parent="." instance=ExtResource("7")]
+transform = Transform3D(-0.8005, 0, -2.4211, 0, 2.55, 0, 2.4211, 0, -0.8005, 3.6113, -0.05, 2.085)
+
+[node name="Pedra2" parent="." instance=ExtResource("8")]
+transform = Transform3D(-2.3284, 0, 1.7287, 0, 2.9, 0, -1.7287, 0, -2.3284, 2, -0.05, 3.4641)
+
+[node name="Pedra3" parent="." instance=ExtResource("9")]
+transform = Transform3D(1.7996, 0, 1.2654, 0, 2.2, 0, -1.2654, 0, 1.7996, 0, -0.05, 4.17)
+
+[node name="Pedra4" parent="." instance=ExtResource("10")]
+transform = Transform3D(0.7378, 0, -2.4409, 0, 2.55, 0, 2.4409, 0, 0.7378, -2, -0.05, 3.4641)
+
+[node name="Pedra5" parent="." instance=ExtResource("6")]
+transform = Transform3D(-2.899, 0, 0.0748, 0, 2.9, 0, -0.0748, 0, -2.899, -3.6113, -0.05, 2.085)
+
+[node name="Pedra6" parent="." instance=ExtResource("7")]
+transform = Transform3D(0.7443, 0, 2.0703, 0, 2.2, 0, -2.0703, 0, 0.7443, -4, -0.05, 0)
+
+[node name="Pedra7" parent="." instance=ExtResource("8")]
+transform = Transform3D(2.0075, 0, -1.5724, 0, 2.55, 0, 1.5724, 0, 2.0075, -3.6113, -0.05, -2.085)
+
+[node name="Pedra8" parent="." instance=ExtResource("9")]
+transform = Transform3D(-2.4145, 0, -1.6063, 0, 2.9, 0, 1.6063, 0, -2.4145, -2, -0.05, -3.4641)
+
+[node name="Pedra9" parent="." instance=ExtResource("10")]
+transform = Transform3D(-0.5819, 0, 2.1216, 0, 2.2, 0, -2.1216, 0, -0.5819, 0, -0.05, -4.17)
+
+[node name="Pedra10" parent="." instance=ExtResource("6")]
+transform = Transform3D(2.5466, 0, -0.1316, 0, 2.55, 0, 0.1316, 0, 2.5466, 2, -0.05, -3.4641)
+
+[node name="Pedra11" parent="." instance=ExtResource("7")]
+transform = Transform3D(-1.0512, 0, -2.7028, 0, 2.9, 0, 2.7028, 0, -1.0512, 3.6113, -0.05, -2.085)

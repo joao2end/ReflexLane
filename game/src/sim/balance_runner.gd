@@ -75,6 +75,10 @@ var leveling: bool = false
 ## opened as they appear and paid ones whenever the gold pays (loot_auto_open; the bot never walks
 ## to them).
 var loot: bool = false
+## D-161: true plays with everything of `loot` plus the map events by the mode's fixed rule
+## (events_auto: event i of the draw starts by itself at auto_first_s + i x auto_gap_s, without
+## walking; the merchant waits for the night) and the full moon of the seed.
+var events: bool = false
 ## D-157: match clock (s) at each upgrade stack of the current match.
 var _upgrade_times: Array[float] = []
 var _run_clock: KitingRun = null
@@ -142,7 +146,15 @@ func _run_kiting(parent: Node, level: String, reaction_ms: float, accuracy: floa
 		"item_times": [],
 		"chests_opened": 0,
 		"item_bonus": {},
+		"events_drawn": [],
+		"events": [],
+		"event_times": [],
 	}
+	var ev: KitingEvents = mode.call(&"get_map_events") as KitingEvents
+	if ev != null:
+		out["events_drawn"] = ev.get_drawn()
+		out["events"] = ev.get_used()
+		out["event_times"] = ev.get_used_times()
 	var lt: KitingLoot = mode.call(&"get_loot") as KitingLoot
 	if lt != null:
 		out["gold_total"] = lt.get_gold_total()
@@ -250,17 +262,21 @@ func _start(scene_path: String, parent: Node, level: String, submode: String = "
 	var mode: Node = packed.instantiate()
 	# D-093: the validated balance table is played without the map collectibles.
 	var cfg: Dictionary = {"submode": submode, "pickups": false, "map_seed": map_seed}
-	if drops or leveling or loot:
+	var with_loot: bool = loot or events
+	if drops or leveling or with_loot:
 		# D-157: drops on, every upgrade picked the moment it drops (the bot never knows items);
 		# only the default weapon is unlocked in the simulation, so only upgrades drop.
 		cfg["pickups"] = true
 		cfg["pickup_auto_collect"] = true
 		cfg["unlocked_weapons"] = [PickupSet.DEFAULT_WEAPON_ID]
-	if leveling or loot:
+	if leveling or with_loot:
 		cfg["leveling"] = true
 		cfg["xp_auto_collect"] = true
 		cfg["selector_off"] = []  # D-158 phase 4: the bots never use the Seletor
-	if loot:
+	if events:
+		cfg["events"] = true
+		cfg["events_auto"] = true
+	if with_loot:
 		cfg["loot"] = true
 		cfg["loot_auto_collect"] = true
 		cfg["loot_auto_open"] = true

@@ -97,3 +97,7 @@ Peças das 4 armaduras (Traje da Maré, Vento, Pedra, Relâmpago) modeladas sobr
 - **Rock Boulder Dry** — Dimitrios Savva, Rico Cilliers. Placas de pedra da Armadura de Pedra.
 - **Metal Plate 02** — Rob Tuytel. Placas de metal escuro do Relâmpago.
 - **Rusty Metal 05** — Amal Kumar. Acabamento de cobre do Relâmpago.
+
+## Eventos da partida (D-161)
+
+Os 7 eventos de mapa (`assets/eventos/*.tscn`) são montados por `art/blender/eventos.py` só com o que já estava no projeto: as ruínas lavradas e as pedras de vau escaneadas de `assets/estruturas/` (D-153), a moeda e a bolsa de `assets/itens/` (D-120) e as texturas Poly Haven (CC0) já importadas — **Defense Wall 02** (pedra lavrada, `eventos/pedra_lavrada.tres`), **Mossy Stone Wall** (mureta do poço), **Old Planks 02** e **Brown Planks 05** (madeira do poço, do estandarte e da carroça do mercador). Nada novo foi baixado.
