@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-163 drops",
-    "locked_at":  "2026-12-19T08:40:15",
+    "item":  "itens ordem",
+    "locked_at":  "2026-12-19T08:52:56",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "7F49C4C889EEDEDB9D484EDC2BA89D88D697A9E56FE2AD9940138EFA445EEF9D",
                   "game/tests/_support/arma_d126.gd":  "5D6892D635D544A679C5890C34021789BF15A36A4C156FB466AA5CD4D99E0934",
@@ -274,7 +274,7 @@
                   "game/tests/progressao/test_fim_partida_d158.gd":  "3322D3FCA000F94C5EE597BC62EE59EE0DFBF1AF6E6EF0CB8EB08C1D9DA4E5C7",
                   "game/tests/progressao/test_historico.gd":  "F342864238C258C5AA22447B539BB0563A6625D5A160BC120390681E69E2CE0F",
                   "game/tests/progressao/test_itens_dados_d158.gd":  "A0EA50208DEFCD90CC8B244118B3743263490F9DBC099672BF5E0EFB700038B0",
-                  "game/tests/progressao/test_itens_loja_d158.gd":  "107B85049CC615B3BAA60DCA48EC696106CC472C10508446F852BBCE10704D58",
+                  "game/tests/progressao/test_itens_loja_d158.gd":  "DDF16690857DE564D221550EFB2C8BA6BE39E69FE8994F725F8415CF3FF554CE",
                   "game/tests/progressao/test_loja_store_d158.gd":  "57217B7B2FF1BDEA75D0B49BA48AA6F482FB70B20590DE6F2EF53E43858E0670",
                   "game/tests/progressao/test_perolas_d158.gd":  "247911ED925B715C9A9D722DA2C0B90EEE8467D7918F320734C93CA69EE35C4E",
                   "game/tests/progressao/test_progressao_dados_d158.gd":  "72EAFD169BA5715CC5E94FD1AD92853147D2CE94547775E1EB613D6AA3880E80",
