@@ -1,6 +1,8 @@
 extends Control
 ## Result screen (D-009, D-047, D-077: Kiting, D-114, D-136): overlay shown by a mode when the match
 ## ends, with the difficulty level played and the numbers of the match (no rating). setup() before the tree.
+## D-158: the Pearls of the match, the balance and the missions completed in it (results without
+## those keys, old history/harness ones, show as before).
 
 signal scene_requested(next: Node)
 
@@ -17,6 +19,10 @@ const STATE_TITLES: Dictionary = {
 	"dead": "Fim do Survivor",
 }
 const DEFAULT_TITLE: String = "Fim da partida"
+const PEARLS_GAIN: String = "+%d %s"
+const PEARLS_TOTAL: String = "Saldo: %d %s"
+const MISSIONS_TITLE: String = "Missões concluídas"
+const MISSIONS_SEPARATOR: String = "  ·  "
 
 var auto_navigate: bool = true
 
@@ -109,6 +115,8 @@ func _build() -> void:
 		col.add_child(UiStyle.label("%s  ·  Dificuldade %s" % [mode_text, Flow.level_name(get_level())],
 			UiStyle.SIZE_BODY, Palette.CRISTAL_BASE))
 		_match_body(col, mode, seconds)
+	if _result.has("pearls"):
+		_pearls_body(col, muted)
 
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -147,6 +155,36 @@ func _survivor_body(col: Container, seconds: float, muted: Color) -> void:
 	var tiles: HBoxContainer = _tiles_row(col)
 	_tile(tiles, str(int(_result.get("kills", 0))), "Abates")
 	_tile(tiles, _clock_text(maxf(best_s, seconds)), "Recorde")
+
+
+## D-158: "+62 Pérolas", the balance and the names of the missions completed in the match.
+func _pearls_body(col: Container, muted: Color) -> void:
+	var currency: String = Progression.get_default().currency_name
+	var box: VBoxContainer = VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var row: HBoxContainer = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override(&"separation", TILE_GAP)
+	row.add_child(UiStyle.label(PEARLS_GAIN % [int(_result.get("pearls", 0)), currency], UiStyle.SIZE_HEADING,
+		Palette.PLANTA_BASE))
+	if _result.has("pearls_total"):
+		row.add_child(UiStyle.label(PEARLS_TOTAL % [int(_result.get("pearls_total", 0)), currency],
+			UiStyle.SIZE_BODY, muted))
+	box.add_child(row)
+	var names: PackedStringArray = PackedStringArray()
+	var done: Variant = _result.get("missions_done", [])
+	if done is Array:
+		for id: Variant in (done as Array):
+			var m: MissionDef = Arsenal.get_default().get_mission(str(id))
+			if m != null:
+				names.append(m.name)
+	if not names.is_empty():
+		box.add_child(UiStyle.label(MISSIONS_TITLE, UiStyle.SIZE_SMALL, muted))
+		var l: Label = UiStyle.label(MISSIONS_SEPARATOR.join(names), UiStyle.SIZE_BODY, Palette.CRISTAL_BASE)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(PANEL_MIN_WIDTH - UiStyle.PANEL_PAD * 2.0, 0.0)
+		box.add_child(l)
+	col.add_child(box)
 
 
 func _tiles_row(col: Container) -> HBoxContainer:

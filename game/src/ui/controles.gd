@@ -18,6 +18,7 @@ const ACTION_NAMES: Dictionary = {
 	"spell_f": "Feitiço F (Curar)",
 	"weapon_1": "Arma 1",
 	"weapon_2": "Arma 2",
+	"weapon_3": "Arma 3",
 	"stop": "Parar",
 	"center_camera": "Centralizar câmera (segurar)",
 	"toggle_camera_lock": "Travar/soltar câmera",

@@ -5,7 +5,12 @@ extends Resource
 
 const PATH: String = "res://data/arsenal.tres"
 ## Mission counters: summed over matches / best value kept.
-const SUM_STATS: PackedStringArray = ["kills", "near_misses", "e_blocks", "flawless_phases"]
+## D-158: bosses beaten and matches won per level, armor and weapon are sums too.
+const SUM_STATS: PackedStringArray = ["kills", "near_misses", "e_blocks", "flawless_phases", "bosses",
+	"won_facil", "won_medio", "won_dificil", "won_expert",
+	"won_armor_traje_mare", "won_armor_armadura_vento", "won_armor_armadura_pedra", "won_armor_armadura_relampago",
+	"won_weapon_jato_agua", "won_weapon_arco_longo", "won_weapon_besta_rapida", "won_weapon_canhao_mare",
+	"won_weapon_disco_bumerangue", "won_weapon_orbe_ricochete", "won_weapon_lanca_geada"]
 const MAX_STATS: PackedStringArray = ["phase_won_any", "phase_won_misto", "phase_won_range", "phase_won_melee",
 	"survivor_seconds"]
 
@@ -14,7 +19,8 @@ const MAX_STATS: PackedStringArray = ["phase_won_any", "phase_won_misto", "phase
 @export var missions: Array[MissionDef] = []
 @export var default_armor: String = "traje_mare"
 @export var default_weapon: String = "jato_agua"
-@export var max_weapons: int = 2
+## D-158: up to 3 weapon slots (the 2nd and 3rd bought in the shop).
+@export var max_weapons: int = 3
 ## A monster shot that ends without hitting/being blocked and passed this close (m, ground,
 ## centre to centre) is a near miss.
 @export var near_miss_distance: float = 1.0
@@ -62,7 +68,7 @@ func get_mission(id: String) -> MissionDef:
 ## The mission that rewards `item_id` with a weapon or armor (null for the defaults).
 func mission_unlocking(item_id: String) -> MissionDef:
 	for m: MissionDef in missions:
-		if m != null and m.reward == item_id and m.reward_kind != MissionDef.KIND_UPGRADE:
+		if m != null and m.reward == item_id and (m.reward_kind == MissionDef.KIND_WEAPON or m.reward_kind == MissionDef.KIND_ARMOR):
 			return m
 	return null
 

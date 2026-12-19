@@ -1,0 +1,393 @@
+extends Control
+## D-158 (phase 1): the shop (Loja), opened from the menu. Every piece of res://data/progressao.tres
+## (the weapons and armors that are not default, and the 2nd/3rd weapon slots) as a card in one of
+## three states: travada (disabled, with the mission that makes it available, or the number of
+## missions for a slot), liberada (its price in Pearls; active only with enough Pearls) and comprada
+## (disabled). Pressing a card buys it (ProgressStore.buy) and the balance/states change at once.
+## Same visual language as the menu (D-145) and the montagem: the live clearing behind (D-122), a
+## moss scrim and a moss column on the left (HudTheme, D-137). Contract:
+## tests/CONTRATO_progressao_d158_f1.md, "Loja".
+
+signal scene_requested(next: Node)
+
+const BACKGROUND_SCENE: String = "res://src/ui/menu_fundo.tscn"
+const ACTION_BACK: StringName = &"menu_back"
+const KICKER: String = "ENTRE AS PARTIDAS"
+const TITLE: String = "LOJA"
+const SECTIONS: Array = [[ShopItemDef.KIND_WEAPON, "ARMAS"], [ShopItemDef.KIND_ARMOR, "ARMADURAS"],
+	[ShopItemDef.KIND_SLOT, "ESPAÇOS DE ARMA"]]
+const BALANCE: String = "%d %s"
+const STATE_OWNED: String = "Comprada"
+const STATE_PRICE: String = "%d %s"
+const STATE_MISSION: String = "Missão: %s"
+const STATE_SLOT: String = "Libera com %d missões (%d/%d)"
+const HINT_DEFAULT: String = "As missões liberam as peças; as %s das partidas compram."
+const HINT_MISSION: String = "%s — %s (%d/%d)"
+const HINT_SLOT: String = "Conclua %d missões para liberar (%d/%d)."
+const HINT_BUY: String = "Liberada: compre por %d %s."
+const HINT_SHORT: String = "Liberada: faltam %d %s."
+const HINT_OWNED: String = "Já é sua: escolha na montagem."
+
+## --- layout (px at the 1920x1080 reference) ---
+const MARGIN: Vector2 = Vector2(96.0, 44.0)
+const COLUMN_W: float = 800.0
+const PANEL_RADIUS: int = 20
+const PANEL_PAD: Vector2 = Vector2(28.0, 20.0)
+const PANEL_SEPARATION: int = 10
+const GRID_GAP: int = 8
+const CARD_RADIUS: int = 12
+const CARD_PAD: Vector2 = Vector2(16.0, 4.0)
+const CARD_H: float = 64.0
+const DOT_SIZE: int = 18
+const GHOST_H: float = 56.0
+const GHOST_RADIUS: int = 12
+const SCRIM_ALPHA: float = 0.66
+const SCRIM_END: float = 0.58
+const SIZE_KICKER: int = 19
+const SIZE_TITLE: int = 64
+const SIZE_BALANCE: int = 30
+const SIZE_SECTION: int = 18
+const SIZE_CARD: int = 19
+const SIZE_DETAIL: int = 19
+const SIZE_GHOST: int = 21
+const TITLE_EMBOLDEN: float = 1.1
+const BOLD_EMBOLDEN: float = 0.6
+const CAPS_SPACING: int = 3
+
+var auto_navigate: bool = true
+
+var _store: ProgressStore
+var _prog: Progression
+var _arsenal: Arsenal
+var _buttons: Dictionary = {}
+var _balance: Label
+var _hint: Label
+var _back_button: Button
+var _t: HudTheme
+var _bold: FontVariation
+var _title_font: FontVariation
+var _caps_font: FontVariation
+
+
+func _init() -> void:
+	_prog = Progression.get_default()
+	_arsenal = Arsenal.get_default()
+
+
+func _ready() -> void:
+	UiStyle.full_rect(self)
+	_store = ProgressStore.new()
+	_build()
+	_refresh()
+	_back_button.grab_focus.call_deferred()
+
+
+func get_pearls() -> int:
+	return _store.pearls()
+
+
+## "travada", "liberada" or "comprada" (ProgressStore.shop_state).
+func item_state(id: String) -> String:
+	return _store.shop_state(id)
+
+
+## Buys `id` (available and with enough Pearls) and updates the screen; false when it cannot.
+func buy(id: String) -> bool:
+	var ok: bool = _store.buy(id)
+	if ok:
+		Sfx.play("pickup_weapon")
+		Log.event("shop", "bought", {"id": id, "pearls": _store.pearls()})
+	_refresh()
+	return ok
+
+
+func back() -> Node:
+	var next: Node = Flow.build_menu()
+	scene_requested.emit(next)
+	if auto_navigate:
+		Flow.go_to(self, next)
+	return next
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed(ACTION_BACK):
+		get_viewport().set_input_as_handled()
+		back()
+
+
+# --- build -----------------------------------------------------------------------------
+
+func _build() -> void:
+	_t = HudTheme.get_default()
+	var font: Font = ThemeDB.fallback_font
+	_bold = _variation(font, BOLD_EMBOLDEN, 0)
+	_title_font = _variation(font, TITLE_EMBOLDEN, CAPS_SPACING)
+	_caps_font = _variation(font, BOLD_EMBOLDEN, CAPS_SPACING)
+	var packed_bg: PackedScene = load(BACKGROUND_SCENE) as PackedScene
+	if packed_bg != null:
+		add_child(packed_bg.instantiate())
+	_build_scrim()
+	var margin: MarginContainer = MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override(&"margin_left", int(MARGIN.x))
+	margin.add_theme_constant_override(&"margin_top", int(MARGIN.y))
+	margin.add_theme_constant_override(&"margin_bottom", int(MARGIN.y))
+	add_child(margin)
+	UiStyle.full_rect(margin)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.custom_minimum_size = Vector2(COLUMN_W, 0.0)
+	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_theme_constant_override(&"separation", 8)
+	margin.add_child(col)
+	var kicker: Label = _label(KICKER, SIZE_KICKER, _t.destaque, _caps_font)
+	_t.text_shadow(kicker)
+	col.add_child(kicker)
+	var head: HBoxContainer = HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override(&"separation", 24)
+	var title: Label = _label(TITLE, SIZE_TITLE, _t.texto, _title_font)
+	_t.text_shadow(title, 0.55, 4, 10)
+	head.add_child(title)
+	head.add_child(_balance_chip())
+	col.add_child(head)
+	col.add_child(_panel())
+	col.add_child(_actions())
+
+
+func _variation(font: Font, embolden: float, spacing: int) -> FontVariation:
+	var v: FontVariation = FontVariation.new()
+	v.base_font = font
+	v.variation_embolden = embolden
+	v.spacing_glyph = spacing
+	return v
+
+
+## Moss gradient on the left so the cream text reads over the bright clearing (as the menu).
+func _build_scrim() -> void:
+	var g: Gradient = Gradient.new()
+	g.set_color(0, HudTheme.with_alpha(_t.painel, SCRIM_ALPHA))
+	g.set_color(1, HudTheme.with_alpha(_t.painel, 0.0))
+	g.set_offset(1, SCRIM_END)
+	var tex: GradientTexture2D = GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill_from = Vector2(0.0, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 256
+	tex.height = 4
+	var r: TextureRect = TextureRect.new()
+	r.name = "Escurecer"
+	r.texture = tex
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(r)
+	UiStyle.full_rect(r)
+
+
+## The Pearls balance: a leaf pearl and "437 Pérolas" on a moss chip.
+func _balance_chip() -> Control:
+	var chip: PanelContainer = PanelContainer.new()
+	chip.name = "Saldo"
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.add_theme_stylebox_override(&"panel", _t.box(HudTheme.with_alpha(_t.painel, _t.painel_alpha), GHOST_RADIUS,
+		HudTheme.with_alpha(_t.contorno, 0.5), 1, Vector2(18.0, 6.0)))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override(&"separation", 10)
+	var pearl: TextureRect = TextureRect.new()
+	pearl.texture = HudTheme.disc(DOT_SIZE + 4)
+	pearl.modulate = _t.texto
+	pearl.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	pearl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pearl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(pearl)
+	_balance = _label("", SIZE_BALANCE, _t.texto, _bold)
+	row.add_child(_balance)
+	chip.add_child(row)
+	return chip
+
+
+func _panel() -> Control:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.name = "Painel"
+	panel.add_theme_stylebox_override(&"panel", _t.box(HudTheme.with_alpha(_t.painel, _t.painel_alpha), PANEL_RADIUS,
+		HudTheme.with_alpha(_t.contorno, 0.4), 1, PANEL_PAD))
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override(&"separation", PANEL_SEPARATION)
+	panel.add_child(v)
+	for sec: Array in SECTIONS:
+		v.add_child(_label(str(sec[1]), SIZE_SECTION, _t.texto_suave, _caps_font))
+		var grid: GridContainer = GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override(&"h_separation", GRID_GAP)
+		grid.add_theme_constant_override(&"v_separation", GRID_GAP)
+		for it: ShopItemDef in _prog.shop:
+			if it == null or it.kind != str(sec[0]):
+				continue
+			var b: Button = _card(_item_color(it))
+			b.name = "Peca_" + it.id
+			b.pressed.connect(_on_card_pressed.bind(it.id))
+			var show: Callable = func() -> void: _show_hint(it.id)
+			b.focus_entered.connect(show)
+			b.mouse_entered.connect(show)
+			grid.add_child(b)
+			_buttons[it.id] = b
+		v.add_child(grid)
+	_hint = _label(HINT_DEFAULT % _prog.currency_name, SIZE_DETAIL, _t.texto_suave, ThemeDB.fallback_font)
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.custom_minimum_size = Vector2(COLUMN_W - PANEL_PAD.x * 2.0, 0.0)
+	v.add_child(_hint)
+	return panel
+
+
+func _item_color(it: ShopItemDef) -> Color:
+	var w: WeaponDef = _arsenal.get_weapon(it.id)
+	if w != null:
+		return w.color
+	var a: ArmorDef = _arsenal.get_armor(it.id)
+	return a.color if a != null else _t.destaque
+
+
+## A card: the item's colour dot, its name and its state; available = leaf outline.
+func _card(color: Color) -> Button:
+	var b: Button = Button.new()
+	b.focus_mode = Control.FOCUS_ALL
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2((COLUMN_W - PANEL_PAD.x * 2.0 - GRID_GAP) * 0.5, CARD_H)
+	b.add_theme_font_override(&"font", _bold)
+	b.add_theme_font_size_override(&"font_size", SIZE_CARD)
+	b.icon = HudTheme.disc(DOT_SIZE)
+	b.add_theme_constant_override(&"h_separation", 12)
+	for k: StringName in [&"icon_normal_color", &"icon_hover_color", &"icon_focus_color", &"icon_pressed_color"]:
+		b.add_theme_color_override(k, color)
+	b.add_theme_color_override(&"icon_disabled_color", HudTheme.with_alpha(color, 0.45))
+	for k: StringName in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_pressed_color"]:
+		b.add_theme_color_override(k, _t.texto)
+	b.add_theme_color_override(&"font_disabled_color", HudTheme.with_alpha(_t.texto_suave, 0.8))
+	b.add_theme_stylebox_override(&"hover", _t.box(HudTheme.with_alpha(_t.slot, 1.0), CARD_RADIUS, _t.destaque, 2,
+		CARD_PAD))
+	b.add_theme_stylebox_override(&"pressed", _t.box(HudTheme.with_alpha(_t.slot, 1.0), CARD_RADIUS, _t.texto, 2,
+		CARD_PAD))
+	b.add_theme_stylebox_override(&"disabled", _t.box(HudTheme.with_alpha(_t.painel, 0.5), CARD_RADIUS,
+		HudTheme.with_alpha(_t.contorno, 0.2), 1, CARD_PAD))
+	b.add_theme_stylebox_override(&"focus", _t.focus_ring(CARD_RADIUS))
+	return b
+
+
+func _actions() -> Control:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 12)
+	_back_button = Button.new()
+	_back_button.text = "Voltar"
+	_back_button.focus_mode = Control.FOCUS_ALL
+	_back_button.custom_minimum_size = Vector2(200.0, GHOST_H)
+	_back_button.add_theme_font_override(&"font", _bold)
+	_back_button.add_theme_font_size_override(&"font_size", SIZE_GHOST)
+	_back_button.add_theme_color_override(&"font_color", _t.texto_suave)
+	_back_button.add_theme_color_override(&"font_hover_color", _t.texto)
+	_back_button.add_theme_color_override(&"font_focus_color", _t.texto)
+	_back_button.add_theme_color_override(&"font_disabled_color", _t.texto_suave)
+	var pad: Vector2 = Vector2(22.0, 6.0)
+	_back_button.add_theme_stylebox_override(&"normal", _t.box(HudTheme.with_alpha(_t.painel, 0.55), GHOST_RADIUS,
+		_t.texto, 0, pad))
+	var h: StyleBoxFlat = _t.box(HudTheme.with_alpha(_t.painel, _t.painel_alpha), GHOST_RADIUS,
+		HudTheme.with_alpha(_t.contorno, 0.5), 1, pad)
+	_back_button.add_theme_stylebox_override(&"hover", h)
+	_back_button.add_theme_stylebox_override(&"pressed", h)
+	_back_button.add_theme_stylebox_override(&"focus", _t.focus_ring(GHOST_RADIUS))
+	_back_button.pressed.connect(func() -> void:
+		Sfx.play("ui_click")
+		back())
+	row.add_child(_back_button)
+	return row
+
+
+func _label(text: String, size: int, color: Color, font: Font) -> Label:
+	var l: Label = Label.new()
+	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override(&"font", font)
+	l.add_theme_font_size_override(&"font_size", size)
+	l.add_theme_color_override(&"font_color", color)
+	return l
+
+
+# --- state -> screen ------------------------------------------------------------------------
+
+func _on_card_pressed(id: String) -> void:
+	buy(id)
+
+
+func _name_of(it: ShopItemDef) -> String:
+	var n: String = _arsenal.item_name(it.id)
+	return n if n != "" else it.name
+
+
+func _refresh() -> void:
+	if _balance == null:
+		return
+	var pearls: int = _store.pearls()
+	_balance.text = BALANCE % [pearls, _prog.currency_name]
+	var done: int = _store.completed_missions().size()
+	for it: ShopItemDef in _prog.shop:
+		var b: Button = _buttons.get(it.id, null) as Button
+		if b == null:
+			continue
+		var state: String = _store.shop_state(it.id)
+		var line: String = ""
+		var tip: String = ""
+		var affordable: bool = false
+		match state:
+			ProgressStore.SHOP_OWNED:
+				line = STATE_OWNED
+				tip = HINT_OWNED
+			ProgressStore.SHOP_AVAILABLE:
+				line = STATE_PRICE % [it.price, _prog.currency_name]
+				affordable = pearls >= it.price
+				tip = HINT_BUY % [it.price, _prog.currency_name] if affordable else \
+					HINT_SHORT % [it.price - pearls, _prog.currency_name]
+			_:
+				if it.kind == ShopItemDef.KIND_SLOT:
+					line = STATE_SLOT % [it.missions_required, mini(done, it.missions_required), it.missions_required]
+					tip = line
+				else:
+					var m: MissionDef = _arsenal.mission_unlocking(it.id)
+					line = STATE_MISSION % (m.name if m != null else "")
+					tip = m.description if m != null else ""
+		b.text = _name_of(it) + "\n" + line
+		b.tooltip_text = tip
+		b.disabled = not affordable
+		# Bought in leaf, available without Pearls in soft cream, locked dimmed (all disabled).
+		var off: Color = HudTheme.with_alpha(_t.texto_suave, 0.8)
+		if state == ProgressStore.SHOP_OWNED:
+			off = _t.destaque
+		elif state == ProgressStore.SHOP_AVAILABLE:
+			off = _t.texto_suave
+		b.add_theme_color_override(&"font_disabled_color", off)
+		var normal_edge: Color = _t.destaque if affordable else HudTheme.with_alpha(_t.contorno, 0.35)
+		b.add_theme_stylebox_override(&"normal", _t.box(HudTheme.with_alpha(_t.slot, 0.92), CARD_RADIUS, normal_edge,
+			2 if affordable else 1, CARD_PAD))
+
+
+## The focused/hovered card tells how to get it (mission and progress, price, or that it is hers).
+func _show_hint(id: String) -> void:
+	var it: ShopItemDef = _prog.get_item(id)
+	if _hint == null or it == null:
+		return
+	match _store.shop_state(id):
+		ProgressStore.SHOP_OWNED:
+			_hint.text = HINT_OWNED
+		ProgressStore.SHOP_AVAILABLE:
+			var pearls: int = _store.pearls()
+			_hint.text = HINT_BUY % [it.price, _prog.currency_name] if pearls >= it.price else \
+				HINT_SHORT % [it.price - pearls, _prog.currency_name]
+		_:
+			if it.kind == ShopItemDef.KIND_SLOT:
+				var done: int = _store.completed_missions().size()
+				_hint.text = HINT_SLOT % [it.missions_required, mini(done, it.missions_required), it.missions_required]
+			else:
+				var m: MissionDef = _arsenal.mission_unlocking(id)
+				if m != null:
+					_hint.text = HINT_MISSION % [m.name, m.description, int(_store.mission_progress(m.id)),
+						int(m.target)]

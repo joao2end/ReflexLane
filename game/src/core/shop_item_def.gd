@@ -1,0 +1,17 @@
+class_name ShopItemDef
+extends Resource
+## D-158: one piece sold in the shop (res://data/progressao.tres): a weapon or armor (made
+## available by its mission) or a weapon slot (made available by the number of missions done).
+## Contract: tests/CONTRATO_progressao_d158_f1.md.
+
+const KIND_WEAPON: String = "arma"
+const KIND_ARMOR: String = "armadura"
+const KIND_SLOT: String = "slot"
+
+@export var id: String = ""
+@export var kind: String = KIND_WEAPON
+## Shown in the shop for the slots; weapons and armors use the arsenal name.
+@export var name: String = ""
+@export var price: int = 0
+## Slots only: missions done that make the slot available (0 for weapons/armors).
+@export var missions_required: int = 0

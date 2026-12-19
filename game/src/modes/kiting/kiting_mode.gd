@@ -1460,6 +1460,7 @@ func _on_boss_died(by_player: bool) -> void:
 	if by_player:
 		_kills += 1
 		_arsenal_run.on_kill()  # D-116
+		_arsenal_run.add("bosses")  # D-158
 	if _pickups != null:
 		_pickups.on_boss_died(b, by_player)  # D-157: guaranteed upgrades
 	b.reparent(_dying_root)
@@ -1823,6 +1824,8 @@ func _on_run_ended(state: String) -> void:
 	# D-116: the match counters go to the save before the history record (ProgressStore).
 	if _run.is_survivor():
 		_arsenal_run.set_max("survivor_seconds", floorf(_run.clock.elapsed))
+	if state == KitingRun.STATE_WON:
+		_count_win()
 	_arsenal_run.flush()
 	var result: Dictionary
 	if _run.is_survivor():
@@ -1834,7 +1837,39 @@ func _on_run_ended(state: String) -> void:
 	# D-116: "Jogar de novo" repeats the same loadout.
 	result["armor"] = _armor_id
 	result["weapons"] = _weapon_ids.duplicate()
+	_credit_pearls(result, state == KitingRun.STATE_WON)
 	_show_result(result)
+
+
+## D-158: a won match counts for its level, its armor and each weapon of the loadout.
+func _count_win() -> void:
+	for key: String in ["won_" + _level, "won_armor_" + _armor_id]:
+		if Arsenal.is_stat(key):
+			_arsenal_run.add(key)
+	for w: String in _weapon_ids:
+		if Arsenal.is_stat("won_weapon_" + w):
+			_arsenal_run.add("won_weapon_" + w)
+
+
+## D-158: the Pearls of this match (formula in res://data/progressao.tres) go to the save; the
+## result gets them, the balance after everything and the missions completed in the match.
+func _credit_pearls(result: Dictionary, won: bool) -> void:
+	var stats: Dictionary = _arsenal_run.get_match_stats()
+	var summary: Dictionary = {
+		"submode": _submode,
+		"level": "" if _run.is_survivor() else _level,
+		"phases_won": int(result.get("phases_cleared", 0)),
+		"kills": int(stats.get("kills", 0.0)),
+		"bosses": int(stats.get("bosses", 0.0)),
+		"seconds": float(result.get("seconds", _run.clock.elapsed)),
+		"won": won,
+	}
+	var pearls: int = Progression.get_default().pearls_for(summary)
+	var store: ProgressStore = ProgressStore.new()
+	store.add_pearls(pearls)
+	result["pearls"] = pearls
+	result["pearls_total"] = store.pearls()
+	result["missions_done"] = _arsenal_run.get_completed_missions()
 
 
 func _update_hud() -> void:
