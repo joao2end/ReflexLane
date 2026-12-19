@@ -10,8 +10,8 @@ fractal_octaves = 3
 fractal_gain = 0.45
 
 [sub_resource type="NoiseTexture2D" id="NoiseTexture2D_a"]
-width = 512
-height = 512
+width = 256
+height = 256
 generate_mipmaps = true
 seamless = true
 as_normal_map = true
@@ -26,8 +26,8 @@ fractal_octaves = 2
 fractal_gain = 0.5
 
 [sub_resource type="NoiseTexture2D" id="NoiseTexture2D_b"]
-width = 512
-height = 512
+width = 256
+height = 256
 generate_mipmaps = true
 seamless = true
 as_normal_map = true
@@ -47,12 +47,13 @@ deep_color = Color(0.05, 0.12, 0.14, 1)
 shallow_opacity = 0.25
 roughness = 0.25
 specular = 0.15
-shore_fade_m = 0.12
-foam_width_m = 1.3
+shore_fade_m = 0.2
+foam_width_m = 0.5
 foam_strength = 0.6
 foam_color = Color(0.85, 0.88, 0.86, 1)
 foam_alpha = 0.8
 foam_breakup = 0.3
 bed_color = Color(0.28, 0.25, 0.19, 1)
-shore_strength = 0.2
+shore_strength = 0.45
 shore_color = Color(0.86, 0.85, 0.8, 1)
+foam_depth_m = 0.08

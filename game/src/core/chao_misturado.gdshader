@@ -91,7 +91,7 @@ uniform vec3 bed_gains = vec3(0.0);
 // over the shore_ramp of the mask.
 uniform vec3 shore_color = vec3(0.8, 0.8, 0.76);
 uniform float shore_strength = 0.0;
-uniform vec2 shore_ramp = vec2(0.2, 0.8);
+uniform vec2 shore_ramp = vec2(0.4, 1.0);
 // Below this weight a layer is not sampled (the CPU mirror skips it too).
 uniform float layer_min_weight = 0.002;
 // D-151: rock faces of the relief (cliffs) with the rock textures, group "relevo".

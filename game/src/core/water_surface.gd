@@ -33,6 +33,10 @@ const BIG: float = 1.0e6
 ## A ford far from the listed river courses takes the flow of the nearest one within this (m).
 const FORD_AXIS_REACH: float = 24.0
 const CHAMFER_DIAG: float = 1.41421356
+## Box blur passes of the edge fade (a smooth shoreline over the 1 m water cells).
+const EDGE_BLUR_PASSES: int = 2
+## Cells around a dry corner searched for the water level and flow it takes.
+const DRY_REACH: int = 2
 const META_AXIS: String = "_water_axis"
 const META_FIELD: String = "_water_field"
 const META_ARRAYS: String = "_water_arrays"
@@ -240,7 +244,8 @@ static func prepare(world: Dictionary) -> Array:
 		used[k] = verts.size()
 		var x: float = b.position.x + float(k % nx) + VERTEX_OFFSET
 		var z: float = b.position.y + float(k / nx) + VERTEX_OFFSET
-		var ground: float = map.get_ground_height(x, z)
+		# The ground as drawn (Chao3D, a vertex every 2 m): the shoreline fade meets it exactly.
+		var ground: float = _drawn_ground(map, x, z)
 		var col: Color = Color.WHITE
 		col.r = fo[k]
 		col.g = ef[k]
@@ -267,8 +272,8 @@ static func prepare(world: Dictionary) -> Array:
 			var n: int = 0
 			var i: int = k % nx
 			var j: int = k / nx
-			for bj: int in range(maxi(j - 1, 0), mini(j + 1, nz - 1) + 1):
-				for bi: int in range(maxi(i - 1, 0), mini(i + 1, nx - 1) + 1):
+			for bj: int in range(maxi(j - DRY_REACH, 0), mini(j + DRY_REACH, nz - 1) + 1):
+				for bi: int in range(maxi(i - DRY_REACH, 0), mini(i + DRY_REACH, nx - 1) + 1):
 					if _wet(wl[bj * nx + bi]):
 						s += wl[bj * nx + bi]
 						n += 1
@@ -288,8 +293,8 @@ static func prepare(world: Dictionary) -> Array:
 		var fl: Vector2 = Vector2.ZERO
 		var st: float = 0.0
 		var n: int = 0
-		for bj: int in range(maxi(j - 1, 0), mini(j + 1, nz - 1) + 1):
-			for bi: int in range(maxi(i - 1, 0), mini(i + 1, nx - 1) + 1):
+		for bj: int in range(maxi(j - DRY_REACH, 0), mini(j + DRY_REACH, nz - 1) + 1):
+			for bi: int in range(maxi(i - DRY_REACH, 0), mini(i + DRY_REACH, nx - 1) + 1):
 				var c: int = bj * nx + bi
 				if _wet(wl[c]) and vi[c] >= 0:
 					fl += uvs[vi[c]]
@@ -484,6 +489,47 @@ static func _in_crossing(world: Dictionary, p: WaterParams, q: Vector2, ford: bo
 	return false
 
 
+## Height of the drawn ground (BlendedGround relief mesh: a vertex every WORLD_STEP m on the
+## ground, split on the (0, 0)-(1, 1) diagonal) at (x, z).
+static func _drawn_ground(map: TerrainMap, x: float, z: float) -> float:
+	var st: float = BlendedGround.WORLD_STEP
+	var b: Rect2 = map.bounds
+	var gx: float = (x - b.position.x) / st
+	var gz: float = (z - b.position.y) / st
+	var i: float = floorf(gx)
+	var j: float = floorf(gz)
+	var fx: float = gx - i
+	var fz: float = gz - j
+	var x0: float = b.position.x + i * st
+	var z0: float = b.position.y + j * st
+	var h00: float = map.get_ground_height(x0, z0)
+	var h10: float = map.get_ground_height(x0 + st, z0)
+	var h01: float = map.get_ground_height(x0, z0 + st)
+	var h11: float = map.get_ground_height(x0 + st, z0 + st)
+	if fx >= fz:
+		return h00 + (h10 - h00) * fx + (h11 - h10) * fz
+	return h00 + (h01 - h00) * fz + (h11 - h01) * fx
+
+
+## 3 x 3 box blur of a per cell field (separable; the map edge repeats its cells).
+static func _box_blur(src: PackedFloat32Array, nx: int, nz: int) -> PackedFloat32Array:
+	var tmp: PackedFloat32Array = PackedFloat32Array()
+	tmp.resize(nx * nz)
+	for j: int in nz:
+		var row: int = j * nx
+		for i: int in nx:
+			tmp[row + i] = (src[row + maxi(i - 1, 0)] + src[row + i] + src[row + mini(i + 1, nx - 1)]) / 3.0
+	var out: PackedFloat32Array = PackedFloat32Array()
+	out.resize(nx * nz)
+	for j: int in nz:
+		var up: int = maxi(j - 1, 0) * nx
+		var row: int = j * nx
+		var dn: int = mini(j + 1, nz - 1) * nx
+		for i: int in nx:
+			out[row + i] = (tmp[up + i] + tmp[row + i] + tmp[dn + i]) / 3.0
+	return out
+
+
 ## Per cell fields of `world` (cached): {nx, nz, rect, level (water level per cell, -INF dry),
 ## foam (0..1 at the vertex of each cell)}.
 static func _field(world: Dictionary, p: WaterParams) -> Dictionary:
@@ -542,6 +588,9 @@ static func _field(world: Dictionary, p: WaterParams) -> Dictionary:
 	var efm: float = p.edge_fade_m if p != null else 1.0
 	for k: int in nx * nz:
 		ef[k] = smoothstep(0.0, efm, d[k] - 0.5) if d[k] > 0.0 else 0.0
+	# Blurred (3 x 3 boxes): the fade follows a smooth curve instead of the 1 m cell steps.
+	for pass_i: int in EDGE_BLUR_PASSES:
+		ef = _box_blur(ef, nx, nz)
 	var fd: float = p.foam_depth_m if p != null else 0.12
 	for k: int in nx * nz:
 		# Distance of the vertex to the dry border (the cell center is half a cell inside).
@@ -549,7 +598,7 @@ static func _field(world: Dictionary, p: WaterParams) -> Dictionary:
 		if d[k] <= 0.0:
 			fo[k] = 0.0
 			continue
-		var dd: float = maxf(d[k] - 0.5, 0.0)
+		var dd: float = maxf(d[k] - 1.0, 0.0)
 		fo[k] = 1.0 - smoothstep(0.0, fw, dd)
 		if fo[k] < 1.0:
 			# The waterline inside the water cells: where the bed comes up to the surface.
@@ -576,6 +625,13 @@ static func _field(world: Dictionary, p: WaterParams) -> Dictionary:
 				var s: float = 1.0 - smoothstep(inner, inner + sr, q.distance_to(c))
 				var k: int = j * nx + i
 				fo[k] = maxf(fo[k], s)
+	# The foam line follows a smooth curve too (not the 1 m cell steps).
+	fo = _box_blur(fo, nx, nz)
+	# The dry corners (the border of the mesh) take none of either: the fade ends at 0 there.
+	for k: int in nx * nz:
+		if not _wet(wl[k]):
+			fo[k] = 0.0
+			ef[k] = 0.0
 	var out: Dictionary = {"nx": nx, "nz": nz, "rect": b, "level": wl, "foam": fo, "edge": ef}
 	world[META_FIELD] = out
 	return out

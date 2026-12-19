@@ -100,6 +100,9 @@ func has_world() -> bool:
 func step(parent: Node3D) -> bool:
 	match _stage:
 		NOT_STARTED:
+			# D-156: the water data loads on the main thread, first: its noise normal maps generate in
+			# the background while the rest loads (the generator task reads it).
+			WaterParams.get_default()
 			for path: String in _data_paths():
 				ResourceLoader.load_threaded_request(path)
 			_loading = true
@@ -120,8 +123,6 @@ func step(parent: Node3D) -> bool:
 		STAGE_GENERATE:
 			if _task < 0:
 				_wait_running()
-				# D-156: the water data (its noise textures) loads here on the main thread; the task reads it.
-				WaterParams.get_default()
 				_task = WorkerThreadPool.add_task(_generate_task, false, "Kiting world")
 				_running_task = _task
 				return true
@@ -133,7 +134,6 @@ func step(parent: Node3D) -> bool:
 			if ground != null:
 				ground.visible = false
 			BlendedGround.build_world(parent, world, _rules)
-			WaterSurface.build(parent, world)  # D-156: the water surface (Agua3D)
 			_end_stage(STAGE_GROUND)
 		STAGE_CHUNKS:
 			# D-129: every chunk built whole while loading, a few per step.
@@ -144,6 +144,7 @@ func step(parent: Node3D) -> bool:
 				return true
 			_end_stage(STAGE_CHUNKS)
 		STAGE_RESOURCES:
+			WaterSurface.build(parent, world)  # D-156: the water surface (Agua3D), its own step
 			Vagalumes.attach(parent, (world["map"] as TerrainMap).bounds)  # D-104 pool
 			Flow.result_scene()  # the end-of-match screen (already in the loader cache)
 			_end_stage(STAGE_RESOURCES)

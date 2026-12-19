@@ -103,7 +103,7 @@ static var _cached: WaterParams
 @export var shore_depth_m: float = 0.02
 @export var shore_color: Color = Color.BLACK
 @export var shore_strength: float = 0.3
-@export var shore_ramp: Vector2 = Vector2(0.2, 0.8)
+@export var shore_ramp: Vector2 = Vector2(0.4, 1.0)
 
 
 ## The shared instance (res://data/agua.tres; null if missing).

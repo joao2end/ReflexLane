@@ -9,6 +9,7 @@ sun_energy = 0.75
 sun_color = Color(0.6627, 0.7608, 1, 1)
 hero_light_color = Color(1, 0.851, 0.6275, 1)
 hero_light_energy = 2.8
+hero_light_attenuation = 0.2
 shadow_max_distance = 48.0
 shadow_split = 0.3
 shadow_bias = 0.04

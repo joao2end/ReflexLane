@@ -79,7 +79,7 @@ const BIOME_RUIN: PackedStringArray = ["ruina"]
 ## D-156: the bed mask reaches this many 1 m cells past the water (muddy rim of the banks).
 const BED_DILATE: int = 1
 ## D-156: the waterline mask is full within SHORE_REACH.x m of a waterline cell, none past .y.
-const SHORE_REACH: Vector2 = Vector2(0.3, 1.2)
+const SHORE_REACH: Vector2 = Vector2(0.0, 2.5)
 
 static var _rock_inner_cache: Dictionary = {}
 
@@ -485,7 +485,7 @@ static func _bed_channel(world: Dictionary, data: PackedByteArray, nx: int, nz: 
 				for i: int in range(maxi(floori(cx - SHORE_REACH.y), 0), mini(ceili(cx + SHORE_REACH.y), cnx)):
 					if rim[j * cnx + i] > 0.0:
 						best = minf(best, Vector2(float(i) + 0.5 - cx, float(j) + 0.5 - cz).length())
-			var rv: float = 1.0 - smoothstep(SHORE_REACH.x, SHORE_REACH.y, best)
+			var rv: float = clampf(1.0 - (best - SHORE_REACH.x) / (SHORE_REACH.y - SHORE_REACH.x), 0.0, 1.0)
 			data[(tj * nx + ti) * 4 + 3] = clampi(roundi(rv * 255.0), 0, 255)
 
 
