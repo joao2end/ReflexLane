@@ -18,7 +18,7 @@ func test_save_novo_tudo_travado_e_1_espaco() -> void:
 	for id: String in SHOP_IDS:
 		assert_eq(str(st.call(&"shop_state", id)), LOCKED, "D-158: %s comeca travada" % id)
 	assert_eq(str(st.call(&"shop_state", DEFAULT_WEAPON)), OWNED, "o Jato d'Agua ja e da heroina")
-	assert_eq(str(st.call(&"shop_state", DEFAULT_ARMOR)), OWNED, "o Traje da Mare ja e da heroina")
+	assert_eq(str(st.call(&"shop_state", DEFAULT_ARMOR)), CONQUERED, "D-164: o Traje da Mare e armadura, estado conquistada (nao comprada)")
 	assert_eq(str(st.call(&"shop_state", "nao_existe")), "", "id desconhecido = \"\"")
 	assert_eq((st.call(&"owned_items") as Array).size(), 0, "nada comprado")
 	assert_eq(int(st.call(&"weapon_slots")), 1, "D-158: a montagem comeca com 1 espaco de arma")
