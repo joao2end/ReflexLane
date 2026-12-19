@@ -1,9 +1,9 @@
 # Créditos dos modelos de armas e itens (D-120)
 
 Todos CC0 (domínio público). Convertidos por `art/blender/itens.py` (`scripts/itens.ps1`): malhas
-juntas, materiais reduzidos a cores lisas (sem textura, exceto o colormap do canhão Kenney), cores
-originais dos pacotes (foscas, metálico 0), tamanho e eixo normalizados. Os sons têm créditos à parte
-em `assets/sons/CREDITOS.md`.
+juntas, até 3 materiais, tamanho e eixo normalizados; desde a D-163 cada material vira uma textura
+fotográfica do Poly Haven (CC0) tingida com a cor original do pacote (fosca, sem emissão), com UV
+projetado. Os sons têm créditos à parte em `assets/sons/CREDITOS.md`.
 
 Pacotes de origem:
 
@@ -16,13 +16,10 @@ Pacotes de origem:
 | `armas/cajado_mare.glb` | Jato d'Água (e arma padrão): cajado | Medieval Weapons (cabo do Spear) + Kenney Tower Defense Kit (detail-crystal no topo) | CC0 |
 | `armas/bow_wooden.glb` | Arco Longo | Medieval Weapons (Bow_Wooden) | CC0 |
 | `armas/bow_golden.glb` | Besta Rápida | Medieval Weapons (Bow_Golden) | CC0 |
-| `armas/cannon.glb` | Canhão da Maré | Kenney Tower Defense Kit (weapon-cannon; textura `armas/cannon_colormap.png` extraída pelo Godot) | CC0 |
+| `armas/cannon.glb` | Canhão da Maré (D-163: canhão naval de cano longo sobre carreta com rodas, legível de cima) | script `art/blender/itens.py` + texturas recortadas do Fantasy Props MegaKit (T_Trim_Metal, T_Trim_Furniture) | CC0 |
 | `armas/shield_round.glb` | Disco Bumerangue | Medieval Weapons (Shield_Round) | CC0 |
 | `armas/orb_crystal.glb` | Orbe Ricochete | Kenney Tower Defense Kit (detail-crystal, cor violeta) | CC0 |
 | `armas/spear_frost.glb` | Lança de Geada | Medieval Weapons (Spear, ponta azul-gelo) | CC0 |
-| `itens/potion_velocidade.glb` | Velocidade (poção azul) | Fantasy Props MegaKit (Potion_1, líquido azul) | CC0 |
-| `itens/potion_furia.glb` | Fúria (poção vermelha) | Fantasy Props MegaKit (Potion_2) | CC0 |
-| `itens/scroll_recarga.glb` | Recarga (pergaminho) | Fantasy Props MegaKit (Scroll_1, fita violeta) | CC0 |
 | `itens/bau.glb` | Baú da partida (D-158 fase 3; base e tampa separadas, texturas PBR em 512 px) | Fantasy Props MegaKit (Chest_Wood), `art/blender/loot.py` | CC0 |
 | `itens/moeda.glb` | Moeda de ouro da partida (D-158 fase 3) | Fantasy Props MegaKit (Coin), `art/blender/loot.py` | CC0 |
 | `itens/bolsa.glb` | Item passivo no chão (D-158 fase 3) | Fantasy Props MegaKit (Bag), `art/blender/loot.py` | CC0 |
@@ -97,3 +94,43 @@ Peças das 4 armaduras (Traje da Maré, Vento, Pedra, Relâmpago) modeladas sobr
 - **Rock Boulder Dry** — Dimitrios Savva, Rico Cilliers. Placas de pedra da Armadura de Pedra.
 - **Metal Plate 02** — Rob Tuytel. Placas de metal escuro do Relâmpago.
 - **Rusty Metal 05** — Amal Kumar. Acabamento de cobre do Relâmpago.
+
+## Quedas legíveis (D-163)
+
+Modelos gerados por script em `art/blender/drops.py` (`scripts/drops.ps1`, Blender headless) a partir de
+peças low-poly, com texturas tiradas das fotos CC0 do Poly Haven já baixadas em `art/vendor/polyhaven/`
+(Brown Leather, Leather White, Metal Plate 02, Rusty Metal 05, Rough Linen, Rock Boulder Dry, Marble Rock 02,
+Coast Sand Rocks 02, Defense Wall 02, Old Planks 02, Bark Brown 02, Forest Leaves 02; https://polyhaven.com,
+CC0): cada material é a foto reduzida a 256 px e tingida com a cor do objeto (fosca, sem emissão). Os
+símbolos (`simbolos/*.png`) são desenhados pelo mesmo script (arte própria, D-013). Lista completa com
+triângulos e tamanhos em `itens/drops_manifest.json`. Alguns materiais (madeira, metal, lona, pedra) usam
+recortes das texturas de acabamento do Fantasy Props MegaKit (Quaternius, CC0; `T_Trim_Furniture`,
+`T_Trim_Metal`, `T_Trim_Cloth`, `T_Trim_Props`) no mesmo processo de tingimento.
+
+| Arquivo | Uso | Origem | Licença |
+| --- | --- | --- | --- |
+| `itens/bota_alada_velocidade.glb` | Melhoria de velocidade (bota alada) | script + Poly Haven + textura recortada do Fantasy Props MegaKit (T_Trim_Cloth/Metal/Furniture) | CC0 |
+| `itens/adaga_ataque.glb` | Melhoria de velocidade de ataque (adaga) | script + Poly Haven + textura recortada do Fantasy Props MegaKit (T_Trim_Cloth/Metal/Furniture) | CC0 |
+| `itens/ampulheta_recarga.glb` | Melhoria de recarga (ampulheta) | script + Poly Haven + textura recortada do Fantasy Props MegaKit (T_Trim_Cloth/Metal/Furniture) | CC0 |
+| `itens/livro_tomo.glb` | Os 7 tomos da subida de nível (livro; a capa muda pela cor dos dados) | script + Poly Haven + textura recortada do Fantasy Props MegaKit (T_Trim_Cloth/Metal/Furniture) | CC0 |
+| `itens/pedestal_quedas.glb` | Suporte de pedra sob armas, melhorias e itens no chão | script + textura recortada do Fantasy Props MegaKit (T_Trim_Props, pedra) | CC0 |
+| `itens_partida/concha_vital.glb` | Concha Vital | script + Poly Haven | CC0 |
+| `itens_partida/botas_de_junco.glb` | Botas de Junco | script + Poly Haven | CC0 |
+| `itens_partida/pedra_de_amolar.glb` | Pedra de Amolar | script + Poly Haven | CC0 |
+| `itens_partida/seiva_de_salgueiro.glb` | Seiva de Salgueiro | script + Poly Haven | CC0 |
+| `itens_partida/rede_de_pesca.glb` | Rede de Pesca | script + Poly Haven | CC0 |
+| `itens_partida/bolsa_de_couro.glb` | Bolsa de Couro | Fantasy Props MegaKit (Bag, via `itens/bolsa.glb`) | CC0 |
+| `itens_partida/olho_de_coral.glb` | Olho de Coral | script + Poly Haven | CC0 |
+| `itens_partida/trevo_do_brejo.glb` | Trevo do Brejo | script + Poly Haven | CC0 |
+| `itens_partida/corda_tensa.glb` | Corda Tensa | script + Poly Haven | CC0 |
+| `itens_partida/bussola_de_cobre.glb` | Bússola de Cobre | script + Poly Haven | CC0 |
+| `itens_partida/escama_reativa.glb` | Escama Reativa | script + Poly Haven | CC0 |
+| `itens_partida/ampulheta_de_areia.glb` | Ampulheta de Areia | script + Poly Haven | CC0 |
+| `itens_partida/seixo_saltitante.glb` | Seixo Saltitante | script + Poly Haven | CC0 |
+| `itens_partida/lasca_de_vidro_marinho.glb` | Lasca de Vidro Marinho | script + Poly Haven | CC0 |
+| `itens_partida/veu_de_nevoa.glb` | Véu de Névoa | script + Poly Haven | CC0 |
+| `itens_partida/casco_de_tartaruga.glb` | Casco de Tartaruga | script + Poly Haven | CC0 |
+| `itens_partida/lagrima_da_lua.glb` | Lágrima da Lua | script + Poly Haven | CC0 |
+| `itens_partida/tridente_partido.glb` | Tridente Partido | script + Poly Haven | CC0 |
+| `itens_partida/coracao_do_rio.glb` | Coração do Rio | script + Poly Haven | CC0 |
+| `itens_partida/concha_dourada.glb` | Concha Dourada | script + Poly Haven | CC0 |

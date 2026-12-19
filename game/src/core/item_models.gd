@@ -34,8 +34,20 @@ const POSE_AIM: String = "apontar"
 @export var palm: Vector3 = Vector3(-0.03, 0.08, 0.0)
 ## Weapon id -> entry.
 @export var weapons: Dictionary = {}
-## Augment (buff) id -> entry.
+## Augment (buff) id -> entry. D-163: the scene is the object of the effect (boot, dagger,
+## hourglass) and the entry has "symbol" (res://assets/simbolos/*.png, drawn over the drop) and
+## "color" (Color of the symbol, palette, no neon).
 @export var items: Dictionary = {}
+## D-163: attribute tome id (D-158 phase 2) -> {scene (a book), scale?, color (cover), symbol};
+## velocidade/ataque/recarga share the symbol of the upgrade (same stack).
+@export var tomes: Dictionary = {}
+## D-163: passive item id (D-158 phase 3) -> {scene (res://assets/itens_partida/), scale?, symbol}.
+@export var passives: Dictionary = {}
+## D-163: the low stand every weapon, upgrade and item lies on when it drops.
+@export var pedestal: String = ""
+
+const KEY_SYMBOL: String = "symbol"
+const KEY_COLOR: String = "color"
 
 
 static func load_default() -> ItemModels:
@@ -48,6 +60,22 @@ func get_weapon(id: String) -> Dictionary:
 
 func get_item(id: String) -> Dictionary:
 	return items.get(id, {}) as Dictionary
+
+
+func get_tome(id: String) -> Dictionary:
+	return tomes.get(id, {}) as Dictionary
+
+
+func get_passive(id: String) -> Dictionary:
+	return passives.get(id, {}) as Dictionary
+
+
+## The symbol texture of `entry` (null when it has none).
+static func symbol_of(entry: Dictionary) -> Texture2D:
+	var path: String = str(entry.get(KEY_SYMBOL, ""))
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
 
 
 ## Every distinct model scene of `entries` (weapons or items), loaded (mode prewarm lists).

@@ -15,20 +15,7 @@
         0.19,
         1.7
       ],
-      "colors": [
-        {
-          "material": "cajado_mare_DarkWood",
-          "final": "#704c36"
-        },
-        {
-          "material": "cajado_mare_LightWood",
-          "final": "#865b40"
-        },
-        {
-          "material": "cajado_mare_Crystal",
-          "final": "#40b8f2"
-        }
-      ],
+      "colors": [],
       "extra_source": "Kenney Tower Defense Kit (CC0): detail-crystal.glb"
     },
     {
@@ -39,24 +26,11 @@
       "tris": 728,
       "materials": 3,
       "size": [
-        0.351,
-        0.058,
-        1.3
+        0.374,
+        0.082,
+        1.316
       ],
-      "colors": [
-        {
-          "material": "bow_wooden_DarkWood",
-          "final": "#704c36"
-        },
-        {
-          "material": "bow_wooden_LightWood",
-          "final": "#865b40"
-        },
-        {
-          "material": "bow_wooden_White",
-          "final": "#e7e7e7"
-        }
-      ]
+      "colors": []
     },
     {
       "name": "bow_golden",
@@ -70,32 +44,19 @@
         0.047,
         1.05
       ],
-      "colors": [
-        {
-          "material": "bow_golden_Gold",
-          "final": "#c7b66f"
-        },
-        {
-          "material": "bow_golden_LightWood",
-          "final": "#865b40"
-        },
-        {
-          "material": "bow_golden_White",
-          "final": "#e7e7e7"
-        }
-      ]
+      "colors": []
     },
     {
       "name": "cannon",
       "file": "armas/cannon.glb",
-      "pack": "Kenney Tower Defense Kit (CC0)",
-      "source": "weapon-cannon.glb",
-      "tris": 644,
-      "materials": 1,
+      "pack": "script (art/blender/itens.py) + Fantasy Props MegaKit textures (Quaternius, CC0)",
+      "source": "cannon",
+      "tris": 472,
+      "materials": 2,
       "size": [
-        0.6,
-        0.6,
-        0.533
+        0.3,
+        0.8,
+        0.362
       ],
       "colors": []
     },
@@ -111,20 +72,7 @@
         0.211,
         0.7
       ],
-      "colors": [
-        {
-          "material": "shield_round_LightWood",
-          "final": "#865b40"
-        },
-        {
-          "material": "shield_round_Steel",
-          "final": "#a5aab1"
-        },
-        {
-          "material": "shield_round_DarkWood",
-          "final": "#704c36"
-        }
-      ]
+      "colors": []
     },
     {
       "name": "orb_crystal",
@@ -138,12 +86,7 @@
         0.246,
         0.36
       ],
-      "colors": [
-        {
-          "material": "orb_crystal_Gem",
-          "final": "#9e80fa"
-        }
-      ]
+      "colors": []
     },
     {
       "name": "spear_frost",
@@ -157,93 +100,7 @@
         0.067,
         2.0
       ],
-      "colors": [
-        {
-          "material": "spear_frost_DarkWood",
-          "final": "#704c36"
-        },
-        {
-          "material": "spear_frost_LightWood",
-          "final": "#865b40"
-        },
-        {
-          "material": "spear_frost_Frost",
-          "final": "#9ed6f2"
-        }
-      ]
-    },
-    {
-      "name": "potion_velocidade",
-      "file": "itens/potion_velocidade.glb",
-      "pack": "Fantasy Props MegaKit (Quaternius, CC0)",
-      "source": "Potion_1.gltf",
-      "tris": 440,
-      "materials": 3,
-      "size": [
-        0.503,
-        0.503,
-        0.62
-      ],
-      "colors": [
-        {
-          "material": "potion_velocidade_Liquid",
-          "final": "#2980f2"
-        },
-        {
-          "material": "potion_velocidade_LiquidLight",
-          "final": "#6bb8ff"
-        },
-        {
-          "material": "potion_velocidade_Cork",
-          "final": "#402e14"
-        }
-      ]
-    },
-    {
-      "name": "potion_furia",
-      "file": "itens/potion_furia.glb",
-      "pack": "Fantasy Props MegaKit (Quaternius, CC0)",
-      "source": "Potion_2.gltf",
-      "tris": 472,
-      "materials": 2,
-      "size": [
-        0.39,
-        0.39,
-        0.8
-      ],
-      "colors": [
-        {
-          "material": "potion_furia_Liquid",
-          "final": "#db1f19"
-        },
-        {
-          "material": "potion_furia_Cork",
-          "final": "#5c4517"
-        }
-      ]
-    },
-    {
-      "name": "scroll_recarga",
-      "file": "itens/scroll_recarga.glb",
-      "pack": "Fantasy Props MegaKit (Quaternius, CC0)",
-      "source": "Scroll_1.gltf",
-      "tris": 512,
-      "materials": 2,
-      "size": [
-        0.8,
-        0.207,
-        0.193
-      ],
-      "colors": [
-        {
-          "material": "scroll_recarga_Paper",
-          "final": "#c2b5a6"
-        },
-        {
-          "material": "scroll_recarga_Ribbon",
-          "final": "#8c5ceb"
-        }
-      ]
+      "colors": []
     }
   ]
 }

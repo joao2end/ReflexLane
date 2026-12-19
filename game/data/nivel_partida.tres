@@ -67,6 +67,7 @@ orb_pickup_radius = 0.9
 orb_magnet_radius = 3.0
 orb_magnet_speed = 12.0
 orb_max = 48
+orb_color = Color(0.5, 0.82, 0.58, 1)
 cards_per_level = 3
 card_weights = {
 "arma": 1.0,

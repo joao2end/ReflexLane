@@ -1,0 +1,377 @@
+{
+  "script": "art/blender/drops.py",
+  "blender": "5.2.3 LTS",
+  "models": [
+    {
+      "name": "bota_alada_velocidade",
+      "file": "itens/bota_alada_velocidade.glb",
+      "kind": "melhoria",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0 + Fantasy Props MegaKit textures (Quaternius, CC0)",
+      "tris": 216,
+      "materials": 3,
+      "size": [
+        0.95,
+        0.277,
+        0.866
+      ]
+    },
+    {
+      "name": "adaga_ataque",
+      "file": "itens/adaga_ataque.glb",
+      "kind": "melhoria",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0 + Fantasy Props MegaKit textures (Quaternius, CC0)",
+      "tris": 144,
+      "materials": 3,
+      "size": [
+        0.38,
+        0.097,
+        0.95
+      ]
+    },
+    {
+      "name": "ampulheta_recarga",
+      "file": "itens/ampulheta_recarga.glb",
+      "kind": "melhoria",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0 + Fantasy Props MegaKit textures (Quaternius, CC0)",
+      "tris": 308,
+      "materials": 2,
+      "size": [
+        0.627,
+        0.596,
+        0.95
+      ]
+    },
+    {
+      "name": "livro_tomo",
+      "file": "itens/livro_tomo.glb",
+      "kind": "tomo",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0 + Fantasy Props MegaKit textures (Quaternius, CC0)",
+      "tris": 108,
+      "materials": 3,
+      "size": [
+        0.433,
+        0.149,
+        0.55
+      ]
+    },
+    {
+      "name": "pedestal_quedas",
+      "file": "itens/pedestal_quedas.glb",
+      "kind": "pedestal",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0 + Fantasy Props MegaKit textures (Quaternius, CC0)",
+      "tris": 96,
+      "materials": 1,
+      "size": [
+        0.96,
+        0.96,
+        0.28
+      ]
+    },
+    {
+      "name": "concha_vital",
+      "file": "itens_partida/concha_vital.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 288,
+      "materials": 3,
+      "size": [
+        0.8,
+        0.128,
+        0.508
+      ]
+    },
+    {
+      "name": "botas_de_junco",
+      "file": "itens_partida/botas_de_junco.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 92,
+      "materials": 2,
+      "size": [
+        0.577,
+        0.206,
+        0.8
+      ]
+    },
+    {
+      "name": "pedra_de_amolar",
+      "file": "itens_partida/pedra_de_amolar.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 88,
+      "materials": 2,
+      "size": [
+        0.8,
+        0.288,
+        0.336
+      ]
+    },
+    {
+      "name": "seiva_de_salgueiro",
+      "file": "itens_partida/seiva_de_salgueiro.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 224,
+      "materials": 3,
+      "size": [
+        0.5,
+        0.5,
+        0.8
+      ]
+    },
+    {
+      "name": "rede_de_pesca",
+      "file": "itens_partida/rede_de_pesca.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 428,
+      "materials": 2,
+      "size": [
+        0.604,
+        0.038,
+        0.8
+      ]
+    },
+    {
+      "name": "bolsa_de_couro",
+      "file": "itens_partida/bolsa_de_couro.glb",
+      "kind": "item",
+      "source": "Fantasy Props MegaKit (Quaternius, CC0): Bag.gltf via assets/itens/bolsa.glb",
+      "tris": 858,
+      "materials": 2,
+      "size": [
+        0.615,
+        0.511,
+        0.75
+      ]
+    },
+    {
+      "name": "olho_de_coral",
+      "file": "itens_partida/olho_de_coral.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 288,
+      "materials": 3,
+      "size": [
+        0.713,
+        0.331,
+        0.8
+      ]
+    },
+    {
+      "name": "trevo_do_brejo",
+      "file": "itens_partida/trevo_do_brejo.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 296,
+      "materials": 2,
+      "size": [
+        0.543,
+        0.048,
+        0.8
+      ]
+    },
+    {
+      "name": "corda_tensa",
+      "file": "itens_partida/corda_tensa.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 800,
+      "materials": 2,
+      "size": [
+        0.539,
+        0.154,
+        0.8
+      ]
+    },
+    {
+      "name": "bussola_de_cobre",
+      "file": "itens_partida/bussola_de_cobre.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 336,
+      "materials": 3,
+      "size": [
+        0.746,
+        0.155,
+        0.8
+      ]
+    },
+    {
+      "name": "escama_reativa",
+      "file": "itens_partida/escama_reativa.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 220,
+      "materials": 2,
+      "size": [
+        0.678,
+        0.109,
+        0.8
+      ]
+    },
+    {
+      "name": "ampulheta_de_areia",
+      "file": "itens_partida/ampulheta_de_areia.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 328,
+      "materials": 3,
+      "size": [
+        0.528,
+        0.502,
+        0.8
+      ]
+    },
+    {
+      "name": "seixo_saltitante",
+      "file": "itens_partida/seixo_saltitante.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 248,
+      "materials": 2,
+      "size": [
+        0.8,
+        0.31,
+        0.784
+      ]
+    },
+    {
+      "name": "lasca_de_vidro_marinho",
+      "file": "itens_partida/lasca_de_vidro_marinho.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 36,
+      "materials": 2,
+      "size": [
+        0.343,
+        0.102,
+        0.8
+      ]
+    },
+    {
+      "name": "veu_de_nevoa",
+      "file": "itens_partida/veu_de_nevoa.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 232,
+      "materials": 2,
+      "size": [
+        0.586,
+        0.037,
+        0.8
+      ]
+    },
+    {
+      "name": "casco_de_tartaruga",
+      "file": "itens_partida/casco_de_tartaruga.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 252,
+      "materials": 2,
+      "size": [
+        0.8,
+        0.235,
+        0.78
+      ]
+    },
+    {
+      "name": "lagrima_da_lua",
+      "file": "itens_partida/lagrima_da_lua.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 212,
+      "materials": 2,
+      "size": [
+        0.562,
+        0.08,
+        0.8
+      ]
+    },
+    {
+      "name": "tridente_partido",
+      "file": "itens_partida/tridente_partido.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 88,
+      "materials": 2,
+      "size": [
+        0.387,
+        0.045,
+        0.8
+      ]
+    },
+    {
+      "name": "coracao_do_rio",
+      "file": "itens_partida/coracao_do_rio.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 208,
+      "materials": 2,
+      "size": [
+        0.8,
+        0.202,
+        0.723
+      ]
+    },
+    {
+      "name": "concha_dourada",
+      "file": "itens_partida/concha_dourada.glb",
+      "kind": "item",
+      "source": "script (art/blender/drops.py) + Poly Haven CC0",
+      "tris": 604,
+      "materials": 2,
+      "size": [
+        0.485,
+        0.485,
+        0.8
+      ]
+    }
+  ],
+  "symbols": {
+    "velocidade": 0.358,
+    "ataque": 0.255,
+    "recarga": 0.45,
+    "dano": 0.418,
+    "vida": 0.428,
+    "coleta": 0.368,
+    "experiencia": 0.364,
+    "concha_vital": 0.525,
+    "botas_de_junco": 0.429,
+    "pedra_de_amolar": 0.293,
+    "seiva_de_salgueiro": 0.368,
+    "rede_de_pesca": 0.632,
+    "bolsa_de_couro": 0.443,
+    "olho_de_coral": 0.429,
+    "trevo_do_brejo": 0.367,
+    "corda_tensa": 0.285,
+    "bussola_de_cobre": 0.451,
+    "escama_reativa": 0.51,
+    "ampulheta_de_areia": 0.648,
+    "seixo_saltitante": 0.251,
+    "lasca_de_vidro_marinho": 0.33,
+    "veu_de_nevoa": 0.413,
+    "casco_de_tartaruga": 0.532,
+    "lagrima_da_lua": 0.361,
+    "tridente_partido": 0.278,
+    "coracao_do_rio": 0.45,
+    "concha_dourada": 0.362
+  },
+  "photos": {
+    "bark_brown_02": "Bark Brown 02",
+    "brown_leather": "Brown Leather (Rob Tuytel)",
+    "coast_sand_rocks_02": "Coast Sand Rocks 02",
+    "defense_wall_02": "Defense Wall 02 (Rob Tuytel)",
+    "forest_leaves_02": "Forest Leaves 02 (Rob Tuytel)",
+    "marble_rock_02": "Marble Rock 02 (Amal Kumar)",
+    "metal_plate_02": "Metal Plate 02",
+    "mk_cloth": "MegaKit T_Trim_Cloth (lona)",
+    "mk_metal": "MegaKit T_Trim_Metal (metal)",
+    "mk_stone": "MegaKit T_Trim_Props (pedra)",
+    "mk_wood": "MegaKit T_Trim_Furniture (madeira)",
+    "old_planks_02": "Old Planks 02",
+    "rock_boulder_dry": "Rock Boulder Dry",
+    "rough_linen": "Rough Linen",
+    "rusty_metal_05": "Rusty Metal 05"
+  }
+}

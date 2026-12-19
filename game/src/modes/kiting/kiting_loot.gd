@@ -10,7 +10,7 @@ extends Node
 ## raises the price of all of them. Items stack up to max_stacks; the sum of every item is capped
 ## per stat and pushed into the Player (Player.set_item_bonuses). The gold is the match's only
 ## (never Pearls, never saved). A phase restart keeps everything; a new match starts from zero.
-## D-002: the coins are one MultiMesh (node "GoldCoins", coin_max instances), the floor items and
+## D-002: the coins (node "GoldCoins", coin_max small nodes since D-163), the floor items and
 ## the chests are node pools ("ItemDrops", "Chests") built once; the HUD rows too.
 ## Contract: tests/CONTRATO_progressao_d158_f3.md.
 
@@ -42,17 +42,26 @@ const COIN_HOVER: float = 0.3
 const COIN_BOB: float = 0.06
 const COIN_BOB_HZ: float = 1.3
 const COIN_SPIN: float = 2.6
-const COIN_HIDDEN_SCALE: float = 0.0
 const COIN_SIZE: float = 0.55
+## D-163: the coin model (0.55 m) is drawn at this scale: a small thing to collect (10-24 px).
+const COIN_SCALE: float = 0.62
 ## The coin leans back this much (rad) so its face reads from the top camera while it spins.
 const COIN_TILT: float = 1.15
-## Item on the floor: bob and spin of the pouch, the rarity ring under it.
-const DROP_HOVER: float = 0.12
-const DROP_BOB: float = 0.06
-const DROP_SPIN: float = 1.2
+## Item on the floor (D-163): its model over the stand (gap over the stand's top, bob, longest
+## side), the rarity ring around the stand, and the symbol whitened a little from the rarity colour.
+const DROP_HOVER: float = 0.1
+const DROP_BOB: float = 0.05
 const DROP_SIZE: float = 0.55
-const DROP_RING_RADII: Vector2 = Vector2(0.42, 0.52)
+const DROP_FLOOR_SIDE: float = 0.85
+const DROP_RING_RADII: Vector2 = Vector2(0.56, 0.66)
 const RING_ENERGY: float = 0.25
+const SYMBOL_WHITEN: float = 0.35
+## D-163: metas of the drop visuals (KitingPickups' names).
+const META_KIND: StringName = &"drop_kind"
+const META_ID: StringName = &"drop_id"
+const META_MODEL: StringName = &"modelo"
+const META_SYMBOL: StringName = &"simbolo"
+const KIND_GOLD: String = "ouro"
 ## Chest: size (m), lid opening (deg, s), label height and size.
 const CHEST_SIZE: float = 1.0
 const LID_OPEN_DEG: float = -105.0
@@ -126,9 +135,9 @@ var _bonus: Dictionary = {}
 var _history: Array = []
 var _history_times: Array = []
 var _second_chance_used: bool = false
-# coins (MultiMesh pool)
-var _coins: MultiMeshInstance3D
-var _mm: MultiMesh
+# coins (node pool, D-163)
+var _coins: Node3D
+var _coin_nodes: Array[Node3D] = []
 var _coin_pos: PackedVector3Array = PackedVector3Array()
 var _coin_gold: PackedFloat32Array = PackedFloat32Array()
 var _coin_seq: PackedInt64Array = PackedInt64Array()
@@ -146,6 +155,14 @@ var _drop_on: PackedByteArray = PackedByteArray()
 var _drop_pos: PackedVector3Array = PackedVector3Array()
 var _drop_id: PackedStringArray = PackedStringArray()
 var _drop_seq: PackedInt64Array = PackedInt64Array()
+## D-163: per slot the floating piece, the model holder (meta "modelo"), the symbol, the piece
+## height (over the stand) and the model's top over the piece.
+var _drop_pieces: Array[Node3D] = []
+var _drop_models: Array[Node3D] = []
+var _drop_symbols: Array[Sprite3D] = []
+var _drop_lift: PackedFloat32Array = PackedFloat32Array()
+var _drop_top: PackedFloat32Array = PackedFloat32Array()
+var _face: Basis = KitingPickups.camera_basis()
 # chests (node pool; used slots are always the prefix 0..size-1)
 var _chests_root: Node3D
 var _chest_nodes: Array[Node3D] = []
@@ -179,6 +196,11 @@ static var _drop_ring_mesh: TorusMesh
 static var _ring_mats: Dictionary = {}
 static var _chest_scene: PackedScene
 static var _pouch_scene: PackedScene
+static var _pouch_mesh: Mesh
+static var _stand_scene: PackedScene
+static var _stand_top: float = 0.0
+## D-163: passive item id -> its floor look (see _load_passive_looks).
+static var _passive_looks: Dictionary = {}
 static var _models_loaded: bool = false
 
 
@@ -506,8 +528,68 @@ func drop_passive(x: float, z: float, id: String) -> bool:
 	var n: Node3D = _drop_nodes[i]
 	n.position = q
 	n.visible = true
+	_show_drop_model(i, id)
 	Log.event(LOG_CAT, "item_dropped", {"id": id, "rarity": rar, "x": q.x, "z": q.z})
 	return true
+
+
+## D-163: slot `i` shows the model, symbol and metas of item `id` (shared mesh and texture; no node
+## is created).
+func _show_drop_model(i: int, id: String) -> void:
+	var n: Node3D = _drop_nodes[i]
+	n.set_meta(META_KIND, KIND_ITEM)
+	n.set_meta(META_ID, id)
+	var holder: Node3D = _drop_models[i]
+	var mi: MeshInstance3D = holder.get_child(0) as MeshInstance3D
+	var look: Dictionary = _passive_looks.get(id, {}) as Dictionary
+	var sym: Sprite3D = _drop_symbols[i]
+	if look.is_empty():
+		mi.mesh = _fallback_pouch_mesh()
+		mi.transform = Transform3D.IDENTITY
+		if holder.has_meta(META_MODEL):
+			holder.remove_meta(META_MODEL)
+		sym.visible = false
+		_drop_lift[i] = _stand_top + DROP_SIZE * 0.5 + DROP_HOVER
+		_drop_top[i] = DROP_SIZE * 0.5
+		return
+	mi.mesh = look["mesh"] as Mesh
+	mi.transform = look["xf"] as Transform3D
+	holder.set_meta(META_MODEL, str(look["path"]))
+	_drop_lift[i] = _stand_top + float(look["bottom"]) + DROP_HOVER
+	_drop_top[i] = float(look["top"])
+	var tex: Texture2D = look["symbol"] as Texture2D
+	sym.visible = tex != null
+	if tex != null:
+		sym.texture = tex
+		sym.pixel_size = KitingPickups.SYMBOL_SIDE / float(maxi(tex.get_width(), 1))
+		sym.modulate = _p.rarity_color(_p.get_item(id).rarity).lerp(Color.WHITE, SYMBOL_WHITEN)
+		sym.set_meta(META_SYMBOL, str(look["symbol_path"]))
+	_drop_pieces[i].position.y = _drop_lift[i]
+	sym.position.y = _drop_lift[i] + _drop_top[i] + KitingPickups.SYMBOL_GAP + KitingPickups.SYMBOL_LIFT
+
+
+## D-163: the visual of the `i`-th item of get_item_drops() (null when there is none).
+func get_item_drop_visual(i: int) -> Node3D:
+	var idx: Array = []
+	for k: int in _drop_on.size():
+		if _drop_on[k] == 1:
+			idx.append(k)
+	if i < 0 or i >= idx.size():
+		return null
+	idx.sort_custom(func(a: int, b: int) -> bool: return _drop_seq[a] < _drop_seq[b])
+	return _drop_nodes[int(idx[i])]
+
+
+## D-163: the visual of the `i`-th coin of get_coins() (null when there is none).
+func get_coin_visual(i: int) -> Node3D:
+	var idx: Array = []
+	for k: int in _coin_on.size():
+		if _coin_on[k] == 1:
+			idx.append(k)
+	if i < 0 or i >= idx.size():
+		return null
+	idx.sort_custom(func(a: int, b: int) -> bool: return _coin_seq[a] < _coin_seq[b])
+	return _coin_nodes[int(idx[i])]
 
 
 func _on_floor(id: String) -> bool:
@@ -822,7 +904,7 @@ func _process(delta: float) -> void:
 
 
 func _update_coins() -> void:
-	if _mm == null:
+	if _coin_nodes.is_empty():
 		return
 	var bob_w: float = TAU * COIN_BOB_HZ
 	for i: int in _coin_on.size():
@@ -830,18 +912,23 @@ func _update_coins() -> void:
 		if on:
 			var q: Vector3 = _coin_pos[i]
 			on = _fog == null or _fog.is_point_visible(q.x, q.z)
+		var n: Node3D = _coin_nodes[i]
 		if not on:
 			if _coin_drawn[i] == 1:
 				_coin_drawn[i] = 0
-				_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * COIN_HIDDEN_SCALE), Vector3.ZERO))
+				n.visible = false
 			continue
-		_coin_drawn[i] = 1
+		if _coin_drawn[i] == 0:
+			_coin_drawn[i] = 1
+			n.visible = true
 		var p: Vector3 = _coin_pos[i]
 		var phase: float = float(i) * 0.7
 		p.y += COIN_HOVER + sin(_time * bob_w + phase) * COIN_BOB
-		_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _time * COIN_SPIN + phase) * _coin_tilt, p))
+		n.transform = Transform3D(Basis(Vector3.UP, _time * COIN_SPIN + phase) * _coin_tilt, p)
 
 
+## D-163: the item floats just over its stand, facing the camera with a small sway; its symbol
+## stays over it.
 func _update_drops() -> void:
 	for i: int in _drop_on.size():
 		if _drop_on[i] == 0:
@@ -849,10 +936,10 @@ func _update_drops() -> void:
 		var n: Node3D = _drop_nodes[i]
 		var q: Vector3 = _drop_pos[i]
 		n.visible = _fog == null or _fog.is_point_visible(q.x, q.z)
-		var body: Node3D = n.get_child(0) as Node3D
-		if body != null:
-			body.position.y = DROP_HOVER + sin(_time * 2.0 + float(i)) * DROP_BOB
-			body.rotation.y = _time * DROP_SPIN + float(i)
+		var body: Node3D = _drop_pieces[i]
+		body.position.y = _drop_lift[i] + sin(_time * 2.0 + float(i)) * DROP_BOB
+		body.basis = _face * Basis(Vector3.UP, sin(_time * TAU * KitingPickups.SWAY_HZ + float(i)) * KitingPickups.SWAY_AMPLITUDE)
+		_drop_symbols[i].position.y = body.position.y + _drop_top[i] + KitingPickups.SYMBOL_GAP + KitingPickups.SYMBOL_LIFT
 
 
 func _update_chests(delta: float) -> void:
@@ -1018,6 +1105,7 @@ func _load_models() -> void:
 					_coin_gold_mat.albedo_texture = null
 					_coin_gold_mat.albedo_color = _p.gold_color
 			inst.free()
+	_load_passive_looks(KitingPickups.camera_basis())
 
 
 func _build_coins(mode: Node) -> void:
@@ -1027,23 +1115,26 @@ func _build_coins(mode: Node) -> void:
 	_coin_seq.resize(n)
 	_coin_on.resize(n)
 	_coin_drawn.resize(n)
-	_mm = MultiMesh.new()
-	_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_mm.mesh = _coin_mesh if _coin_mesh != null else _fallback_coin_mesh()
-	_mm.instance_count = n
-	for i: int in n:
-		_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * COIN_HIDDEN_SCALE), Vector3.ZERO))
-	_coins = MultiMeshInstance3D.new()
+	_coins = Node3D.new()
 	_coins.name = COINS_NODE
-	_coins.multimesh = _mm
-	if _coin_mesh == null:
-		_coins.material_override = _coin_material_fallback()
-	elif _coin_gold_mat != null:
-		_coins.material_override = _coin_gold_mat
-	_coins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if _map != null:
-		var b: Rect2 = _map.bounds
-		_coins.custom_aabb = AABB(Vector3(b.position.x, -50.0, b.position.y), Vector3(b.size.x, 100.0, b.size.y))
+	var mesh: Mesh = _coin_mesh if _coin_mesh != null else _fallback_coin_mesh()
+	var mat: Material = _coin_material_fallback() if _coin_mesh == null else _coin_gold_mat
+	for i: int in n:
+		# D-163: one small node per coin slot, so each coin is its own visual (meta drop_kind).
+		var root: Node3D = Node3D.new()
+		root.name = "Moeda%d" % i
+		root.visible = false
+		root.set_meta(META_KIND, KIND_GOLD)
+		root.set_meta(META_ID, KIND_GOLD)
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = "Disco"
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.scale = Vector3.ONE * COIN_SCALE
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+		_coins.add_child(root)
+		_coin_nodes.append(root)
 	mode.add_child(_coins)
 
 
@@ -1097,22 +1188,50 @@ func _build_drops(mode: Node) -> void:
 	_drop_pos.resize(n)
 	_drop_id.resize(n)
 	_drop_seq.resize(n)
+	_drop_lift.resize(n)
+	_drop_top.resize(n)
 	for i: int in n:
+		# D-163: stand, rarity ring, the floating piece (its model mesh is swapped on each drop)
+		# and the item's symbol over it.
 		var root: Node3D = Node3D.new()
 		root.name = "Item%d" % i
 		root.visible = false
-		var body: Node3D = _pouch_scene.instantiate() as Node3D if _pouch_scene != null else _fallback_pouch()
-		body.name = "Bolsa"
-		root.add_child(body)
+		if _stand_scene != null:
+			var stand: Node3D = _stand_scene.instantiate() as Node3D
+			stand.name = KitingPickups.STAND_NODE
+			KitingPickups._no_shadows(stand)
+			root.add_child(stand)
 		var ring: MeshInstance3D = MeshInstance3D.new()
-		ring.name = "Raridade"
+		ring.name = "Ring"
 		ring.mesh = _drop_ring_mesh
 		ring.position = Vector3(0.0, 0.04, 0.0)
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(ring)
+		var piece: Node3D = Node3D.new()
+		piece.name = "Peca"
+		root.add_child(piece)
+		var holder: Node3D = Node3D.new()
+		holder.name = "Modelo"
+		piece.add_child(holder)
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = "Malha"
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(mi)
+		var sym: Sprite3D = Sprite3D.new()
+		sym.name = KitingPickups.SYMBOL_NODE
+		sym.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sym.shaded = false
+		sym.double_sided = true
+		sym.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sym.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sym.visible = false
+		root.add_child(sym)
 		_drops_root.add_child(root)
 		_drop_nodes.append(root)
 		_drop_rings.append(ring)
+		_drop_pieces.append(piece)
+		_drop_models.append(holder)
+		_drop_symbols.append(sym)
 
 
 ## The pack's iron bands are a neutral metal trim; matte (no reflections) they read white from the
@@ -1130,14 +1249,58 @@ func _tint_metal(model: Node) -> void:
 			mi.set_surface_override_material(k, _chest_metal_mat)
 
 
-static func _fallback_pouch() -> Node3D:
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	var s: SphereMesh = SphereMesh.new()
-	s.radius = DROP_SIZE * 0.4
-	s.height = DROP_SIZE * 0.7
-	mi.mesh = s
-	mi.material_override = Arena.material(HudTheme.get_default().contorno)
-	return mi
+## An item without a model (none in the data): the pouch's mesh, or a plain ball.
+static func _fallback_pouch_mesh() -> Mesh:
+	if _pouch_mesh != null:
+		return _pouch_mesh
+	if _pouch_scene != null:
+		var inst: Node = _pouch_scene.instantiate()
+		var found: Array[Node] = inst.find_children("*", "MeshInstance3D", true, false)
+		if not found.is_empty():
+			_pouch_mesh = (found[0] as MeshInstance3D).mesh
+		inst.free()
+	if _pouch_mesh == null:
+		var s: SphereMesh = SphereMesh.new()
+		s.radius = DROP_SIZE * 0.4
+		s.height = DROP_SIZE * 0.7
+		s.material = Arena.material(HudTheme.get_default().contorno)
+		_pouch_mesh = s
+	return _pouch_mesh
+
+
+## D-163: per passive item its floor look, built once from res://data/modelos_itens.tres: the mesh
+## of its model, the transform that centres it, turns its largest face to the camera and scales it
+## to DROP_FLOOR_SIDE, the height of its top and bottom (turned by the camera basis) and its symbol.
+static func _load_passive_looks(face: Basis) -> void:
+	var models: ItemModels = ItemModels.load_default()
+	if models == null:
+		return
+	if models.pedestal != "" and ResourceLoader.exists(models.pedestal):
+		_stand_scene = load(models.pedestal) as PackedScene
+		var st: Node3D = _stand_scene.instantiate() as Node3D
+		_stand_top = KitingPickups._local_aabb(st, Transform3D.IDENTITY).end.y
+		st.free()
+	for id: Variant in models.passives:
+		var entry: Dictionary = models.passives[id] as Dictionary
+		var holder: Node3D = KitingPickups.floor_model(entry, DROP_FLOOR_SIDE * float(entry.get(ItemModels.KEY_SCALE, 1.0)))
+		if holder == null:
+			continue
+		var found: Array[Node] = holder.find_children("*", "MeshInstance3D", true, false)
+		if found.is_empty():
+			holder.free()
+			continue
+		var mi: MeshInstance3D = found[0] as MeshInstance3D
+		var xf: Transform3D = Transform3D.IDENTITY
+		var cur: Node = mi
+		while cur != null and cur != holder:
+			if cur is Node3D:
+				xf = (cur as Node3D).transform * xf
+			cur = cur.get_parent()
+		var box: AABB = KitingPickups._local_aabb(holder, Transform3D(face, Vector3.ZERO))
+		_passive_looks[str(id)] = {"mesh": mi.mesh, "xf": xf, "top": box.end.y, "bottom": -box.position.y,
+			"path": str(entry.get(ItemModels.KEY_SCENE, "")), "symbol": ItemModels.symbol_of(entry),
+			"symbol_path": str(entry.get(ItemModels.KEY_SYMBOL, ""))}
+		holder.free()
 
 
 func _build_chests(mode: Node, map_seed: int) -> void:

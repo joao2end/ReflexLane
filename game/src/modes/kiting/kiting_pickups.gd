@@ -17,6 +17,11 @@ extends Node3D
 ## with a glow halo, floating and spinning over a ring on the floor, with a small hop when it
 ## drops, drawn only inside the heroine's sight (fog of war, D-075/D-078). D-116: the weapon and
 ## upgrade HUD is KitingArsenal's. Contract: tests/CONTRATO_coletaveis_kiting.md.
+## D-163: the model floats over a low stone stand ("Suporte", the data's pedestal), facing the
+## Kiting camera with a small sway (large: weapon 1.25 m, upgrade 0.95 m), the upgrade's symbol
+## over it ("Simbolo", billboard, the data's colour); the ring is discreet and the halo lies flat
+## on the floor, so neither tints the model. Root metas drop_kind/drop_id.
+## Contract: tests/CONTRATO_visual_drops_d163.md.
 ## D-002: the pool (max_items slots, each with one piece per item that can drop) is built
 ## once; dropping, collecting and expiring only toggle visibility, and the per-frame updates
 ## allocate nothing.
@@ -30,22 +35,47 @@ const BOB_HZ: float = 0.7
 const SPIN_SPEED: float = 1.8
 ## Tilt (rad, around x) of the pieces that read better leaning (capsule, torus, box).
 const TILT: float = 0.6
-## Ring on the floor under each item.
-const RING_RADIUS: float = 0.8
-const RING_WIDTH: float = 0.1
+## Ring on the floor under each item (D-163: around the stand, discreet: radius <= 0.75 m, energy <= 1).
+const RING_RADIUS: float = 0.7
+const RING_WIDTH: float = 0.08
 const RING_HEIGHT: float = 0.04
+const RING_ENERGY: float = 0.8
+## Glow of the primitive fallback pieces (items without a model).
 const EMISSION_ENERGY: float = 3.5
-## Size of the piece (x the mesh) and the soft additive halo around it.
+## Size of the piece (x the mesh) and the soft additive halo (D-163: a flat glow on the floor, under
+## the stand, so it never tints the model).
 const PIECE_SCALE: float = 1.5
-const HALO_RADIUS: float = 0.5
+const HALO_RADIUS: float = 0.75
+const HALO_FLAT: float = 0.06
+const HALO_HEIGHT: float = 0.02
 const HALO_ALPHA: float = 0.3
 const HALO_ENERGY: float = 1.5
 ## D-120: meta of the node holding an item's CC0 model (value: its res:// scene path). Only the
 ## piece of the item lying in the slot carries it.
 const META_MODEL: StringName = &"modelo"
-## D-127: longest side (m) of a weapon model on the floor (the hand's grip/offset do not apply).
-const WEAPON_FLOOR_MIN: float = 0.6
-const WEAPON_FLOOR_MAX: float = 1.2
+## D-163: metas on the root of each drop visual (kind: arma/melhoria, id) and on the symbol.
+const META_KIND: StringName = &"drop_kind"
+const META_ID: StringName = &"drop_id"
+const META_SYMBOL: StringName = &"simbolo"
+const KIND_WEAPON: String = "arma"
+const KIND_UPGRADE: String = "melhoria"
+const STAND_NODE: String = "Suporte"
+const SYMBOL_NODE: String = "Simbolo"
+## D-127/D-163: longest side (m) of a weapon model on the floor (the hand's grip/offset do not
+## apply): >= 48 px of the 1080p Kiting camera (45 px/m) in its whole sway. Upgrades >= 36 px.
+const WEAPON_FLOOR_SIDE: float = 1.25
+const UPGRADE_FLOOR_SIDE: float = 0.95
+## D-163: the model faces the Kiting camera (its largest face, the one the silhouette reads from)
+## and sways a little around the camera's up axis instead of spinning (a spin turns a bow or a
+## shield edge-on from above).
+const SWAY_AMPLITUDE: float = 0.3
+const SWAY_HZ: float = 0.22
+## D-163: symbol over the model (sprite side in m, gap over the model's top).
+const SYMBOL_SIDE: float = 0.72
+const SYMBOL_GAP: float = 0.06
+## Height of the symbol centre over (top + gap): half its side over cos(55 deg), the screen share of a
+## vertical metre in the Kiting camera, so the billboard clears the model on screen too.
+const SYMBOL_LIFT: float = 0.63
 ## A timer at or under this is done (float steps of 1/60 s never land on 0 exactly).
 const TIME_EPS: float = 0.0001
 ## D-133: drop RNG seed (mixed with the map seed).
@@ -72,6 +102,7 @@ static var _halo_materials: Dictionary = {}
 static var _halo_mesh: SphereMesh
 static var _meshes: Dictionary = {}
 static var _ring_mesh: TorusMesh
+static var _ring_materials: Dictionary = {}
 
 var _set: PickupSet
 ## D-116: a weapon picked from the floor goes to her hand as the arsenal's definition.
@@ -114,6 +145,15 @@ var _shown_variant: Array[Node3D] = []
 ## Item id -> tilt of its piece and res:// path of its model ("" = primitive).
 var _tilt_of: Dictionary = {}
 var _model_of: Dictionary = {}
+## D-163: per slot the symbol sprite; per item id its symbol texture (null = none), colour, data
+## path and the height of the model's top over the piece centre.
+var _symbols: Array[Sprite3D] = []
+var _symbol_tex: Dictionary = {}
+var _symbol_color: Dictionary = {}
+var _symbol_path: Dictionary = {}
+var _top_of: Dictionary = {}
+## D-163: basis of the Kiting camera (the pieces face it).
+var _face: Basis = KitingPickups.camera_basis()
 var _path_buf: PackedVector3Array = PackedVector3Array()
 var _time: float = 0.0
 
@@ -157,8 +197,25 @@ static func shared_materials(set: PickupSet) -> Array:
 	var out: Array = []
 	for it: PickupItem in set.items:
 		out.append(_material(it))
+		out.append(_ring_material(it))
 		out.append(_halo_material(it))
 	return out
+
+
+## D-163: basis of the Kiting's isometric camera (Arena), which the drop models face.
+static func camera_basis() -> Basis:
+	return Basis.from_euler(Vector3(deg_to_rad(Arena.ISO_PITCH_DEG), deg_to_rad(Arena.ISO_YAW_DEG), 0.0))
+
+
+## D-163: rotation that turns a model's thinnest axis toward the viewer (+Z), keeping its own up
+## (+Y) when the thinnest is X; a flat model (thinnest Y) is stood up facing +Z.
+static func face_rotation(box: AABB) -> Basis:
+	var s: Vector3 = box.size
+	if s.x < s.z and s.x <= s.y:
+		return Basis(Vector3.UP, PI * 0.5)
+	if s.y < s.z and s.y < s.x:
+		return Basis(Vector3.RIGHT, -PI * 0.5)
+	return Basis.IDENTITY
 
 
 ## Pool size (max_items).
@@ -246,8 +303,15 @@ func _update_visuals() -> void:
 			hop = sin(PI * (1.0 - _pop_left[i] / POP_SECONDS)) * POP_HEIGHT
 		var piece: Node3D = _pieces[i]
 		var it: PickupItem = _items[i]
-		piece.rotation = Vector3(float(_tilt_of.get(it.id, 0.0)), _time * SPIN_SPEED + phase, 0.0)
+		var tilt: float = float(_tilt_of.get(it.id, 0.0))
+		if tilt != 0.0:
+			piece.rotation = Vector3(tilt, _time * SPIN_SPEED + phase, 0.0)
+		else:
+			piece.basis = _face * Basis(Vector3.UP, sin(_time * TAU * SWAY_HZ + phase) * SWAY_AMPLITUDE)
 		piece.position.y = HOVER_HEIGHT + sin(_time * bob_w + phase) * BOB_AMPLITUDE + hop
+		var sym: Sprite3D = _symbols[i]
+		if sym.visible:
+			sym.position.y = piece.position.y + float(_top_of.get(it.id, 0.0)) + SYMBOL_GAP + SYMBOL_LIFT
 
 
 # --- D-133: drop / collect / expire --------------------------------------------------
@@ -346,9 +410,12 @@ func _drop(it: PickupItem, x: float, z: float, boss: bool) -> int:
 	_pop_left[i] = POP_SECONDS
 	_active += 1
 	_show_variant(i, it)
-	_rings[i].material_override = _material(it)
+	_rings[i].material_override = _ring_material(it)
 	_halos[i].material_override = _halo_material(it)
 	var v: Node3D = _visuals[i]
+	v.set_meta(META_KIND, KIND_WEAPON if it.is_weapon() else KIND_UPGRADE)
+	v.set_meta(META_ID, it.id)
+	_show_symbol(i, it)
 	v.position = q
 	v.reset_physics_interpolation()
 	Log.event(LOG_CAT, "dropped", {"id": it.id, "kind": it.kind, "index": i, "x": q.x, "z": q.z, "boss": boss})
@@ -372,6 +439,22 @@ func _show_variant(i: int, it: PickupItem) -> void:
 		if path != "":
 			next.set_meta(META_MODEL, path)
 	_shown_variant[i] = next
+
+
+## D-163: the symbol over the drop (upgrades: the texture and colour of the data; weapons: none).
+func _show_symbol(i: int, it: PickupItem) -> void:
+	var sym: Sprite3D = _symbols[i]
+	var tex: Texture2D = _symbol_tex.get(it.id, null) as Texture2D
+	sym.visible = tex != null
+	if tex == null:
+		if sym.has_meta(META_SYMBOL):
+			sym.remove_meta(META_SYMBOL)
+		return
+	sym.texture = tex
+	sym.modulate = _symbol_color.get(it.id, Color.WHITE) as Color
+	sym.pixel_size = SYMBOL_SIDE / float(maxi(tex.get_width(), 1))
+	sym.set_meta(META_SYMBOL, str(_symbol_path.get(it.id, "")))
+	sym.position.y = HOVER_HEIGHT + float(_top_of.get(it.id, 0.0)) + SYMBOL_GAP + SYMBOL_LIFT
 
 
 func _collect(i: int) -> void:
@@ -456,6 +539,17 @@ func _build() -> void:
 	for it: PickupItem in droppable:
 		_tilt_of[it.id] = 0.0
 		_model_of[it.id] = ""
+		_top_of[it.id] = 0.0
+		if models != null and not it.is_weapon():
+			var entry: Dictionary = models.get_item(it.id)
+			var tex: Texture2D = ItemModels.symbol_of(entry)
+			if tex != null:
+				_symbol_tex[it.id] = tex
+				_symbol_path[it.id] = str(entry.get(ItemModels.KEY_SYMBOL, ""))
+				_symbol_color[it.id] = entry.get(ItemModels.KEY_COLOR, it.color)
+	var stand_scene: PackedScene = null
+	if models != null and models.pedestal != "" and ResourceLoader.exists(models.pedestal):
+		stand_scene = load(models.pedestal) as PackedScene
 	for i: int in maxi(_set.max_items, 0):
 		_items.append(null)
 		_points.append(Vector3.ZERO)
@@ -475,8 +569,23 @@ func _build() -> void:
 		halo.name = "Halo"
 		halo.mesh = _halo()
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		halo.position = Vector3(0.0, HOVER_HEIGHT, 0.0)
+		halo.position = Vector3(0.0, HALO_HEIGHT, 0.0)
+		halo.scale = Vector3(1.0, HALO_FLAT, 1.0)
 		root.add_child(halo)
+		if stand_scene != null:
+			var stand: Node3D = stand_scene.instantiate() as Node3D
+			stand.name = STAND_NODE
+			_no_shadows(stand)
+			root.add_child(stand)
+		var sym: Sprite3D = Sprite3D.new()
+		sym.name = SYMBOL_NODE
+		sym.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sym.shaded = false
+		sym.double_sided = true
+		sym.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sym.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sym.visible = false
+		root.add_child(sym)
 		var piece: Node3D = Node3D.new()
 		piece.name = "Piece"
 		piece.position = Vector3(0.0, HOVER_HEIGHT, 0.0)
@@ -489,7 +598,7 @@ func _build() -> void:
 			piece.add_child(v)
 			variants[it.id] = v
 		if not droppable.is_empty():
-			ring.material_override = _material(droppable[0])
+			ring.material_override = _ring_material(droppable[0])
 			halo.material_override = _halo_material(droppable[0])
 		root.visible = false
 		add_child(root)
@@ -497,6 +606,7 @@ func _build() -> void:
 		_pieces.append(piece)
 		_rings.append(ring)
 		_halos.append(halo)
+		_symbols.append(sym)
 		_variants.append(variants)
 		_shown_variant.append(null)
 
@@ -506,9 +616,11 @@ func _build() -> void:
 func _variant(models: ItemModels, it: PickupItem) -> Node3D:
 	if models != null:
 		var entry: Dictionary = models.get_weapon(it.id) if it.is_weapon() else models.get_item(it.id)
-		var holder: Node3D = _weapon_model(entry) if it.is_weapon() else _buff_model(entry)
+		var side: float = WEAPON_FLOOR_SIDE if it.is_weapon() else UPGRADE_FLOOR_SIDE * float(entry.get(ItemModels.KEY_SCALE, 1.0))
+		var holder: Node3D = floor_model(entry, side)
 		if holder != null:
 			_model_of[it.id] = str(entry.get(ItemModels.KEY_SCENE, ""))
+			_top_of[it.id] = model_top(holder, _face)
 			return holder
 	var prim: MeshInstance3D = MeshInstance3D.new()
 	prim.mesh = _mesh(it.shape)
@@ -520,20 +632,11 @@ func _variant(models: ItemModels, it: PickupItem) -> Node3D:
 	return prim
 
 
-## D-120: an augment's CC0 model (entry scale/offset/rotation applied) in a holder.
-static func _buff_model(entry: Dictionary) -> Node3D:
-	var model: Node3D = ItemModels.instance(entry)
-	if model == null:
-		return null
-	_no_shadows(model)
-	var holder: Node3D = Node3D.new()
-	holder.add_child(model)
-	return holder
-
-
-## D-127: the very scene the hand holds (same .glb, so the same meshes), without the hand's
-## grip/offset/rotation: centred on the holder and scaled to a readable floor size.
-static func _weapon_model(entry: Dictionary) -> Node3D:
+## D-120/D-127/D-163: the entry's scene on the floor (a weapon: the very scene the hand holds, the
+## same .glb and meshes, without the hand's grip/offset/rotation). Returned as a holder (the node
+## that gets the "modelo" meta) with a "Pose" child: the model centred on its box, turned so its
+## thinnest axis faces the viewer (face_rotation) and scaled so its longest side is `side` m.
+static func floor_model(entry: Dictionary, side: float) -> Node3D:
 	var path: String = str(entry.get(ItemModels.KEY_SCENE, ""))
 	if path.is_empty() or not ResourceLoader.exists(path):
 		return null
@@ -543,13 +646,23 @@ static func _weapon_model(entry: Dictionary) -> Node3D:
 		return null
 	_no_shadows(model)
 	var box: AABB = _local_aabb(model, model.transform)
-	var side: float = maxf(box.size.x, maxf(box.size.y, box.size.z))
-	var holder: Node3D = Node3D.new()
-	if side > 0.0:
-		holder.scale = Vector3.ONE * (clampf(side, WEAPON_FLOOR_MIN, WEAPON_FLOOR_MAX) / side)
+	var longest: float = maxf(box.size.x, maxf(box.size.y, box.size.z))
+	var pose: Node3D = Node3D.new()
+	pose.name = "Pose"
+	var k: float = side / longest if longest > 0.0 else 1.0
+	pose.basis = face_rotation(box).scaled(Vector3.ONE * k)
 	model.position -= box.get_center()
-	holder.add_child(model)
+	pose.add_child(model)
+	var holder: Node3D = Node3D.new()
+	holder.add_child(pose)
 	return holder
+
+
+## Height (m) of the top of `holder`'s meshes over its origin when it is turned by `face` (the
+## sway only moves it a little).
+static func model_top(holder: Node3D, face: Basis) -> float:
+	var box: AABB = _local_aabb(holder, Transform3D(face, Vector3.ZERO))
+	return box.end.y
 
 
 static func _no_shadows(model: Node3D) -> void:
@@ -590,7 +703,21 @@ static func _material(it: PickupItem) -> StandardMaterial3D:
 	return m
 
 
-## Soft additive glow around the piece (same colour, see-through).
+## D-163: the ring on the floor, the item's colour with a discreet glow (energy <= 1).
+static func _ring_material(it: PickupItem) -> StandardMaterial3D:
+	var m: StandardMaterial3D = _ring_materials.get(it.id, null) as StandardMaterial3D
+	if m == null:
+		m = StandardMaterial3D.new()
+		m.albedo_color = it.color
+		m.emission_enabled = true
+		m.emission = it.color
+		m.emission_energy_multiplier = RING_ENERGY
+		m.roughness = 0.6
+		_ring_materials[it.id] = m
+	return m
+
+
+## Soft additive glow on the floor around the stand (same colour, see-through).
 static func _halo_material(it: PickupItem) -> StandardMaterial3D:
 	var m: StandardMaterial3D = _halo_materials.get(it.id, null) as StandardMaterial3D
 	if m == null:
