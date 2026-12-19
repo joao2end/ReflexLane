@@ -1,0 +1,419 @@
+[gd_resource type="Resource" script_class="LootParams" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://src/core/loot_params.gd" id="1_loot"]
+[ext_resource type="Script" path="res://src/core/passive_item_def.gd" id="2_item"]
+
+[sub_resource type="Resource" id="Item_concha_vital"]
+script = ExtResource("2_item")
+id = "concha_vital"
+name = "Concha Vital"
+description = "+8% de vida máxima por pilha."
+icon = "CON"
+rarity = "comum"
+effects = {
+"vida": 0.08
+}
+max_stacks = 5
+unique = false
+starts_unlocked = true
+unlock_mission = ""
+price = 0
+
+[sub_resource type="Resource" id="Item_botas_de_junco"]
+script = ExtResource("2_item")
+id = "botas_de_junco"
+name = "Botas de Junco"
+description = "+4% de velocidade de movimento por pilha."
+icon = "BOT"
+rarity = "comum"
+effects = {
+"velocidade": 0.04
+}
+max_stacks = 4
+unique = false
+starts_unlocked = true
+unlock_mission = ""
+price = 0
+
+[sub_resource type="Resource" id="Item_pedra_de_amolar"]
+script = ExtResource("2_item")
+id = "pedra_de_amolar"
+name = "Pedra de Amolar"
+description = "+5% de dano por pilha."
+icon = "AMO"
+rarity = "comum"
+effects = {
+"dano": 0.05
+}
+max_stacks = 5
+unique = false
+starts_unlocked = true
+unlock_mission = ""
+price = 0
+
+[sub_resource type="Resource" id="Item_seiva_de_salgueiro"]
+script = ExtResource("2_item")
+id = "seiva_de_salgueiro"
+name = "Seiva de Salgueiro"
+description = "Cada abate cura 2% da vida máxima por pilha."
+icon = "SEI"
+rarity = "comum"
+effects = {
+"cura_abate": 0.02
+}
+max_stacks = 4
+unique = false
+starts_unlocked = true
+unlock_mission = ""
+price = 0
+
+[sub_resource type="Resource" id="Item_rede_de_pesca"]
+script = ExtResource("2_item")
+id = "rede_de_pesca"
+name = "Rede de Pesca"
+description = "+20% de alcance de coleta (ouro e experiência) por pilha."
+icon = "RED"
+rarity = "comum"
+effects = {
+"coleta": 0.2
+}
+max_stacks = 5
+unique = false
+starts_unlocked = true
+unlock_mission = ""
+price = 0
+
+[sub_resource type="Resource" id="Item_bolsa_de_couro"]
+script = ExtResource("2_item")
+id = "bolsa_de_couro"
+name = "Bolsa de Couro"
+description = "+15% de ouro por pilha."
+icon = "BOL"
+rarity = "comum"
+effects = {
+"ouro": 0.15
+}
+max_stacks = 5
+unique = false
+starts_unlocked = true
+unlock_mission = ""
+price = 0
+
+[sub_resource type="Resource" id="Item_olho_de_coral"]
+script = ExtResource("2_item")
+id = "olho_de_coral"
+name = "Olho de Coral"
+description = "+5% de chance de crítico por pilha."
+icon = "OLH"
+rarity = "incomum"
+effects = {
+"critico": 0.05
+}
+max_stacks = 4
+unique = false
+starts_unlocked = true
+unlock_mission = ""
+price = 0
+
+[sub_resource type="Resource" id="Item_trevo_do_brejo"]
+script = ExtResource("2_item")
+id = "trevo_do_brejo"
+name = "Trevo do Brejo"
+description = "+10% de sorte por pilha: baús e quedas mais raros."
+icon = "TRE"
+rarity = "incomum"
+effects = {
+"sorte": 0.1
+}
+max_stacks = 4
+unique = false
+starts_unlocked = true
+unlock_mission = ""
+price = 0
+
+[sub_resource type="Resource" id="Item_corda_tensa"]
+script = ExtResource("2_item")
+id = "corda_tensa"
+name = "Corda Tensa"
+description = "+5% de velocidade de ataque por pilha."
+icon = "COR"
+rarity = "incomum"
+effects = {
+"ataque": 0.05
+}
+max_stacks = 3
+unique = false
+starts_unlocked = true
+unlock_mission = ""
+price = 0
+
+[sub_resource type="Resource" id="Item_bussola_de_cobre"]
+script = ExtResource("2_item")
+id = "bussola_de_cobre"
+name = "Bússola de Cobre"
+description = "+10% de experiência por pilha."
+icon = "BUS"
+rarity = "incomum"
+effects = {
+"experiencia": 0.1
+}
+max_stacks = 3
+unique = false
+starts_unlocked = true
+unlock_mission = ""
+price = 0
+
+[sub_resource type="Resource" id="Item_escama_reativa"]
+script = ExtResource("2_item")
+id = "escama_reativa"
+name = "Escama Reativa"
+description = "+1 carga de escudo a cada nível por pilha."
+icon = "ESC"
+rarity = "incomum"
+effects = {
+"escudo_nivel": 1
+}
+max_stacks = 2
+unique = false
+starts_unlocked = false
+unlock_mission = "sem_dano_10"
+price = 150
+
+[sub_resource type="Resource" id="Item_ampulheta_de_areia"]
+script = ExtResource("2_item")
+id = "ampulheta_de_areia"
+name = "Ampulheta de Areia"
+description = "-5% de recarga das habilidades por pilha."
+icon = "AMP"
+rarity = "incomum"
+effects = {
+"recarga": 0.05
+}
+max_stacks = 3
+unique = false
+starts_unlocked = false
+unlock_mission = "misto_fase_5"
+price = 150
+
+[sub_resource type="Resource" id="Item_seixo_saltitante"]
+script = ExtResource("2_item")
+id = "seixo_saltitante"
+name = "Seixo Saltitante"
+description = "O ataque salta para +1 inimigo por pilha."
+icon = "SEX"
+rarity = "raro"
+effects = {
+"ricochete": 1
+}
+max_stacks = 2
+unique = false
+starts_unlocked = false
+unlock_mission = "chefes_10"
+price = 250
+
+[sub_resource type="Resource" id="Item_lasca_de_vidro_marinho"]
+script = ExtResource("2_item")
+id = "lasca_de_vidro_marinho"
+name = "Lasca de Vidro Marinho"
+description = "+0,25x de dano crítico por pilha."
+icon = "VID"
+rarity = "raro"
+effects = {
+"dano_critico": 0.25
+}
+max_stacks = 3
+unique = false
+starts_unlocked = false
+unlock_mission = "abates_1000"
+price = 250
+
+[sub_resource type="Resource" id="Item_veu_de_nevoa"]
+script = ExtResource("2_item")
+id = "veu_de_nevoa"
+name = "Véu de Névoa"
+description = "+4% de chance de esquivar um acerto por pilha."
+icon = "VEU"
+rarity = "raro"
+effects = {
+"esquiva": 0.04
+}
+max_stacks = 3
+unique = false
+starts_unlocked = false
+unlock_mission = "survivor_10min"
+price = 250
+
+[sub_resource type="Resource" id="Item_casco_de_tartaruga"]
+script = ExtResource("2_item")
+id = "casco_de_tartaruga"
+name = "Casco de Tartaruga"
+description = "1 carga de escudo no começo de cada fase. Único."
+icon = "CAS"
+rarity = "raro"
+effects = {
+"escudo_fase": 1
+}
+max_stacks = 1
+unique = true
+starts_unlocked = false
+unlock_mission = "vencer_medio"
+price = 250
+
+[sub_resource type="Resource" id="Item_lagrima_da_lua"]
+script = ExtResource("2_item")
+id = "lagrima_da_lua"
+name = "Lágrima da Lua"
+description = "Anula o primeiro acerto fatal da partida. Único."
+icon = "LAG"
+rarity = "lendario"
+effects = {
+"segunda_chance": 1
+}
+max_stacks = 1
+unique = true
+starts_unlocked = false
+unlock_mission = "vencer_dificil"
+price = 400
+
+[sub_resource type="Resource" id="Item_tridente_partido"]
+script = ExtResource("2_item")
+id = "tridente_partido"
+name = "Tridente Partido"
+description = "Cada ataque dispara também em outro inimigo. Único."
+icon = "TRI"
+rarity = "lendario"
+effects = {
+"tiro_extra": 1
+}
+max_stacks = 1
+unique = true
+starts_unlocked = false
+unlock_mission = "vencer_expert"
+price = 400
+
+[sub_resource type="Resource" id="Item_coracao_do_rio"]
+script = ExtResource("2_item")
+id = "coracao_do_rio"
+name = "Coração do Rio"
+description = "+6% de dano, velocidade e velocidade de ataque. Único."
+icon = "RIO"
+rarity = "lendario"
+effects = {
+"dano": 0.06,
+"velocidade": 0.06,
+"ataque": 0.06
+}
+max_stacks = 1
+unique = true
+starts_unlocked = false
+unlock_mission = "chefes_40"
+price = 400
+
+[sub_resource type="Resource" id="Item_concha_dourada"]
+script = ExtResource("2_item")
+id = "concha_dourada"
+name = "Concha Dourada"
+description = "+20% de sorte e +30% de ouro. Único."
+icon = "DOU"
+rarity = "lendario"
+effects = {
+"sorte": 0.2,
+"ouro": 0.3
+}
+max_stacks = 1
+unique = true
+starts_unlocked = false
+unlock_mission = "vencer_traje_mare"
+price = 400
+
+[resource]
+script = ExtResource("1_loot")
+rarities = PackedStringArray("comum", "incomum", "raro", "lendario")
+rarity_names = {
+"comum": "Comum",
+"incomum": "Incomum",
+"raro": "Raro",
+"lendario": "Lendário"
+}
+rarity_weights = {
+"comum": 60.0,
+"incomum": 28.0,
+"raro": 10.0,
+"lendario": 2.0
+}
+rarity_colors = {
+"comum": Color(0.788235, 0.749020, 0.623529, 1),
+"incomum": Color(0.623529, 0.827451, 0.419608, 1),
+"raro": Color(0.439216, 0.658824, 0.690196, 1),
+"lendario": Color(0.850980, 0.658824, 0.352941, 1)
+}
+items = Array[ExtResource("2_item")]([SubResource("Item_concha_vital"), SubResource("Item_botas_de_junco"), SubResource("Item_pedra_de_amolar"), SubResource("Item_seiva_de_salgueiro"), SubResource("Item_rede_de_pesca"), SubResource("Item_bolsa_de_couro"), SubResource("Item_olho_de_coral"), SubResource("Item_trevo_do_brejo"), SubResource("Item_corda_tensa"), SubResource("Item_bussola_de_cobre"), SubResource("Item_escama_reativa"), SubResource("Item_ampulheta_de_areia"), SubResource("Item_seixo_saltitante"), SubResource("Item_lasca_de_vidro_marinho"), SubResource("Item_veu_de_nevoa"), SubResource("Item_casco_de_tartaruga"), SubResource("Item_lagrima_da_lua"), SubResource("Item_tridente_partido"), SubResource("Item_coracao_do_rio"), SubResource("Item_concha_dourada")])
+stat_caps = {
+"dano": 0.35,
+"velocidade": 0.2,
+"ataque": 0.2,
+"recarga": 0.15,
+"vida": 0.4,
+"cura_abate": 0.08,
+"coleta": 1.0,
+"ouro": 1.0,
+"critico": 0.25,
+"dano_critico": 0.75,
+"sorte": 0.5,
+"experiencia": 0.3,
+"escudo_nivel": 2.0,
+"escudo_fase": 1.0,
+"ricochete": 2.0,
+"esquiva": 0.12,
+"segunda_chance": 1.0,
+"tiro_extra": 1.0
+}
+crit_mult_base = 1.5
+bounce_damage_mult = 0.6
+bounce_radius = 4.0
+extra_shot_damage_mult = 0.5
+second_chance_seconds = 2.0
+item_shield_max = 3
+gold_by_type = {
+"melee": 1.0,
+"ranged": 1.5,
+"goo": 1.5,
+"stunner": 1.5
+}
+gold_elite_mult = 3.0
+gold_boss = 8.0
+coin_pickup_radius = 0.9
+coin_magnet_radius = 3.0
+coin_magnet_speed = 12.0
+coin_max = 64
+gold_color = Color(0.850980, 0.658824, 0.352941, 1)
+item_drop_chance = 0.02
+item_pickup_radius = 1.0
+item_drop_max = 8
+elite_chance = 0.06
+elite_hp_mult = 2.5
+elite_scale = 1.25
+elite_chest_chance = 0.5
+elite_color = Color(0.850980, 0.658824, 0.352941, 1)
+boss_chest = true
+boss_chest_min_rarity = "incomum"
+chest_count = 8
+chest_min_spacing = 25.0
+chest_min_from_start = 15.0
+chest_base_price = 25
+chest_price_mult = 1.45
+chest_metal_tint = Color(0.290196, 0.274510, 0.250980, 1)
+chest_open_radius = 2.5
+free_chest_max = 6
+fallback_gold = 10
+pressure_weight_by_rarity = {
+"comum": 1.0,
+"incomum": 1.5,
+"raro": 2.5,
+"lendario": 4.0
+}
+pressure_item_mult = {
+"misto:medio": 4.0,
+"misto:expert": 2.0,
+"melee:facil": 0.5
+}

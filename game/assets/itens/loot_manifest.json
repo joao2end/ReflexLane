@@ -1,0 +1,45 @@
+{
+  "script": "art/blender/loot.py",
+  "blender": "5.2.3 LTS",
+  "models": [
+    {
+      "name": "bau",
+      "file": "itens/bau.glb",
+      "pack": "Fantasy Props MegaKit (Quaternius, CC0)",
+      "source": "Chest_Wood.gltf",
+      "tris": 2546,
+      "size": [
+        0.893,
+        0.742,
+        1.082
+      ],
+      "textures": 512
+    },
+    {
+      "name": "moeda",
+      "file": "itens/moeda.glb",
+      "pack": "Fantasy Props MegaKit (Quaternius, CC0)",
+      "source": "Coin.gltf",
+      "tris": 304,
+      "size": [
+        0.55,
+        0.117,
+        0.55
+      ],
+      "textures": 512
+    },
+    {
+      "name": "bolsa",
+      "file": "itens/bolsa.glb",
+      "pack": "Fantasy Props MegaKit (Quaternius, CC0)",
+      "source": "Bag.gltf",
+      "tris": 858,
+      "size": [
+        0.492,
+        0.409,
+        0.6
+      ],
+      "textures": 512
+    }
+  ]
+}

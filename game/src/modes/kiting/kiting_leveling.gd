@@ -51,6 +51,8 @@ const BAR_THICKNESS: float = 10.0
 const BAR_FONT: int = 15
 const BAR_SMALL_FONT: int = 14
 const BAR_GAP: int = 10
+## The bar never gets thinner than this on screen (px), however small the viewport.
+const BAR_MIN_SCREEN_PX: float = 3.0
 const CARD_SIZE: Vector2 = Vector2(330.0, 250.0)
 const CARD_GAP: int = 30
 const CARD_PAD: Vector2 = Vector2(22.0, 18.0)
@@ -242,7 +244,8 @@ func get_pickup_radius() -> float:
 
 func get_magnet_radius() -> float:
 	var b: float = _player.get_upgrade_stat_bonus(PickupItem.STAT_PICKUP_RADIUS) if _player != null else 0.0
-	return _p.orb_magnet_radius * (1.0 + b)
+	var item: float = _player.get_item_bonus(LootParams.STAT_PICKUP) if _player != null else 0.0  # D-158 f3
+	return _p.orb_magnet_radius * (1.0 + b) * (1.0 + item)
 
 
 ## Orbs on the floor, oldest first: {pos: Vector3 (on the ground), xp: float}.
@@ -287,7 +290,7 @@ static func key_of(card: Dictionary) -> String:
 func add_xp(amount: float) -> void:
 	if amount <= 0.0:
 		return
-	var gain: float = amount * (1.0 + _player.get_upgrade_stat_bonus(PickupItem.STAT_XP_GAIN))
+	var gain: float = amount * (1.0 + _player.get_upgrade_stat_bonus(PickupItem.STAT_XP_GAIN)) 		* (1.0 + _player.get_item_bonus(LootParams.STAT_XP))  # D-158 phase 3: the compass
 	_total += gain
 	_xp += gain
 	var ups: int = 0
@@ -808,6 +811,8 @@ func _fit_roots() -> void:
 		(root.get_parent() as CanvasLayer).scale = Vector2(s, s)
 		root.position = Vector2.ZERO
 		root.size = vp / s
+	if _bar_root != null:
+		_bar_root.offset_top = -BAR_BOTTOM - maxf(BAR_HEIGHT, BAR_MIN_SCREEN_PX / s)
 
 
 ## Bottom edge (under the dock): "Nv n", the bar (leaf green on the shadow track), xp / next.

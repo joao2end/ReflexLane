@@ -16,8 +16,7 @@ categories = Array[Dictionary]([{
 "source": "tomos"
 }, {
 "id": "item",
-"ids": [],
 "min_enabled": 0,
 "name": "ITENS",
-"source": "dados"
+"source": "itens"
 }])

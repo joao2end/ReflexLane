@@ -23,6 +23,9 @@ Pacotes de origem:
 | `itens/potion_velocidade.glb` | Velocidade (poção azul) | Fantasy Props MegaKit (Potion_1, líquido azul) | CC0 |
 | `itens/potion_furia.glb` | Fúria (poção vermelha) | Fantasy Props MegaKit (Potion_2) | CC0 |
 | `itens/scroll_recarga.glb` | Recarga (pergaminho) | Fantasy Props MegaKit (Scroll_1, fita violeta) | CC0 |
+| `itens/bau.glb` | Baú da partida (D-158 fase 3; base e tampa separadas, texturas PBR em 512 px) | Fantasy Props MegaKit (Chest_Wood), `art/blender/loot.py` | CC0 |
+| `itens/moeda.glb` | Moeda de ouro da partida (D-158 fase 3) | Fantasy Props MegaKit (Coin), `art/blender/loot.py` | CC0 |
+| `itens/bolsa.glb` | Item passivo no chão (D-158 fase 3) | Fantasy Props MegaKit (Bag), `art/blender/loot.py` | CC0 |
 
 ## Textura do chão (D-149)
 

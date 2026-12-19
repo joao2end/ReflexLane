@@ -109,6 +109,13 @@ const STAT_WARN_BONUS: int = 11
 const STAT_COOLDOWN_MULT: int = 12
 ## D-067: extra hits of max life (base 0).
 const STAT_MAX_HITS_BONUS: int = 13
+## D-157/D-158: the progression (drops, tomes, cards, items) never takes the attack speed past
+## this factor nor the cooldowns below this one.
+const ATTACK_FACTOR_MAX: float = 1.5
+const COOLDOWN_FACTOR_MIN: float = 0.6
+## D-158 phase 3: seeds of the critical-hit and dodge rolls.
+const CRIT_SEED: int = 1583
+const DODGE_SEED: int = 1584
 
 var max_hp: float = 1.0
 var hp: float = 1.0:
@@ -233,9 +240,25 @@ var _up_damage_mult: float = 1.0
 var _up_hp_mult: float = 1.0
 ## D-158: weapon upgrade cards, "weapon_id:stat" -> factor (dano, cadencia, alcance).
 var _card_mult: Dictionary = {}
+## D-158 phase 3: summed (capped) bonuses of the passive items of the match (LootParams stat ->
+## value), pushed by KitingLoot; cached factors of the ones read every frame.
+var _item_bonus: Dictionary = {}
+var _item_move_mult: float = 1.0
+var _item_attack_mult: float = 1.0
+var _item_cooldown_mult: float = 1.0
+var _item_damage_mult: float = 1.0
+var _item_hp_mult: float = 1.0
+## D-158 phase 3: own seeded RNGs of the critical hits and the dodges (deterministic).
+var _crit_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _dodge_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## D-158 phase 3: called with (amount, kind) before a hit counts; true = the hit is cancelled
+## (second chance of the items). Set by KitingLoot.
+var hit_guard: Callable = Callable()
 
 
 func _init() -> void:
+	_crit_rng.seed = CRIT_SEED
+	_dodge_rng.seed = DODGE_SEED
 	_stat_add.resize(AUGMENT_STATS.size())
 	_stat_add.fill(0.0)
 	_stat_mul.resize(AUGMENT_STATS.size())
@@ -310,7 +333,7 @@ func get_model() -> UnitModel:
 
 
 func configure(p: EloParams) -> void:
-	max_hp = p.player_max_hp * _up_hp_mult
+	max_hp = p.player_max_hp * _up_hp_mult * _item_hp_mult
 	hp = max_hp
 	move_speed = p.player_move_speed
 	base_attack_damage = p.player_attack_damage
@@ -403,13 +426,20 @@ func _slot_cooldown(i: int) -> float:
 		SLOT_W:
 			base = kit.w_cooldown
 	if _armor_kit == null:
-		return base * _stat(STAT_COOLDOWN_MULT) * _up_cooldown_mult
+		return base * _stat(STAT_COOLDOWN_MULT) * _cooldown_factor()
 	# D-116: Q/W/E/R of the armor (Q only replaces the kit's base; augments still apply).
 	var slot: String = SLOT_KEYS[i]
 	var own: float = _armor_kit.base_cooldown(slot)
 	if own >= 0.0:
 		base = own
-	return base * _stat(STAT_COOLDOWN_MULT) * _up_cooldown_mult * _armor_kit.cooldown_mult(slot)
+	return base * _stat(STAT_COOLDOWN_MULT) * _cooldown_factor() * _armor_kit.cooldown_mult(slot)
+
+
+## D-157 tomes/drops x D-158 items on the cooldowns, never below COOLDOWN_FACTOR_MIN.
+func _cooldown_factor() -> float:
+	if _item_cooldown_mult == 1.0:
+		return _up_cooldown_mult  # the D-157 drops/tomes alone already stop at their cap
+	return maxf(_up_cooldown_mult * _item_cooldown_mult, COOLDOWN_FACTOR_MIN)
 
 
 ## Seconds until `slot` ("q", "w", "e", "r", "d", "f") can be used again; 0 = ready.
@@ -431,7 +461,7 @@ func attack_cooldown_remaining() -> float:
 ## D-093: (base + R bonus) x weapon damage_mult (Q bonus and W true damage add outside).
 func attack_damage() -> float:
 	return ((base_attack_damage + (kit.r_bonus_ad if _r_left > 0.0 else 0.0)) * _weapon_damage_mult
-			* _up_damage_mult * _card_factor(LevelingParams.STAT_DAMAGE))
+			* _up_damage_mult * _card_factor(LevelingParams.STAT_DAMAGE) * _item_damage_mult)
 
 
 # --- D-093 collectible weapons and buffs ----------------------------------------
@@ -443,7 +473,12 @@ func get_attack_range() -> float:
 
 ## D-093: seconds between basic attacks: attack_cooldown / (weapon x "attack_speed" buff).
 func get_attack_interval() -> float:
-	return attack_cooldown / (_weapon_speed_mult * _up_attack_mult * _card_factor(LevelingParams.STAT_RATE))
+	# D-158: drops/tomes x cards (their data caps give at most 1.5x) x items, locked at
+	# ATTACK_FACTOR_MAX once the items count (the weapon's own speed apart).
+	var prog: float = _up_attack_mult * _card_factor(LevelingParams.STAT_RATE)
+	if _item_attack_mult != 1.0:
+		prog = minf(prog * _item_attack_mult, ATTACK_FACTOR_MAX)
+	return attack_cooldown / (_weapon_speed_mult * prog)
 
 
 func get_attack_projectile_speed() -> float:
@@ -590,10 +625,79 @@ func set_weapon_levels(levels: Dictionary) -> void:
 
 ## D-116 Orbe: jumps of the weapon in her hand (+ the upgrade levels).
 func get_attack_bounces() -> int:
+	var extra: int = roundi(get_item_bonus(LootParams.STAT_BOUNCE))  # D-158 phase 3
 	var w: WeaponDef = _weapon as WeaponDef
 	if w == null or w.bounces <= 0:
-		return 0
-	return w.bounces + int(_weapon_levels.get(w.id, 0)) * w.bounce_bonus_per_level
+		return extra
+	return w.bounces + int(_weapon_levels.get(w.id, 0)) * w.bounce_bonus_per_level + extra
+
+
+## D-158 phase 3: reach (m) of the jumps: the weapon's own, else the items' (LootParams).
+func get_bounce_radius(weapon: WeaponDef) -> float:
+	if weapon != null and weapon.bounces > 0:
+		return weapon.bounce_radius
+	var lp: LootParams = LootParams.get_default()
+	return lp.bounce_radius if lp != null else 0.0
+
+
+## D-158 phase 3: damage factor per jump: the weapon's own, else the items' (LootParams).
+func get_bounce_damage_mult(weapon: WeaponDef) -> float:
+	if weapon != null and weapon.bounces > 0:
+		return weapon.bounce_damage_mult
+	var lp: LootParams = LootParams.get_default()
+	return lp.bounce_damage_mult if lp != null else 1.0
+
+
+# --- D-158 phase 3: passive items ---------------------------------------------------------
+
+## The summed, capped bonuses of the items (stat -> value), from KitingLoot. Max hp goes up (or
+## down) by the change and the current hp by the same amount.
+func set_item_bonuses(bonus: Dictionary) -> void:
+	_item_bonus = bonus.duplicate()
+	_item_move_mult = 1.0 + get_item_bonus(LootParams.STAT_MOVE)
+	_item_attack_mult = 1.0 + get_item_bonus(LootParams.STAT_ATTACK)
+	_item_cooldown_mult = 1.0 - get_item_bonus(LootParams.STAT_COOLDOWN)
+	_item_damage_mult = 1.0 + get_item_bonus(LootParams.STAT_DAMAGE)
+	var hp_mult: float = 1.0 + get_item_bonus(LootParams.STAT_HP)
+	if not is_equal_approx(hp_mult, _item_hp_mult):
+		var before: float = max_hp
+		max_hp = max_hp / _item_hp_mult * hp_mult
+		_item_hp_mult = hp_mult
+		hp = clampf(hp + (max_hp - before), 0.0, max_hp)
+
+
+func get_item_bonus(stat: String) -> float:
+	return float(_item_bonus.get(stat, 0.0))
+
+
+func get_crit_chance() -> float:
+	return clampf(get_item_bonus(LootParams.STAT_CRIT), 0.0, 1.0)
+
+
+func get_crit_mult() -> float:
+	var lp: LootParams = LootParams.get_default()
+	return (lp.crit_mult_base if lp != null else 1.5) + get_item_bonus(LootParams.STAT_CRIT_DAMAGE)
+
+
+func get_extra_shots() -> int:
+	return roundi(get_item_bonus(LootParams.STAT_EXTRA_SHOT))
+
+
+func get_dodge_chance() -> float:
+	return clampf(get_item_bonus(LootParams.STAT_DODGE), 0.0, 1.0)
+
+
+## D-158 phase 3: shield charges from the items, never past `cap` (charges she already had over
+## it stay).
+func add_item_shields(n: int, cap: int) -> void:
+	if n <= 0:
+		return
+	_shield_charges = maxi(_shield_charges, mini(_shield_charges + n, cap))
+
+
+## D-158 phase 3: at least `n` shield charges (the shell at each phase start).
+func ensure_shields(n: int) -> void:
+	_shield_charges = maxi(_shield_charges, n)
 
 
 ## D-116 Vento: Q charges left (0 for the other armors).
@@ -759,7 +863,7 @@ func current_move_speed() -> float:
 	var speed: float = _stat(STAT_MOVE_SPEED) + (_stat(STAT_HEAL_SPEED_BONUS) if _haste_left > 0.0 else 0.0)
 	if _w_left > 0.0:
 		speed *= 1.0 + kit.w_speed_bonus
-	speed *= _up_move_mult
+	speed *= _up_move_mult * _item_move_mult
 	if _armor_kit != null:
 		speed *= _armor_kit.speed_mult()
 		if _armor_kit.ignores_crowd_control():
@@ -1140,6 +1244,11 @@ func command_attack(target: Unit) -> void:
 func take_hit(amount: float, source: String, kind: String = HIT_KIND_AUTO) -> void:
 	if not _active or is_invulnerable():
 		return
+	# D-158 phase 3: the items' dodge ignores the hit (not counted).
+	var dodge: float = get_dodge_chance()
+	if dodge > 0.0 and _dodge_rng.randf() < dodge:
+		Log.event("combat", "hit_dodged", {"by": source, "kind": kind})
+		return
 	if _armor_kit != null:
 		# D-116: Vento E ignores it, Pedra passive ignores one every n s, Pedra W takes less.
 		amount = _armor_kit.filter_hit(amount, source, kind)
@@ -1150,6 +1259,8 @@ func take_hit(amount: float, source: String, kind: String = HIT_KIND_AUTO) -> vo
 		Log.event("combat", "hit_blocked", {"by": source, "kind": kind, "shields": _shield_charges})
 		hit_blocked.emit(kind)
 		return
+	if hit_guard.is_valid() and bool(hit_guard.call(amount, kind)):
+		return  # D-158 phase 3: second chance
 	_hits_taken += 1
 	hp = maxf(hp - amount, 0.0)
 	_model.play_hit()
@@ -1520,6 +1631,12 @@ func _attack() -> void:
 	var target: Unit = _attack_target
 	_cooldown_left = get_attack_interval()
 	var dmg: float = attack_damage()
+	# D-158 phase 3: critical hit of the items (own RNG; only rolled with some chance).
+	var crit: bool = false
+	var cc: float = get_crit_chance()
+	if cc > 0.0 and _crit_rng.randf() < cc:
+		crit = true
+		dmg *= get_crit_mult()
 	var empowered: bool = _empowered_left > 0.0
 	if empowered:
 		_empowered_left = 0.0
@@ -1545,14 +1662,16 @@ func _attack() -> void:
 	if _arm != null:
 		_arm.release(_held.pose_of(get_weapon_id()))
 	_fx.fire_attack(target, dmg, proc, empowered, get_attack_projectile_speed(), _weapon as WeaponDef,
-		get_attack_range(), get_attack_bounces())
+		get_attack_range(), get_attack_bounces(), crit)
+	_fire_extra_shots(target)
 	Metricas.add_count(MetricsRecorder.C_PROJECTILES_FIRED)  # D-150
 
 
 ## HeroFx: a shot reached its living target (D-116: or the Disco reached the one it was thrown at).
 func _shot_arrived(_kind: int, target: Unit, dmg: float, proc: bool, empowered: bool = false,
-		weapon: WeaponDef = null) -> void:
-	Log.event("combat", "player_attack_landed", {"target": str(target.name), "dmg": dmg, "w_proc": proc})
+		weapon: WeaponDef = null, crit: bool = false) -> void:
+	Log.event("combat", "player_attack_landed", {"target": str(target.name), "dmg": dmg, "w_proc": proc,
+		"crit": crit})
 	Sfx.play("player_attack", target.global_position)
 	attack_landed.emit(target)
 	if _weapon_aoe > 0.0:
@@ -1572,10 +1691,37 @@ func _shot_pierced(target: Unit, dmg: float, weapon: WeaponDef) -> void:
 
 ## D-116 Orbe: jump `hop` (1 = the first jump) lands on `target`.
 func _shot_bounced(target: Unit, hop: int, weapon: WeaponDef) -> void:
-	var mult: float = weapon.bounce_damage_mult if weapon != null else 1.0
+	var mult: float = get_bounce_damage_mult(weapon)
 	var dmg: float = attack_damage() * pow(mult, hop)
 	Log.event("combat", "player_attack_bounced", {"target": str(target.name), "dmg": dmg, "hop": hop})
 	target.take_damage(dmg, true)
+
+
+## D-158 phase 3 (tiro_extra): each attack also fires at up to get_extra_shots() other living
+## enemies within her attack range (the nearest first) with extra_shot_damage_mult of the damage.
+func _fire_extra_shots(main: Unit) -> void:
+	var n: int = get_extra_shots()
+	if n <= 0:
+		return
+	var lp: LootParams = LootParams.get_default()
+	var mult: float = lp.extra_shot_damage_mult if lp != null else 0.5
+	var reach: float = get_attack_range()
+	var picked: Array[Unit] = [main]
+	for k: int in n:
+		var best: Unit = null
+		var best_d: float = INF
+		for u: Unit in targets:
+			if u == null or u.is_dead() or picked.has(u) or not u.is_inside_tree():
+				continue
+			var d: float = _ground_distance(u.global_position)
+			if d <= reach + u.body_radius() and d < best_d:
+				best_d = d
+				best = u
+		if best == null:
+			return
+		picked.append(best)
+		_fx.fire_attack(best, attack_damage() * mult, false, false, get_attack_projectile_speed(),
+			_weapon as WeaponDef, get_attack_range(), 0)
 
 
 ## D-116 Lanca: the hit slows the target (renewed, never stacked).

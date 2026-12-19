@@ -32,6 +32,14 @@ const BOSS_CROWN_ENERGY: float = 2.4
 const BOSS_AURA_RADII: Vector2 = Vector2(0.62, 0.74)
 const BOSS_AURA_LIFT: float = 0.04
 const BOSS_AURA_ENERGY: float = 1.6
+## D-158 phase 3: the elite mark (a bronze ring on the ground and a small band over the head;
+## matte amber, no neon) and its node name.
+const ELITE_MARK_NODE: String = "EliteMark"
+const ELITE_RING_RADII: Vector2 = Vector2(0.5, 0.6)
+const ELITE_RING_LIFT: float = 0.05
+const ELITE_BAND_RADII: Vector2 = Vector2(0.12, 0.17)
+const ELITE_BAND_LIFT: float = 0.45
+const ELITE_ENERGY: float = 0.35
 
 ## D-138: formation states (tests/CONTRATO_formacoes_d138.md). "" = not in a formation.
 const FS_HOLD: String = "hold"
@@ -117,6 +125,12 @@ var _repath_left: float = 0.0
 ## D-158 pressure: hp and damage of this enemy before the pressure factor of the match.
 var _base_max_hp: float = 0.0
 var _base_damage: float = 0.0
+## D-158 phase 3: an elite of the items (more hp, bigger, marked).
+var _elite: bool = false
+
+static var _elite_ring_mesh: TorusMesh
+static var _elite_band_mesh: TorusMesh
+static var _elite_mat: StandardMaterial3D
 
 
 func configure(p: EloParams, player: Player) -> void:
@@ -158,6 +172,63 @@ func is_boss() -> bool:
 	return has_meta(BOSS_META) and bool(get_meta(BOSS_META))
 
 
+## D-158 phase 3: turns this regular (call before the pressure and before it enters the field)
+## into an elite: hp x hp_mult, scale x scale_mult and the "EliteMark".
+func make_elite(hp_mult: float, scale_mult: float) -> void:
+	if _elite or is_boss():
+		return
+	_elite = true
+	_base_max_hp *= hp_mult
+	max_hp = _base_max_hp
+	scale = Vector3.ONE * scale_mult
+	if is_node_ready():
+		_add_elite_mark()
+
+
+func is_elite() -> bool:
+	return _elite
+
+
+func _add_elite_mark() -> void:
+	if get_node_or_null(ELITE_MARK_NODE) != null:
+		return
+	elite_materials()
+	var mark: Node3D = Node3D.new()
+	mark.name = ELITE_MARK_NODE
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	ring.name = "Anel"
+	ring.mesh = _elite_ring_mesh
+	ring.material_override = _elite_mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position = Vector3(0.0, ELITE_RING_LIFT, 0.0)
+	mark.add_child(ring)
+	var band: MeshInstance3D = MeshInstance3D.new()
+	band.name = "Faixa"
+	band.mesh = _elite_band_mesh
+	band.material_override = _elite_mat
+	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	band.position = Vector3(0.0, _body_height() + ELITE_BAND_LIFT, 0.0)
+	mark.add_child(band)
+	add_child(mark)
+
+
+## D-158 phase 3: the shared material of the elite mark (the mode prewarm lists it).
+static func elite_materials() -> Array[Material]:
+	if _elite_mat == null:
+		_elite_ring_mesh = TorusMesh.new()
+		_elite_ring_mesh.inner_radius = ELITE_RING_RADII.x
+		_elite_ring_mesh.outer_radius = ELITE_RING_RADII.y
+		_elite_band_mesh = TorusMesh.new()
+		_elite_band_mesh.inner_radius = ELITE_BAND_RADII.x
+		_elite_band_mesh.outer_radius = ELITE_BAND_RADII.y
+		var c: Color = LootParams.get_default().elite_color
+		_elite_mat = Arena.material(c, true)
+		_elite_mat.emission_enabled = true
+		_elite_mat.emission = c
+		_elite_mat.emission_energy_multiplier = ELITE_ENERGY
+	return [_elite_mat]
+
+
 ## Windup of this type times `mult` (the melee swing).
 func _scale_windup(mult: float) -> void:
 	attack_windup *= mult
@@ -176,6 +247,8 @@ func _build_visuals() -> void:
 			ring.scale = Vector3.ONE * size_mult
 	if is_boss():
 		_add_boss_mark()
+	elif _elite:
+		_add_elite_mark()
 
 
 ## D-134: crown over the head and ring on the ground (shared meshes and materials).

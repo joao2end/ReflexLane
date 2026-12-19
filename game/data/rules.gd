@@ -32,6 +32,8 @@ const KEY_ACTIONS: Dictionary = {
 	"toggle_camera_lock": KEY_Y,
 	## D-047: Esc inside a mode goes back to the menu.
 	"menu_back": KEY_ESCAPE,
+	## D-158 phase 3: G opens the chest nearby (interact).
+	"interact": KEY_G,
 }
 const MOUSE_ACTIONS: Dictionary = {
 	"move_command": MOUSE_BUTTON_RIGHT,

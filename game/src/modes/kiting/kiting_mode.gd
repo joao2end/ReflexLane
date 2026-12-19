@@ -30,6 +30,11 @@ extends Node3D
 ## and the balance bot only: the experience of a death goes in at once, no orb).
 ## D-158 phase 4: selector_off (Array of "category:id" keys the Seletor took out of the card draw;
 ## tests/scenarios only, taken as is; missing = the save's, ProgressStore.selector_off()).
+## D-158 phase 3: loot (bool, default false: gold of the match, passive items with rarity, elites
+## and chests, KitingLoot; Flow.play_extra turns it on in the real game), loot_auto_collect and
+## loot_auto_open (tests and the balance bot), unlocked_items (Array; missing = the save's),
+## item_drop_chance, elite_chance, elite_chest_chance, chest_count (-1/missing = the data) and
+## enemies[i].elite (bool, only with loot).
 ## D-107: map_seed (int, fixes the seed of the semantic map; else the data's map_seed, and
 ## with -1 a new seed every match).
 ## D-125: day_night_start (float, seconds into the day and night cycle where the match starts).
@@ -134,10 +139,14 @@ var _spawned: int = 0
 var _player_start: Vector3 = Vector3.ZERO
 var _custom_enemy_positions: Array[Vector3] = []
 var _custom_enemy_types: Array[String] = []
+## D-158 phase 3: the scenario's elite flags (parallel to the custom enemies).
+var _custom_enemy_elite: Array[bool] = []
 var _enemies_passive: bool = false
 ## Where the current phase's enemies started (reused by a restart, D-023).
 var _phase_enemy_positions: Array[Vector3] = []
 var _phase_enemy_types: Array[String] = []
+## D-158 phase 3: which enemies of the phase are elites (parallel to the types).
+var _phase_enemy_elite: Array[bool] = []
 ## Where the player stood when the current phase began (restored by a restart, D-037).
 var _phase_player_position: Vector3 = Vector3.ZERO
 var _params: EloParams
@@ -192,6 +201,10 @@ var _weapon_slots: int = 0
 ## D-158 phase 4: the scenario's Seletor off list (null = read the save).
 var _selector_off: Variant = null
 var _leveling: KitingLeveling
+## D-158 phase 3: gold, passive items, elites and chests (null when scenario_setup "loot" is false).
+var _loot_enabled: bool = false
+var _loot_cfg: Dictionary = {}
+var _loot: KitingLoot
 ## D-107: seed asked by scenario_setup ("map_seed", -1 = none), seed in use and the terrain
 ## field of this match.
 var _seed_override: int = -1
@@ -268,6 +281,12 @@ func scenario_setup(cfg: Dictionary) -> void:
 	_pickup_auto_collect = bool(cfg.get("pickup_auto_collect", false))
 	_leveling_enabled = bool(cfg.get("leveling", false))
 	_xp_auto_collect = bool(cfg.get("xp_auto_collect", false))
+	_loot_enabled = bool(cfg.get("loot", false))
+	_loot_cfg = {"auto_collect": bool(cfg.get("loot_auto_collect", false)),
+		"auto_open": bool(cfg.get("loot_auto_open", false))}
+	for k: String in ["unlocked_items", "item_drop_chance", "elite_chance", "elite_chest_chance", "chest_count"]:
+		if cfg.has(k) and cfg[k] != null:
+			_loot_cfg[k] = cfg[k]
 	_weapon_slots = int(cfg.get("weapon_slots", 0))
 	_unlocked_weapons = cfg.get("unlocked_weapons", null)
 	_selector_off = cfg.get("selector_off", null)
@@ -281,12 +300,15 @@ func scenario_setup(cfg: Dictionary) -> void:
 		for v: Variant in list:
 			var kind: String = KitingRun.ENEMY_MELEE
 			var pos: Variant = v
+			var elite: bool = false
 			if v is Dictionary:
 				var d: Dictionary = v
 				pos = d.get("pos", null)
 				kind = str(d.get("type", KitingRun.ENEMY_MELEE))
+				elite = bool(d.get("elite", false))
 			_custom_enemy_positions.append(Arena.to_vec3(pos))
 			_custom_enemy_types.append(kind)
+			_custom_enemy_elite.append(elite)
 
 
 ## D-116: armor (unknown/missing = Traje), weapons (unknown ids out, at most max_weapons,
@@ -445,6 +467,9 @@ func _ready() -> void:
 				_weapon_slots if _weapon_slots > 0 else ProgressStore.new().weapon_slots())
 		var off: Array = _selector_off as Array if _selector_off is Array else ProgressStore.new().selector_off()
 		_leveling.set_selector_off(off)
+	if _loot_enabled:
+		_loot = KitingLoot.attach(self, LootParams.get_default(), _player, _run, _map, _fog, _leveling, _map_seed,
+				_loot_cfg)
 	_build_boss_pool()
 	_arsenal_run = KitingArsenal.attach(self, _player, _submode)  # D-116: missions + weapon HUD
 	Log.event("kiting", "started", {"level": _level, "phase": _run.phase, "submode": _submode,
@@ -453,8 +478,7 @@ func _ready() -> void:
 	_metrics_period = _day_night.get_phase()
 	MusicDirector.play_playlist()  # D-124: once per match (not on phase restarts)
 	if _run.is_survivor():
-		_custom_enemy_positions.clear()
-		_custom_enemy_types.clear()
+		_spawn_custom_survivor()
 		_update_hud()
 	else:
 		_spawn_phase()
@@ -502,14 +526,28 @@ func get_leveling() -> KitingLeveling:
 	return _leveling
 
 
+## D-158 phase 3: gold, passive items and chests of the match (node "Loot"), or null without them.
+func get_loot() -> KitingLoot:
+	return _loot
+
+
 ## D-158 pressure: the heroine's power in the match (level ups + upgrade/tome stacks) and the
 ## enemy factors it gives (hp, damage), from res://data/nivel_partida.tres. Only with the drops or
 ## the progression on; without items (pickups false and no leveling) it is always 1.
 func get_power() -> float:
-	if not (_pickups_enabled or _leveling_enabled) or _player == null:
+	if _player == null:
 		return 0.0
-	var lv: int = _leveling.get_level() if _leveling != null else 1
-	return LevelingParams.get_default().power_of(lv, _player.get_total_upgrade_stacks(), _submode, _level)
+	var d: LevelingParams = LevelingParams.get_default()
+	var p: float = 0.0
+	if _pickups_enabled or _leveling_enabled:
+		var lv: int = _leveling.get_level() if _leveling != null else 1
+		p = d.power_of(lv, _player.get_total_upgrade_stacks(), _submode, _level)
+	if _loot != null:
+		# D-158 phase 3: the item stacks by rarity, with the same submode and level multipliers.
+		p += _loot.get_power() * float(d.pressure_submode_mult.get(_submode, 1.0)) \
+			* float(d.pressure_level_mult.get(_level, 1.0)) \
+			* _loot.get_params().item_pressure_mult(_submode, _level)
+	return p
 
 
 func get_pressure() -> Vector2:
@@ -751,6 +789,8 @@ func _build_prewarm(at: Vector3) -> void:
 			Prewarm.add_all(list, ItemModels.scenes_of(models.items))
 	if _leveling_enabled:
 		Prewarm.add_all(list, KitingLeveling.shared_materials())  # D-158: experience orbs
+	if _loot_enabled:
+		Prewarm.add_all(list, KitingLoot.shared_materials(LootParams.get_default()))  # D-158 phase 3
 	_prewarm_list = list
 	var warm: Prewarm = Prewarm.attach(self, list, at)
 	ProjectileVfx.add_prewarm_copies(warm, KitingProjectile.VFX_STYLES)
@@ -956,8 +996,18 @@ func _spawn_phase() -> void:
 		types = _custom_enemy_types
 	_phase_enemy_positions.clear()
 	_phase_enemy_types.clear()
+	_phase_enemy_elite.clear()
+	var custom: bool = not _custom_enemy_positions.is_empty()
 	for i: int in n:
 		_phase_enemy_types.append(types[i] if i < types.size() else KitingRun.ENEMY_MELEE)
+		# D-158 phase 3: elites only with the loot on (the scenario's flags, else elite_chance).
+		var elite: bool = false
+		if _loot != null:
+			if custom:
+				elite = i < _custom_enemy_elite.size() and _custom_enemy_elite[i]
+			else:
+				elite = _loot.roll_elite()
+		_phase_enemy_elite.append(elite)
 	# D-138: the wave comes in the formation of the phase plan (or the one the scenario forced).
 	_phase_formation_id = _pick_formation(_phase_enemy_types)
 	var hero: Vector3 = _player.position
@@ -982,8 +1032,11 @@ func _spawn_phase() -> void:
 		_arsenal_run.on_phase_started(_custom_enemy_positions.is_empty())
 	_custom_enemy_positions.clear()
 	_custom_enemy_types.clear()
+	_custom_enemy_elite.clear()
 	_phase_player_position = _player.position
 	_place_enemies()
+	if _loot != null:
+		_loot.on_phase_started()  # D-158 phase 3: the shell's charge
 	_fog.sync()
 	Log.event("kiting", "phase_started", {"phase": _run.phase, "enemies": n})
 	Metricas.note_event(MetricsRecorder.EV_PHASE_START, str(_run.phase))  # D-150
@@ -1365,6 +1418,8 @@ func _place_enemies() -> void:
 		var reused: bool = e != null
 		if not reused:
 			e = _new_enemy(kind)
+			if _loot != null and i < _phase_enemy_elite.size() and _phase_enemy_elite[i]:
+				_loot.make_elite(e)  # D-158 phase 3 (before the pressure)
 		_press(e)  # D-158
 		e.name = "Enemy%d" % i
 		e.position = _on_ground(_phase_enemy_positions[i])
@@ -1529,6 +1584,8 @@ func _on_boss_died(by_player: bool) -> void:
 		_pickups.on_boss_died(b, by_player)  # D-157: guaranteed upgrades
 	if _leveling != null:
 		_leveling.on_boss_died(b, by_player)  # D-158: its orb and an extra choice
+	if _loot != null:
+		_loot.on_boss_died(b, by_player)  # D-158 phase 3: gold and a free chest
 	b.reparent(_dying_root)
 	_dismiss_escort()  # D-138: the escort leaves with its boss
 	if not _run.is_survivor():
@@ -1592,6 +1649,27 @@ func _tick_survivor(delta: float) -> void:
 			_since_spawn = 0.0
 
 
+## The Survivor has no phases: the enemies the scenario placed (drills, tests) come in once, at
+## the start, where it put them; then the curve spawns as usual.
+func _spawn_custom_survivor() -> void:
+	for i: int in _custom_enemy_positions.size():
+		var e: KitingEnemy = _new_enemy(_custom_enemy_types[i])
+		if _loot != null and i < _custom_enemy_elite.size() and _custom_enemy_elite[i]:
+			_loot.make_elite(e)  # D-158 phase 3
+		_press(e)  # D-158
+		e.name = "Survivor%d" % _spawned
+		_spawned += 1
+		e.position = _on_ground(_custom_enemy_positions[i])
+		_enemies_root.add_child(e)
+		e.reset_physics_interpolation()
+		_enemies.append(e)
+	if not _custom_enemy_positions.is_empty():
+		_fog.sync()
+	_custom_enemy_positions.clear()
+	_custom_enemy_types.clear()
+	_custom_enemy_elite.clear()
+
+
 ## One enemy of level `lv` outside the sight; false when no spawn point was found.
 ## D-138: the spawns come in waves of survivor_wave_units, each wave in a formation; each enemy
 ## of the wave comes onto its slot (seen from where she is now) when it spawns.
@@ -1613,6 +1691,8 @@ func _spawn_survivor_enemy(lv: Dictionary) -> bool:
 	_wave_spawned += 1
 	_wave_left -= 1
 	var e: KitingEnemy = _new_enemy(kind)
+	if _loot != null and _loot.roll_elite():
+		_loot.make_elite(e)  # D-158 phase 3 (before the pressure)
 	_press(e)  # D-158
 	e.move_speed = _params.enemy_move_speed * float(lv["enemy_speed_mult"])
 	e.name = "Survivor%d" % _spawned
@@ -1685,6 +1765,8 @@ func _on_enemy_died(by_player: bool, e: Unit) -> void:
 		_pickups.on_enemy_died(e, by_player)  # D-133: items drop from the destroyed enemies
 	if _leveling != null:
 		_leveling.on_enemy_died(e, by_player)  # D-158: experience orb
+	if _loot != null:
+		_loot.on_enemy_died(e, by_player)  # D-158 phase 3: gold, an item or an elite's chest
 	# The body stays until its death animation ends (Unit frees itself), but it leaves
 	# the Enemies container now so counts only see living enemies.
 	e.reparent(_dying_root)
@@ -1873,6 +1955,8 @@ func _on_phase_restarted(phase: int) -> void:
 	_player.grant_invulnerability(RESTART_GRACE_SECONDS)
 	_place_enemies()
 	_fog.sync()
+	if _loot != null:
+		_loot.on_phase_started()  # D-158 phase 3: the shell's charge again
 	Metricas.note_event(MetricsRecorder.EV_PHASE_RESTART, str(phase))  # D-150
 	Log.event("kiting", "phase_restarted", {
 		"phase": phase, "enemies": _enemies.size(), "restarts": _run.phase_restarts,

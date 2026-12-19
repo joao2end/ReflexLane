@@ -459,7 +459,7 @@ func shop_state(id: String) -> String:
 		return SHOP_OWNED
 	var it: ShopItemDef = _progression().get_item(id)
 	if it == null:
-		return ""
+		return _loot_state(id)
 	if _owned.has(id):
 		return SHOP_OWNED
 	if it.kind == ShopItemDef.KIND_SLOT or it.kind == ShopItemDef.KIND_RESOURCE:
@@ -473,17 +473,54 @@ func buy(id: String) -> bool:
 	if shop_state(id) != SHOP_AVAILABLE:
 		return false
 	var it: ShopItemDef = _progression().get_item(id)
-	if it == null or _pearls < it.price:
+	var price: int = it.price if it != null else _loot_price(id)
+	if price < 0 or _pearls < price:
 		return false
-	_pearls -= it.price
+	_pearls -= price
 	_owned.append(id)
 	_sort_owned()
 	return save()
 
 
-## Ids bought, shop order.
+## Ids bought, shop order (D-158 phase 3: the passive items bought come after the pieces).
 func owned_items() -> Array:
 	return Array(_owned)
+
+
+## D-158 phase 3: passive items of the match draw: the ones free from the start plus the ones
+## bought in the shop (data order of res://data/itens_partida.tres).
+func unlocked_items() -> Array:
+	var out: Array = []
+	var lp: LootParams = _loot()
+	if lp == null:
+		return out
+	for it: PassiveItemDef in lp.items:
+		if it != null and (it.starts_unlocked or _owned.has(it.id)):
+			out.append(it.id)
+	return out
+
+
+## D-158 phase 3: shop state of a passive item ("" when `id` is no item): free from the start =
+## comprada; else liberada once its mission is done, travada before.
+func _loot_state(id: String) -> String:
+	var lp: LootParams = _loot()
+	var it: PassiveItemDef = lp.get_item(id) if lp != null else null
+	if it == null:
+		return ""
+	if it.starts_unlocked or _owned.has(id):
+		return SHOP_OWNED
+	return SHOP_AVAILABLE if it.unlock_mission != "" and _done.has(it.unlock_mission) else SHOP_LOCKED
+
+
+func _loot_price(id: String) -> int:
+	var lp: LootParams = _loot()
+	var it: PassiveItemDef = lp.get_item(id) if lp != null else null
+	return it.price if it != null else -1
+
+
+static func _is_loot_item(id: String) -> bool:
+	var lp: LootParams = _loot()
+	return lp != null and lp.get_item(id) != null
 
 
 ## 1 + the weapon slots bought (at most max_weapons).
@@ -507,7 +544,8 @@ func _read_shop(data: Dictionary) -> void:
 		for id: Variant in (owned as Array):
 			if id is String and _arsenal().get_armor(str(id)) != null and not _armor_owned.has(str(id)):
 				_armor_owned.append(str(id))
-			if id is String and _progression().get_item(str(id)) != null and not _owned.has(str(id)):
+			var known: bool = id is String and (_progression().get_item(str(id)) != null or _is_loot_item(str(id)))
+			if known and not _owned.has(str(id)):
 				_owned.append(str(id))
 	var version: Variant = data.get(KEY_VERSION, 0)
 	if (version is int or version is float) and int(version) >= FORMAT_VERSION_SHOP:
@@ -526,6 +564,11 @@ func _sort_owned() -> void:
 	var out: Array[String] = []
 	for list: Array[ShopItemDef] in [_progression().shop, _progression().extras]:
 		for it: ShopItemDef in list:
+			if it != null and _owned.has(it.id) and not out.has(it.id):
+				out.append(it.id)
+	var lp: LootParams = _loot()
+	if lp != null:
+		for it: PassiveItemDef in lp.items:
 			if it != null and _owned.has(it.id) and not out.has(it.id):
 				out.append(it.id)
 	_owned = out
@@ -681,6 +724,10 @@ static func _arsenal() -> Arsenal:
 
 static func _progression() -> Progression:
 	return Progression.get_default()
+
+
+static func _loot() -> LootParams:
+	return LootParams.get_default()
 
 
 static func _selector() -> SelectorParams:

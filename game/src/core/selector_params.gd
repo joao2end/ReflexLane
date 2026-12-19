@@ -17,6 +17,9 @@ const CAT_ITEM: String = "item"
 const SOURCE_WEAPONS: String = "armas"
 const SOURCE_TOMES: String = "tomos"
 const SOURCE_DATA: String = "dados"
+## D-158 phase 3: the passive items bought in the shop (like the weapons: the ones free from the
+## start are always in the draw), data order of res://data/itens_partida.tres.
+const SOURCE_ITEMS: String = "itens"
 
 ## {id, name, min_enabled, source} (+ "ids" for source "dados"), screen order.
 @export var categories: Array[Dictionary] = []
@@ -66,6 +69,13 @@ func option_ids(cat: String, store: Object) -> PackedStringArray:
 			var lp: LevelingParams = LevelingParams.get_default()
 			if lp != null:
 				out = lp.tome_ids()
+		SOURCE_ITEMS:
+			if store != null and store.has_method(&"owned_items"):
+				var owned: Array = store.call(&"owned_items") as Array
+				var loot: LootParams = LootParams.get_default()
+				for id: String in (loot.item_ids() if loot != null else PackedStringArray()):
+					if owned.has(id):
+						out.append(id)
 		SOURCE_DATA:
 			for id: Variant in c.get("ids", []) as Array:
 				if not out.has(str(id)):
@@ -83,6 +93,10 @@ func option_name(cat: String, id: String) -> String:
 			var lp: LevelingParams = LevelingParams.get_default()
 			var t: PickupItem = lp.get_tome(id) if lp != null else null
 			return t.name if t != null and t.name != "" else id
+		SOURCE_ITEMS:
+			var loot: LootParams = LootParams.get_default()
+			var it: PassiveItemDef = loot.get_item(id) if loot != null else null
+			return it.name if it != null and it.name != "" else id
 	return id
 
 

@@ -38,6 +38,13 @@ const HINT_SHORT: String = "Liberada: faltam %d %s."
 const STATE_CONQUERED: String = "Conquistada"
 const HINT_CONQUERED: String = "Conquistada: escolha na montagem."
 const HINT_OWNED: String = "Já é sua: escolha na montagem."
+## D-158 phase 3: the passive items locked at the start (a second panel on the right).
+const ITEMS_SECTION: String = "ITENS DA PARTIDA"
+const ITEM_RARITY: String = "%s · %s"
+const ITEM_TIP: String = "%s · %s
+%s"
+const HINT_ITEM_OWNED: String = "Já é seu: entra no sorteio dos baús e das quedas."
+const PANELS_GAP: int = 24
 
 ## --- layout (px at the 1920x1080 reference) ---
 const MARGIN: Vector2 = Vector2(64.0, 44.0)
@@ -81,9 +88,11 @@ var auto_navigate: bool = true
 var _store: ProgressStore
 var _prog: Progression
 var _arsenal: Arsenal
+var _loot: LootParams
 var _buttons: Dictionary = {}
 ## D-162: piece id -> its TextureRect (inside the card's button).
 var _images: Dictionary = {}
+var _item_buttons: Dictionary = {}
 var _balance: Label
 var _hint: Label
 var _back_button: Button
@@ -96,6 +105,7 @@ var _caps_font: FontVariation
 func _init() -> void:
 	_prog = Progression.get_default()
 	_arsenal = Arsenal.get_default()
+	_loot = LootParams.get_default()
 
 
 func _ready() -> void:
@@ -184,6 +194,8 @@ func _build() -> void:
 	panels.add_theme_constant_override(&"separation", PANELS_GAP)
 	for i: int in PANELS.size():
 		panels.add_child(_panel(PANELS[i] as Array, i == PANELS.size() - 1))
+	if _loot != null:
+		panels.add_child(_items_panel())
 	col.add_child(panels)
 	col.add_child(_actions())
 
@@ -286,6 +298,36 @@ func _panel(sections: Array, with_hint: bool) -> Control:
 		_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_hint.custom_minimum_size = Vector2(PANEL_W - PANEL_PAD.x * 2.0, 0.0)
 		v.add_child(_hint)
+	return panel
+
+
+## D-158 phase 3: one card per passive item locked at the start (the rarity colour on the dot).
+func _items_panel() -> Control:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.name = "PainelItens"
+	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	panel.add_theme_stylebox_override(&"panel", _t.box(HudTheme.with_alpha(_t.painel, _t.painel_alpha), PANEL_RADIUS,
+		HudTheme.with_alpha(_t.contorno, 0.4), 1, PANEL_PAD))
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override(&"separation", PANEL_SEPARATION)
+	panel.add_child(v)
+	v.add_child(_label(ITEMS_SECTION, SIZE_SECTION, _t.texto_suave, _caps_font))
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override(&"h_separation", GRID_GAP)
+	grid.add_theme_constant_override(&"v_separation", GRID_GAP)
+	for it: PassiveItemDef in _loot.items:
+		if it == null or it.starts_unlocked:
+			continue
+		var b: Button = _card(_loot.rarity_color(it.rarity))
+		b.name = "Item_" + it.id
+		b.pressed.connect(_on_card_pressed.bind(it.id))
+		var show: Callable = func() -> void: _show_item_hint(it.id)
+		b.focus_entered.connect(show)
+		b.mouse_entered.connect(show)
+		grid.add_child(b)
+		_item_buttons[it.id] = b
+	v.add_child(grid)
 	return panel
 
 
@@ -417,6 +459,8 @@ func _refresh() -> void:
 	for ar: ArmorDef in _arsenal.armors:
 		_refresh_armor(ar)
 	var done: int = _store.completed_missions().size()
+	if _loot != null:
+		_refresh_items(pearls)
 	for it: ShopItemDef in _items():
 		var b: Button = _buttons.get(it.id, null) as Button
 		if b == null:
@@ -459,6 +503,59 @@ func _refresh() -> void:
 		var img: TextureRect = _images.get(it.id, null) as TextureRect
 		if img != null:
 			img.modulate = _image_dim() if state == ProgressStore.SHOP_LOCKED else Color.WHITE
+
+
+func _refresh_items(pearls: int) -> void:
+	for id: Variant in _item_buttons:
+		var it: PassiveItemDef = _loot.get_item(str(id))
+		var b: Button = _item_buttons[id] as Button
+		var state: String = _store.shop_state(it.id)
+		var rarity: String = _loot.rarity_name(it.rarity)
+		var line: String = ""
+		var how: String = ""
+		var affordable: bool = false
+		match state:
+			ProgressStore.SHOP_OWNED:
+				line = STATE_OWNED
+				how = HINT_ITEM_OWNED
+			ProgressStore.SHOP_AVAILABLE:
+				line = STATE_PRICE % [it.price, _prog.currency_name]
+				affordable = pearls >= it.price
+				how = HINT_BUY % [it.price, _prog.currency_name] if affordable else \
+					HINT_SHORT % [it.price - pearls, _prog.currency_name]
+			_:
+				var m: MissionDef = _arsenal.get_mission(it.unlock_mission)
+				line = STATE_MISSION % (m.name if m != null else it.unlock_mission)
+				how = m.description if m != null else ""
+		b.text = it.name + "\n" + ITEM_RARITY % [rarity, line]
+		b.tooltip_text = ITEM_TIP % [it.name, rarity, it.description + ("\n" + how if how != "" else "")]
+		b.disabled = not affordable
+		var off: Color = HudTheme.with_alpha(_t.texto_suave, 0.8)
+		if state == ProgressStore.SHOP_OWNED:
+			off = _t.destaque
+		elif state == ProgressStore.SHOP_AVAILABLE:
+			off = _t.texto_suave
+		b.add_theme_color_override(&"font_disabled_color", off)
+		var normal_edge: Color = _t.destaque if affordable else HudTheme.with_alpha(_t.contorno, 0.35)
+		b.add_theme_stylebox_override(&"normal", _t.box(HudTheme.with_alpha(_t.slot, 0.92), CARD_RADIUS, normal_edge,
+			2 if affordable else 1, CARD_PAD))
+
+
+func _show_item_hint(id: String) -> void:
+	var it: PassiveItemDef = _loot.get_item(id)
+	if _hint == null or it == null:
+		return
+	match _store.shop_state(id):
+		ProgressStore.SHOP_OWNED:
+			_hint.text = HINT_ITEM_OWNED
+		ProgressStore.SHOP_AVAILABLE:
+			var pearls: int = _store.pearls()
+			_hint.text = HINT_BUY % [it.price, _prog.currency_name] if pearls >= it.price else \
+				HINT_SHORT % [it.price - pearls, _prog.currency_name]
+		_:
+			var m: MissionDef = _arsenal.get_mission(it.unlock_mission)
+			if m != null:
+				_hint.text = HINT_MISSION % [m.name, m.description, int(_store.mission_progress(m.id)), int(m.target)]
 
 
 ## D-164: an armor card has no price and no purchase: "Conquistada" or "Missão: <name>".
