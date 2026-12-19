@@ -675,7 +675,8 @@ func test_partida_para_enquanto_escolhe() -> void:
 # === cartas ====================================================================================
 
 func test_cartas_validas_ao_longo_de_30_subidas() -> void:
-	var m: Node = await _mode({"unlocked_weapons": EXTRA_WEAPONS, "weapons": [DEFAULT_WEAPON]})
+	# D-158 fase 1: save novo comeca com 1 espaco de arma; o teste precisa de 2.
+	var m: Node = await _mode({"unlocked_weapons": EXTRA_WEAPONS, "weapons": [DEFAULT_WEAPON], "weapon_slots": 2})
 	var l: Node = _lv(m)
 	if l == null:
 		return
@@ -893,7 +894,8 @@ func test_melhoria_de_arma_no_maximo_nao_e_valida() -> void:
 
 
 func test_carta_de_arma_entra_no_kit_sem_trocar_a_mao() -> void:
-	var m: Node = await _mode({"unlocked_weapons": EXTRA_WEAPONS, "weapons": [DEFAULT_WEAPON]})
+	# D-158 fase 1: save novo comeca com 1 espaco de arma; o teste precisa de 2.
+	var m: Node = await _mode({"unlocked_weapons": EXTRA_WEAPONS, "weapons": [DEFAULT_WEAPON], "weapon_slots": 2})
 	var l: Node = _lv(m)
 	if l == null:
 		return
@@ -1017,7 +1019,8 @@ func test_chefe_da_escolha_extra_orbe_e_mantem_a_queda_da_d157() -> void:
 
 func test_reinicio_de_fase_mantem_nivel_e_escolhas() -> void:
 	var pts: Array = await _points_or_fail(1)
-	var m: Node = await _mode({"unlocked_weapons": EXTRA_WEAPONS, "weapons": [DEFAULT_WEAPON]})
+	# D-158 fase 1: save novo comeca com 1 espaco de arma; o teste precisa de 2.
+	var m: Node = await _mode({"unlocked_weapons": EXTRA_WEAPONS, "weapons": [DEFAULT_WEAPON], "weapon_slots": 2})
 	var l: Node = _lv(m)
 	if l == null:
 		return
