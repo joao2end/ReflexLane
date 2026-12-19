@@ -100,6 +100,9 @@ func has_world() -> bool:
 func step(parent: Node3D) -> bool:
 	match _stage:
 		NOT_STARTED:
+			# D-156: the water data loads on the main thread, first: its noise normal maps generate in
+			# the background while the rest loads (the generator task reads it).
+			WaterParams.get_default()
 			for path: String in _data_paths():
 				ResourceLoader.load_threaded_request(path)
 			_loading = true
@@ -141,6 +144,7 @@ func step(parent: Node3D) -> bool:
 				return true
 			_end_stage(STAGE_CHUNKS)
 		STAGE_RESOURCES:
+			WaterSurface.build(parent, world)  # D-156: the water surface (Agua3D), its own step
 			Vagalumes.attach(parent, (world["map"] as TerrainMap).bounds)  # D-104 pool
 			Flow.result_scene()  # the end-of-match screen (already in the loader cache)
 			_end_stage(STAGE_RESOURCES)
@@ -303,6 +307,7 @@ func _generate_task() -> void:
 	_task_world = _generate()
 	# D-117: the ground mesh arrays and masks too (CPU only), off the main thread.
 	BlendedGround.prepare_world(_task_world)
+	WaterSurface.prepare(_task_world)  # D-156: the water mesh arrays
 
 
 ## Resolves the seed and runs the generator (models already baked: no RenderingServer reads).

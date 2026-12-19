@@ -6,9 +6,8 @@ extends RefCounted
 ## (only the moonlight "Sol" does, D-002). Color and energy: GraphicsParams (graficos.tres).
 
 const NODE_NAME: String = "LuzHeroina"
-## Height above her feet (m) and how fast it fades toward the edge of the radius.
+## Height above her feet (m) (the fade toward the edge of the radius: GraphicsParams).
 const HEIGHT: float = 2.4
-const ATTENUATION: float = 0.8
 
 
 ## Adds (or reconfigures) the light under `hero`, reaching `radius` m. Returns it.
@@ -23,7 +22,7 @@ static func attach(hero: Node3D, radius: float) -> OmniLight3D:
 	l.light_color = p.hero_light_color
 	l.light_energy = p.hero_light_energy
 	l.omni_range = radius
-	l.omni_attenuation = ATTENUATION
+	l.omni_attenuation = p.hero_light_attenuation
 	l.shadow_enabled = false
 	l.light_specular = 0.3
 	return l

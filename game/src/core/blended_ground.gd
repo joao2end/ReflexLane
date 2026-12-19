@@ -76,6 +76,10 @@ const CPU_LEVEL: int = 1
 const BIOME_FOREST: PackedStringArray = ["bosque", "borda_floresta"]
 const BIOME_ROCK: PackedStringArray = ["rocha", "borda_rocha"]
 const BIOME_RUIN: PackedStringArray = ["ruina"]
+## D-156: the bed mask reaches this many 1 m cells past the water (muddy rim of the banks).
+const BED_DILATE: int = 1
+## D-156: the waterline mask is full within SHORE_REACH.x m of a waterline cell, none past .y.
+const SHORE_REACH: Vector2 = Vector2(0.0, 2.5)
 
 static var _rock_inner_cache: Dictionary = {}
 
@@ -197,6 +201,13 @@ static func _bind_texture(mat: ShaderMaterial, tp: GroundTextureParams, world: D
 	mat.set_shader_parameter(&"layer_trail_rock", lp.trail_rock_share)
 	mat.set_shader_parameter(&"layer_burned_noise", lp.burned_noise)
 	mat.set_shader_parameter(&"layer_min_weight", LAYER_MIN_WEIGHT)
+	var wp: WaterParams = WaterParams.get_default()
+	if wp != null:
+		mat.set_shader_parameter(&"bed_color", Vector3(wp.bed_color.r, wp.bed_color.g, wp.bed_color.b))
+		mat.set_shader_parameter(&"bed_gains", Vector3(wp.bed_base_cut, wp.bed_mud_gain, wp.bed_rock_gain))
+		mat.set_shader_parameter(&"shore_color", Vector3(wp.shore_color.r, wp.shore_color.g, wp.shore_color.b))
+		mat.set_shader_parameter(&"shore_strength", wp.shore_strength)
+		mat.set_shader_parameter(&"shore_ramp", wp.shore_ramp)
 	if not world.is_empty():
 		mat.set_shader_parameter(&"biome_mask", ImageTexture.create_from_image(biome_mask(world)))
 		mat.set_shader_parameter(&"biome_mask_b", ImageTexture.create_from_image(biome_mask_b(world)))
@@ -424,9 +435,58 @@ static func biome_mask_b(world: Dictionary) -> Image:
 						d[j * nx + i] = dd
 		for k: int in nx * nz:
 			data[k * 4 + c] = clampi(roundi((1.0 - smoothstep(ramps[c].x, ramps[c].y, d[k])) * 255.0), 0, 255)
+	_bed_channel(world, data, nx, nz, step)
 	var img: Image = Image.create_from_data(nx, nz, false, Image.FORMAT_RGBA8, data)
 	world[META_BIOME_B] = img
 	return img
+
+
+## D-156: channels B and A of biome_mask_b. B: the river/pool bed (WaterParams bed_depth_ramp of
+## the water depth of each 1 m cell, the largest over the texel and BED_DILATE cells around it: the
+## muddy rim of the bank too). A: the waterline (nearness, SHORE_REACH, to the water cells whose bank
+## stands above the surface, shore_depth_m).
+static func _bed_channel(world: Dictionary, data: PackedByteArray, nx: int, nz: int, step: float) -> void:
+	var wp: WaterParams = WaterParams.get_default()
+	if wp == null:
+		return
+	var map: TerrainMap = world["map"]
+	var r: Rect2 = map.bounds
+	var cnx: int = roundi(r.size.x)
+	var cnz: int = roundi(r.size.y)
+	var bed: PackedFloat32Array = PackedFloat32Array()
+	bed.resize(cnx * cnz)
+	var rim: PackedFloat32Array = PackedFloat32Array()
+	rim.resize(cnx * cnz)
+	for j: int in cnz:
+		for i: int in cnx:
+			var x: float = r.position.x + float(i) + 0.5
+			var z: float = r.position.y + float(j) + 0.5
+			var lv: float = map.get_water_level(x, z)
+			if is_finite(lv) and lv > -1.0e20:
+				var dep: float = lv - map.get_ground_height(x, z)
+				# Under a bridge deck the map reads the deck: still a bed.
+				bed[j * cnx + i] = 1.0 if dep < 0.0 else smoothstep(wp.bed_depth_ramp.x, wp.bed_depth_ramp.y, dep)
+				# The waterline: a water cell whose bank stands above the surface (not a deck).
+				if dep < wp.shore_depth_m and not WaterSurface.under_bridge(world, x, z):
+					rim[j * cnx + i] = 1.0
+	var per: int = maxi(roundi(step), 1)
+	for tj: int in nz:
+		for ti: int in nx:
+			var v: float = 0.0
+			for j: int in range(maxi(tj * per - BED_DILATE, 0), mini((tj + 1) * per + BED_DILATE, cnz)):
+				for i: int in range(maxi(ti * per - BED_DILATE, 0), mini((ti + 1) * per + BED_DILATE, cnx)):
+					v = maxf(v, bed[j * cnx + i])
+			data[(tj * nx + ti) * 4 + 2] = clampi(roundi(v * 255.0), 0, 255)
+			# Nearness of the texel center to the waterline cells (A: a smooth line, not dots).
+			var cx: float = (float(ti) + 0.5) * float(per)
+			var cz: float = (float(tj) + 0.5) * float(per)
+			var best: float = SHORE_REACH.y + 1.0
+			for j: int in range(maxi(floori(cz - SHORE_REACH.y), 0), mini(ceili(cz + SHORE_REACH.y), cnz)):
+				for i: int in range(maxi(floori(cx - SHORE_REACH.y), 0), mini(ceili(cx + SHORE_REACH.y), cnx)):
+					if rim[j * cnx + i] > 0.0:
+						best = minf(best, Vector2(float(i) + 0.5 - cx, float(j) + 0.5 - cz).length())
+			var rv: float = clampf(1.0 - (best - SHORE_REACH.x) / (SHORE_REACH.y - SHORE_REACH.x), 0.0, 1.0)
+			data[(tj * nx + ti) * 4 + 3] = clampi(roundi(rv * 255.0), 0, 255)
 
 
 ## D-151: the 6 layer weights (GroundLayersParams order, sum 1) of the ground at (x, z) of a
@@ -454,11 +514,16 @@ static func _layer_weights(world: Dictionary, x: float, z: float) -> PackedFloat
 		nz[j] = noise_at(x * lp.mix_noise_scale + o.x, z * lp.mix_noise_scale + o.y)
 	var g: PackedFloat32Array = lp.layer_gains
 	var nf: float = lp.noise_floor
-	out[0] = lp.base_score
-	out[L_MUD] = g[L_MUD] * bm.r * (nf + nz[L_MUD])
+	# D-156: the bed under the water (biome_mask_b B): less base, more mud and stones.
+	var wp: WaterParams = WaterParams.get_default()
+	var bed: Vector3 = Vector3(0.0, 0.0, 0.0)
+	if wp != null:
+		bed = Vector3(wp.bed_base_cut, wp.bed_mud_gain, wp.bed_rock_gain) * bb.b
+	out[0] = lp.base_score * (1.0 - bed.x)
+	out[L_MUD] = (g[L_MUD] * bm.r + bed.y) * (nf + nz[L_MUD])
 	out[L_LEAVES] = g[L_LEAVES] * bm.g * (nf + nz[L_LEAVES])
-	out[L_ROCKY_02] = g[L_ROCKY_02] * clampf(bb.r + lp.trail_rock_share * bm.b, 0.0, 1.0) * (nf + nz[L_ROCKY_02])
-	out[L_ROCKY_03] = g[L_ROCKY_03] * bm.b * (nf + nz[L_ROCKY_03])
+	out[L_ROCKY_02] = (g[L_ROCKY_02] * clampf(bb.r + lp.trail_rock_share * bm.b, 0.0, 1.0) + bed.z) * (nf + nz[L_ROCKY_02])
+	out[L_ROCKY_03] = (g[L_ROCKY_03] * bm.b + bed.z) * (nf + nz[L_ROCKY_03])
 	out[L_BURNED] = g[L_BURNED] * maxf(bm.a, bb.g) * smoothstep(lp.burned_noise.x, lp.burned_noise.y, nz[L_BURNED])
 	var sum: float = 0.0
 	for v: float in out:
@@ -788,6 +853,11 @@ static func ground_color(world: Dictionary, x: float, z: float) -> Color:
 	var tp: GroundTextureParams = GroundTextureParams.get_default()
 	var img: Image = _texture_image(tp)
 	if img != null:
+		# D-156: the river/pool bed is earth and stones (the blue comes from the water surface).
+		var wp: WaterParams = WaterParams.get_default()
+		if wp != null:
+			var bed: float = _sample(biome_mask_b(world), (x - b.position.x) / b.size.x, (z - b.position.y) / b.size.y).b
+			base = base.lerp(Vector3(wp.bed_color.r, wp.bed_color.g, wp.bed_color.b), bed)
 		var fade: float = 1.0 - smoothstep(CLIFF_CALM.x, CLIFF_CALM.y, slope)
 		var lc: Array = _layers_color(tp, x, z, base, _layer_weights(world, x, z))
 		base = base.lerp(lc[0] as Vector3, fade)
@@ -810,6 +880,12 @@ static func ground_color(world: Dictionary, x: float, z: float) -> Color:
 	var n: float = (noise_at(x * RELIEF_NOISE_SCALE.x, z * RELIEF_NOISE_SCALE.x) - 0.5) * 1.2 \
 		+ (noise_at(x * RELIEF_NOISE_SCALE.y, z * RELIEF_NOISE_SCALE.y) - 0.5) * 0.8
 	c *= 1.0 + calm * RELIEF_NOISE * n
+	# D-156: the light waterline on the bank cells of the water.
+	var wpp: WaterParams = WaterParams.get_default()
+	if img != null and wpp != null:
+		var rim: float = _sample(biome_mask_b(world), (x - b.position.x) / b.size.x, (z - b.position.y) / b.size.y).a
+		var sh: float = smoothstep(wpp.shore_ramp.x, wpp.shore_ramp.y, rim) * wpp.shore_strength
+		c = c.lerp(Vector3(wpp.shore_color.r, wpp.shore_color.g, wpp.shore_color.b), sh)
 	# Relief shading baked in the ground (D-117): slopes facing shade_dir lighter, the others darker.
 	var shade: float = relief_shade(nrm, look.get("shade_dir", Vector3.UP))
 	c *= lerpf(shade, 1.0, smoothstep(CLIFF_CALM.x, CLIFF_CALM.y, slope))

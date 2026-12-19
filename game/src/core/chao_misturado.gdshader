@@ -81,6 +81,17 @@ uniform float layer_base_score = 1.0;
 uniform float layer_noise_floor = 0.5;
 uniform float layer_trail_rock = 0.3;
 uniform vec2 layer_burned_noise = vec2(0.42, 0.62);
+// D-156: the river/pool bed (biome_mask_b B): the type color gives way to bed_color (sRGB) and the
+// layer scores change by bed_gains (x: base cut, y: Brown Mud 03, z: Rocky Terrain 02 and 03).
+// Data: res://data/agua.tres (WaterParams).
+uniform vec3 bed_color = vec3(0.28, 0.25, 0.19);
+uniform vec3 bed_gains = vec3(0.0);
+// D-156 waterline (biome_mask_b A: the water cells whose bank stands above the water, where the
+// surface meets it): a soft light line of foam and wet sand, shore_color (sRGB) by shore_strength
+// over the shore_ramp of the mask.
+uniform vec3 shore_color = vec3(0.8, 0.8, 0.76);
+uniform float shore_strength = 0.0;
+uniform vec2 shore_ramp = vec2(0.4, 1.0);
 // Below this weight a layer is not sampled (the CPU mirror skips it too).
 uniform float layer_min_weight = 0.002;
 // D-151: rock faces of the relief (cliffs) with the rock textures, group "relevo".
@@ -177,20 +188,24 @@ void fragment() {
 		base /= max(rsum, 0.0001);
 		rr /= max(rsum, 0.0001);
 		vec3 rock = rock_color.rgb;
+		float shore = 0.0;
 		if (ground_texture) {
 			vec2 buv = (p - biome_rect.xy) / biome_rect.zw;
 			vec4 bm = texture(biome_mask, buv);
 			vec4 bb = texture(biome_mask_b, buv);
+			shore = smoothstep(shore_ramp.x, shore_ramp.y, bb.a) * shore_strength;
 			float nz[6];
 			for (int j = 0; j < 6; j++) {
 				nz[j] = textureLod(edge_noise, p * layer_noise_scale + layer_noise_offset[j], 0.0).r;
 			}
+			vec3 bed = bed_gains * bb.b;
+			base = mix(base, bed_color, bb.b * step(0.0001, bed_gains.x + bed_gains.y + bed_gains.z));
 			float lw[6];
-			lw[0] = layer_base_score;
-			lw[1] = layer_gain[1] * bm.r * (layer_noise_floor + nz[1]);
+			lw[0] = layer_base_score * (1.0 - bed.x);
+			lw[1] = (layer_gain[1] * bm.r + bed.y) * (layer_noise_floor + nz[1]);
 			lw[2] = layer_gain[2] * bm.g * (layer_noise_floor + nz[2]);
-			lw[3] = layer_gain[3] * clamp(bb.r + layer_trail_rock * bm.b, 0.0, 1.0) * (layer_noise_floor + nz[3]);
-			lw[4] = layer_gain[4] * bm.b * (layer_noise_floor + nz[4]);
+			lw[3] = (layer_gain[3] * clamp(bb.r + layer_trail_rock * bm.b, 0.0, 1.0) + bed.z) * (layer_noise_floor + nz[3]);
+			lw[4] = (layer_gain[4] * bm.b + bed.z) * (layer_noise_floor + nz[4]);
 			lw[5] = layer_gain[5] * max(bm.a, bb.g) * smoothstep(layer_burned_noise.x, layer_burned_noise.y, nz[5]);
 			float lsum = 0.0;
 			for (int j = 0; j < 6; j++) {
@@ -298,6 +313,7 @@ void fragment() {
 		float n = (texture(edge_noise, p * relief_noise_scale.x).r - 0.5) * 1.2
 			+ (texture(edge_noise, p * relief_noise_scale.y).r - 0.5) * 0.8;
 		c *= 1.0 + calm * relief_noise * n;
+		c = mix(c, shore_color, shore);
 		float shade = clamp(1.0 + shade_strength * (dot(normalize(world_nrm), shade_dir) - shade_dir.y), shade_range.x, shade_range.y);
 		c *= mix(shade, 1.0, smoothstep(cliff_calm.x, cliff_calm.y, COLOR.g * 45.0));
 		c = max(c, vec3(0.0));

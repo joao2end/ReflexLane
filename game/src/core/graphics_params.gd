@@ -28,6 +28,9 @@ static var _cached: GraphicsParams
 ## is the vision radius of the mode, it never casts shadows.
 @export var hero_light_color: Color = Color.WHITE
 @export var hero_light_energy: float = 1.5
+## D-156: decay of the warm light with the distance (Godot omni_attenuation; 0 = even over the
+## vision radius): low, so the ground around her reads at night even where it is dark (wet banks).
+@export var hero_light_attenuation: float = 0.8
 
 @export_group("Rim")
 ## D-076: rim light on the unit materials (BaseMaterial3D.rim, (0, 1]).
