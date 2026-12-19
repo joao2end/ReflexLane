@@ -44,7 +44,6 @@ const ITEM_RARITY: String = "%s · %s"
 const ITEM_TIP: String = "%s · %s
 %s"
 const HINT_ITEM_OWNED: String = "Já é seu: entra no sorteio dos baús e das quedas."
-const PANELS_GAP: int = 24
 
 ## --- layout (px at the 1920x1080 reference) ---
 const MARGIN: Vector2 = Vector2(64.0, 44.0)
@@ -319,7 +318,8 @@ func _items_panel() -> Control:
 	for it: PassiveItemDef in _loot.items:
 		if it == null or it.starts_unlocked:
 			continue
-		var b: Button = _card(_loot.rarity_color(it.rarity))
+		var b: Button = _card()
+		_images[it.id] = _add_image(b, it.id)
 		b.name = "Item_" + it.id
 		b.pressed.connect(_on_card_pressed.bind(it.id))
 		var show: Callable = func() -> void: _show_item_hint(it.id)
