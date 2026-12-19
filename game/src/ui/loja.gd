@@ -8,6 +8,10 @@ extends Control
 ## Same visual language as the menu (D-145) and the montagem: the live clearing behind (D-122), a
 ## moss scrim and a moss column on the left (HudTheme, D-137). Contract:
 ## tests/CONTRATO_progressao_d158_f1.md, "Loja".
+## D-162: every card shows the piece's pre-rendered thumbnail (Miniaturas) in a slot-coloured frame
+## on its left; a locked piece's image is dimmed (still visible), any other state shows it bright.
+## The shop leaves the 45% rule: two moss panels side by side (equipment on the left, slots and
+## resources on the right), up to 96% of the width. Contract: tests/CONTRATO_imagens_loja_d162.md.
 
 signal scene_requested(next: Node)
 
@@ -15,8 +19,11 @@ const BACKGROUND_SCENE: String = "res://src/ui/menu_fundo.tscn"
 const ACTION_BACK: StringName = &"menu_back"
 const KICKER: String = "ENTRE AS PARTIDAS"
 const TITLE: String = "LOJA"
-const SECTIONS: Array = [[ShopItemDef.KIND_WEAPON, "ARMAS"], [ShopItemDef.KIND_ARMOR, "ARMADURAS"],
-	[ShopItemDef.KIND_SLOT, "ESPAÇOS DE ARMA"], [ShopItemDef.KIND_RESOURCE, "RECURSOS"]]
+## D-162: the sections of each of the two panels (left, right).
+const PANELS: Array = [
+	[[ShopItemDef.KIND_WEAPON, "ARMAS"], [ShopItemDef.KIND_ARMOR, "ARMADURAS"]],
+	[[ShopItemDef.KIND_SLOT, "ESPAÇOS DE ARMA"], [ShopItemDef.KIND_RESOURCE, "RECURSOS"]],
+]
 const BALANCE: String = "%d %s"
 const STATE_OWNED: String = "Comprada"
 const STATE_PRICE: String = "%d %s"
@@ -33,16 +40,27 @@ const HINT_CONQUERED: String = "Conquistada: escolha na montagem."
 const HINT_OWNED: String = "Já é sua: escolha na montagem."
 
 ## --- layout (px at the 1920x1080 reference) ---
-const MARGIN: Vector2 = Vector2(96.0, 44.0)
-const COLUMN_W: float = 800.0
+const MARGIN: Vector2 = Vector2(64.0, 44.0)
+## D-162: width of each of the two panels and the gap between them (64 + 840 + 24 + 840 = 1768 px,
+## inside 96% of 1920).
+const PANEL_W: float = 840.0
+const PANELS_GAP: int = 24
 const PANEL_RADIUS: int = 20
 const PANEL_PAD: Vector2 = Vector2(28.0, 20.0)
 const PANEL_SEPARATION: int = 10
 const GRID_GAP: int = 8
 const CARD_RADIUS: int = 12
-const CARD_PAD: Vector2 = Vector2(16.0, 4.0)
-const CARD_H: float = 64.0
+const CARD_PAD: Vector2 = Vector2(12.0, 8.0)
+const CARD_H: float = 84.0
 const DOT_SIZE: int = 18
+## D-162: the thumbnail (>= 64 logical px, D-121), its frame padding and the gap to the text.
+const IMAGE_SIZE: float = 64.0
+const IMAGE_FRAME_PAD: float = 2.0
+const IMAGE_GAP: float = 12.0
+const IMAGE_RADIUS: int = 8
+## Locked piece: neutral dark tint on the image (never hidden); otherwise untinted.
+const IMAGE_DIM_SHADE: float = 0.5
+const IMAGE_DIM_ALPHA: float = 0.85
 const GHOST_H: float = 56.0
 const GHOST_RADIUS: int = 12
 const SCRIM_ALPHA: float = 0.66
@@ -64,6 +82,8 @@ var _store: ProgressStore
 var _prog: Progression
 var _arsenal: Arsenal
 var _buttons: Dictionary = {}
+## D-162: piece id -> its TextureRect (inside the card's button).
+var _images: Dictionary = {}
 var _balance: Label
 var _hint: Label
 var _back_button: Button
@@ -105,6 +125,11 @@ func buy(id: String) -> bool:
 	return ok
 
 
+## D-162: the image of piece `id`'s card (null for an unknown id).
+func get_item_image(id: String) -> TextureRect:
+	return _images.get(id, null) as TextureRect
+
+
 func back() -> Node:
 	var next: Node = Flow.build_menu()
 	scene_requested.emit(next)
@@ -140,7 +165,6 @@ func _build() -> void:
 	UiStyle.full_rect(margin)
 	var col: VBoxContainer = VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.custom_minimum_size = Vector2(COLUMN_W, 0.0)
 	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_theme_constant_override(&"separation", 8)
 	margin.add_child(col)
@@ -155,7 +179,12 @@ func _build() -> void:
 	head.add_child(title)
 	head.add_child(_balance_chip())
 	col.add_child(head)
-	col.add_child(_panel())
+	var panels: HBoxContainer = HBoxContainer.new()
+	panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panels.add_theme_constant_override(&"separation", PANELS_GAP)
+	for i: int in PANELS.size():
+		panels.add_child(_panel(PANELS[i] as Array, i == PANELS.size() - 1))
+	col.add_child(panels)
 	col.add_child(_actions())
 
 
@@ -212,15 +241,18 @@ func _balance_chip() -> Control:
 	return chip
 
 
-func _panel() -> Control:
+## A moss panel with `sections` ([kind, title]); the last one also holds the hint line.
+func _panel(sections: Array, with_hint: bool) -> Control:
 	var panel: PanelContainer = PanelContainer.new()
 	panel.name = "Painel"
+	panel.custom_minimum_size = Vector2(PANEL_W, 0.0)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	panel.add_theme_stylebox_override(&"panel", _t.box(HudTheme.with_alpha(_t.painel, _t.painel_alpha), PANEL_RADIUS,
 		HudTheme.with_alpha(_t.contorno, 0.4), 1, PANEL_PAD))
 	var v: VBoxContainer = VBoxContainer.new()
 	v.add_theme_constant_override(&"separation", PANEL_SEPARATION)
 	panel.add_child(v)
-	for sec: Array in SECTIONS:
+	for sec: Array in sections:
 		v.add_child(_label(str(sec[1]), SIZE_SECTION, _t.texto_suave, _caps_font))
 		var grid: GridContainer = GridContainer.new()
 		grid.columns = 2
@@ -238,8 +270,9 @@ func _panel() -> Control:
 		for it: ShopItemDef in _items():
 			if it == null or it.kind != str(sec[0]):
 				continue
-			var b: Button = _card(_item_color(it))
+			var b: Button = _card()
 			b.name = "Peca_" + it.id
+			_images[it.id] = _add_image(b, it.id)
 			b.pressed.connect(_on_card_pressed.bind(it.id))
 			var show: Callable = func() -> void: _show_hint(it.id)
 			b.focus_entered.connect(show)
@@ -247,10 +280,11 @@ func _panel() -> Control:
 			grid.add_child(b)
 			_buttons[it.id] = b
 		v.add_child(grid)
-	_hint = _label(HINT_DEFAULT % _prog.currency_name, SIZE_DETAIL, _t.texto_suave, ThemeDB.fallback_font)
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.custom_minimum_size = Vector2(COLUMN_W - PANEL_PAD.x * 2.0, 0.0)
-	v.add_child(_hint)
+	if with_hint:
+		_hint = _label(HINT_DEFAULT % _prog.currency_name, SIZE_DETAIL, _t.texto_suave, ThemeDB.fallback_font)
+		_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_hint.custom_minimum_size = Vector2(PANEL_W - PANEL_PAD.x * 2.0, 0.0)
+		v.add_child(_hint)
 	return panel
 
 
@@ -267,38 +301,62 @@ static func _by_count(it: ShopItemDef) -> bool:
 	return it.kind == ShopItemDef.KIND_SLOT or it.kind == ShopItemDef.KIND_RESOURCE
 
 
-func _item_color(it: ShopItemDef) -> Color:
-	var w: WeaponDef = _arsenal.get_weapon(it.id)
-	if w != null:
-		return w.color
-	var a: ArmorDef = _arsenal.get_armor(it.id)
-	return a.color if a != null else _t.destaque
-
-
-## A card: the item's colour dot, its name and its state; available = leaf outline.
-func _card(color: Color) -> Button:
+## A card: the piece's image on the left, its name and its state; available = leaf outline.
+func _card() -> Button:
 	var b: Button = Button.new()
 	b.focus_mode = Control.FOCUS_ALL
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2((COLUMN_W - PANEL_PAD.x * 2.0 - GRID_GAP) * 0.5, CARD_H)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2((PANEL_W - PANEL_PAD.x * 2.0 - GRID_GAP) * 0.5, CARD_H)
 	b.add_theme_font_override(&"font", _bold)
 	b.add_theme_font_size_override(&"font_size", SIZE_CARD)
-	b.icon = HudTheme.disc(DOT_SIZE)
-	b.add_theme_constant_override(&"h_separation", 12)
-	for k: StringName in [&"icon_normal_color", &"icon_hover_color", &"icon_focus_color", &"icon_pressed_color"]:
-		b.add_theme_color_override(k, color)
-	b.add_theme_color_override(&"icon_disabled_color", HudTheme.with_alpha(color, 0.45))
 	for k: StringName in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_pressed_color"]:
 		b.add_theme_color_override(k, _t.texto)
 	b.add_theme_color_override(&"font_disabled_color", HudTheme.with_alpha(_t.texto_suave, 0.8))
-	b.add_theme_stylebox_override(&"hover", _t.box(HudTheme.with_alpha(_t.slot, 1.0), CARD_RADIUS, _t.destaque, 2,
-		CARD_PAD))
-	b.add_theme_stylebox_override(&"pressed", _t.box(HudTheme.with_alpha(_t.slot, 1.0), CARD_RADIUS, _t.texto, 2,
-		CARD_PAD))
-	b.add_theme_stylebox_override(&"disabled", _t.box(HudTheme.with_alpha(_t.painel, 0.5), CARD_RADIUS,
-		HudTheme.with_alpha(_t.contorno, 0.2), 1, CARD_PAD))
+	b.add_theme_stylebox_override(&"hover", _card_box(HudTheme.with_alpha(_t.slot, 1.0), _t.destaque, 2))
+	b.add_theme_stylebox_override(&"pressed", _card_box(HudTheme.with_alpha(_t.slot, 1.0), _t.texto, 2))
+	b.add_theme_stylebox_override(&"disabled", _card_box(HudTheme.with_alpha(_t.painel, 0.5),
+		HudTheme.with_alpha(_t.contorno, 0.2), 1))
 	b.add_theme_stylebox_override(&"focus", _t.focus_ring(CARD_RADIUS))
 	return b
+
+
+## D-162: the dimmed tint of a piece that cannot be taken yet (grey, still visible).
+static func _image_dim() -> Color:
+	return HudTheme.with_alpha(Color.WHITE.darkened(IMAGE_DIM_SHADE), IMAGE_DIM_ALPHA)
+
+
+## A card box whose text starts right of the image.
+func _card_box(bg: Color, edge: Color, edge_w: int) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = _t.box(bg, CARD_RADIUS, edge, edge_w, CARD_PAD)
+	sb.content_margin_left = CARD_PAD.x + IMAGE_SIZE + IMAGE_FRAME_PAD * 2.0 + IMAGE_GAP
+	return sb
+
+
+## D-162: the piece's thumbnail in a slot frame, pinned to the left of the card (vertically centred).
+func _add_image(b: Button, id: String) -> TextureRect:
+	var side: float = IMAGE_SIZE + IMAGE_FRAME_PAD * 2.0
+	var frame: PanelContainer = PanelContainer.new()
+	frame.name = "Moldura"
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override(&"panel", _t.box(HudTheme.with_alpha(_t.slot, 1.0), IMAGE_RADIUS,
+		HudTheme.with_alpha(_t.contorno, 0.45), 1, Vector2(IMAGE_FRAME_PAD, IMAGE_FRAME_PAD)))
+	frame.anchor_top = 0.5
+	frame.anchor_bottom = 0.5
+	frame.offset_left = CARD_PAD.x
+	frame.offset_right = CARD_PAD.x + side
+	frame.offset_top = -side * 0.5
+	frame.offset_bottom = side * 0.5
+	var img: TextureRect = TextureRect.new()
+	img.name = "Imagem"
+	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	img.texture = Miniaturas.texture_for(id)
+	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	img.custom_minimum_size = Vector2(IMAGE_SIZE, IMAGE_SIZE)
+	frame.add_child(img)
+	b.add_child(frame)
+	return img
 
 
 func _actions() -> Control:
@@ -394,8 +452,12 @@ func _refresh() -> void:
 			off = _t.texto_suave
 		b.add_theme_color_override(&"font_disabled_color", off)
 		var normal_edge: Color = _t.destaque if affordable else HudTheme.with_alpha(_t.contorno, 0.35)
-		b.add_theme_stylebox_override(&"normal", _t.box(HudTheme.with_alpha(_t.slot, 0.92), CARD_RADIUS, normal_edge,
-			2 if affordable else 1, CARD_PAD))
+		b.add_theme_stylebox_override(&"normal", _card_box(HudTheme.with_alpha(_t.slot, 0.92), normal_edge,
+			2 if affordable else 1))
+		# D-162: only a locked piece dims its image (generic over the states of shop_state).
+		var img: TextureRect = _images.get(it.id, null) as TextureRect
+		if img != null:
+			img.modulate = _image_dim() if state == ProgressStore.SHOP_LOCKED else Color.WHITE
 
 
 ## D-164: an armor card has no price and no purchase: "Conquistada" or "Missão: <name>".

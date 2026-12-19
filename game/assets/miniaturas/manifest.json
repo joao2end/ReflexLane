@@ -1,0 +1,178 @@
+{
+  "gerador": "res://harness/miniaturas/gerar_miniaturas.gd",
+  "pecas": {
+    "arco_longo": {
+      "ajuste": {},
+      "camera": "ortogonal, diagonal",
+      "inclinacao_graus": [
+        -18.0,
+        28.0,
+        0.0
+      ],
+      "modelo": "res://assets/armas/bow_wooden.glb",
+      "tipo": "arma"
+    },
+    "armadura_pedra": {
+      "camera": "perspectiva 3/4, quadril para cima",
+      "fov": 30.0,
+      "giro_graus": 32.0,
+      "heroina": "res://assets/models/heroina.glb",
+      "modelos": [
+        "res://assets/armaduras/pedra_peito.glb",
+        "res://assets/armaduras/pedra_cintura.glb",
+        "res://assets/armaduras/pedra_ombro_l.glb",
+        "res://assets/armaduras/pedra_braco_l.glb",
+        "res://assets/armaduras/pedra_perna_l.glb",
+        "res://assets/armaduras/pedra_ombro_r.glb",
+        "res://assets/armaduras/pedra_braco_r.glb",
+        "res://assets/armaduras/pedra_perna_r.glb",
+        "res://assets/armaduras/pedra_cabeca.glb"
+      ],
+      "tipo": "armadura",
+      "vestida": true
+    },
+    "armadura_relampago": {
+      "camera": "perspectiva 3/4, quadril para cima",
+      "fov": 30.0,
+      "giro_graus": 32.0,
+      "heroina": "res://assets/models/heroina.glb",
+      "modelos": [
+        "res://assets/armaduras/relampago_peito.glb",
+        "res://assets/armaduras/relampago_cintura.glb",
+        "res://assets/armaduras/relampago_ombro_l.glb",
+        "res://assets/armaduras/relampago_braco_l.glb",
+        "res://assets/armaduras/relampago_perna_l.glb",
+        "res://assets/armaduras/relampago_ombro_r.glb",
+        "res://assets/armaduras/relampago_braco_r.glb",
+        "res://assets/armaduras/relampago_perna_r.glb",
+        "res://assets/armaduras/relampago_cabeca.glb"
+      ],
+      "tipo": "armadura",
+      "vestida": true
+    },
+    "armadura_vento": {
+      "camera": "perspectiva 3/4, quadril para cima",
+      "fov": 30.0,
+      "giro_graus": 32.0,
+      "heroina": "res://assets/models/heroina.glb",
+      "modelos": [
+        "res://assets/armaduras/vento_peito.glb",
+        "res://assets/armaduras/vento_cintura.glb",
+        "res://assets/armaduras/vento_ombro_l.glb",
+        "res://assets/armaduras/vento_coxa_l.glb",
+        "res://assets/armaduras/vento_perna_l.glb",
+        "res://assets/armaduras/vento_coxa_r.glb",
+        "res://assets/armaduras/vento_perna_r.glb",
+        "res://assets/armaduras/vento_cabeca.glb"
+      ],
+      "tipo": "armadura",
+      "vestida": true
+    },
+    "besta_rapida": {
+      "ajuste": {
+        "diagonal": -1
+      },
+      "camera": "ortogonal, diagonal",
+      "inclinacao_graus": [
+        -18.0,
+        28.0,
+        0.0
+      ],
+      "modelo": "res://assets/armas/bow_golden.glb",
+      "tipo": "arma"
+    },
+    "canhao_mare": {
+      "ajuste": {},
+      "camera": "ortogonal, diagonal",
+      "inclinacao_graus": [
+        -18.0,
+        28.0,
+        0.0
+      ],
+      "modelo": "res://assets/armas/cannon.glb",
+      "tipo": "arma"
+    },
+    "disco_bumerangue": {
+      "ajuste": {},
+      "camera": "ortogonal, diagonal",
+      "inclinacao_graus": [
+        -18.0,
+        28.0,
+        0.0
+      ],
+      "modelo": "res://assets/armas/shield_round.glb",
+      "tipo": "arma"
+    },
+    "jato_agua": {
+      "ajuste": {
+        "foco": 0.28,
+        "zoom": 1.55
+      },
+      "camera": "ortogonal, diagonal",
+      "inclinacao_graus": [
+        -18.0,
+        28.0,
+        0.0
+      ],
+      "modelo": "res://assets/armas/cajado_mare.glb",
+      "tipo": "arma"
+    },
+    "lanca_geada": {
+      "ajuste": {
+        "diagonal": -1,
+        "foco": 0.28,
+        "zoom": 1.55
+      },
+      "camera": "ortogonal, diagonal",
+      "inclinacao_graus": [
+        -18.0,
+        28.0,
+        0.0
+      ],
+      "modelo": "res://assets/armas/spear_frost.glb",
+      "tipo": "arma"
+    },
+    "orbe_ricochete": {
+      "ajuste": {},
+      "camera": "ortogonal, diagonal",
+      "inclinacao_graus": [
+        -18.0,
+        28.0,
+        0.0
+      ],
+      "modelo": "res://assets/armas/orb_crystal.glb",
+      "tipo": "arma"
+    },
+    "seletor": {
+      "desenho": "peneira com graos caindo",
+      "tipo": "icone"
+    },
+    "slot_2": {
+      "desenho": "duas laminas lado a lado",
+      "tipo": "icone"
+    },
+    "slot_3": {
+      "desenho": "tres laminas lado a lado",
+      "tipo": "icone"
+    },
+    "traje_mare": {
+      "camera": "perspectiva 3/4, quadril para cima",
+      "fov": 30.0,
+      "giro_graus": 32.0,
+      "heroina": "res://assets/models/heroina.glb",
+      "modelos": [
+        "res://assets/armaduras/mare_peito.glb",
+        "res://assets/armaduras/mare_cintura.glb",
+        "res://assets/armaduras/mare_braco_l.glb",
+        "res://assets/armaduras/mare_perna_l.glb",
+        "res://assets/armaduras/mare_braco_r.glb",
+        "res://assets/armaduras/mare_perna_r.glb",
+        "res://assets/armaduras/mare_cabeca.glb",
+        "res://assets/armaduras/mare_capa.glb"
+      ],
+      "tipo": "armadura",
+      "vestida": true
+    }
+  },
+  "tamanho": 256
+}
