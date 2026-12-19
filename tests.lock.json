@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-159 sob a D-158",
-    "locked_at":  "2026-12-19T03:29:44",
+    "item":  "slots fase 2",
+    "locked_at":  "2026-12-19T04:42:09",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "7F49C4C889EEDEDB9D484EDC2BA89D88D697A9E56FE2AD9940138EFA445EEF9D",
                   "game/tests/_support/arma_d126.gd":  "5D6892D635D544A679C5890C34021789BF15A36A4C156FB466AA5CD4D99E0934",
@@ -210,7 +210,7 @@
                   "game/tests/kiting/test_mundo_aberto.gd":  "8F40A518B681D30AE879E45226AF4C991B7E8948DADB148B200956F0786FE416",
                   "game/tests/kiting/test_mundo_aberto_jogo.gd":  "11B7A8BAA2312011E08BFEA8ABABAFA19EEFF13CEFE0F47D423CDB45DA116B9A",
                   "game/tests/kiting/test_nevoa_guerra.gd":  "F2AF934233E86F276A228E962FD6AA97A9C7A56DE0D006DAEC7973328FB7A8D4",
-                  "game/tests/kiting/test_nivel_partida_d158.gd":  "55DF2B86FD91974D741DFFE85B47935C2A46D53F99356FFE0B63D14DCA41D9F0",
+                  "game/tests/kiting/test_nivel_partida_d158.gd":  "B26084B9242AE7F1A70E472DC514250D51055642D7435D0AA6A82D115C0ECC0E",
                   "game/tests/kiting/test_obstaculos_modelos.gd":  "EFDC704025585CDE5481622B3F4C8BB179701B8EDE6BDC89AAA43ADA3B90C3F0",
                   "game/tests/kiting/test_ocultacao_luz_bots.gd":  "521BEE7F0A2002655189B78F9808426DCF0C74DACD189D46A2EC943D3508FD06",
                   "game/tests/kiting/test_ocultacao_luz_kiting.gd":  "9774B0B13876D6CE9E810E693B6F05275094FE9D45229F1CE050E205BDAFB823",
