@@ -268,6 +268,8 @@ var _weapon_levels: Dictionary = {}
 var _arsenal_run: KitingArsenal
 
 @onready var _player: Player = $Player
+## D-163: weapon scenes loaded on the worker thread (kept so the cache holds them).
+var _preloaded_weapons: Array = []
 @onready var _enemies_root: Node3D = $Enemies
 @onready var _projectiles_root: Node3D = $Projectiles
 
@@ -958,10 +960,15 @@ func _step_extras() -> bool:
 		var map: TerrainMap = _map
 		var click: ClickFeedbackParams = ClickFeedbackParams.get_default()
 		var out: Dictionary = _extras
+		var models: ItemModels = ItemModels.load_default()
 		_extras_task = WorkerThreadPool.add_task(func() -> void:
 			out["reach"] = SpawnReach.new(map, max_len, far)
 			out["fog"] = FogOfWar.blocked_grid(map)
-			ClickFeedback.prepaint(click))
+			ClickFeedback.prepaint(click)
+			# D-163: the textured weapon models the heroine instances on entering the tree
+			# (loaded here so that frame only instances them).
+			if models != null:
+				out["weapons"] = ItemModels.scenes_of(models.weapons))
 		return true
 	# Waits a bounded slice of this frame for the worker (progress per frame, never a long frame).
 	var until: int = Time.get_ticks_usec() + EXTRAS_WAIT_US
@@ -976,6 +983,8 @@ func _step_extras() -> bool:
 		_reach = _extras["reach"] as SpawnReach
 	if _extras.get("fog") is PackedByteArray:
 		FogOfWar.keep_blocked_grid(_map, _extras["fog"] as PackedByteArray)
+	if _extras.get("weapons") is Array:
+		_preloaded_weapons = _extras["weapons"] as Array
 	_extras.clear()
 	Metricas.note_event(MetricsRecorder.EV_LOADING, "fim")
 	return false
