@@ -12,6 +12,12 @@ const KIND_BUFF: String = "aprimoramento"
 const STAT_MOVE_SPEED: String = "move_speed"
 const STAT_COOLDOWN: String = "cooldown_mult"
 const STAT_ATTACK_SPEED: String = "attack_speed"
+## D-158 own tomes (kind "tomo"): damage, max hp, orb magnet reach, experience gain.
+const KIND_TOME: String = "tomo"
+const STAT_DAMAGE: String = "damage"
+const STAT_MAX_HP: String = "max_hp"
+const STAT_PICKUP_RADIUS: String = "pickup_radius"
+const STAT_XP_GAIN: String = "xp_gain"
 ## Visual shapes of the floating piece (KitingPickups).
 const SHAPE_CAPSULE: String = "capsule"
 const SHAPE_PRISM: String = "prism"

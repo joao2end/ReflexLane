@@ -24,6 +24,9 @@ extends Node3D
 ## pickup_auto_collect (bool, tests and the balance bot only: upgrades apply the moment they
 ## drop); bosses destroyed by the heroine always drop upgrades.
 ## The pickups exist in every submode (D-096), the Survivor included.
+## D-158 phase 2: leveling (bool, default false: experience orbs, level ups and the card panel,
+## KitingLeveling; Flow.play_extra turns it on in the real game) and xp_auto_collect (bool, tests
+## and the balance bot only: the experience of a death goes in at once, no orb).
 ## D-107: map_seed (int, fixes the seed of the semantic map; else the data's map_seed, and
 ## with -1 a new seed every match).
 ## D-125: day_night_start (float, seconds into the day and night cycle where the match starts).
@@ -178,6 +181,10 @@ var _pickup_auto_collect: bool = false
 ## D-127: weapon ids that may drop (null = read the save).
 var _unlocked_weapons: Variant = null
 var _pickups: KitingPickups
+## D-158: experience and level of the match (null when scenario_setup "leveling" is false).
+var _leveling_enabled: bool = false
+var _xp_auto_collect: bool = false
+var _leveling: KitingLeveling
 ## D-107: seed asked by scenario_setup ("map_seed", -1 = none), seed in use and the terrain
 ## field of this match.
 var _seed_override: int = -1
@@ -252,6 +259,8 @@ func scenario_setup(cfg: Dictionary) -> void:
 	_pickup_lifetime_override = float(cfg.get("pickup_lifetime_seconds", -1.0))
 	_pickup_chance_override = float(cfg.get("pickup_drop_chance", -1.0))
 	_pickup_auto_collect = bool(cfg.get("pickup_auto_collect", false))
+	_leveling_enabled = bool(cfg.get("leveling", false))
+	_xp_auto_collect = bool(cfg.get("xp_auto_collect", false))
 	_unlocked_weapons = cfg.get("unlocked_weapons", null)
 	if cfg.has("map_seed"):
 		_seed_override = maxi(int(cfg["map_seed"]), 0)
@@ -421,6 +430,9 @@ func _ready() -> void:
 		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
 				_weapons_that_drop(), _map_seed, _pickup_lifetime_override, _pickup_chance_override,
 				_pickup_auto_collect)
+	if _leveling_enabled:
+		_leveling = KitingLeveling.attach(self, LevelingParams.get_default(), _player, _run, _map, _fog,
+				_weapons_that_drop(), _map_seed, _xp_auto_collect)
 	_build_boss_pool()
 	_arsenal_run = KitingArsenal.attach(self, _player, _submode)  # D-116: missions + weapon HUD
 	Log.event("kiting", "started", {"level": _level, "phase": _run.phase, "submode": _submode,
@@ -471,6 +483,11 @@ func _weapons_that_drop() -> Array:
 ## D-093: the collectibles of the map (node "Pickups"), or null without them.
 func get_pickups() -> KitingPickups:
 	return _pickups
+
+
+## D-158: experience and level of the match (node "Leveling"), or null without them.
+func get_leveling() -> KitingLeveling:
+	return _leveling
 
 
 ## D-125: the day and night clock of this match (node "DiaNoite").
@@ -692,6 +709,8 @@ func _build_prewarm(at: Vector3) -> void:
 		Prewarm.add_all(list, KitingPickups.shared_materials(PickupSet.get_default()))
 		if models != null:
 			Prewarm.add_all(list, ItemModels.scenes_of(models.items))
+	if _leveling_enabled:
+		Prewarm.add_all(list, KitingLeveling.shared_materials())  # D-158: experience orbs
 	_prewarm_list = list
 	var warm: Prewarm = Prewarm.attach(self, list, at)
 	ProjectileVfx.add_prewarm_copies(warm, KitingProjectile.VFX_STYLES)
@@ -843,6 +862,8 @@ func _notification(what: int) -> void:
 func _physics_process(delta: float) -> void:
 	if _paused or not _run.is_running():
 		return
+	if _leveling != null and _leveling.is_choosing():
+		return  # D-158: the match stops while she picks a card
 	_run.tick(delta)
 	_tick_hud_clock()
 	var period: StringName = _day_night.get_phase()
@@ -1462,6 +1483,8 @@ func _on_boss_died(by_player: bool) -> void:
 		_arsenal_run.on_kill()  # D-116
 	if _pickups != null:
 		_pickups.on_boss_died(b, by_player)  # D-157: guaranteed upgrades
+	if _leveling != null:
+		_leveling.on_boss_died(b, by_player)  # D-158: its orb and an extra choice
 	b.reparent(_dying_root)
 	_dismiss_escort()  # D-138: the escort leaves with its boss
 	if not _run.is_survivor():
@@ -1615,6 +1638,8 @@ func _on_enemy_died(by_player: bool, e: Unit) -> void:
 		_arsenal_run.on_kill()  # D-116
 	if _pickups != null:
 		_pickups.on_enemy_died(e, by_player)  # D-133: items drop from the destroyed enemies
+	if _leveling != null:
+		_leveling.on_enemy_died(e, by_player)  # D-158: experience orb
 	# The body stays until its death animation ends (Unit frees itself), but it leaves
 	# the Enemies container now so counts only see living enemies.
 	e.reparent(_dying_root)

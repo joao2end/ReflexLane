@@ -40,6 +40,10 @@ const SIM_SAVE_PATH: String = "user://sim_balance_progresso.json"
 const EXTRA_STEPS: int = 120
 ## D-157: the upgrades counted in the result ("upgrades").
 const UPGRADE_IDS: PackedStringArray = ["velocidade", "ataque", "recarga"]
+## D-158: the bot's card order (highest first; "*" = any weapon / any id of that kind).
+const PICK_ORDER: PackedStringArray = ["tomo:ataque", "melhoria_arma:*:dano", "tomo:dano",
+	"melhoria_arma:*:cadencia", "tomo:velocidade", "tomo:recarga", "melhoria_arma:*:alcance", "tomo:vida",
+	"tomo:experiencia", "tomo:coleta", "arma:*", "cura"]
 
 ## D-115: the 2 fixed worlds of the balance (typical worlds, picked by sweeping seeds).
 const MAP_SEED_A: int = 4
@@ -63,6 +67,9 @@ var _saved_path: String = ""
 ## D-157: true plays with the drops on and auto collect (upgrades apply the moment they drop);
 ## false (default) is the validated table without items.
 var drops: bool = false
+## D-158 phase 2: true plays with everything of `drops` plus experience and level (xp_auto_collect:
+## no orb is left behind, worst case); the bot takes each card by the fixed rule pick_card.
+var leveling: bool = false
 ## D-157: match clock (s) at each upgrade stack of the current match.
 var _upgrade_times: Array[float] = []
 var _run_clock: KitingRun = null
@@ -100,10 +107,15 @@ func _run_kiting(parent: Node, level: String, reaction_ms: float, accuracy: floa
 	var delta: float = _delta()
 	var max_steps: int = _max_steps()
 	var steps: int = 0
+	var lv: KitingLeveling = mode.call(&"get_leveling") as KitingLeveling
 	while run.is_running() and steps < max_steps:
 		bot.step(delta)
 		_physics_step(mode, delta)
 		steps += 1
+		if lv != null:
+			_take_cards(lv)
+	if lv != null:
+		_take_cards(lv)
 	var out: Dictionary = {
 		"won": run.state == KitingRun.STATE_WON,
 		"phase": run.phase,
@@ -116,12 +128,55 @@ func _run_kiting(parent: Node, level: String, reaction_ms: float, accuracy: floa
 		"kills": int(mode.call(&"get_kills")),
 		"upgrades": {},
 		"upgrade_times": _upgrade_times.duplicate(),
+		"level": lv.get_level() if lv != null else 1,
+		"xp_total": lv.get_total_xp() if lv != null else 0.0,
+		"level_times": lv.get_level_times() if lv != null else [],
+		"picks": lv.get_picks() if lv != null else [],
 	}
 	for id: String in UPGRADE_IDS:
 		(out["upgrades"] as Dictionary)[id] = player.get_upgrade_stacks(id)
 	_run_clock = null
 	_finish(mode, parent)
 	return out
+
+
+## D-158: while the panel is open the bot takes the card of the fixed rule (no match time spent).
+static func _take_cards(lv: KitingLeveling) -> void:
+	var guard: int = 0
+	while lv.is_choosing() and guard < 100:
+		lv.choose_card(pick_card(lv.get_cards()))
+		guard += 1
+
+
+## D-158: the bot's fixed choice: the card highest in PICK_ORDER, ties to the lowest index.
+static func pick_card(cards: Array) -> int:
+	var best: int = 0
+	var best_rank: int = PICK_ORDER.size()
+	for i: int in cards.size():
+		var r: int = _pick_rank(cards[i] as Dictionary)
+		if r < best_rank:
+			best_rank = r
+			best = i
+	return best
+
+
+static func _pick_rank(card: Dictionary) -> int:
+	if card == null:
+		return PICK_ORDER.size()
+	var kind: String = str(card.get("kind", ""))
+	var id: String = str(card.get("id", ""))
+	var stat: String = str(card.get("stat", ""))
+	for k: int in PICK_ORDER.size():
+		var parts: PackedStringArray = PICK_ORDER[k].split(":")
+		if parts[0] != kind:
+			continue
+		if parts.size() == 1:
+			return k
+		if parts.size() == 2 and (parts[1] == "*" or parts[1] == id):
+			return k
+		if parts.size() == 3 and (parts[1] == "*" or parts[1] == id) and parts[2] == stat:
+			return k
+	return PICK_ORDER.size()
 
 
 func _on_upgrade_added(_id: String, _stacks: int) -> void:
@@ -178,12 +233,15 @@ func _start(scene_path: String, parent: Node, level: String, submode: String = "
 	var mode: Node = packed.instantiate()
 	# D-093: the validated balance table is played without the map collectibles.
 	var cfg: Dictionary = {"submode": submode, "pickups": false, "map_seed": map_seed}
-	if drops:
+	if drops or leveling:
 		# D-157: drops on, every upgrade picked the moment it drops (the bot never knows items);
 		# only the default weapon is unlocked in the simulation, so only upgrades drop.
 		cfg["pickups"] = true
 		cfg["pickup_auto_collect"] = true
 		cfg["unlocked_weapons"] = [PickupSet.DEFAULT_WEAPON_ID]
+	if leveling:
+		cfg["leveling"] = true
+		cfg["xp_auto_collect"] = true
 	cfg["level" if Difficulty.has_level(level) else "elo"] = level
 	cfg.merge(extra, true)
 	mode.call(&"scenario_setup", cfg)
