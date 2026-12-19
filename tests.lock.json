@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-158 fase 3",
-    "locked_at":  "2026-12-19T05:14:47",
+    "item":  "seletor fix",
+    "locked_at":  "2026-12-19T05:33:22",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "7F49C4C889EEDEDB9D484EDC2BA89D88D697A9E56FE2AD9940138EFA445EEF9D",
                   "game/tests/_support/arma_d126.gd":  "5D6892D635D544A679C5890C34021789BF15A36A4C156FB466AA5CD4D99E0934",
@@ -256,7 +256,7 @@
                   "game/tests/progressao/test_perolas_d158.gd":  "247911ED925B715C9A9D722DA2C0B90EEE8467D7918F320734C93CA69EE35C4E",
                   "game/tests/progressao/test_progressao_dados_d158.gd":  "6609C5DF79FF367A0F0D16A8F15AE55B0209D0336D253CC52402C15F5654B480",
                   "game/tests/progressao/test_progresso_nivel_d136.gd":  "828AF53B5DBEAA6F90D2D9EB501B402F65D903226457805DB3A5A0FC4B2DD12D",
-                  "game/tests/progressao/test_seletor_store_d158.gd":  "9EB3D5CF8DD98DC0858C2E55EBCD3103C21480ACDB25AA537134AE565933AEF9",
+                  "game/tests/progressao/test_seletor_store_d158.gd":  "68EE8655444A8AF1EE307CC10FFE48AADF3F0789F388BBA2E3F6B9813D1335DC",
                   "game/tests/scenarios/harness/smoke_basico.json":  "96A6791CC83AA71DF8663888DCF68585F0974A77870BB92183989BFCF054EA6F",
                   "game/tests/scenarios/kiting/atirador_parado_toma_projetil.json":  "53D5FE46EBB2352A624C4E6128127928FCB5500585F0DD1117B4A0F50C9E2389",
                   "game/tests/scenarios/kiting/fase_mista_corpo_a_corpo_e_atirador.json":  "1FFE62369CA361D1EFA54668FBCF4E632A155FB5165A52B29B66522B7322FDDE",
@@ -294,7 +294,7 @@
                   "game/tests/ui/test_opcoes_audio.gd":  "21DBD29CA33F88FF2480C427D7EEF3949256E8939AAA7CAD289080BCEC41A5D3",
                   "game/tests/ui/test_resultado.gd":  "509F7388099EAEDDE757B2F000E357CDEB827F67B742F9AB51AC526C1D5C6E85",
                   "game/tests/ui/test_sair_jogo.gd":  "67D5246DE80826F725A6D4972CF6C4494AA923D35DF971C2A322E44E0C28A2CA",
-                  "game/tests/ui/test_seletor_d158.gd":  "FDA8A3E4B4E8C89D0608A8505E34EB3F3F5940F3DE47788AB51F918A56CB0B6D",
+                  "game/tests/ui/test_seletor_d158.gd":  "847388F7C67569546CA64C255720E1EABB2052F216631659E4AF639652C45EBC",
                   "game/tests/ui/test_ui_escala.gd":  "80406312E0D013573E4A6EDB05AC1E499F917FBDACFA098480DDA581623E4419",
                   "game/tests/visual/agua_d156.gd":  "0ACCE06D486DD7580A2DD64467D2B56EC2C5BBE2833965D48377625BF625C7EC",
                   "game/tests/visual/agua_d156.tscn":  "4D42504E280F0EEC4097CBF7A1E91548AA880117A42B54543FDFCDA686C436B2",
