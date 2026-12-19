@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "ajustes apos D-133",
-    "locked_at":  "2026-12-19T02:34:50",
+    "item":  "D-159 sob a D-158",
+    "locked_at":  "2026-12-19T03:29:44",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "7F49C4C889EEDEDB9D484EDC2BA89D88D697A9E56FE2AD9940138EFA445EEF9D",
                   "game/tests/_support/arma_d126.gd":  "5D6892D635D544A679C5890C34021789BF15A36A4C156FB466AA5CD4D99E0934",
@@ -39,7 +39,7 @@
                   "game/tests/arsenal/test_armadura_relampago.gd":  "BEF04AE60F28D7D699E1FD923BE130DBE19729BD67654F15CF44E6D6847FD511",
                   "game/tests/arsenal/test_armadura_traje.gd":  "5D59E7E96B1833E19DC27E57D7B3E05DC82E2F4927C986100FBC21D12C44433C",
                   "game/tests/arsenal/test_armadura_vento.gd":  "DC7870EE51ACAC0435C034DF3DC3A92C10307A4BB3E46ED55C24FEA06FF854D7",
-                  "game/tests/arsenal/test_armadura_vestida_d159.gd":  "7787617B44CE584D92016148BCA33FB8B9C02AE8CBA672505772F2FD908793D8",
+                  "game/tests/arsenal/test_armadura_vestida_d159.gd":  "9160E6C905ACF95EA693C4FD1AC67439F7E0848BD6C2183698EA0B8F1CFEDB1D",
                   "game/tests/arsenal/test_armas_novas.gd":  "42A78838A1847BD67A30B228A4E72CC6ADB000D4045BAE9E14F8E01AF751F096",
                   "game/tests/arsenal/test_arsenal_dados.gd":  "E46FD369AE3B1271E7C6B964A3052EF1806D09C6B2C731BC44660CA90D8B5959",
                   "game/tests/arsenal/test_boca_arma_d126.gd":  "1E70BB104690A6CAAD61321E89147D314E8D2AEF43247466A3FA01A5D3A7BB46",
