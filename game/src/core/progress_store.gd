@@ -23,6 +23,8 @@ const KEY_OWNED: String = "owned"
 const SHOP_LOCKED: String = "travada"
 const SHOP_AVAILABLE: String = "liberada"
 const SHOP_OWNED: String = "comprada"
+## D-164: an armor is never bought; its mission (or an old purchase) conquers it.
+const SHOP_CONQUERED: String = "conquistada"
 const SLOT_2: String = "slot_2"
 ## D-158 phase 4: the Seletor (shop resource) and the keys "category:id" it turned off.
 const SELECTOR_ID: String = "seletor"
@@ -75,6 +77,8 @@ var _loadout_weapons: Array[String] = []
 ## D-158: Pearls balance and the shop ids bought (shop order).
 var _pearls: int = 0
 var _owned: Array[String] = []
+## D-164: armors bought before it (format 3 "owned"): conquered even without the mission.
+var _armor_owned: Array[String] = []
 ## D-158 phase 4: options of the Seletor turned off ("category:id", category then option order).
 var _selector_off: Array[String] = []
 
@@ -111,6 +115,7 @@ func reload() -> void:
 	_loadout_weapons.clear()
 	_pearls = 0
 	_owned.clear()
+	_armor_owned.clear()
 	_selector_off.clear()
 	if not FileAccess.file_exists(_path):
 		return
@@ -174,7 +179,11 @@ func save() -> bool:
 		extra += '"%s":%s,' % [KEY_MISSIONS, JSON.stringify({KEY_DONE: _done, KEY_STATS: _stats})]
 	if not _selector_off.is_empty():
 		extra += '"%s":%s,' % [KEY_SELECTOR_OFF, JSON.stringify(_selector_off)]
-	extra += '"%s":%s,"%s":%d,' % [KEY_OWNED, JSON.stringify(_owned), KEY_PEARLS, _pearls]
+	var owned_all: Array[String] = _owned.duplicate()
+	for id: String in _armor_owned:
+		if not owned_all.has(id):
+			owned_all.append(id)
+	extra += '"%s":%s,"%s":%d,' % [KEY_OWNED, JSON.stringify(owned_all), KEY_PEARLS, _pearls]
 	var ok: bool = _file.store_string('{"%s":[%s],"%s":%s,"%s":%d,"%s":%s,%s"%s":%s,"%s":%d}' % [
 		KEY_HISTORY, ",".join(_history_json), KEY_KITING_LEVEL, JSON.stringify(_kiting_level),
 		KEY_KITING_MINUTES, _kiting_minutes, KEY_KITING_SUBMODE, JSON.stringify(_kiting_submode), extra,
@@ -350,9 +359,18 @@ func unlocked_armors() -> Array:
 	var a: Arsenal = _arsenal()
 	var out: Array = []
 	for r: ArmorDef in a.armors:
-		if r.id == a.default_armor or _owned.has(r.id):
+		if _armor_conquered(r.id):
 			out.append(r.id)
 	return out
+
+
+## D-164: default armor, armor whose mission is done, or armor bought before the amendment.
+func _armor_conquered(id: String) -> bool:
+	var a: Arsenal = _arsenal()
+	if id == a.default_armor or _armor_owned.has(id):
+		return true
+	var m: MissionDef = a.mission_unlocking(id)
+	return m != null and _done.has(m.id)
 
 
 func is_unlocked(id: String) -> bool:
@@ -432,10 +450,12 @@ func add_pearls(n: int) -> int:
 	return _pearls
 
 
-## "travada", "liberada" or "comprada"; the defaults are "comprada"; unknown id = "".
+## "travada", "liberada" or "comprada"; an armor (D-164) is "travada" or "conquistada"; the default weapon is "comprada"; unknown id = "".
 func shop_state(id: String) -> String:
 	var a: Arsenal = _arsenal()
-	if id == a.default_weapon or id == a.default_armor:
+	if a.get_armor(id) != null:
+		return SHOP_CONQUERED if _armor_conquered(id) else SHOP_LOCKED
+	if id == a.default_weapon:
 		return SHOP_OWNED
 	var it: ShopItemDef = _progression().get_item(id)
 	if it == null:
@@ -522,6 +542,8 @@ func _read_shop(data: Dictionary) -> void:
 	var owned: Variant = data.get(KEY_OWNED, [])
 	if owned is Array:
 		for id: Variant in (owned as Array):
+			if id is String and _arsenal().get_armor(str(id)) != null and not _armor_owned.has(str(id)):
+				_armor_owned.append(str(id))
 			var known: bool = id is String and (_progression().get_item(str(id)) != null or _is_loot_item(str(id)))
 			if known and not _owned.has(str(id)):
 				_owned.append(str(id))

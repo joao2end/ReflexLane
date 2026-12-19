@@ -38,6 +38,8 @@ const TOAST_REWARD: String = "Liberado: %s"
 const TOAST_UPGRADE: String = "Melhoria: +1 ricochete do %s"
 ## D-158: a weapon/armor mission makes the piece available in the shop; others pay Pearls.
 const TOAST_SHOP: String = "Liberado na Loja: %s"
+## D-164: an armor mission conquers the armor at once.
+const TOAST_ARMOR: String = "Armadura conquistada: %s"
 const TOAST_PEARLS: String = "+%d %s"
 const TOAST_LAYER: int = 3
 ## Sfx event of a completed mission (the unlock chime of the weapons, res://data/sons.tres).
@@ -237,7 +239,9 @@ func _next_toast() -> void:
 	match m.reward_kind:
 		MissionDef.KIND_UPGRADE:
 			_toast_reward.text = TOAST_UPGRADE % reward
-		MissionDef.KIND_WEAPON, MissionDef.KIND_ARMOR:
+		MissionDef.KIND_ARMOR:
+			_toast_reward.text = TOAST_ARMOR % reward
+		MissionDef.KIND_WEAPON:
 			_toast_reward.text = TOAST_SHOP % reward
 		_:
 			_toast_reward.text = TOAST_PEARLS % [m.reward_pearls, Progression.get_default().currency_name]
