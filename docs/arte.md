@@ -59,6 +59,13 @@ O build de assets (`scripts/assets.ps1`) falha se um asset passar do orçamento 
 - Gosma: emissão + fresnel em shader leve, não refração real.
 - Sem sombras dinâmicas caras em efeitos.
 
+## Armaduras vestidas (D-159)
+
+- Geradas por `art/blender/armaduras.py`: cada peça é modelada sobre o corpo da heroína em pose de descanso (anéis de raios até a superfície mais externa do corpo nos ossos da peça, com folga e espessura reais; concavidades são ligadas, nunca afundam no corpo). Saída: `game/assets/armaduras/<armadura>_<peça>.glb`, `manifest.json`, materiais externos em `armaduras/materiais/` e os dados em `game/data/armaduras_vestidas.tres`.
+- Peças rígidas em `BoneAttachment3D` (`HeroOutfit`, pool das 4 roupas); a malha fica no espaço do esqueleto e o jogo desfaz a pose de descanso do osso, então nenhum ajuste fino por peça vive no código.
+- Temas: Maré (couro azul-petróleo, capuz e capa de linho), Vento (couro claro, ombreira esquerda, faixas e tiara de linho), Pedra (placas de rocha facetadas, ombreiras largas, elmo, couro marrom), Relâmpago (aço escuro em lâminas, ombreiras com espigão, elmo com crista, cobre). Texturas Poly Haven 1K (CC0), foscas, sem emissão.
+- O peitoral cobre do cinto ao peito (não sobe até a clavícula) para não cobrir a boca do arco na pose de tiro (D-126).
+
 ## Estilo B: Ruínas bioluminescentes (D-104)
 
 Referência: `docs/img/estilo/estilo_B_bioluminescente.png`. Ruínas antigas na floresta à noite; o "futurista" é tecnologia antiga embutida na pedra.

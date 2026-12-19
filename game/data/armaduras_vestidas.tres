@@ -1,0 +1,423 @@
+[gd_resource type="Resource" script_class="ArmorOutfits" load_steps=71 format=3]
+
+[ext_resource type="Script" path="res://src/core/armor_outfits.gd" id="1_outfits"]
+[ext_resource type="Script" path="res://src/core/armor_piece.gd" id="2_piece"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/mare_peito.glb" id="3_mare_peito"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/mare_cintura.glb" id="4_mare_cintura"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/mare_braco_l.glb" id="5_mare_braco_l"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/mare_perna_l.glb" id="6_mare_perna_l"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/mare_braco_r.glb" id="7_mare_braco_r"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/mare_perna_r.glb" id="8_mare_perna_r"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/mare_cabeca.glb" id="9_mare_cabeca"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/mare_capa.glb" id="10_mare_capa"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/vento_peito.glb" id="11_vento_peito"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/vento_cintura.glb" id="12_vento_cintura"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/vento_ombro_l.glb" id="13_vento_ombro_l"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/vento_coxa_l.glb" id="14_vento_coxa_l"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/vento_perna_l.glb" id="15_vento_perna_l"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/vento_coxa_r.glb" id="16_vento_coxa_r"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/vento_perna_r.glb" id="17_vento_perna_r"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/vento_cabeca.glb" id="18_vento_cabeca"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/pedra_peito.glb" id="19_pedra_peito"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/pedra_cintura.glb" id="20_pedra_cintura"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/pedra_ombro_l.glb" id="21_pedra_ombro_l"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/pedra_braco_l.glb" id="22_pedra_braco_l"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/pedra_perna_l.glb" id="23_pedra_perna_l"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/pedra_ombro_r.glb" id="24_pedra_ombro_r"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/pedra_braco_r.glb" id="25_pedra_braco_r"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/pedra_perna_r.glb" id="26_pedra_perna_r"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/pedra_cabeca.glb" id="27_pedra_cabeca"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/relampago_peito.glb" id="28_relampago_peito"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/relampago_cintura.glb" id="29_relampago_cintura"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/relampago_ombro_l.glb" id="30_relampago_ombro_l"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/relampago_braco_l.glb" id="31_relampago_braco_l"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/relampago_perna_l.glb" id="32_relampago_perna_l"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/relampago_ombro_r.glb" id="33_relampago_ombro_r"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/relampago_braco_r.glb" id="34_relampago_braco_r"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/relampago_perna_r.glb" id="35_relampago_perna_r"]
+[ext_resource type="PackedScene" path="res://assets/armaduras/relampago_cabeca.glb" id="36_relampago_cabeca"]
+
+[sub_resource type="Resource" id="mare_peito"]
+script = ExtResource("2_piece")
+id = "mare_peito"
+slot = "peito"
+bone = "spine_02"
+scene = ExtResource("3_mare_peito")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="mare_cintura"]
+script = ExtResource("2_piece")
+id = "mare_cintura"
+slot = "cintura"
+bone = "pelvis"
+scene = ExtResource("4_mare_cintura")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="mare_braco_l"]
+script = ExtResource("2_piece")
+id = "mare_braco_l"
+slot = "braco_l"
+bone = "lowerarm_l"
+scene = ExtResource("5_mare_braco_l")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="mare_perna_l"]
+script = ExtResource("2_piece")
+id = "mare_perna_l"
+slot = "perna_l"
+bone = "calf_l"
+scene = ExtResource("6_mare_perna_l")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="mare_braco_r"]
+script = ExtResource("2_piece")
+id = "mare_braco_r"
+slot = "braco_r"
+bone = "lowerarm_r"
+scene = ExtResource("7_mare_braco_r")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="mare_perna_r"]
+script = ExtResource("2_piece")
+id = "mare_perna_r"
+slot = "perna_r"
+bone = "calf_r"
+scene = ExtResource("8_mare_perna_r")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="mare_cabeca"]
+script = ExtResource("2_piece")
+id = "mare_cabeca"
+slot = "cabeca"
+bone = "Head"
+scene = ExtResource("9_mare_cabeca")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="mare_capa"]
+script = ExtResource("2_piece")
+id = "mare_capa"
+slot = "capa"
+bone = "spine_03"
+scene = ExtResource("10_mare_capa")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="vento_peito"]
+script = ExtResource("2_piece")
+id = "vento_peito"
+slot = "peito"
+bone = "spine_02"
+scene = ExtResource("11_vento_peito")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="vento_cintura"]
+script = ExtResource("2_piece")
+id = "vento_cintura"
+slot = "cintura"
+bone = "pelvis"
+scene = ExtResource("12_vento_cintura")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="vento_ombro_l"]
+script = ExtResource("2_piece")
+id = "vento_ombro_l"
+slot = "ombro_l"
+bone = "upperarm_l"
+scene = ExtResource("13_vento_ombro_l")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="vento_coxa_l"]
+script = ExtResource("2_piece")
+id = "vento_coxa_l"
+slot = "coxa_l"
+bone = "thigh_l"
+scene = ExtResource("14_vento_coxa_l")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="vento_perna_l"]
+script = ExtResource("2_piece")
+id = "vento_perna_l"
+slot = "perna_l"
+bone = "calf_l"
+scene = ExtResource("15_vento_perna_l")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="vento_coxa_r"]
+script = ExtResource("2_piece")
+id = "vento_coxa_r"
+slot = "coxa_r"
+bone = "thigh_r"
+scene = ExtResource("16_vento_coxa_r")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="vento_perna_r"]
+script = ExtResource("2_piece")
+id = "vento_perna_r"
+slot = "perna_r"
+bone = "calf_r"
+scene = ExtResource("17_vento_perna_r")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="vento_cabeca"]
+script = ExtResource("2_piece")
+id = "vento_cabeca"
+slot = "cabeca"
+bone = "Head"
+scene = ExtResource("18_vento_cabeca")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="pedra_peito"]
+script = ExtResource("2_piece")
+id = "pedra_peito"
+slot = "peito"
+bone = "spine_02"
+scene = ExtResource("19_pedra_peito")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="pedra_cintura"]
+script = ExtResource("2_piece")
+id = "pedra_cintura"
+slot = "cintura"
+bone = "pelvis"
+scene = ExtResource("20_pedra_cintura")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="pedra_ombro_l"]
+script = ExtResource("2_piece")
+id = "pedra_ombro_l"
+slot = "ombro_l"
+bone = "upperarm_l"
+scene = ExtResource("21_pedra_ombro_l")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="pedra_braco_l"]
+script = ExtResource("2_piece")
+id = "pedra_braco_l"
+slot = "braco_l"
+bone = "lowerarm_l"
+scene = ExtResource("22_pedra_braco_l")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="pedra_perna_l"]
+script = ExtResource("2_piece")
+id = "pedra_perna_l"
+slot = "perna_l"
+bone = "calf_l"
+scene = ExtResource("23_pedra_perna_l")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="pedra_ombro_r"]
+script = ExtResource("2_piece")
+id = "pedra_ombro_r"
+slot = "ombro_r"
+bone = "upperarm_r"
+scene = ExtResource("24_pedra_ombro_r")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="pedra_braco_r"]
+script = ExtResource("2_piece")
+id = "pedra_braco_r"
+slot = "braco_r"
+bone = "lowerarm_r"
+scene = ExtResource("25_pedra_braco_r")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="pedra_perna_r"]
+script = ExtResource("2_piece")
+id = "pedra_perna_r"
+slot = "perna_r"
+bone = "calf_r"
+scene = ExtResource("26_pedra_perna_r")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="pedra_cabeca"]
+script = ExtResource("2_piece")
+id = "pedra_cabeca"
+slot = "cabeca"
+bone = "Head"
+scene = ExtResource("27_pedra_cabeca")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="relampago_peito"]
+script = ExtResource("2_piece")
+id = "relampago_peito"
+slot = "peito"
+bone = "spine_02"
+scene = ExtResource("28_relampago_peito")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="relampago_cintura"]
+script = ExtResource("2_piece")
+id = "relampago_cintura"
+slot = "cintura"
+bone = "pelvis"
+scene = ExtResource("29_relampago_cintura")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="relampago_ombro_l"]
+script = ExtResource("2_piece")
+id = "relampago_ombro_l"
+slot = "ombro_l"
+bone = "upperarm_l"
+scene = ExtResource("30_relampago_ombro_l")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="relampago_braco_l"]
+script = ExtResource("2_piece")
+id = "relampago_braco_l"
+slot = "braco_l"
+bone = "lowerarm_l"
+scene = ExtResource("31_relampago_braco_l")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="relampago_perna_l"]
+script = ExtResource("2_piece")
+id = "relampago_perna_l"
+slot = "perna_l"
+bone = "calf_l"
+scene = ExtResource("32_relampago_perna_l")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="relampago_ombro_r"]
+script = ExtResource("2_piece")
+id = "relampago_ombro_r"
+slot = "ombro_r"
+bone = "upperarm_r"
+scene = ExtResource("33_relampago_ombro_r")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="relampago_braco_r"]
+script = ExtResource("2_piece")
+id = "relampago_braco_r"
+slot = "braco_r"
+bone = "lowerarm_r"
+scene = ExtResource("34_relampago_braco_r")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="relampago_perna_r"]
+script = ExtResource("2_piece")
+id = "relampago_perna_r"
+slot = "perna_r"
+bone = "calf_r"
+scene = ExtResource("35_relampago_perna_r")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[sub_resource type="Resource" id="relampago_cabeca"]
+script = ExtResource("2_piece")
+id = "relampago_cabeca"
+slot = "cabeca"
+bone = "Head"
+scene = ExtResource("36_relampago_cabeca")
+offset = Vector3(0, 0, 0)
+rotation_deg = Vector3(0, 0, 0)
+piece_scale = Vector3(1, 1, 1)
+skinned = false
+
+[resource]
+script = ExtResource("1_outfits")
+outfits = {
+"traje_mare": [SubResource("mare_peito"), SubResource("mare_cintura"), SubResource("mare_braco_l"), SubResource("mare_perna_l"), SubResource("mare_braco_r"), SubResource("mare_perna_r"), SubResource("mare_cabeca"), SubResource("mare_capa")],
+"armadura_vento": [SubResource("vento_peito"), SubResource("vento_cintura"), SubResource("vento_ombro_l"), SubResource("vento_coxa_l"), SubResource("vento_perna_l"), SubResource("vento_coxa_r"), SubResource("vento_perna_r"), SubResource("vento_cabeca")],
+"armadura_pedra": [SubResource("pedra_peito"), SubResource("pedra_cintura"), SubResource("pedra_ombro_l"), SubResource("pedra_braco_l"), SubResource("pedra_perna_l"), SubResource("pedra_ombro_r"), SubResource("pedra_braco_r"), SubResource("pedra_perna_r"), SubResource("pedra_cabeca")],
+"armadura_relampago": [SubResource("relampago_peito"), SubResource("relampago_cintura"), SubResource("relampago_ombro_l"), SubResource("relampago_braco_l"), SubResource("relampago_perna_l"), SubResource("relampago_ombro_r"), SubResource("relampago_braco_r"), SubResource("relampago_perna_r"), SubResource("relampago_cabeca")]
+}
+emblem_bone = "pelvis"
+emblem_position = Vector3(0.0000, 1.0314, 0.1680)

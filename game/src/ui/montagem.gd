@@ -69,7 +69,8 @@ var _hint: Label
 var _start_button: Button
 var _background: Node
 var _held: HeldWeapon
-var _band_mat: StandardMaterial3D
+## D-159: the outfit of the 4 armors on the heroine of the background (the same pool as in the match).
+var _outfit: HeroOutfit
 var _t: HudTheme
 var _bold: FontVariation
 var _title_font: FontVariation
@@ -414,8 +415,8 @@ func _ramp(i: int) -> Color:
 
 # --- heroine in the background ------------------------------------------------------------
 
-## D-120: the heroine of the clearing holds weapon 1 (the same models as in the match) and wears
-## a band in the armor's colour.
+## D-120/D-159: the heroine of the clearing holds weapon 1 (the same models as in the match) and
+## wears the chosen armor (the same outfit pieces as in the match).
 func _dress_hero() -> void:
 	var hero: Node3D = _background.call(&"get_hero") as Node3D if _background.has_method(&"get_hero") else null
 	if hero == null:
@@ -423,23 +424,13 @@ func _dress_hero() -> void:
 		_background.ready.connect(_dress_hero, CONNECT_ONE_SHOT)
 		return
 	_held = HeldWeapon.attach(hero, _weapons[0] if not _weapons.is_empty() else _arsenal.default_weapon)
-	var skel: Skeleton3D = hero.find_child("Skeleton3D", true, false) as Skeleton3D
-	if skel == null or skel.find_bone(Player.ARMOR_BONE) < 0:
-		return
-	var att: BoneAttachment3D = BoneAttachment3D.new()
-	att.bone_name = Player.ARMOR_BONE
-	skel.add_child(att)
-	var ring: TorusMesh = TorusMesh.new()
-	ring.inner_radius = Player.ARMOR_BAND_RADIUS.x
-	ring.outer_radius = Player.ARMOR_BAND_RADIUS.y
-	var band: MeshInstance3D = MeshInstance3D.new()
-	band.mesh = ring
-	band.scale = Player.ARMOR_BAND_SCALE
-	_band_mat = StandardMaterial3D.new()
-	_band_mat.roughness = Player.ARMOR_BAND_ROUGHNESS
-	band.material_override = _band_mat
-	att.add_child(band)
+	_outfit = HeroOutfit.attach(hero, _armor)
 	_refresh()
+
+
+## D-159: the outfit worn by the heroine of the background (null until she is ready).
+func get_outfit() -> HeroOutfit:
+	return _outfit
 
 
 # --- state -> screen ------------------------------------------------------------------------
@@ -490,8 +481,10 @@ func _refresh() -> void:
 			def.slot_name("passive")]
 	if _held != null and not _weapons.is_empty():
 		_held.show_weapon(str(_weapons[0]))
-	if _band_mat != null and def != null:
-		_band_mat.albedo_color = def.color
+	if _outfit != null:
+		_outfit.show_armor(_armor)
+		if def != null:
+			_outfit.paint_emblem(def.color)
 
 
 func _paint(b: Button, id: String, item_name: String, chosen: bool, prefix: String) -> void:
