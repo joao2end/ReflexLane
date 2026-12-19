@@ -199,12 +199,6 @@ const DEFAULT_WEAPON_ID: String = "jato_agua"
 ## D-116: armor id when none was set (the kit of D-031... = Traje da Mare).
 const DEFAULT_ARMOR_ID: String = "traje_mare"
 const WEAPON_LOG: String = "weapon"
-## D-116 ArmorDetail: the band sits on this bone (her waist), [inner, outer] radius (m), its
-## flattening and roughness (matte, D-125 style A).
-const ARMOR_BONE: String = "spine_01"
-const ARMOR_BAND_RADIUS: Vector2 = Vector2(0.13, 0.18)
-const ARMOR_BAND_SCALE: Vector3 = Vector3(1.0, 0.6, 0.85)
-const ARMOR_BAND_ROUGHNESS: float = 0.85
 ## D-116: the armor worn (null = Traje da Mare) and the abilities of the other armors.
 var _armor: ArmorDef = null
 var _armor_kit: HeroArmor = null
@@ -213,8 +207,9 @@ var _armor_kit: HeroArmor = null
 var _loadout: Array[PickupItem] = []
 var _weapon_slot: int = 0
 var _weapon_levels: Dictionary = {}
-## D-116: small detail in the armor colour on her ("ArmorDetail").
-var _armor_detail: MeshInstance3D
+## D-159: the outfit of the 4 armors on her bones (pool); the visible one is the armor worn, and
+## its belt emblem ("ArmorDetail") is the D-116 detail in the armor colour.
+var _outfit: HeroOutfit
 const PICKUP_LOG: String = "pickup"
 ## D-093 (Kiting collectibles): equipped weapon (null = default) and its multipliers.
 var _weapon: PickupItem = null
@@ -252,7 +247,13 @@ func _ready() -> void:
 	if _held != null:
 		_model.add_meshes(_held.slot)
 		_arm = HeroArm.attach(_model)
-	_build_armor_detail()
+	_outfit = HeroOutfit.attach(_model.model, get_armor_id())
+	if _outfit != null:
+		for n: Node3D in _outfit.all_pieces():
+			_model.add_meshes(n)
+		if _outfit.emblem != null:
+			_model.add_meshes(_outfit.emblem)
+		_paint_armor_detail()
 	UnitRim.apply(_model.model, Palette.TIME_ALIADO)  # D-104: team-colored rim overlay
 	_model.face(_facing)
 	_ghost_materials = _model.build_ghost_materials(STEALTH_ALPHA)
@@ -488,6 +489,8 @@ func set_armor(armor: Resource) -> void:
 	if _armor != null and _armor.kit != null:
 		kit = _armor.kit
 	_armor_kit = HeroArmor.create(self, _armor) if _armor != null and _armor.id != DEFAULT_ARMOR_ID else null
+	if _outfit != null:
+		_outfit.show_armor(get_armor_id())
 	_paint_armor_detail()
 
 
@@ -580,41 +583,19 @@ func get_block_damage() -> float:
 	return _armor_kit.block_damage() if _armor_kit != null else 0.0
 
 
-## D-116: a matte band around her waist (bone ARMOR_BONE) in the armor's colour; built once.
-func _build_armor_detail() -> void:
-	var skel: Skeleton3D = _model.model.find_child("Skeleton3D", true, false) as Skeleton3D if _model != null else null
-	if skel == null or skel.find_bone(ARMOR_BONE) < 0:
-		return
-	var att: BoneAttachment3D = BoneAttachment3D.new()
-	att.name = "Cintura"
-	att.bone_name = ARMOR_BONE
-	skel.add_child(att)
-	var ring: TorusMesh = TorusMesh.new()
-	ring.inner_radius = ARMOR_BAND_RADIUS.x
-	ring.outer_radius = ARMOR_BAND_RADIUS.y
-	ring.rings = 16
-	ring.ring_segments = 6
-	_armor_detail = MeshInstance3D.new()
-	_armor_detail.name = "ArmorDetail"
-	_armor_detail.mesh = ring
-	_armor_detail.scale = ARMOR_BAND_SCALE
-	_armor_detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.roughness = ARMOR_BAND_ROUGHNESS
-	_armor_detail.material_override = mat
-	att.add_child(_armor_detail)
-	_paint_armor_detail()
-
-
-## D-116: the armor's colour on her, a thin band at the waist ("ArmorDetail").
+## D-116/D-159: the armor's colour on her, the belt emblem of the outfit ("ArmorDetail").
 func _paint_armor_detail() -> void:
-	if _armor_detail == null:
+	if _outfit == null:
 		return
 	var a: Arsenal = Arsenal.get_default()
 	var def: ArmorDef = _armor if _armor != null else (a.get_armor(DEFAULT_ARMOR_ID) if a != null else null)
-	var mat: StandardMaterial3D = _armor_detail.material_override as StandardMaterial3D
-	if mat != null and def != null:
-		mat.albedo_color = def.color
+	if def != null:
+		_outfit.paint_emblem(def.color)
+
+
+## D-159: the outfit worn (pool of the 4 armors' pieces on her bones).
+func get_outfit() -> HeroOutfit:
+	return _outfit
 
 
 ## D-126: the shot of the equipped weapon (style, sound) leaves from its "Boca".
@@ -1585,6 +1566,7 @@ func _build_prewarm() -> void:
 		var g: GeometryInstance3D = n as GeometryInstance3D
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_model.apply_ghost_to(ghost)
+	_model.add_prewarm_copies(ghost)
 	_prewarm.add_child(_fx.build_prewarm())
 	add_child(_prewarm)
 	_prewarm_frames = PREWARM_FRAMES

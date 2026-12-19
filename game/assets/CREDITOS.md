@@ -83,3 +83,14 @@ Modelos escaneados do Poly Haven (https://polyhaven.com), CC0, reduzidos e com o
 - **stone_01** — Dario Barresi, Rico Cilliers. Pedras da laje.
 - **rock_moss_set_01** — Kless Gyzen. Rochas com musgo.
 - **rock_moss_set_02** — Kless Gyzen. Rochas com musgo.
+
+## Armaduras vestidas (D-159)
+
+Peças das 4 armaduras (Traje da Maré, Vento, Pedra, Relâmpago) modeladas sobre o corpo da heroína por `art/blender/armaduras.py`, com texturas fotográficas do Poly Haven (https://polyhaven.com), CC0, 1K, baixadas em `art/vendor/polyhaven/` (download de pacote CC0 pré-aprovado na D-159); detalhes em `armaduras/texturas/CREDITOS.md` e por peça em `armaduras/manifest.json`.
+
+- **Leather White** — Rob Tuytel. Couro do Traje da Maré (tingido azul-petróleo) e do Vento (claro).
+- **Brown Leather** — Rob Tuytel. Cintos e braçadeiras de couro grosso.
+- **Rough Linen** — colormass, Rico Cilliers. Capa e capuz da Maré, faixas e tiara do Vento.
+- **Rock Boulder Dry** — Dimitrios Savva, Rico Cilliers. Placas de pedra da Armadura de Pedra.
+- **Metal Plate 02** — Rob Tuytel. Placas de metal escuro do Relâmpago.
+- **Rusty Metal 05** — Amal Kumar. Acabamento de cobre do Relâmpago.

@@ -100,6 +100,8 @@ var _death_end: float = 0.0
 ## Per mesh (same order as _meshes), per surface: the stealth variant material.
 var _ghost: Array[Array] = []
 var _ghost_materials: Array[Material] = []
+## Index of the first mesh added with add_meshes() (-1: none).
+var _base_meshes: int = -1
 ## D-138 formation poses (purely visual, set by the unit each frame it wants them): crouch
 ## weight 0..1, forward lean (deg; negative = guard up, leaning back) and the walk clip speed
 ## (a slow synchronized pace walks slower, a run in arc faster).
@@ -353,8 +355,39 @@ static func _is_locomotion(anim: StringName) -> bool:
 ## build_ghost_materials(); they go last, so apply_ghost_to() on a bare model copy still
 ## lines up.
 func add_meshes(root: Node) -> void:
+	if _base_meshes < 0:
+		_base_meshes = _meshes.size()
 	for n: Node in root.find_children("*", "GeometryInstance3D", true, false):
 		_meshes.append(n as GeometryInstance3D)
+
+
+## D-159: copies of the meshes added with add_meshes() (weapon, armor pieces) under `parent`,
+## one per distinct material set, wearing their own and their stealth materials, so the prewarm
+## compiles those pipelines too (pieces hidden at load would compile on first show otherwise).
+func add_prewarm_copies(parent: Node3D) -> void:
+	if _base_meshes < 0 or _ghost.size() != _meshes.size():
+		return
+	var seen: Dictionary = {}
+	for i: int in range(_base_meshes, _meshes.size()):
+		var mi: MeshInstance3D = _meshes[i] as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var row: Array[Material] = _ghost[i]
+		for ghost: bool in [false, true]:
+			var mats: Array[Material] = []
+			for s: int in row.size():
+				mats.append(row[s] if ghost else mi.get_active_material(s))
+			var key: String = str(mats)
+			if seen.has(key):
+				continue
+			seen[key] = true
+			var c: MeshInstance3D = MeshInstance3D.new()
+			c.mesh = mi.mesh
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			c.material_overlay = mi.material_overlay
+			for s: int in mats.size():
+				c.set_surface_override_material(s, mats[s])
+			parent.add_child(c)
 
 
 ## Builds the see-through variants of every surface material (alpha `alpha`) once,

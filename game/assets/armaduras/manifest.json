@@ -1,0 +1,584 @@
+{
+ "script": "art/blender/armaduras.py",
+ "decisao": "D-159",
+ "pecas": [
+  {
+   "arquivo": "mare_peito.glb",
+   "armadura": "traje_mare",
+   "peca": "peito",
+   "osso": "spine_02",
+   "triangulos": 504,
+   "material": "arm_mare_couro",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Leather White)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/leather_white",
+   "fontes": [
+    "art/vendor/polyhaven/leather_white/leather_white_diff_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "mare_cintura.glb",
+   "armadura": "traje_mare",
+   "peca": "cintura",
+   "osso": "pelvis",
+   "triangulos": 216,
+   "material": "arm_couro_marrom",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Brown Leather)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/brown_leather",
+   "fontes": [
+    "art/vendor/polyhaven/brown_leather/brown_leather_diff_1k.jpg",
+    "art/vendor/polyhaven/brown_leather/brown_leather_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/brown_leather/brown_leather_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "mare_braco_l.glb",
+   "armadura": "traje_mare",
+   "peca": "braco_l",
+   "osso": "lowerarm_l",
+   "triangulos": 160,
+   "material": "arm_mare_couro",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Leather White)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/leather_white",
+   "fontes": [
+    "art/vendor/polyhaven/leather_white/leather_white_diff_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "mare_perna_l.glb",
+   "armadura": "traje_mare",
+   "peca": "perna_l",
+   "osso": "calf_l",
+   "triangulos": 200,
+   "material": "arm_mare_couro",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Leather White)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/leather_white",
+   "fontes": [
+    "art/vendor/polyhaven/leather_white/leather_white_diff_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "mare_braco_r.glb",
+   "armadura": "traje_mare",
+   "peca": "braco_r",
+   "osso": "lowerarm_r",
+   "triangulos": 160,
+   "material": "arm_mare_couro",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Leather White)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/leather_white",
+   "fontes": [
+    "art/vendor/polyhaven/leather_white/leather_white_diff_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "mare_perna_r.glb",
+   "armadura": "traje_mare",
+   "peca": "perna_r",
+   "osso": "calf_r",
+   "triangulos": 200,
+   "material": "arm_mare_couro",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Leather White)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/leather_white",
+   "fontes": [
+    "art/vendor/polyhaven/leather_white/leather_white_diff_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "mare_cabeca.glb",
+   "armadura": "traje_mare",
+   "peca": "cabeca",
+   "osso": "Head",
+   "triangulos": 448,
+   "material": "arm_mare_tecido",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); colormass, Rico Cilliers (Rough Linen)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rough_linen",
+   "fontes": [
+    "art/vendor/polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+    "art/vendor/polyhaven/rough_linen/rough_linen_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rough_linen/rough_linen_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "mare_capa.glb",
+   "armadura": "traje_mare",
+   "peca": "capa",
+   "osso": "spine_03",
+   "triangulos": 248,
+   "material": "arm_mare_tecido",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); colormass, Rico Cilliers (Rough Linen)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rough_linen",
+   "fontes": [
+    "art/vendor/polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+    "art/vendor/polyhaven/rough_linen/rough_linen_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rough_linen/rough_linen_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "vento_peito.glb",
+   "armadura": "armadura_vento",
+   "peca": "peito",
+   "osso": "spine_02",
+   "triangulos": 384,
+   "material": "arm_vento_couro",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Leather White)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/leather_white",
+   "fontes": [
+    "art/vendor/polyhaven/leather_white/leather_white_diff_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "vento_cintura.glb",
+   "armadura": "armadura_vento",
+   "peca": "cintura",
+   "osso": "pelvis",
+   "triangulos": 216,
+   "material": "arm_vento_tecido",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); colormass, Rico Cilliers (Rough Linen)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rough_linen",
+   "fontes": [
+    "art/vendor/polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+    "art/vendor/polyhaven/rough_linen/rough_linen_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rough_linen/rough_linen_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "vento_ombro_l.glb",
+   "armadura": "armadura_vento",
+   "peca": "ombro_l",
+   "osso": "upperarm_l",
+   "triangulos": 192,
+   "material": "arm_vento_couro",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Leather White)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/leather_white",
+   "fontes": [
+    "art/vendor/polyhaven/leather_white/leather_white_diff_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "vento_coxa_l.glb",
+   "armadura": "armadura_vento",
+   "peca": "coxa_l",
+   "osso": "thigh_l",
+   "triangulos": 160,
+   "material": "arm_vento_tecido",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); colormass, Rico Cilliers (Rough Linen)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rough_linen",
+   "fontes": [
+    "art/vendor/polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+    "art/vendor/polyhaven/rough_linen/rough_linen_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rough_linen/rough_linen_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "vento_perna_l.glb",
+   "armadura": "armadura_vento",
+   "peca": "perna_l",
+   "osso": "calf_l",
+   "triangulos": 156,
+   "material": "arm_vento_couro",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Leather White)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/leather_white",
+   "fontes": [
+    "art/vendor/polyhaven/leather_white/leather_white_diff_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "vento_coxa_r.glb",
+   "armadura": "armadura_vento",
+   "peca": "coxa_r",
+   "osso": "thigh_r",
+   "triangulos": 160,
+   "material": "arm_vento_tecido",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); colormass, Rico Cilliers (Rough Linen)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rough_linen",
+   "fontes": [
+    "art/vendor/polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+    "art/vendor/polyhaven/rough_linen/rough_linen_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rough_linen/rough_linen_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "vento_perna_r.glb",
+   "armadura": "armadura_vento",
+   "peca": "perna_r",
+   "osso": "calf_r",
+   "triangulos": 156,
+   "material": "arm_vento_couro",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Leather White)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/leather_white",
+   "fontes": [
+    "art/vendor/polyhaven/leather_white/leather_white_diff_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/leather_white/leather_white_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "vento_cabeca.glb",
+   "armadura": "armadura_vento",
+   "peca": "cabeca",
+   "osso": "Head",
+   "triangulos": 184,
+   "material": "arm_vento_tecido",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); colormass, Rico Cilliers (Rough Linen)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rough_linen",
+   "fontes": [
+    "art/vendor/polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+    "art/vendor/polyhaven/rough_linen/rough_linen_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rough_linen/rough_linen_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "pedra_peito.glb",
+   "armadura": "armadura_pedra",
+   "peca": "peito",
+   "osso": "spine_02",
+   "triangulos": 336,
+   "material": "arm_pedra_rocha",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Dimitrios Savva, Rico Cilliers (Rock Boulder Dry)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rock_boulder_dry",
+   "fontes": [
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg",
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "pedra_cintura.glb",
+   "armadura": "armadura_pedra",
+   "peca": "cintura",
+   "osso": "pelvis",
+   "triangulos": 216,
+   "material": "arm_couro_marrom",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Brown Leather)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/brown_leather",
+   "fontes": [
+    "art/vendor/polyhaven/brown_leather/brown_leather_diff_1k.jpg",
+    "art/vendor/polyhaven/brown_leather/brown_leather_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/brown_leather/brown_leather_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "pedra_ombro_l.glb",
+   "armadura": "armadura_pedra",
+   "peca": "ombro_l",
+   "osso": "upperarm_l",
+   "triangulos": 192,
+   "material": "arm_pedra_rocha",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Dimitrios Savva, Rico Cilliers (Rock Boulder Dry)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rock_boulder_dry",
+   "fontes": [
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg",
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "pedra_braco_l.glb",
+   "armadura": "armadura_pedra",
+   "peca": "braco_l",
+   "osso": "lowerarm_l",
+   "triangulos": 160,
+   "material": "arm_couro_marrom",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Brown Leather)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/brown_leather",
+   "fontes": [
+    "art/vendor/polyhaven/brown_leather/brown_leather_diff_1k.jpg",
+    "art/vendor/polyhaven/brown_leather/brown_leather_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/brown_leather/brown_leather_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "pedra_perna_l.glb",
+   "armadura": "armadura_pedra",
+   "peca": "perna_l",
+   "osso": "calf_l",
+   "triangulos": 128,
+   "material": "arm_pedra_rocha",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Dimitrios Savva, Rico Cilliers (Rock Boulder Dry)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rock_boulder_dry",
+   "fontes": [
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg",
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "pedra_ombro_r.glb",
+   "armadura": "armadura_pedra",
+   "peca": "ombro_r",
+   "osso": "upperarm_r",
+   "triangulos": 192,
+   "material": "arm_pedra_rocha",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Dimitrios Savva, Rico Cilliers (Rock Boulder Dry)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rock_boulder_dry",
+   "fontes": [
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg",
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "pedra_braco_r.glb",
+   "armadura": "armadura_pedra",
+   "peca": "braco_r",
+   "osso": "lowerarm_r",
+   "triangulos": 160,
+   "material": "arm_couro_marrom",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Brown Leather)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/brown_leather",
+   "fontes": [
+    "art/vendor/polyhaven/brown_leather/brown_leather_diff_1k.jpg",
+    "art/vendor/polyhaven/brown_leather/brown_leather_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/brown_leather/brown_leather_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "pedra_perna_r.glb",
+   "armadura": "armadura_pedra",
+   "peca": "perna_r",
+   "osso": "calf_r",
+   "triangulos": 128,
+   "material": "arm_pedra_rocha",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Dimitrios Savva, Rico Cilliers (Rock Boulder Dry)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rock_boulder_dry",
+   "fontes": [
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg",
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "pedra_cabeca.glb",
+   "armadura": "armadura_pedra",
+   "peca": "cabeca",
+   "osso": "Head",
+   "triangulos": 240,
+   "material": "arm_pedra_rocha",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Dimitrios Savva, Rico Cilliers (Rock Boulder Dry)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rock_boulder_dry",
+   "fontes": [
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg",
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rock_boulder_dry/rock_boulder_dry_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "relampago_peito.glb",
+   "armadura": "armadura_relampago",
+   "peca": "peito",
+   "osso": "spine_02",
+   "triangulos": 648,
+   "material": "arm_relampago_aco",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Metal Plate 02)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/metal_plate_02",
+   "fontes": [
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_diff_1k.jpg",
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "relampago_cintura.glb",
+   "armadura": "armadura_relampago",
+   "peca": "cintura",
+   "osso": "pelvis",
+   "triangulos": 216,
+   "material": "arm_relampago_cobre",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Amal Kumar (Rusty Metal 05)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rusty_metal_05",
+   "fontes": [
+    "art/vendor/polyhaven/rusty_metal_05/rusty_metal_05_diff_1k.jpg",
+    "art/vendor/polyhaven/rusty_metal_05/rusty_metal_05_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rusty_metal_05/rusty_metal_05_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "relampago_ombro_l.glb",
+   "armadura": "armadura_relampago",
+   "peca": "ombro_l",
+   "osso": "upperarm_l",
+   "triangulos": 198,
+   "material": "arm_relampago_aco",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Metal Plate 02)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/metal_plate_02",
+   "fontes": [
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_diff_1k.jpg",
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "relampago_braco_l.glb",
+   "armadura": "armadura_relampago",
+   "peca": "braco_l",
+   "osso": "lowerarm_l",
+   "triangulos": 160,
+   "material": "arm_relampago_cobre",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Amal Kumar (Rusty Metal 05)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rusty_metal_05",
+   "fontes": [
+    "art/vendor/polyhaven/rusty_metal_05/rusty_metal_05_diff_1k.jpg",
+    "art/vendor/polyhaven/rusty_metal_05/rusty_metal_05_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rusty_metal_05/rusty_metal_05_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "relampago_perna_l.glb",
+   "armadura": "armadura_relampago",
+   "peca": "perna_l",
+   "osso": "calf_l",
+   "triangulos": 240,
+   "material": "arm_relampago_aco",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Metal Plate 02)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/metal_plate_02",
+   "fontes": [
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_diff_1k.jpg",
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "relampago_ombro_r.glb",
+   "armadura": "armadura_relampago",
+   "peca": "ombro_r",
+   "osso": "upperarm_r",
+   "triangulos": 198,
+   "material": "arm_relampago_aco",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Metal Plate 02)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/metal_plate_02",
+   "fontes": [
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_diff_1k.jpg",
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "relampago_braco_r.glb",
+   "armadura": "armadura_relampago",
+   "peca": "braco_r",
+   "osso": "lowerarm_r",
+   "triangulos": 160,
+   "material": "arm_relampago_cobre",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Amal Kumar (Rusty Metal 05)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/rusty_metal_05",
+   "fontes": [
+    "art/vendor/polyhaven/rusty_metal_05/rusty_metal_05_diff_1k.jpg",
+    "art/vendor/polyhaven/rusty_metal_05/rusty_metal_05_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/rusty_metal_05/rusty_metal_05_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "relampago_perna_r.glb",
+   "armadura": "armadura_relampago",
+   "peca": "perna_r",
+   "osso": "calf_r",
+   "triangulos": 240,
+   "material": "arm_relampago_aco",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Metal Plate 02)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/metal_plate_02",
+   "fontes": [
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_diff_1k.jpg",
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_rough_1k.jpg"
+   ]
+  },
+  {
+   "arquivo": "relampago_cabeca.glb",
+   "armadura": "armadura_relampago",
+   "peca": "cabeca",
+   "osso": "Head",
+   "triangulos": 452,
+   "material": "arm_relampago_aco",
+   "origem": "modelado em art/blender/armaduras.py sobre o corpo da heroina; texturas Poly Haven",
+   "autor": "Reflex Lane (modelo); Rob Tuytel (Metal Plate 02)",
+   "licenca": "CC0 (Poly Haven, https://polyhaven.com)",
+   "url": "https://polyhaven.com/a/metal_plate_02",
+   "fontes": [
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_diff_1k.jpg",
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_nor_gl_1k.jpg",
+    "art/vendor/polyhaven/metal_plate_02/metal_plate_02_rough_1k.jpg"
+   ]
+  }
+ ]
+}
