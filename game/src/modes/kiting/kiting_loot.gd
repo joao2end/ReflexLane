@@ -94,6 +94,8 @@ const TEXT_FREE: String = "Grátis"
 const TEXT_OPEN: String = "[%s] Abrir · %s"
 const TEXT_STACKS: String = "×%d"
 const TEXT_TIP: String = "%s — %s\n%s"
+## Kind of an item for the Seletor (SelectorParams.card_category).
+const KIND_ITEM: String = "item"
 const SOURCE_TEST: String = "teste"
 const SOURCE_FLOOR: String = "chao"
 const SOURCE_CHEST: String = "bau"
@@ -336,6 +338,9 @@ func is_in_pool(id: String) -> bool:
 	if n >= it.max_stacks:
 		return false
 	if it.unique and (n > 0 or _on_floor(id)):
+		return false
+	# D-158 phase 4: the Seletor may take items out of the draw (KitingLeveling holds what is off).
+	if _leveling != null and not _leveling.is_card_allowed({"kind": KIND_ITEM, "id": id}):
 		return false
 	return true
 
