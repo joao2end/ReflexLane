@@ -427,12 +427,9 @@ func test_montagem_mostra_a_roupa_e_troca_com_a_armadura() -> void:
 	if st == null:
 		return
 	st.call(&"add_mission_stats", {"near_misses": 40.0, "survivor_seconds": 180.0})
-	# D-158 fase 1: a missao so "libera" a armadura; ela fica desbloqueada ao comprar com Perolas.
-	if not need_method(st, "add_pearls") or not need_method(st, "buy"):
-		return
-	st.call(&"add_pearls", 100000)
+	# D-164: a missao conquista a armadura na hora (nao se compra com Perolas).
 	for armor_id: String in ["armadura_vento", "armadura_pedra"]:
-		assert_true(bool(st.call(&"buy", armor_id)), "D-158: %s comprada com Perolas no teste" % armor_id)
+		assert_true(bool(st.call(&"is_unlocked", armor_id)), "D-164: %s conquistada pela missao" % armor_id)
 	var s: Node = spawn_nav(LOADOUT_SCENE, null, {"level": "medio", "submode": "misto", "duration_s": 300.0})
 	if s == null:
 		return

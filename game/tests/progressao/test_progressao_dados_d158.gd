@@ -56,17 +56,18 @@ func test_loja_lista_as_pecas_nao_padrao_e_os_espacos() -> void:
 		got.append(str(it.get("id")))
 		var kind: String = str(it.get("kind"))
 		var id: String = str(it.get("id"))
-		assert_true(["arma", "armadura", "slot"].has(kind), "%s: tipo arma/armadura/slot (veio '%s')" % [id, kind])
+		# D-164: armadura nao esta a venda (a missao conquista); so armas e espacos.
+		assert_true(["arma", "slot"].has(kind), "%s: tipo arma/slot (veio '%s')" % [id, kind])
 		if kind == "arma":
 			assert_true(WEAPON_IDS.has(id), "%s e arma do arsenal" % id)
-		elif kind == "armadura":
-			assert_true(ARMOR_IDS.has(id), "%s e armadura do arsenal" % id)
 		if kind != "slot":
 			assert_eq(int(it.get("missions_required")), 0, "%s: peca liberada pela sua missao, nao por contagem" % id)
-	assert_eq(got, Array(SHOP_IDS), "D-158: as 9 pecas que nao sao padrao e os 2 espacos, nesta ordem")
+	assert_eq(got, Array(SHOP_IDS), "D-158/D-164: as 6 armas que nao sao padrao e os 2 espacos, nesta ordem (sem armaduras)")
 	assert_false(got.has(DEFAULT_WEAPON), "o Jato d'Agua ja vem com a heroina")
 	assert_false(got.has(DEFAULT_ARMOR), "o Traje da Mare ja vem com a heroina")
 	assert_null(p.call(&"get_item", "nao_existe"), "get_item de id desconhecido = null")
+	for armor_id: String in ARMOR_MISSIONS:
+		assert_null(p.call(&"get_item", armor_id), "D-164: %s nao esta na loja (a missao conquista)" % armor_id)
 
 
 func test_trinta_missoes_com_as_da_d116_primeiro() -> void:
@@ -205,7 +206,7 @@ func test_curva_de_precos() -> void:
 		assert_between(float(pr) / avg, 2.0, 14.0, "%s: entre 2 e 14 partidas medias" % id)
 		if not SLOT_IDS.has(id):
 			cheapest = mini(cheapest, pr)
-	for id: String in ["armadura_relampago", "orbe_ricochete", "lanca_geada"]:
+	for id: String in ["orbe_ricochete", "lanca_geada"]:  # D-164: sem a Armadura do Relampago (nao se compra)
 		assert_gte(price(id), 2 * cheapest, "D-158: %s (missao dificil) custa pelo menos o dobro da primeira" % id)
 	assert_gt(price("slot_3"), price("slot_2"), "o 3o espaco custa mais que o 2o")
 	assert_between(float(total) / avg, 30.0, 80.0, "D-158: a loja inteira custa 30-80 partidas medias")

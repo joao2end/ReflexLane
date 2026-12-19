@@ -12,10 +12,19 @@ const CURRENCY: String = "Pérolas"
 const LOCKED: String = "travada"
 const AVAILABLE: String = "liberada"
 const OWNED: String = "comprada"
+## D-164: a armadura nao se compra; a missao a conquista (estado "conquistada", nunca "liberada"/"comprada").
+const CONQUERED: String = "conquistada"
 
-## Pecas da loja, nesta ordem: as 6 armas e as 3 armaduras que nao sao padrao, e os 2 espacos.
+## Pecas da loja, nesta ordem: as 6 armas que nao sao padrao e os 2 espacos. D-164: as armaduras
+## sairam da venda (a missao conquista); ver ARMOR_MISSIONS.
 const SHOP_IDS: PackedStringArray = ["arco_longo", "besta_rapida", "canhao_mare", "disco_bumerangue",
-	"orbe_ricochete", "lanca_geada", "armadura_vento", "armadura_pedra", "armadura_relampago", "slot_2", "slot_3"]
+	"orbe_ricochete", "lanca_geada", "slot_2", "slot_3"]
+## D-164: armaduras que nao sao padrao -> [missao que a conquista, contadores que a completam].
+const ARMOR_MISSIONS: Dictionary = {
+	"armadura_vento": ["quase_40", {"near_misses": 40}],
+	"armadura_pedra": ["survivor_3min", {"survivor_seconds": 180.0}],
+	"armadura_relampago": ["abates_300", {"kills": 300}],
+}
 const SLOT_IDS: PackedStringArray = ["slot_2", "slot_3"]
 ## Missoes concluidas que liberam o 2o e o 3o espaco.
 const SLOT_MISSIONS: Array[int] = [5, 15]

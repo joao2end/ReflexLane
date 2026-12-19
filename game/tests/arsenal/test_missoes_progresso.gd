@@ -94,6 +94,9 @@ func test_cada_missao_libera_a_sua_recompensa() -> void:
 		assert_true(done.has(str(mm[0])), "%s completa com %s = %s" % [mm[0], mm[1], mm[2]])
 		if str(mm[4]) == "melhoria":
 			assert_eq(int(st.call(&"weapon_level", str(mm[3]))), 1, "%s: +1 nivel em %s" % [mm[0], mm[3]])
+		elif str(mm[4]) == "armadura":
+			# D-164: a armadura e conquistada na hora (sem loja).
+			assert_eq(state_of(st, str(mm[3])), CONQUERED, "D-164: %s conquista %s" % [mm[0], mm[3]])
 		else:
 			# D-158: libera na loja (antes: desbloqueava direto).
 			assert_eq(state_of(st, str(mm[3])), AVAILABLE, "%s libera %s na loja" % [mm[0], mm[3]])
@@ -110,9 +113,13 @@ func test_uma_partida_pode_completar_varias_missoes_em_ordem() -> void:
 	assert_eq(done, ["abates_50", "fase_3", "survivor_3min", "abates_300", "survivor_6min"],
 		"ids novos na ordem das missoes")
 	# D-158: liberadas na loja (antes: unlocked_armors).
-	for id: String in ["armadura_pedra", "armadura_relampago", "arco_longo", "besta_rapida", "lanca_geada"]:
+	for id: String in ["arco_longo", "besta_rapida", "lanca_geada"]:
 		assert_eq(state_of(st, id), AVAILABLE, "%s liberada" % id)
-	assert_eq(ids(st.call(&"unlocked_armors")), [DEFAULT_ARMOR], "D-158: nada desbloqueado sem comprar")
+	for id: String in ["armadura_pedra", "armadura_relampago"]:
+		assert_eq(state_of(st, id), CONQUERED, "D-164: %s conquistada pela missao" % id)
+	assert_eq(ids(st.call(&"unlocked_armors")), ids([DEFAULT_ARMOR, "armadura_pedra", "armadura_relampago"]),
+		"D-164: armaduras conquistadas ja desbloqueadas")
+	assert_eq(ids(st.call(&"unlocked_weapons")), [DEFAULT_WEAPON], "D-158: nenhuma arma sem comprar")
 
 
 func test_melhoria_do_orbe_antes_do_orbe() -> void:
