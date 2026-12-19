@@ -184,6 +184,29 @@ func _physics_process(delta: float) -> void:
 
 # --- build (once) -------------------------------------------------------------------
 
+## D-160: the blocked-cell grid of `map` (pure, safe on a worker thread: the loading screen
+## builds it before the match enters the tree and keeps it with keep_blocked_grid).
+static func blocked_grid(map: TerrainMap) -> PackedByteArray:
+	var b: Rect2 = map.bounds
+	var cs: float = map.get_cell_size()
+	var ci0: int = floori(b.position.x / cs) - 1
+	var cj0: int = floori(b.position.y / cs) - 1
+	var nci: int = ceili(b.end.x / cs) + 1 - ci0
+	var ncj: int = ceili(b.end.y / cs) + 1 - cj0
+	var out: PackedByteArray = PackedByteArray()
+	out.resize(nci * ncj)
+	for gi: int in nci:
+		for gj: int in ncj:
+			out[gi * ncj + gj] = 1 if map.is_cell_blocked(gi + ci0, gj + cj0) else 0
+	return out
+
+
+## Keeps a grid from blocked_grid() on the map (main thread), for the FogOfWar of the match.
+static func keep_blocked_grid(map: TerrainMap, grid: PackedByteArray) -> void:
+	if not map.has_meta(META_BLOCKED):
+		map.set_meta(META_BLOCKED, grid)
+
+
 func _build(map: TerrainMap) -> void:
 	_map = map
 	_bounds = map.bounds
@@ -196,10 +219,7 @@ func _build(map: TerrainMap) -> void:
 		# The same map in another match: the grid copied once (D-002).
 		_blocked = map.get_meta(META_BLOCKED)
 	else:
-		_blocked.resize(_nci * _ncj)
-		for gi: int in _nci:
-			for gj: int in _ncj:
-				_blocked[gi * _ncj + gj] = 1 if map.is_cell_blocked(gi + _ci0, gj + _cj0) else 0
+		_blocked = blocked_grid(map)
 		map.set_meta(META_BLOCKED, _blocked)
 	_rays.resize(RAYS)
 	_ray_dir.resize(RAYS)

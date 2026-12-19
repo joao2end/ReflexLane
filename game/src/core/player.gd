@@ -75,6 +75,8 @@ const STEALTH_ALPHA: float = 0.35
 ## Rendered frames the shader prewarm copies (stealth model, projectiles, effects) stay
 ## on screen at load, so their pipelines compile before play (bug 2).
 const PREWARM_FRAMES: int = 3
+## D-160: rendering, the copies stay longer (still and moving frames, compilations settling).
+const PREWARM_FRAMES_RENDERED: int = 10
 const PREWARM_NODE: String = "Prewarm"
 ## Cooldown slots (cooldown_remaining accepts "q", "w", "e", "r", "d", "f").
 const SLOT_Q: int = 0
@@ -321,6 +323,11 @@ func attach_fx(mode: Node) -> void:
 ## Stealth (Q during R) material variants, built in _ready before any cast (bug 2).
 func get_prewarmed_materials() -> Array:
 	return _ghost_materials
+
+
+## D-160: the shader prewarm copies are gone (the mode hands the match over only then).
+func is_prewarm_done() -> bool:
+	return _prewarm == null
 
 
 func get_fx() -> HeroFx:
@@ -1781,13 +1788,15 @@ func _build_prewarm() -> void:
 	_model.add_prewarm_copies(ghost)
 	_prewarm.add_child(_fx.build_prewarm())
 	add_child(_prewarm)
-	_prewarm_frames = PREWARM_FRAMES
+	_prewarm_frames = PREWARM_FRAMES if DisplayServer.get_name() == "headless" else PREWARM_FRAMES_RENDERED
 	set_process(true)
 
 
 func _process(_delta: float) -> void:
 	if _prewarm_frames > 0:
 		_prewarm_frames -= 1
+		if _prewarm != null:  # D-160: still and moving (motion vectors) frames
+			_prewarm.position.x = Prewarm.JIGGLE if (_prewarm_frames & 1) == 1 else 0.0
 		if _prewarm_frames <= 0 and _prewarm != null:
 			_prewarm.queue_free()
 			_prewarm = null

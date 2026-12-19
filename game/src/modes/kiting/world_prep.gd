@@ -138,7 +138,10 @@ func step(parent: Node3D) -> bool:
 		STAGE_CHUNKS:
 			# D-129: every chunk built whole while loading, a few per step.
 			if chunks == null:
-				chunks = WorldChunks.attach(parent, world, _library, _rules, _focus, false)
+				chunks = WorldChunks.attach(parent, world, _library, _rules, _focus, false, true)
+				return true
+			# D-160: the chunk materials a slice per step too (cold, they are tens of ms).
+			if chunks.collect_materials_step(CHUNK_BUDGET_MS):
 				return true
 			if build_chunks and chunks.build_step(CHUNK_BUDGET_MS):
 				return true

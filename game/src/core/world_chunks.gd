@@ -40,6 +40,8 @@ var _library: TerrainLibrary
 var _world: Dictionary = {}
 var _shadows: Array = []
 var _materials: Array[Material] = []
+var _mat_ids: PackedStringArray = []
+var _mat_next: int = 0
 var _stats: Dictionary = {"activations": 0, "deactivations": 0, "nodes_created": 0, "nodes_freed": 0,
 	"buffer_uploads": 0, "instances_uploaded": 0}
 var _active: Array[Vector2i] = []
@@ -51,7 +53,7 @@ var _scratch: PackedByteArray = PackedByteArray()
 ## Adds Arena3D, Decoracao3D and this node under `parent` for `world` (generate_world). The chunks
 ## are built by build_step (all at once with `build_all`).
 static func attach(parent: Node3D, world: Dictionary, library: TerrainLibrary, rules: SemanticMapRules,
-		focus: Vector2, build_all: bool = true) -> WorldChunks:
+		focus: Vector2, build_all: bool = true, defer_materials: bool = false) -> WorldChunks:
 	var c: WorldChunks = WorldChunks.new()
 	c.name = NODE_NAME
 	c._bounds = (world["map"] as TerrainMap).bounds
@@ -77,7 +79,9 @@ static func attach(parent: Node3D, world: Dictionary, library: TerrainLibrary, r
 		var per: Array = []
 		per.resize(c._ni * c._nj)
 		c._nodes.append(per)
-	c._collect_materials()
+	c._list_material_ids()
+	if not defer_materials:
+		c.collect_materials_step(INF)
 	for k: int in c._ni * c._nj:
 		c._todo.append(k)
 	parent.add_child(c)
@@ -250,23 +254,38 @@ func _count_node() -> void:
 	_stats["nodes_created"] += 1
 
 
-func _collect_materials() -> void:
+func _list_material_ids() -> void:
 	var seen: Dictionary = {}
 	for layer: int in _bufs.size():
 		for id: Variant in (_bufs[layer] as Dictionary):
-			if seen.has(id):
-				continue
-			seen[id] = true
-			var mesh: ArrayMesh = DecorationBuilder.model_mesh(str(id), _library)
-			if mesh == null:
-				continue
-			# D-151: the stone surfaces are drawn with the rock material of the world (the stone
-			# meshes themselves are made when their first chunk is built).
-			var stone: bool = RockTexture.is_stone_model(str(id))
-			for si: int in mesh.get_surface_count():
-				var mat: Material = mesh.surface_get_material(si)
-				if stone and RockTexture.is_stone_material(mat, str(id)):
-					var rm: Material = RockTexture.model_material(_world, str(id))
-					mat = rm if rm != null else mat
-				if mat != null and not _materials.has(mat):
-					_materials.append(mat)
+			if not seen.has(id):
+				seen[id] = true
+				_mat_ids.append(str(id))
+
+
+## D-160: collects the materials of the chunk models for about `budget_ms` (the loading screen
+## spreads it over frames); true while some models are left.
+func collect_materials_step(budget_ms: float) -> bool:
+	var t0: int = Time.get_ticks_usec()
+	while _mat_next < _mat_ids.size():
+		_collect_model_materials(_mat_ids[_mat_next])
+		_mat_next += 1
+		if float(Time.get_ticks_usec() - t0) / 1000.0 >= budget_ms:
+			break
+	return _mat_next < _mat_ids.size()
+
+
+func _collect_model_materials(id: String) -> void:
+	var mesh: ArrayMesh = DecorationBuilder.model_mesh(id, _library)
+	if mesh == null:
+		return
+	# D-151: the stone surfaces are drawn with the rock material of the world (the stone
+	# meshes themselves are made when their first chunk is built).
+	var stone: bool = RockTexture.is_stone_model(id)
+	for si: int in mesh.get_surface_count():
+		var mat: Material = mesh.surface_get_material(si)
+		if stone and RockTexture.is_stone_material(mat, id):
+			var rm: Material = RockTexture.model_material(_world, id)
+			mat = rm if rm != null else mat
+		if mat != null and not _materials.has(mat):
+			_materials.append(mat)

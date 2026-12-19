@@ -151,7 +151,13 @@ static func go_to(from: Node, next: Node) -> void:
 
 
 static func _swap(tree: SceneTree, old: Node, next: Node) -> void:
-	tree.root.add_child(next)
+	# D-160: a match warmed behind the loading screen is already under the root (kept there, no
+	# re-entry); anywhere else it changes parent.
+	var parent: Node = next.get_parent()
+	if parent != tree.root:
+		if parent != null:
+			parent.remove_child(next)
+		tree.root.add_child(next)
 	tree.current_scene = next
 	if is_instance_valid(old) and old != next:
 		old.queue_free()

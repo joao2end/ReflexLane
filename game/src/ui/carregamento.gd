@@ -5,7 +5,11 @@ extends Control
 ## the bar shows the mode's real progress (get_prepare_progress), never a timer. When the
 ## mode is ready it emits scene_requested(mode) once and, with auto_navigate, hands over
 ## through Flow.go_to. Freed before that, it frees the mode too.
-## Contract: tests/CONTRATO_menu_d122.md.
+## D-160: once the world is generated (is_prepared), the mode enters the tree BEHIND this screen
+## (a sibling below it; the screen draws on its own top CanvasLayer) so its _ready runs and its
+## prewarm draws every effect until the pipelines stop compiling; the hand-over waits for
+## is_prewarm_done(), so the first playable frame compiles nothing and shows no prewarm copy.
+## Contract: tests/CONTRATO_menu_d122.md, tests/CONTRATO_engasgo_d160.md.
 
 signal scene_requested(next: Node)
 
@@ -18,6 +22,11 @@ const TIP_BOTTOM_MARGIN: float = 96.0
 ## Seconds between two frames of the "working" dots after the stage name.
 const DOTS_PERIOD: float = 0.4
 const DOTS_MAX: int = 3
+## D-160: the screen draws above every CanvasLayer of the mode warming behind it.
+const SCREEN_LAYER: int = 120
+## Share of the bar filled by the world generation; the rest is the effects warm-up.
+const WORLD_SHARE: float = 0.9
+const WARM_STAGE: String = "Aquecendo efeitos"
 
 var auto_navigate: bool = true
 
@@ -32,6 +41,9 @@ var _stage_names: Array = []
 var _stage_text: String = ""
 var _dots_t: float = 0.0
 var _dots: int = 0
+var _layer: CanvasLayer
+## D-160: the mode is in the tree behind the screen, warming its effects.
+var _warming: bool = false
 
 
 func _init() -> void:
@@ -78,11 +90,39 @@ func _process(delta: float) -> void:
 		return
 	if _mode == null or not is_instance_valid(_mode):
 		return
+	if _warming:
+		# D-160: one part of the match setup per frame, then the prewarm frames.
+		if _mode.has_method(&"entry_step"):
+			_mode.call(&"entry_step")
+		_refresh()
+		_tick_dots(delta)
+		if _is_warm():
+			_deliver()
+		return
 	var more: bool = bool(_mode.call(&"prepare_step"))
 	_refresh()
 	_tick_dots(delta)
 	if not more:
-		_deliver()
+		if _mode.has_method(&"is_prewarm_done") and get_parent() != null:
+			_start_warming()
+		else:
+			_deliver()
+
+
+## D-160: the generated mode enters the tree right behind the screen (its _ready builds the match
+## and the prewarm); the screen covers it until is_prewarm_done().
+func _start_warming() -> void:
+	_warming = true
+	if _mode.has_method(&"set_staged_entry"):
+		_mode.call(&"set_staged_entry", true)
+	var parent: Node = get_parent()
+	parent.add_child(_mode)
+	parent.move_child(_mode, get_index())
+	_refresh()
+
+
+func _is_warm() -> bool:
+	return bool(_mode.call(&"is_prewarm_done"))
 
 
 func _notification(what: int) -> void:
@@ -106,6 +146,12 @@ func _refresh() -> void:
 	if _mode == null or not is_instance_valid(_mode):
 		return
 	var p: float = clampf(float(_mode.call(&"get_prepare_progress")), 0.0, 1.0)
+	if _mode.has_method(&"is_prewarm_done"):
+		# D-160: the bar reaches 100% only when the effects are warm too.
+		p *= WORLD_SHARE
+		if _warming:
+			var w: float = float(_mode.call(&"get_prewarm_progress")) if _mode.has_method(&"get_prewarm_progress") else 0.0
+			p = WORLD_SHARE + (1.0 - WORLD_SHARE) * clampf(w, 0.0, 0.99)
 	_bar.value = maxf(_bar.value, p * 100.0)  # never goes back
 	_percent.text = "%d%%" % int(floorf(_bar.value))
 	var text: String = _current_stage()
@@ -118,6 +164,8 @@ func _refresh() -> void:
 
 ## Name of the stage running now (the mode's own when it tells, else from the progress).
 func _current_stage() -> String:
+	if _warming:
+		return WARM_STAGE
 	if _stage_names.is_empty():
 		return ""
 	var i: int = 0
@@ -140,16 +188,21 @@ func _tick_dots(delta: float) -> void:
 
 
 func _build() -> void:
+	# D-160: everything on a top layer, so the mode warming behind (with its HUD layers) stays hidden.
+	_layer = CanvasLayer.new()
+	_layer.name = "Tela"
+	_layer.layer = SCREEN_LAYER
+	add_child(_layer)
 	var bg: ColorRect = ColorRect.new()
 	bg.name = "Fundo"
 	bg.color = Palette.NEUTRO_ESCURO
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	_layer.add_child(bg)
 	UiStyle.full_rect(bg)
 
 	var center: CenterContainer = CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
+	_layer.add_child(center)
 	UiStyle.full_rect(center)
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override(&"separation", COL_GAP)
@@ -187,7 +240,7 @@ func _build() -> void:
 	tip_box.offset_right = TIP_WIDTH * 0.5
 	tip_box.offset_bottom = -TIP_BOTTOM_MARGIN
 	tip_box.offset_top = -TIP_BOTTOM_MARGIN
-	add_child(tip_box)
+	_layer.add_child(tip_box)
 	tip_box.add_child(UiStyle.label("DICA", UiStyle.SIZE_SMALL, Palette.CRISTAL_BASE))
 	_tip = UiStyle.label(_tip_text, UiStyle.SIZE_BODY, Palette.NEUTRO_CLARO)
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

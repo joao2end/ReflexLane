@@ -390,6 +390,44 @@ func fire_shot(from: Vector3, to: Vector3, by: String = "test") -> Node3D:
 
 
 func _ready() -> void:
+	_ready_steps = [_ready_core, _ready_effects, _ready_world_fx, _ready_drops, _ready_rest, _ready_start,
+		_ready_prewarm_copies, _ready_reveal_world]
+	if _staged_entry:
+		# D-160: entered behind the loading screen: the rest of the setup runs in entry_step()
+		# (one part per frame, no long frame), with the match stopped until it is all built.
+		_saved_process_mode = process_mode
+		process_mode = Node.PROCESS_MODE_DISABLED
+		_hide_world()
+		return
+	while entry_step():
+		pass
+
+
+## D-160: the loading screen asks for this before the mode enters the tree behind it.
+func set_staged_entry(on: bool) -> void:
+	if not is_inside_tree():
+		_staged_entry = on
+
+
+## D-160: runs the next part of the match setup (staged entry); true while parts are left.
+func entry_step() -> bool:
+	if _ready_next >= _ready_steps.size():
+		return false
+	var again: Variant = (_ready_steps[_ready_next] as Callable).call()
+	if again is bool and again:
+		return true
+	_ready_next += 1
+	if _ready_next < _ready_steps.size():
+		return true
+	if _staged_entry:
+		process_mode = _saved_process_mode
+	return false
+
+
+## Resolves the level numbers once (also from prepare_step, for the world extras).
+func _resolve_params() -> void:
+	if _params != null:
+		return
 	if Difficulty.params(_calibration_row) == null:
 		_calibration_row = ""
 	if not Difficulty.has_level(_level):
@@ -410,10 +448,15 @@ func _ready() -> void:
 	else:
 		# D-096: Range/Melee numbers = the level's times the submode multipliers (Misto: as is).
 		_params = KitingSubmodes.params(_calibration_row, _submode)
+
+
+func _ready_core() -> void:
+	_resolve_params()
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
 	_world_params = KitingWorldParams.get_default()
 	_build_map()
-	_make_reach()  # D-123
+	if _reach == null or _reach.get_map() != _map:
+		_make_reach()  # D-123 (built on a worker thread while loading, D-160)
 	_player.terrain = _map
 	_player.footstep_field = _terrain_field  # D-118: footsteps by ground type
 	if _armor_id == "":
@@ -435,6 +478,9 @@ func _ready() -> void:
 	_camera = CameraFollow.attach(self, cam, _player, Vector3.ZERO, _map.bounds, CAMERA_EDGE_MARGIN)
 	_impact = ImpactFeedback.attach(self, _camera)
 	_player.configure(_params)
+
+
+func _ready_effects() -> void:
 	_build_prewarm(_player.position)
 	_boss_hud = KitingBossHud.attach(self, _hud)
 	_player.targets = _enemies
@@ -449,6 +495,9 @@ func _ready() -> void:
 	var sep: UnitSeparation = UnitSeparation.attach(self, _player, [_enemies])
 	sep.set_bounds(Vector3(_map.bounds.get_center().x, 0.0, _map.bounds.get_center().y), _map.bounds.size)
 	sep.terrain = _map
+
+
+func _ready_world_fx() -> void:
 	_fog = FogOfWar.attach(self, _map, _params.vision_radius, _player, [_enemies, _projectiles])
 	var hero_light: OmniLight3D = HeroLight.attach(_player, _fog.vision_radius)  # D-104
 	# D-125: day and night cycle (only lighting), paused with the match.
@@ -456,6 +505,9 @@ func _ready() -> void:
 			hero_light, _day_night_start, func() -> bool: return not _paused and _run.is_running())
 	_build_dynamic_lights(hero_light)  # D-144
 	_build_concealment(hero_light)  # D-141
+
+
+func _ready_drops() -> void:
 	# D-093/D-096: the map collectibles exist in every submode, the Survivor included.
 	if _pickups_enabled:
 		_pickups = KitingPickups.attach(self, PickupSet.get_default(), _player, _fog, _run, _map,
@@ -470,6 +522,9 @@ func _ready() -> void:
 	if _loot_enabled:
 		_loot = KitingLoot.attach(self, LootParams.get_default(), _player, _run, _map, _fog, _leveling, _map_seed,
 				_loot_cfg)
+
+
+func _ready_rest() -> void:
 	_build_boss_pool()
 	_arsenal_run = KitingArsenal.attach(self, _player, _submode)  # D-116: missions + weapon HUD
 	Log.event("kiting", "started", {"level": _level, "phase": _run.phase, "submode": _submode,
@@ -477,11 +532,57 @@ func _ready() -> void:
 	Metricas.set_context_source(self)  # D-150
 	_metrics_period = _day_night.get_phase()
 	MusicDirector.play_playlist()  # D-124: once per match (not on phase restarts)
+
+
+func _ready_start() -> void:
 	if _run.is_survivor():
 		_spawn_custom_survivor()
 		_update_hud()
 	else:
 		_spawn_phase()
+
+
+## D-160 (staged entry): the world shown now (ground, chunks, water, the heroine) is hidden until
+## the end of the setup and comes back a few parts per frame, so its first draw (all its pipelines)
+## is spread over frames of the loading screen instead of one long frame.
+func _hide_world() -> void:
+	for c: Node in get_children():
+		var n3: Node3D = c as Node3D
+		if n3 == null or not n3.visible:
+			continue
+		var parts: Array[Node3D] = []
+		for cc: Node in n3.get_children():
+			if cc is Node3D and (cc as Node3D).visible:
+				parts.append(cc as Node3D)
+		if n3 is VisualInstance3D or parts.size() < WORLD_SPLIT_MIN:
+			parts = [n3]
+		for part: Node3D in parts:
+			part.visible = false
+			_world_hidden.append(part)
+
+
+func _ready_reveal_world() -> bool:
+	var n: int = 0
+	while not _world_hidden.is_empty() and n < WORLD_REVEAL_PER_FRAME:
+		var part: Node3D = _world_hidden.pop_front()
+		if is_instance_valid(part):
+			part.visible = true
+		n += 1
+	return not _world_hidden.is_empty()
+
+
+## D-160: every drawable of the match (hidden pools, markers, vignette, far chunks, particles at
+## rest...) gets a prewarm copy too, a slice per frame on the staged entry; true while there is more.
+func _ready_prewarm_copies() -> bool:
+	if _prewarm_node == null:
+		return false
+	if not _copy_started:
+		_copy_started = true
+		_prewarm_node.begin_copy_all(self)
+	if _prewarm_node.copy_all_step(COPY_SLICE_MS if _staged_entry else INF):
+		return true
+	_prewarm_node.arm()
+	return false
 
 
 func get_player() -> Player:
@@ -622,6 +723,12 @@ func _on_ability_light(slot: String) -> void:
 		_dyn_lights.flash(StringName("ability_" + slot), _player.global_position)
 
 
+## D-160: back in the tree after a change of parent (warmed behind the loading screen).
+func _enter_tree() -> void:
+	if _light_field != null:
+		LightField.set_current(_light_field)
+
+
 func _exit_tree() -> void:
 	if LightField.current() == _light_field:
 		LightField.set_current(null)
@@ -699,29 +806,78 @@ func prepare_step() -> bool:
 	if _prep == null:
 		Metricas.note_event(MetricsRecorder.EV_LOADING, "inicio")  # D-150
 	var prep: KitingWorldPrep = _ensure_prep()
-	var was_done: bool = prep.is_done()
-	var more: bool = prep.step(self)
-	_take_prep()
-	if not more and not was_done:
-		Metricas.note_event(MetricsRecorder.EV_LOADING, "fim")
-	return more
+	if not prep.is_done():
+		prep.step(self)
+		_take_prep()
+		return true  # the extras start on the next step (one bounded piece per frame)
+	if _extras_done:
+		return false
+	return _step_extras()
+
+
+## D-160: after the world, the heavy pure data the match entry needs (spawn reach, fog grid,
+## click marker images) is built on a worker thread, so entering the match stays short.
+func _step_extras() -> bool:
+	if _extras_done:
+		return false
+	if _extras_task < 0:
+		_resolve_params()
+		var world_params: KitingWorldParams = KitingWorldParams.get_default()
+		var far: float = _params.vision_radius + world_params.spawn_ring.y
+		var max_len: float = world_params.spawn_path_factor * far + SPAWN_PATH_EXTRA - SPAWN_REACH_SLACK
+		var map: TerrainMap = _map
+		var click: ClickFeedbackParams = ClickFeedbackParams.get_default()
+		var out: Dictionary = _extras
+		_extras_task = WorkerThreadPool.add_task(func() -> void:
+			out["reach"] = SpawnReach.new(map, max_len, far)
+			out["fog"] = FogOfWar.blocked_grid(map)
+			ClickFeedback.prepaint(click))
+		return true
+	# Waits a bounded slice of this frame for the worker (progress per frame, never a long frame).
+	var until: int = Time.get_ticks_usec() + EXTRAS_WAIT_US
+	while not WorkerThreadPool.is_task_completed(_extras_task):
+		if Time.get_ticks_usec() >= until:
+			return true
+		OS.delay_usec(500)
+	WorkerThreadPool.wait_for_task_completion(_extras_task)
+	_extras_task = -1
+	_extras_done = true
+	if _reach == null and _extras.get("reach") is SpawnReach:
+		_reach = _extras["reach"] as SpawnReach
+	if _extras.get("fog") is PackedByteArray:
+		FogOfWar.keep_blocked_grid(_map, _extras["fog"] as PackedByteArray)
+	_extras.clear()
+	Metricas.note_event(MetricsRecorder.EV_LOADING, "fim")
+	return false
+
+
+## World share of the preparation progress (the rest is the worker-thread extras).
+const PREP_WORLD_SHARE: float = 0.95
 
 
 func get_prepare_progress() -> float:
-	return _prep.get_progress() if _prep != null else 0.0
+	if _prep == null:
+		return 0.0
+	if _extras_done:
+		return 1.0
+	return _prep.get_progress() * PREP_WORLD_SHARE
 
 
 func is_prepared() -> bool:
-	return _prep != null and _prep.is_done()
+	return _prep != null and _prep.is_done() and _extras_done
 
 
 func get_prepare_stage_names() -> Array:
-	return Array(KitingWorldPrep.STAGE_NAMES)
+	return Array(KitingWorldPrep.STAGE_NAMES) + [EXTRAS_STAGE]
 
 
 ## Index in get_prepare_stage_names() of the stage running now (loading screen text).
 func get_prepare_stage() -> int:
-	return _prep.get_stage() if _prep != null else 0
+	if _prep == null:
+		return 0
+	if _prep.is_done():
+		return KitingWorldPrep.STAGE_NAMES.size()
+	return _prep.get_stage()
 
 
 ## How many times this mode generated its world (1 with or without a loading screen).
@@ -754,10 +910,50 @@ func _on_ground(p: Vector3) -> Vector3:
 ## Prewarm (tests/CONTRATO_preaquecimento.md): PackedScenes and shared Materials shown
 ## later in the match, held for the whole match; built in _ready.
 var _prewarm_list: Array = []
+var _prewarm_node: Prewarm
+## D-160: staged entry behind the loading screen (set_staged_entry / entry_step).
+var _staged_entry: bool = false
+var _ready_steps: Array[Callable] = []
+var _ready_next: int = 0
+var _copy_started: bool = false
+## Time slice (ms) of the prewarm copies per frame of the staged entry.
+const COPY_SLICE_MS: float = 12.0
+## Staged entry: world parts shown again per frame, and the fewest children a part needs to be
+## revealed child by child (a chunk layer) instead of whole.
+const WORLD_REVEAL_PER_FRAME: int = 3
+const WORLD_SPLIT_MIN: int = 4
+var _world_hidden: Array[Node3D] = []
+var _saved_process_mode: ProcessMode = Node.PROCESS_MODE_INHERIT
+## D-160: worker-thread extras of the preparation (see _step_extras).
+const EXTRAS_STAGE: String = "Preparando a partida"
+const EXTRAS_WAIT_US: int = 8000
+var _extras_task: int = -1
+var _extras_done: bool = false
+var _extras: Dictionary = {}
 
 
 func get_prewarm_list() -> Array:
 	return _prewarm_list
+
+
+## D-160: the prewarm copies drew every effect until the pipelines stopped compiling and left
+## the tree (the loading screen hands the match over only then).
+func is_prewarm_done() -> bool:
+	return is_node_ready() and _ready_next >= _ready_steps.size() and _prewarm_node == null 			and (_player == null or _player.is_prewarm_done())
+
+
+## D-160: 0..1 of the effects warm-up (loading bar; 0 before _ready).
+func get_prewarm_progress() -> float:
+	if not is_node_ready() or _ready_steps.is_empty():
+		return 0.0
+	var steps: float = float(_ready_next) / float(_ready_steps.size())
+	if _ready_next < _ready_steps.size():
+		return 0.5 * steps
+	return 0.5 + 0.5 * (1.0 if _prewarm_node == null else _prewarm_node.get_progress())
+
+
+func _on_prewarm_finished() -> void:
+	_prewarm_node = null
 
 
 func _build_prewarm(at: Vector3) -> void:
@@ -791,8 +987,19 @@ func _build_prewarm(at: Vector3) -> void:
 		Prewarm.add_all(list, KitingLeveling.shared_materials())  # D-158: experience orbs
 	if _loot_enabled:
 		Prewarm.add_all(list, KitingLoot.shared_materials(LootParams.get_default()))  # D-158 phase 3
+	# D-160/D-159: the pieces of every armor outfit (the heroine wears them hidden until a swap).
+	var outfits: ArmorOutfits = ArmorOutfits.get_default()
+	if outfits != null:
+		for id: Variant in outfits.outfits:
+			for v: Variant in outfits.pieces_of(str(id)):
+				var piece: ArmorPiece = v as ArmorPiece
+				if piece != null and piece.scene != null:
+					Prewarm.add_all(list, [piece.scene])
 	_prewarm_list = list
 	var warm: Prewarm = Prewarm.attach(self, list, at)
+	_prewarm_node = warm
+	warm.hold()  # D-160: until every copy is in (_ready_prewarm_copies)
+	warm.finished.connect(_on_prewarm_finished)
 	ProjectileVfx.add_prewarm_copies(warm, KitingProjectile.VFX_STYLES)
 	ProjectileVfx.add_prewarm_copies(warm, GOO_VFX_STYLES)
 
@@ -922,6 +1129,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		if _prep != null:
 			_prep.cancel()  # D-122: never free under a running generator task
+		if _extras_task >= 0:  # D-160: nor under the worker-thread extras
+			WorkerThreadPool.wait_for_task_completion(_extras_task)
+			_extras_task = -1
 		# Pooled projectiles are out of the tree: free them with the mode.
 		for pr: KitingProjectile in _projectile_pool:
 			pr.free()
