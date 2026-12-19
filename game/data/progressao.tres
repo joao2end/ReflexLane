@@ -1,0 +1,102 @@
+[gd_resource type="Resource" script_class="Progression" load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://src/core/progression.gd" id="1_prog"]
+[ext_resource type="Script" path="res://src/core/shop_item_def.gd" id="2_item"]
+
+[sub_resource type="Resource" id="i_arco_longo"]
+script = ExtResource("2_item")
+id = "arco_longo"
+kind = "arma"
+name = "Arco Longo"
+price = 150
+
+[sub_resource type="Resource" id="i_besta_rapida"]
+script = ExtResource("2_item")
+id = "besta_rapida"
+kind = "arma"
+name = "Besta Rápida"
+price = 150
+
+[sub_resource type="Resource" id="i_canhao_mare"]
+script = ExtResource("2_item")
+id = "canhao_mare"
+kind = "arma"
+name = "Canhão da Maré"
+price = 300
+
+[sub_resource type="Resource" id="i_disco_bumerangue"]
+script = ExtResource("2_item")
+id = "disco_bumerangue"
+kind = "arma"
+name = "Disco Bumerangue"
+price = 300
+
+[sub_resource type="Resource" id="i_orbe_ricochete"]
+script = ExtResource("2_item")
+id = "orbe_ricochete"
+kind = "arma"
+name = "Orbe Ricochete"
+price = 600
+
+[sub_resource type="Resource" id="i_lanca_geada"]
+script = ExtResource("2_item")
+id = "lanca_geada"
+kind = "arma"
+name = "Lança de Geada"
+price = 600
+
+[sub_resource type="Resource" id="i_armadura_vento"]
+script = ExtResource("2_item")
+id = "armadura_vento"
+kind = "armadura"
+name = "Armadura do Vento"
+price = 300
+
+[sub_resource type="Resource" id="i_armadura_pedra"]
+script = ExtResource("2_item")
+id = "armadura_pedra"
+kind = "armadura"
+name = "Armadura de Pedra"
+price = 400
+
+[sub_resource type="Resource" id="i_armadura_relampago"]
+script = ExtResource("2_item")
+id = "armadura_relampago"
+kind = "armadura"
+name = "Armadura do Relâmpago"
+price = 600
+
+[sub_resource type="Resource" id="i_slot_2"]
+script = ExtResource("2_item")
+id = "slot_2"
+kind = "slot"
+name = "2º espaço de arma"
+price = 250
+missions_required = 5
+
+[sub_resource type="Resource" id="i_slot_3"]
+script = ExtResource("2_item")
+id = "slot_3"
+kind = "slot"
+name = "3º espaço de arma"
+price = 800
+missions_required = 15
+
+[resource]
+script = ExtResource("1_prog")
+currency_name = "Pérolas"
+pearls_per_match = 5.0
+pearls_per_phase = 6.0
+pearls_per_kill = 0.5
+pearls_per_boss = 8.0
+pearls_per_survivor_minute = 8.0
+pearls_win_bonus = 15.0
+level_mult = {
+"dificil": 1.3,
+"expert": 1.6,
+"facil": 0.8,
+"medio": 1.0
+}
+survivor_mult = 1.0
+slot_missions = Array[int]([5, 15])
+shop = Array[ExtResource("2_item")]([SubResource("i_arco_longo"), SubResource("i_besta_rapida"), SubResource("i_canhao_mare"), SubResource("i_disco_bumerangue"), SubResource("i_orbe_ricochete"), SubResource("i_lanca_geada"), SubResource("i_armadura_vento"), SubResource("i_armadura_pedra"), SubResource("i_armadura_relampago"), SubResource("i_slot_2"), SubResource("i_slot_3")])

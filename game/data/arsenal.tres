@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Arsenal" load_steps=27 format=3]
+[gd_resource type="Resource" script_class="Arsenal" load_steps=47 format=3]
 
 [ext_resource type="Script" path="res://src/core/arsenal.gd" id="1_arsenal"]
 [ext_resource type="Script" path="res://src/core/weapon_def.gd" id="2_weapon"]
@@ -238,6 +238,8 @@ stat = "kills"
 target = 50.0
 reward = "arco_longo"
 reward_kind = "arma"
+category = "abates"
+reward_pearls = 0
 
 [sub_resource type="Resource" id="m_fase_3"]
 script = ExtResource("4_mission")
@@ -248,6 +250,8 @@ stat = "phase_won_any"
 target = 3.0
 reward = "besta_rapida"
 reward_kind = "arma"
+category = "submodos"
+reward_pearls = 0
 
 [sub_resource type="Resource" id="m_quase_40"]
 script = ExtResource("4_mission")
@@ -258,6 +262,8 @@ stat = "near_misses"
 target = 40.0
 reward = "armadura_vento"
 reward_kind = "armadura"
+category = "sem_dano"
+reward_pearls = 0
 
 [sub_resource type="Resource" id="m_bloqueios_30"]
 script = ExtResource("4_mission")
@@ -268,6 +274,8 @@ stat = "e_blocks"
 target = 30.0
 reward = "canhao_mare"
 reward_kind = "arma"
+category = "sem_dano"
+reward_pearls = 0
 
 [sub_resource type="Resource" id="m_survivor_3min"]
 script = ExtResource("4_mission")
@@ -278,6 +286,8 @@ stat = "survivor_seconds"
 target = 180.0
 reward = "armadura_pedra"
 reward_kind = "armadura"
+category = "submodos"
+reward_pearls = 0
 
 [sub_resource type="Resource" id="m_fase_sem_acerto"]
 script = ExtResource("4_mission")
@@ -288,6 +298,8 @@ stat = "flawless_phases"
 target = 1.0
 reward = "disco_bumerangue"
 reward_kind = "arma"
+category = "sem_dano"
+reward_pearls = 0
 
 [sub_resource type="Resource" id="m_abates_300"]
 script = ExtResource("4_mission")
@@ -298,6 +310,8 @@ stat = "kills"
 target = 300.0
 reward = "armadura_relampago"
 reward_kind = "armadura"
+category = "abates"
+reward_pearls = 0
 
 [sub_resource type="Resource" id="m_melee_fase_5"]
 script = ExtResource("4_mission")
@@ -308,6 +322,8 @@ stat = "phase_won_melee"
 target = 5.0
 reward = "orbe_ricochete"
 reward_kind = "arma"
+category = "submodos"
+reward_pearls = 0
 
 [sub_resource type="Resource" id="m_range_fase_5"]
 script = ExtResource("4_mission")
@@ -318,6 +334,8 @@ stat = "phase_won_range"
 target = 5.0
 reward = "orbe_ricochete"
 reward_kind = "melhoria"
+category = "submodos"
+reward_pearls = 0
 
 [sub_resource type="Resource" id="m_survivor_6min"]
 script = ExtResource("4_mission")
@@ -328,14 +346,256 @@ stat = "survivor_seconds"
 target = 360.0
 reward = "lanca_geada"
 reward_kind = "arma"
+category = "submodos"
+reward_pearls = 0
+
+[sub_resource type="Resource" id="m_misto_fase_5"]
+script = ExtResource("4_mission")
+id = "misto_fase_5"
+name = "Correnteza completa"
+description = "Vença a fase 5 no Misto."
+stat = "phase_won_misto"
+target = 5.0
+reward = ""
+reward_kind = "perolas"
+category = "submodos"
+reward_pearls = 60
+
+[sub_resource type="Resource" id="m_chefes_10"]
+script = ExtResource("4_mission")
+id = "chefes_10"
+name = "Quebra-ondas"
+description = "Derrote 10 chefes."
+stat = "bosses"
+target = 10.0
+reward = ""
+reward_kind = "perolas"
+category = "chefes"
+reward_pearls = 60
+
+[sub_resource type="Resource" id="m_chefes_40"]
+script = ExtResource("4_mission")
+id = "chefes_40"
+name = "Senhora das marés"
+description = "Derrote 40 chefes."
+stat = "bosses"
+target = 40.0
+reward = ""
+reward_kind = "perolas"
+category = "chefes"
+reward_pearls = 150
+
+[sub_resource type="Resource" id="m_abates_1000"]
+script = ExtResource("4_mission")
+id = "abates_1000"
+name = "Maré sem fim"
+description = "Derrote 1.000 inimigos."
+stat = "kills"
+target = 1000.0
+reward = ""
+reward_kind = "perolas"
+category = "abates"
+reward_pearls = 150
+
+[sub_resource type="Resource" id="m_sem_dano_10"]
+script = ExtResource("4_mission")
+id = "sem_dano_10"
+name = "Gota intocada"
+description = "Vença 10 fases sem levar nenhum acerto."
+stat = "flawless_phases"
+target = 10.0
+reward = ""
+reward_kind = "perolas"
+category = "sem_dano"
+reward_pearls = 120
+
+[sub_resource type="Resource" id="m_survivor_10min"]
+script = ExtResource("4_mission")
+id = "survivor_10min"
+name = "Rocha no rio"
+description = "Sobreviva 10 minutos no Survivor."
+stat = "survivor_seconds"
+target = 600.0
+reward = ""
+reward_kind = "perolas"
+category = "submodos"
+reward_pearls = 150
+
+[sub_resource type="Resource" id="m_vencer_medio"]
+script = ExtResource("4_mission")
+id = "vencer_medio"
+name = "Vitória serena"
+description = "Vença uma partida no Médio."
+stat = "won_medio"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "dificuldade"
+reward_pearls = 60
+
+[sub_resource type="Resource" id="m_vencer_dificil"]
+script = ExtResource("4_mission")
+id = "vencer_dificil"
+name = "Vitória na tormenta"
+description = "Vença uma partida no Difícil."
+stat = "won_dificil"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "dificuldade"
+reward_pearls = 100
+
+[sub_resource type="Resource" id="m_vencer_expert"]
+script = ExtResource("4_mission")
+id = "vencer_expert"
+name = "Vitória no maremoto"
+description = "Vença uma partida no Expert."
+stat = "won_expert"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "dificuldade"
+reward_pearls = 180
+
+[sub_resource type="Resource" id="m_vencer_traje_mare"]
+script = ExtResource("4_mission")
+id = "vencer_traje_mare"
+name = "Provada: Traje da Maré"
+description = "Vença uma partida vestindo Traje da Maré."
+stat = "won_armor_traje_mare"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "armadura"
+reward_pearls = 80
+
+[sub_resource type="Resource" id="m_vencer_armadura_vento"]
+script = ExtResource("4_mission")
+id = "vencer_armadura_vento"
+name = "Provada: Armadura do Vento"
+description = "Vença uma partida vestindo Armadura do Vento."
+stat = "won_armor_armadura_vento"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "armadura"
+reward_pearls = 80
+
+[sub_resource type="Resource" id="m_vencer_armadura_pedra"]
+script = ExtResource("4_mission")
+id = "vencer_armadura_pedra"
+name = "Provada: Armadura de Pedra"
+description = "Vença uma partida vestindo Armadura de Pedra."
+stat = "won_armor_armadura_pedra"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "armadura"
+reward_pearls = 80
+
+[sub_resource type="Resource" id="m_vencer_armadura_relampago"]
+script = ExtResource("4_mission")
+id = "vencer_armadura_relampago"
+name = "Provada: Armadura do Relâmpago"
+description = "Vença uma partida vestindo Armadura do Relâmpago."
+stat = "won_armor_armadura_relampago"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "armadura"
+reward_pearls = 80
+
+[sub_resource type="Resource" id="m_vencer_jato_agua"]
+script = ExtResource("4_mission")
+id = "vencer_jato_agua"
+name = "Domínio: Jato d'Água"
+description = "Vença uma partida com Jato d'Água na montagem."
+stat = "won_weapon_jato_agua"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "arma"
+reward_pearls = 60
+
+[sub_resource type="Resource" id="m_vencer_arco_longo"]
+script = ExtResource("4_mission")
+id = "vencer_arco_longo"
+name = "Domínio: Arco Longo"
+description = "Vença uma partida com Arco Longo na montagem."
+stat = "won_weapon_arco_longo"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "arma"
+reward_pearls = 60
+
+[sub_resource type="Resource" id="m_vencer_besta_rapida"]
+script = ExtResource("4_mission")
+id = "vencer_besta_rapida"
+name = "Domínio: Besta Rápida"
+description = "Vença uma partida com Besta Rápida na montagem."
+stat = "won_weapon_besta_rapida"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "arma"
+reward_pearls = 60
+
+[sub_resource type="Resource" id="m_vencer_canhao_mare"]
+script = ExtResource("4_mission")
+id = "vencer_canhao_mare"
+name = "Domínio: Canhão da Maré"
+description = "Vença uma partida com Canhão da Maré na montagem."
+stat = "won_weapon_canhao_mare"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "arma"
+reward_pearls = 60
+
+[sub_resource type="Resource" id="m_vencer_disco_bumerangue"]
+script = ExtResource("4_mission")
+id = "vencer_disco_bumerangue"
+name = "Domínio: Disco Bumerangue"
+description = "Vença uma partida com Disco Bumerangue na montagem."
+stat = "won_weapon_disco_bumerangue"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "arma"
+reward_pearls = 60
+
+[sub_resource type="Resource" id="m_vencer_orbe_ricochete"]
+script = ExtResource("4_mission")
+id = "vencer_orbe_ricochete"
+name = "Domínio: Orbe Ricochete"
+description = "Vença uma partida com Orbe Ricochete na montagem."
+stat = "won_weapon_orbe_ricochete"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "arma"
+reward_pearls = 60
+
+[sub_resource type="Resource" id="m_vencer_lanca_geada"]
+script = ExtResource("4_mission")
+id = "vencer_lanca_geada"
+name = "Domínio: Lança de Geada"
+description = "Vença uma partida com Lança de Geada na montagem."
+stat = "won_weapon_lanca_geada"
+target = 1.0
+reward = ""
+reward_kind = "perolas"
+category = "arma"
+reward_pearls = 60
 
 [resource]
 script = ExtResource("1_arsenal")
 weapons = Array[ExtResource("2_weapon")]([SubResource("jato_agua"), SubResource("arco_longo"), SubResource("besta_rapida"), SubResource("canhao_mare"), SubResource("disco_bumerangue"), SubResource("orbe_ricochete"), SubResource("lanca_geada")])
 armors = Array[ExtResource("3_armor")]([SubResource("traje_mare"), SubResource("armadura_vento"), SubResource("armadura_pedra"), SubResource("armadura_relampago")])
-missions = Array[ExtResource("4_mission")]([SubResource("m_abates_50"), SubResource("m_fase_3"), SubResource("m_quase_40"), SubResource("m_bloqueios_30"), SubResource("m_survivor_3min"), SubResource("m_fase_sem_acerto"), SubResource("m_abates_300"), SubResource("m_melee_fase_5"), SubResource("m_range_fase_5"), SubResource("m_survivor_6min")])
+missions = Array[ExtResource("4_mission")]([SubResource("m_abates_50"), SubResource("m_fase_3"), SubResource("m_quase_40"), SubResource("m_bloqueios_30"), SubResource("m_survivor_3min"), SubResource("m_fase_sem_acerto"), SubResource("m_abates_300"), SubResource("m_melee_fase_5"), SubResource("m_range_fase_5"), SubResource("m_survivor_6min"), SubResource("m_misto_fase_5"), SubResource("m_chefes_10"), SubResource("m_chefes_40"), SubResource("m_abates_1000"), SubResource("m_sem_dano_10"), SubResource("m_survivor_10min"), SubResource("m_vencer_medio"), SubResource("m_vencer_dificil"), SubResource("m_vencer_expert"), SubResource("m_vencer_traje_mare"), SubResource("m_vencer_armadura_vento"), SubResource("m_vencer_armadura_pedra"), SubResource("m_vencer_armadura_relampago"), SubResource("m_vencer_jato_agua"), SubResource("m_vencer_arco_longo"), SubResource("m_vencer_besta_rapida"), SubResource("m_vencer_canhao_mare"), SubResource("m_vencer_disco_bumerangue"), SubResource("m_vencer_orbe_ricochete"), SubResource("m_vencer_lanca_geada")])
 default_armor = "traje_mare"
 default_weapon = "jato_agua"
-max_weapons = 2
+max_weapons = 3
 near_miss_distance = 1.0
 toast_seconds = 4.0

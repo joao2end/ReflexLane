@@ -1,7 +1,9 @@
 extends Control
 ## D-116: the loadout screen (montagem) between the menu's "Jogar" and the Kiting match: 1 armor
 ## + up to 2 weapons, among those the missions unlocked (the locked ones show, disabled, with the
-## mission that unlocks them). "Começar" saves the loadout and opens the match with the menu's
+## mission that unlocks them). D-158: only pieces bought in the shop go in (one made available by
+## its mission and not bought yet says it is in the Loja), and up to get_weapon_slots() weapons
+## (1 to 3, slots bought in the shop). "Começar" saves the loadout and opens the match with the menu's
 ## choices; "Voltar" goes back to the menu. Same visual language as the menu (D-145) and the HUD
 ## (D-137): the live clearing behind (D-122) with the heroine holding weapon 1 (D-120) and wearing
 ## the armor's colour, a moss column on the left. Contract: tests/CONTRATO_arsenal_d116.md.
@@ -13,10 +15,13 @@ const ACTION_BACK: StringName = &"menu_back"
 const KICKER: String = "ANTES DA PARTIDA"
 const TITLE: String = "MONTAGEM"
 const ARMOR_SECTION: String = "ARMADURA"
-const WEAPON_SECTION: String = "ARMAS (ATÉ 2 · TECLAS 1 E 2)"
+## D-158: the weapon section names the slots and their keys.
+const WEAPON_SECTION: Array[String] = ["ARMA (1 ESPAÇO · TECLA 1)", "ARMAS (ATÉ 2 · TECLAS 1 E 2)",
+	"ARMAS (ATÉ 3 · TECLAS 1, 2 E 3)"]
+const IN_SHOP: String = "Liberada · compre na Loja"
 const LOCKED_PREFIX: String = "Missão: %s"
 const HINT_LOCKED: String = "%s — %s (%d/%d)"
-const HINT_DEFAULT: String = "Escolha 1 armadura e até 2 armas. Novas peças chegam com as missões."
+const HINT_DEFAULT: String = "Escolha 1 armadura e as armas. As missões liberam peças na Loja."
 const SLOT_LINE: String = "Q %s   ·   W %s   ·   E %s   ·   R %s\nPassiva: %s"
 
 ## --- layout (px at the 1920x1080 reference) ---
@@ -102,6 +107,11 @@ func get_weapons() -> Array:
 	return _weapons.duplicate()
 
 
+## D-158: weapon slots bought (1 to max_weapons).
+func get_weapon_slots() -> int:
+	return _store.weapon_slots()
+
+
 ## Wears armor `id`; false for a locked or unknown one.
 func select_armor(id: String) -> bool:
 	if _arsenal.get_armor(id) == null or not _store.is_unlocked(id):
@@ -111,7 +121,7 @@ func select_armor(id: String) -> bool:
 	return true
 
 
-## Takes `id` out (if another weapon stays) or puts it in (unlocked, fewer than max_weapons).
+## Takes `id` out (if another weapon stays) or puts it in (bought, fewer than the slots, D-158).
 ## The default weapon alone can be let go: it stays as a placeholder (still the loadout) until
 ## another weapon is picked, which takes its place.
 func toggle_weapon(id: String) -> bool:
@@ -130,7 +140,7 @@ func toggle_weapon(id: String) -> bool:
 	if _placeholder:
 		_weapons.clear()
 		_placeholder = false
-	elif _weapons.size() >= _arsenal.max_weapons:
+	elif _weapons.size() >= get_weapon_slots():
 		return false
 	_weapons.append(id)
 	_refresh()
@@ -273,7 +283,8 @@ func _panel() -> Control:
 	_detail.custom_minimum_size = Vector2(COLUMN_W - PANEL_PAD.x * 2.0, 0.0)
 	v.add_child(_detail)
 	v.add_child(_hairline())
-	v.add_child(_label(WEAPON_SECTION, SIZE_SECTION, _t.texto_suave, _caps_font))
+	var slots: int = clampi(get_weapon_slots(), 1, WEAPON_SECTION.size())
+	v.add_child(_label(WEAPON_SECTION[slots - 1], SIZE_SECTION, _t.texto_suave, _caps_font))
 	var weapons: GridContainer = _grid()
 	for w: WeaponDef in _arsenal.weapons:
 		var b: Button = _card(w.color, WEAPON_H)
@@ -454,7 +465,9 @@ func _show_hint(id: String) -> void:
 	if _hint == null:
 		return
 	var m: MissionDef = _arsenal.mission_unlocking(id)
-	if m != null and not _store.is_unlocked(id):
+	if _store.shop_state(id) == ProgressStore.SHOP_AVAILABLE:
+		_hint.text = IN_SHOP
+	elif m != null and not _store.is_unlocked(id):
 		_hint.text = HINT_LOCKED % [m.name, m.description, int(_store.mission_progress(m.id)), int(m.target)]
 	else:
 		_hint.text = HINT_DEFAULT
@@ -490,6 +503,10 @@ func _paint(b: Button, id: String, item_name: String, chosen: bool, prefix: Stri
 		b.text = prefix + item_name
 		b.tooltip_text = ""
 		b.add_theme_font_size_override(&"font_size", SIZE_CARD)
+	elif _store.shop_state(id) == ProgressStore.SHOP_AVAILABLE:
+		b.text = item_name + "\n" + IN_SHOP
+		b.tooltip_text = IN_SHOP
+		b.add_theme_font_size_override(&"font_size", SIZE_CARD_SMALL)
 	else:
 		var mission: String = m.name if m != null else ""
 		b.text = item_name + "\n" + LOCKED_PREFIX % mission

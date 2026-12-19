@@ -36,6 +36,9 @@ const TOAST_REWARD_SIZE: int = 20
 const TOAST_TITLE: String = "MISSÃO CONCLUÍDA"
 const TOAST_REWARD: String = "Liberado: %s"
 const TOAST_UPGRADE: String = "Melhoria: +1 ricochete do %s"
+## D-158: a weapon/armor mission makes the piece available in the shop; others pay Pearls.
+const TOAST_SHOP: String = "Liberado na Loja: %s"
+const TOAST_PEARLS: String = "+%d %s"
 const TOAST_LAYER: int = 3
 ## Sfx event of a completed mission (the unlock chime of the weapons, res://data/sons.tres).
 const TOAST_SOUND: String = "pickup_weapon"
@@ -51,6 +54,8 @@ var _saved: Dictionary = {}
 var _done: Array = []
 ## Missions already reported in this match (a repeat inside one match logs only once).
 var _reported: Dictionary = {}
+## D-158: missions completed in this match, in the order they were completed.
+var _completed: Array = []
 ## Flawless phase: no hit_taken since the current phase first started.
 var _phase_hit: bool = false
 # toast
@@ -64,9 +69,10 @@ var _weapon_label: Label
 var _weapon_icon: Label
 var _weapon_icon_box: StyleBoxFlat
 var _key_label: Label
-var _other_key: Label
-var _other_key_panel: Control
-var _other_label: Label
+## D-158: one chip + name per weapon not in the hand (up to 2: the loadout has up to 3).
+var _other_keys: Array[Label] = []
+var _other_key_panels: Array[Control] = []
+var _other_labels: Array[Label] = []
 var _shown_weapon: String = "-"
 var _shown_slot: int = -1
 var _up_items: Array[PickupItem] = []
@@ -96,6 +102,11 @@ func get_match_stats() -> Dictionary:
 
 func get_toast() -> Control:
 	return _toast
+
+
+## D-158: ids of the missions completed in this match (completion order, no repeats).
+func get_completed_missions() -> Array:
+	return _completed.duplicate()
 
 
 # --- counters ------------------------------------------------------------------------
@@ -191,6 +202,8 @@ func flush() -> void:
 		if m == null:
 			continue
 		_reported[m.id] = true
+		if not _completed.has(m.id):
+			_completed.append(m.id)
 		Log.event(LOG_CAT, "completed", {"id": m.id, "reward": m.reward})
 		_toast_queue.append(m)
 	if _toast_left <= 0.0:
@@ -221,7 +234,13 @@ func _next_toast() -> void:
 	var m: MissionDef = _toast_queue.pop_front() as MissionDef
 	_toast_name.text = m.name
 	var reward: String = _arsenal.item_name(m.reward)
-	_toast_reward.text = (TOAST_UPGRADE if m.reward_kind == MissionDef.KIND_UPGRADE else TOAST_REWARD) % reward
+	match m.reward_kind:
+		MissionDef.KIND_UPGRADE:
+			_toast_reward.text = TOAST_UPGRADE % reward
+		MissionDef.KIND_WEAPON, MissionDef.KIND_ARMOR:
+			_toast_reward.text = TOAST_SHOP % reward
+		_:
+			_toast_reward.text = TOAST_PEARLS % [m.reward_pearls, Progression.get_default().currency_name]
 	_toast.visible = true
 	_toast_left = _arsenal.toast_seconds
 	Sfx.play(TOAST_SOUND)
@@ -331,14 +350,17 @@ func _build_hud() -> void:
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gap.custom_minimum_size = Vector2(HUD_SLOT_GAP - HUD_GAP, 0.0)
 	row.add_child(gap)
-	_other_key_panel = _key_chip(t, false)
-	_other_key = _other_key_panel.get_child(0) as Label
-	row.add_child(_other_key_panel)
-	_other_label = t.label("", HUD_SMALL_FONT_SIZE, t.texto_suave)
-	_other_label.name = "OutraArma"
-	_other_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_other_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_other_label)
+	for i: int in maxi(_arsenal.max_weapons - 1, 1):
+		var chip: PanelContainer = _key_chip(t, false)
+		row.add_child(chip)
+		var other: Label = t.label("", HUD_SMALL_FONT_SIZE, t.texto_suave)
+		other.name = "OutraArma" if i == 0 else "OutraArma%d" % (i + 1)
+		other.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		other.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(other)
+		_other_key_panels.append(chip)
+		_other_keys.append(chip.get_child(0) as Label)
+		_other_labels.append(other)
 	_update_hud()
 
 
@@ -421,13 +443,17 @@ func _show_weapons(id: String, slot: int) -> void:
 	_weapon_icon_box.bg_color = w.color if w != null else Palette.AGUA_BASE
 	_key_label.text = str(slot + 1)
 	var ids: Array = _player.get_weapon_ids()
-	var other: int = 1 - clampi(slot, 0, 1)
-	var has_other: bool = ids.size() > 1
-	_other_key_panel.visible = has_other
-	_other_label.visible = has_other
-	if has_other:
-		_other_key.text = str(other + 1)
-		_other_label.text = _arsenal.item_name(str(ids[other]))
+	var others: Array[int] = []
+	for i: int in ids.size():
+		if i != slot:
+			others.append(i)
+	for k: int in _other_labels.size():
+		var shown: bool = k < others.size()
+		_other_key_panels[k].visible = shown
+		_other_labels[k].visible = shown
+		if shown:
+			_other_keys[k].text = str(others[k] + 1)
+			_other_labels[k].text = _arsenal.item_name(str(ids[others[k]]))
 
 
 ## D-157: "Velocidade x2  +9%" (and "máx" at the cap); hidden without stacks.

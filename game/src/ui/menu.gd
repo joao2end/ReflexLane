@@ -20,6 +20,7 @@ const ICONS_DATA: String = "res://data/icones_habilidades.tres"
 const EMBLEM_ICON: String = "deslize"
 const ACTION_BACK: StringName = &"menu_back"
 const QUIT_TEXT: String = "Sair do jogo?"
+const SHOP_SCENE: String = "res://src/ui/loja.tscn"
 const QUIT_LAYER: int = 5
 ## Room (px) kept around the dialog when it has to shrink to fit.
 const QUIT_FIT_MARGIN: Vector2 = Vector2(32.0, 32.0)
@@ -228,6 +229,11 @@ func open_controls() -> Node:
 ## D-063: opens the options screen (graphics effects on/off).
 func open_options() -> Node:
 	return _open(OPTIONS_SCENE)
+
+
+## D-158: opens the shop (Pearls buy the pieces the missions made available).
+func open_shop() -> Node:
+	return _open(SHOP_SCENE)
 
 
 func _open(path: String) -> Node:
@@ -498,6 +504,9 @@ func _secondary_row() -> Control:
 	var options: Button = _ghost("Opções", _t.texto_suave)
 	options.pressed.connect(_on_options_pressed)
 	row.add_child(options)
+	var shop: Button = _ghost("Loja", _t.texto_suave)  # D-158
+	shop.pressed.connect(_on_shop_pressed)
+	row.add_child(shop)
 	var push: Control = Control.new()
 	push.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	push.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -717,6 +726,10 @@ func _on_controls_pressed() -> void:
 
 func _on_options_pressed() -> void:
 	open_options()
+
+
+func _on_shop_pressed() -> void:
+	open_shop()
 
 
 ## Shows the current choice on the segments, the submode line and the summary.

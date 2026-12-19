@@ -7,11 +7,23 @@ extends RefCounted
 ## D-116: the mission counters, the missions done (and so the weapons/armors unlocked) and the
 ## saved loadout (format 2: keys "missions" and "loadout"; a save without them is still format 1
 ## and gets retroactive credit from its history). Contract: tests/CONTRATO_arsenal_d116.md.
+## D-158 (phase 1): Pearls and the pieces bought in the shop (format 3: keys "pearls" and "owned";
+## every save written now is format 3). A mission makes its piece available, buying it unlocks it;
+## weapon slots = 1 + slots bought. A save from before format 3 keeps what its missions had unlocked
+## and gets the 2nd slot (D-116 gave 2 weapons). Contract: tests/CONTRATO_progressao_d158_f1.md.
 
 const DEFAULT_PATH: String = "user://progresso.json"
 const FORMAT_VERSION: int = 1
 ## D-116: format of a save that carries missions or a loadout.
 const FORMAT_VERSION_ARSENAL: int = 2
+## D-158: format of every save written now (Pearls and shop).
+const FORMAT_VERSION_SHOP: int = 3
+const KEY_PEARLS: String = "pearls"
+const KEY_OWNED: String = "owned"
+const SHOP_LOCKED: String = "travada"
+const SHOP_AVAILABLE: String = "liberada"
+const SHOP_OWNED: String = "comprada"
+const SLOT_2: String = "slot_2"
 const KEY_MISSIONS: String = "missions"
 const KEY_LOADOUT: String = "loadout"
 const KEY_STATS: String = "stats"
@@ -57,6 +69,9 @@ var _stats: Dictionary = {}
 var _done: Array[String] = []
 var _loadout_armor: String = ""
 var _loadout_weapons: Array[String] = []
+## D-158: Pearls balance and the shop ids bought (shop order).
+var _pearls: int = 0
+var _owned: Array[String] = []
 
 
 static func set_default_path(path: String) -> void:
@@ -89,6 +104,8 @@ func reload() -> void:
 	_done.clear()
 	_loadout_armor = ""
 	_loadout_weapons.clear()
+	_pearls = 0
+	_owned.clear()
 	if not FileAccess.file_exists(_path):
 		return
 	var text: String = FileAccess.get_file_as_string(_path)
@@ -127,6 +144,7 @@ func reload() -> void:
 	elif not data.has(KEY_MISSIONS):
 		_credit_from_history()
 	_mark_reached()
+	_read_shop(data)
 
 
 func save() -> bool:
@@ -140,15 +158,14 @@ func save() -> bool:
 			return false
 	# Same compact, sorted-key JSON as JSON.stringify of the whole save.
 	_file.seek(0)
-	# D-116: the arsenal keys only when there is something in them (else the save is format 1).
+	# D-116: the arsenal keys only when there is something in them. D-158: always format 3.
 	var extra: String = ""
-	var version: int = FORMAT_VERSION
+	var version: int = FORMAT_VERSION_SHOP
 	if _loadout_armor != "" or not _loadout_weapons.is_empty():
 		extra += '"%s":%s,' % [KEY_LOADOUT, JSON.stringify({KEY_ARMOR: _loadout_armor, KEY_WEAPONS: _loadout_weapons})]
-		version = FORMAT_VERSION_ARSENAL
 	if not _stats.is_empty() or not _done.is_empty():
 		extra += '"%s":%s,' % [KEY_MISSIONS, JSON.stringify({KEY_DONE: _done, KEY_STATS: _stats})]
-		version = FORMAT_VERSION_ARSENAL
+	extra += '"%s":%s,"%s":%d,' % [KEY_OWNED, JSON.stringify(_owned), KEY_PEARLS, _pearls]
 	var ok: bool = _file.store_string('{"%s":[%s],"%s":%s,"%s":%d,"%s":%s,%s"%s":%s,"%s":%d}' % [
 		KEY_HISTORY, ",".join(_history_json), KEY_KITING_LEVEL, JSON.stringify(_kiting_level),
 		KEY_KITING_MINUTES, _kiting_minutes, KEY_KITING_SUBMODE, JSON.stringify(_kiting_submode), extra,
@@ -281,6 +298,11 @@ func add_mission_stats(delta: Dictionary) -> Array:
 		var now: float = float(_stats.get(k, 0.0))
 		_stats[k] = maxf(now, float(v)) if Arsenal.is_max_stat(k) else now + float(v)
 	var fresh: Array = _mark_reached()
+	# D-158: a mission done now pays its Pearls once (one marked while reading never pays).
+	for id: Variant in fresh:
+		var m: MissionDef = _arsenal().get_mission(str(id))
+		if m != null and m.reward_pearls > 0:
+			_pearls += m.reward_pearls
 	save()
 	return fresh
 
@@ -305,12 +327,12 @@ func completed_missions() -> Array:
 	return Array(_done)
 
 
-## Default weapon + every weapon a mission done rewards (arsenal order).
+## D-158: default weapon + every weapon bought in the shop (arsenal order).
 func unlocked_weapons() -> Array:
 	var a: Arsenal = _arsenal()
 	var out: Array = []
 	for w: WeaponDef in a.weapons:
-		if w.id == a.default_weapon or _rewarded(w.id, MissionDef.KIND_WEAPON):
+		if w.id == a.default_weapon or _owned.has(w.id):
 			out.append(w.id)
 	return out
 
@@ -319,7 +341,7 @@ func unlocked_armors() -> Array:
 	var a: Arsenal = _arsenal()
 	var out: Array = []
 	for r: ArmorDef in a.armors:
-		if r.id == a.default_armor or _rewarded(r.id, MissionDef.KIND_ARMOR):
+		if r.id == a.default_armor or _owned.has(r.id):
 			out.append(r.id)
 	return out
 
@@ -353,7 +375,10 @@ func loadout() -> Dictionary:
 	var armor: String = a.default_armor
 	if _loadout_armor != "" and unlocked_armors().has(_loadout_armor):
 		armor = _loadout_armor
-	var weapons: Array = Array(_loadout_weapons) if _valid_weapons(_loadout_weapons) else [a.default_weapon]
+	var weapons: Array = [a.default_weapon]
+	# D-158: a valid saved list bigger than the slots keeps its first weapons.
+	if _valid_weapons(_loadout_weapons, a.max_weapons):
+		weapons = Array(_loadout_weapons).slice(0, weapon_slots())
 	return {KEY_ARMOR: armor, KEY_WEAPONS: weapons}
 
 
@@ -367,16 +392,15 @@ func set_loadout(armor: String, weapons: Array) -> bool:
 		if not (w is String or w is StringName):
 			return false
 		list.append(str(w))
-	if not _valid_weapons(list):
+	if not _valid_weapons(list, weapon_slots()):
 		return false
 	_loadout_armor = armor
 	_loadout_weapons = list
 	return save()
 
 
-func _valid_weapons(list: Array[String]) -> bool:
-	var a: Arsenal = _arsenal()
-	if list.is_empty() or list.size() > a.max_weapons:
+func _valid_weapons(list: Array[String], limit: int) -> bool:
+	if list.is_empty() or list.size() > limit:
 		return false
 	var unlocked: Array = unlocked_weapons()
 	for i: int in list.size():
@@ -385,11 +409,94 @@ func _valid_weapons(list: Array[String]) -> bool:
 	return true
 
 
-func _rewarded(item_id: String, kind: String) -> bool:
+# --- D-158: Pearls, shop and weapon slots -------------------------------------------
+
+func pearls() -> int:
+	return _pearls
+
+
+## Adds n > 0 Pearls (0 and negative change nothing), saves and returns the balance.
+func add_pearls(n: int) -> int:
+	if n > 0:
+		_pearls += n
+		save()
+	return _pearls
+
+
+## "travada", "liberada" or "comprada"; the defaults are "comprada"; unknown id = "".
+func shop_state(id: String) -> String:
+	var a: Arsenal = _arsenal()
+	if id == a.default_weapon or id == a.default_armor:
+		return SHOP_OWNED
+	var it: ShopItemDef = _progression().get_item(id)
+	if it == null:
+		return ""
+	if _owned.has(id):
+		return SHOP_OWNED
+	if it.kind == ShopItemDef.KIND_SLOT:
+		return SHOP_AVAILABLE if _done.size() >= it.missions_required else SHOP_LOCKED
+	var m: MissionDef = a.mission_unlocking(id)
+	return SHOP_AVAILABLE if m != null and _done.has(m.id) else SHOP_LOCKED
+
+
+## Buys an available piece with enough Pearls: pays, marks it bought, saves, true. Else false.
+func buy(id: String) -> bool:
+	if shop_state(id) != SHOP_AVAILABLE:
+		return false
+	var it: ShopItemDef = _progression().get_item(id)
+	if it == null or _pearls < it.price:
+		return false
+	_pearls -= it.price
+	_owned.append(id)
+	_sort_owned()
+	return save()
+
+
+## Ids bought, shop order.
+func owned_items() -> Array:
+	return Array(_owned)
+
+
+## 1 + the weapon slots bought (at most max_weapons).
+func weapon_slots() -> int:
+	var n: int = 1
+	for id: String in _owned:
+		var it: ShopItemDef = _progression().get_item(id)
+		if it != null and it.kind == ShopItemDef.KIND_SLOT:
+			n += 1
+	return mini(n, _arsenal().max_weapons)
+
+
+## Pearls and pieces bought; a save from before format 3 migrates (D-158): every weapon/armor of a
+## mission done becomes bought, and the 2nd slot too.
+func _read_shop(data: Dictionary) -> void:
+	var p: Variant = data.get(KEY_PEARLS, 0)
+	if (p is int or p is float) and float(p) > 0.0:
+		_pearls = int(p)
+	var owned: Variant = data.get(KEY_OWNED, [])
+	if owned is Array:
+		for id: Variant in (owned as Array):
+			if id is String and _progression().get_item(str(id)) != null and not _owned.has(str(id)):
+				_owned.append(str(id))
+	var version: Variant = data.get(KEY_VERSION, 0)
+	if (version is int or version is float) and int(version) >= FORMAT_VERSION_SHOP:
+		_sort_owned()
+		return
 	for m: MissionDef in _arsenal().missions:
-		if m.reward == item_id and m.reward_kind == kind and _done.has(m.id):
-			return true
-	return false
+		var piece: bool = m.reward_kind == MissionDef.KIND_WEAPON or m.reward_kind == MissionDef.KIND_ARMOR
+		if piece and _done.has(m.id) and _progression().get_item(m.reward) != null and not _owned.has(m.reward):
+			_owned.append(m.reward)
+	if not _owned.has(SLOT_2):
+		_owned.append(SLOT_2)
+	_sort_owned()
+
+
+func _sort_owned() -> void:
+	var out: Array[String] = []
+	for it: ShopItemDef in _progression().shop:
+		if it != null and _owned.has(it.id):
+			out.append(it.id)
+	_owned = out
 
 
 ## Marks every mission whose counter reached its target; returns the ids marked now.
@@ -465,6 +572,10 @@ func _credit_from_history() -> void:
 
 static func _arsenal() -> Arsenal:
 	return Arsenal.get_default()
+
+
+static func _progression() -> Progression:
+	return Progression.get_default()
 
 
 ## Records a finished match (D-054): one history record (D-136: no promotion).

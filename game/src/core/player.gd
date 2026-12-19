@@ -65,6 +65,8 @@ const ACTION_F: StringName = &"spell_f"
 ## D-116: keys 1 and 2 swap between the loadout weapons.
 const ACTION_WEAPON_1: StringName = &"weapon_1"
 const ACTION_WEAPON_2: StringName = &"weapon_2"
+## D-158: weapon 3 (3rd slot).
+const ACTION_WEAPON_3: StringName = &"weapon_3"
 const KIT_PATH: String = "res://data/kit_jogavel.tres"
 ## Physics layer value of the map walls (layer 2, TerrainMap.build_collision).
 const WALL_LAYER: int = 2
@@ -1207,6 +1209,8 @@ func _handle_ability_input(event: InputEvent) -> bool:
 		select_weapon(0)
 	elif event.is_action_pressed(ACTION_WEAPON_2):
 		select_weapon(1)
+	elif event.is_action_pressed(ACTION_WEAPON_3):
+		select_weapon(2)
 	else:
 		return false
 	return true
