@@ -260,8 +260,9 @@ func _panel(sections: Array, with_hint: bool) -> Control:
 		grid.add_theme_constant_override(&"v_separation", GRID_GAP)
 		if str(sec[0]) == ShopItemDef.KIND_ARMOR:
 			for ar: ArmorDef in _arsenal.armors:
-				var ab: Button = _card(ar.color)
+				var ab: Button = _card()
 				ab.name = "Peca_" + ar.id
+				_images[ar.id] = _add_image(ab, ar.id)
 				var ashow: Callable = func() -> void: _show_hint(ar.id)
 				ab.focus_entered.connect(ashow)
 				ab.mouse_entered.connect(ashow)
@@ -477,8 +478,13 @@ func _refresh_armor(ar: ArmorDef) -> void:
 	b.tooltip_text = tip
 	b.disabled = true
 	b.add_theme_color_override(&"font_disabled_color", _t.destaque if won else HudTheme.with_alpha(_t.texto_suave, 0.8))
-	b.add_theme_stylebox_override(&"normal", _t.box(HudTheme.with_alpha(_t.slot, 0.92), CARD_RADIUS,
-		HudTheme.with_alpha(_t.contorno, 0.35), 1, CARD_PAD))
+	b.add_theme_stylebox_override(&"normal", _card_box(HudTheme.with_alpha(_t.slot, 0.92),
+		HudTheme.with_alpha(_t.contorno, 0.35), 1))
+	b.add_theme_stylebox_override(&"disabled", _card_box(HudTheme.with_alpha(_t.slot, 0.92),
+		HudTheme.with_alpha(_t.contorno, 0.35), 1))
+	var img: TextureRect = _images.get(ar.id, null) as TextureRect
+	if img != null:
+		img.modulate = Color.WHITE if won else _image_dim()
 
 
 ## The focused/hovered card tells how to get it (mission and progress, price, or that it is hers).
