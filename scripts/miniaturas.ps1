@@ -10,6 +10,10 @@ $godot = Get-GodotBin
 $outDir = Join-Path $GameDir 'assets\miniaturas'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
+# Import first: new models (e.g. game/assets/itens/passivos/*.glb) must load in the generator.
+$imp = @('--headless', '--path', $GameDir, '--import')
+$code = Invoke-Tool $godot $imp
+
 $user = @('--metricas=off', "--saida=$outDir")
 if ($Only) { $user += "--so=$Only" }
 $a = @('--audio-driver', 'Dummy', '--path', $GameDir, '--resolution', '256x256',
@@ -18,7 +22,6 @@ $code = Invoke-Hidden $godot $a 600
 if ($code -ne 0) { Write-Host "Generator failed ($code)" -ForegroundColor Red; exit $code }
 
 # Import (creates the .import files), then turn mipmaps on (clean at 64 px) and import again.
-$imp = @('--headless', '--path', $GameDir, '--import')
 $code = Invoke-Tool $godot $imp
 $changed = $false
 Get-ChildItem $outDir -Filter '*.png.import' | ForEach-Object {

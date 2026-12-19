@@ -9,6 +9,9 @@ extends Node
 ##     by its own bounding box (longest side diagonal, thinnest side toward the camera).
 ##   - armors: the heroine wearing the outfit (res://data/armaduras_vestidas.tres, D-159), hips up,
 ##     3/4 front, one fixed perspective camera for the 4 of them.
+##   - passive items sold in the Loja (D-158 phase 3, the ones that start locked): their model
+##     res://assets/itens/passivos/<id>.glb (art/blender/itens_passivos.py), upright, one fixed
+##     3/4 orthographic camera for all of them.
 ##   - weapon slots and the Seletor: simple 2D icons in the green ramp of the HUD (D-137).
 ## Warm clearing light (MenuFundoParams sun), no emission, no glow. User args:
 ##   --saida=<absolute dir>   where the PNGs go (default res://assets/miniaturas/)
@@ -44,6 +47,10 @@ const ARMOR_PITCH_DEG: float = -6.0
 const ARMOR_BOTTOM_BELOW_PELVIS: float = 0.06
 const ARMOR_TOP_ABOVE_HEAD: float = 0.32
 const ARMOR_MARGIN: float = 1.06
+## Passive items: where their models are, the 3/4 view (degrees) and the margin.
+const ITEM_MODEL_DIR: String = "res://assets/itens/passivos/"
+const ITEM_VIEW: Vector3 = Vector3(14.0, -28.0, 0.0)
+const ITEM_MARGIN: float = 1.14
 ## Icons.
 const ICON_IDS: PackedStringArray = ["slot_2", "slot_3", "seletor"]
 
@@ -92,6 +99,16 @@ func _run() -> void:
 			"camera": "perspectiva 3/4, quadril para cima", "giro_graus": ARMOR_YAW_DEG, "fov": ARMOR_FOV}
 		if _wants(a.id):
 			await _shoot_armor(a.id)
+	var loot: LootParams = LootParams.get_default()
+	if loot != null:
+		for it: PassiveItemDef in loot.items:
+			var path: String = ITEM_MODEL_DIR + it.id + ".glb"
+			if it.starts_unlocked or not ResourceLoader.exists(path):
+				continue
+			manifest[it.id] = {"tipo": "item", "modelo": path, "camera": "ortogonal 3/4, em pe",
+				"vista_graus": [ITEM_VIEW.x, ITEM_VIEW.y, ITEM_VIEW.z]}
+			if _wants(it.id):
+				await _shoot_item(it.id, path)
 	for id: String in ICON_IDS:
 		manifest[id] = {"tipo": "icone", "desenho": _icon_desc(id)}
 		if _wants(id):
@@ -269,6 +286,27 @@ func _shoot_weapon(id: String, scene_path: String) -> void:
 	center += Vector3(view.size.x * side, view.size.y, 0.0) * 0.5 * foco
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.size = extent
+	_camera.position = Vector3(center.x, center.y, view.end.z + 5.0)
+	_camera.near = 0.05
+	_camera.far = 50.0
+	_camera.basis = Basis.IDENTITY
+	await _save(id, true)
+
+
+# --- passive items --------------------------------------------------------------------------
+
+func _shoot_item(id: String, path: String) -> void:
+	_clear()
+	var pivot: Node3D = Node3D.new()
+	_world.add_child(pivot)
+	var model: Node3D = (load(path) as PackedScene).instantiate() as Node3D
+	pivot.add_child(model)
+	model.position = -_bounds(model).get_center()
+	pivot.basis = Basis.from_euler(Vector3(deg_to_rad(ITEM_VIEW.x), deg_to_rad(ITEM_VIEW.y), deg_to_rad(ITEM_VIEW.z)))
+	var view: AABB = _bounds(model)
+	var center: Vector3 = view.get_center()
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.size = maxf(view.size.x, view.size.y) * ITEM_MARGIN
 	_camera.position = Vector3(center.x, center.y, view.end.z + 5.0)
 	_camera.near = 0.05
 	_camera.far = 50.0

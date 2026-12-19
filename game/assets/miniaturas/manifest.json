@@ -1,6 +1,16 @@
 {
   "gerador": "res://harness/miniaturas/gerar_miniaturas.gd",
   "pecas": {
+    "ampulheta_de_areia": {
+      "camera": "ortogonal 3/4, em pe",
+      "modelo": "res://assets/itens/passivos/ampulheta_de_areia.glb",
+      "tipo": "item",
+      "vista_graus": [
+        14.0,
+        -28.0,
+        0.0
+      ]
+    },
     "arco_longo": {
       "ajuste": {},
       "camera": "ortogonal, diagonal",
@@ -92,6 +102,36 @@
       "modelo": "res://assets/armas/cannon.glb",
       "tipo": "arma"
     },
+    "casco_de_tartaruga": {
+      "camera": "ortogonal 3/4, em pe",
+      "modelo": "res://assets/itens/passivos/casco_de_tartaruga.glb",
+      "tipo": "item",
+      "vista_graus": [
+        14.0,
+        -28.0,
+        0.0
+      ]
+    },
+    "concha_dourada": {
+      "camera": "ortogonal 3/4, em pe",
+      "modelo": "res://assets/itens/passivos/concha_dourada.glb",
+      "tipo": "item",
+      "vista_graus": [
+        14.0,
+        -28.0,
+        0.0
+      ]
+    },
+    "coracao_do_rio": {
+      "camera": "ortogonal 3/4, em pe",
+      "modelo": "res://assets/itens/passivos/coracao_do_rio.glb",
+      "tipo": "item",
+      "vista_graus": [
+        14.0,
+        -28.0,
+        0.0
+      ]
+    },
     "disco_bumerangue": {
       "ajuste": {},
       "camera": "ortogonal, diagonal",
@@ -102,6 +142,16 @@
       ],
       "modelo": "res://assets/armas/shield_round.glb",
       "tipo": "arma"
+    },
+    "escama_reativa": {
+      "camera": "ortogonal 3/4, em pe",
+      "modelo": "res://assets/itens/passivos/escama_reativa.glb",
+      "tipo": "item",
+      "vista_graus": [
+        14.0,
+        -28.0,
+        0.0
+      ]
     },
     "jato_agua": {
       "ajuste": {
@@ -117,11 +167,20 @@
       "modelo": "res://assets/armas/cajado_mare.glb",
       "tipo": "arma"
     },
+    "lagrima_da_lua": {
+      "camera": "ortogonal 3/4, em pe",
+      "modelo": "res://assets/itens/passivos/lagrima_da_lua.glb",
+      "tipo": "item",
+      "vista_graus": [
+        14.0,
+        -28.0,
+        0.0
+      ]
+    },
     "lanca_geada": {
       "ajuste": {
         "diagonal": -1,
-        "foco": 0.28,
-        "zoom": 1.55
+        "zoom": 1.08
       },
       "camera": "ortogonal, diagonal",
       "inclinacao_graus": [
@@ -131,6 +190,16 @@
       ],
       "modelo": "res://assets/armas/spear_frost.glb",
       "tipo": "arma"
+    },
+    "lasca_de_vidro_marinho": {
+      "camera": "ortogonal 3/4, em pe",
+      "modelo": "res://assets/itens/passivos/lasca_de_vidro_marinho.glb",
+      "tipo": "item",
+      "vista_graus": [
+        14.0,
+        -28.0,
+        0.0
+      ]
     },
     "orbe_ricochete": {
       "ajuste": {},
@@ -142,6 +211,16 @@
       ],
       "modelo": "res://assets/armas/orb_crystal.glb",
       "tipo": "arma"
+    },
+    "seixo_saltitante": {
+      "camera": "ortogonal 3/4, em pe",
+      "modelo": "res://assets/itens/passivos/seixo_saltitante.glb",
+      "tipo": "item",
+      "vista_graus": [
+        14.0,
+        -28.0,
+        0.0
+      ]
     },
     "seletor": {
       "desenho": "peneira com graos caindo",
@@ -172,6 +251,26 @@
       ],
       "tipo": "armadura",
       "vestida": true
+    },
+    "tridente_partido": {
+      "camera": "ortogonal 3/4, em pe",
+      "modelo": "res://assets/itens/passivos/tridente_partido.glb",
+      "tipo": "item",
+      "vista_graus": [
+        14.0,
+        -28.0,
+        0.0
+      ]
+    },
+    "veu_de_nevoa": {
+      "camera": "ortogonal 3/4, em pe",
+      "modelo": "res://assets/itens/passivos/veu_de_nevoa.glb",
+      "tipo": "item",
+      "vista_graus": [
+        14.0,
+        -28.0,
+        0.0
+      ]
     }
   },
   "tamanho": 256
