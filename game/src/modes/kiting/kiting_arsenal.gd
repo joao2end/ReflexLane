@@ -390,12 +390,17 @@ func _build_upgrades(t: HudTheme, col: Container) -> void:
 	box.visible = false
 	col.add_child(box)
 	_up_box = box
+	var list: Array[PickupItem] = []
 	var set: PickupSet = PickupSet.get_default()
-	if set == null:
-		return
-	for it: PickupItem in set.items:
-		if it.is_weapon():
-			continue
+	if set != null:
+		for it: PickupItem in set.items:
+			if not it.is_weapon():
+				list.append(it)
+	# D-158: the own tomes of the level cards stack here too (hidden until picked).
+	var lv: LevelingParams = LevelingParams.get_default()
+	if lv != null:
+		list.append_array(lv.tomes)
+	for it: PickupItem in list:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.name = "Upgrade_" + it.id
 		row.set_meta(&"upgrade_id", it.id)

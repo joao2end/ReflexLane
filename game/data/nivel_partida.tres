@@ -1,0 +1,98 @@
+[gd_resource type="Resource" script_class="LevelingParams" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/core/leveling_params.gd" id="1_lv"]
+[ext_resource type="Script" path="res://src/core/pickup_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="Tomo_dano"]
+script = ExtResource("2_item")
+id = "dano"
+kind = "tomo"
+name = "Dano"
+icon = "DAN"
+color = Color(0.85, 0.47, 0.3, 1)
+buff_stat = "damage"
+stack_bonus = 0.04
+stack_decay = 0.8
+stack_cap = 0.15
+
+[sub_resource type="Resource" id="Tomo_vida"]
+script = ExtResource("2_item")
+id = "vida"
+kind = "tomo"
+name = "Vida"
+icon = "VID"
+color = Color(0.86, 0.4, 0.42, 1)
+buff_stat = "max_hp"
+stack_bonus = 0.1
+stack_decay = 0.8
+stack_cap = 0.4
+
+[sub_resource type="Resource" id="Tomo_coleta"]
+script = ExtResource("2_item")
+id = "coleta"
+kind = "tomo"
+name = "Coleta"
+icon = "COL"
+color = Color(0.66, 0.53, 0.36, 1)
+buff_stat = "pickup_radius"
+stack_bonus = 0.25
+stack_decay = 0.8
+stack_cap = 1.0
+
+[sub_resource type="Resource" id="Tomo_experiencia"]
+script = ExtResource("2_item")
+id = "experiencia"
+kind = "tomo"
+name = "Experiência"
+icon = "EXP"
+color = Color(0.62, 0.83, 0.42, 1)
+buff_stat = "xp_gain"
+stack_bonus = 0.1
+stack_decay = 0.8
+stack_cap = 0.3
+
+[resource]
+script = ExtResource("1_lv")
+xp_by_type = {
+"goo": 3.0,
+"melee": 2.0,
+"ranged": 2.0,
+"stunner": 3.0
+}
+xp_boss = 12.0
+xp_base = 4.0
+xp_step = 3.5
+max_level = 40
+orb_pickup_radius = 0.9
+orb_magnet_radius = 3.0
+orb_magnet_speed = 12.0
+orb_max = 48
+cards_per_level = 3
+card_weights = {
+"arma": 1.0,
+"melhoria_arma": 3.0,
+"tomo": 1.0
+}
+choice_lock_seconds = 0.5
+weapon_upgrades = Array[Dictionary]([{
+"max_level": 2,
+"name": "Dano",
+"per_level": 0.03,
+"stat": "dano"
+}, {
+"max_level": 2,
+"name": "Cadência",
+"per_level": 0.03,
+"stat": "cadencia"
+}, {
+"max_level": 2,
+"name": "Alcance",
+"per_level": 0.03,
+"stat": "alcance"
+}])
+tomes = Array[ExtResource("2_item")]([SubResource("Tomo_dano"), SubResource("Tomo_vida"), SubResource("Tomo_coleta"), SubResource("Tomo_experiencia")])
+shared_tomes = PackedStringArray("velocidade", "ataque", "recarga")
+boss_extra_choices = 1
+boss_reward = "escolha"
+fallback_heal_frac = 0.3
+heal_name = "Cura"

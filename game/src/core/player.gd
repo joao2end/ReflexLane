@@ -228,6 +228,11 @@ var _upgrade_stacks: PackedInt32Array = PackedInt32Array()
 var _up_move_mult: float = 1.0
 var _up_cooldown_mult: float = 1.0
 var _up_attack_mult: float = 1.0
+## D-158: damage tome factor and the max hp tome factor applied now (max_hp already holds it).
+var _up_damage_mult: float = 1.0
+var _up_hp_mult: float = 1.0
+## D-158: weapon upgrade cards, "weapon_id:stat" -> factor (dano, cadencia, alcance).
+var _card_mult: Dictionary = {}
 
 
 func _init() -> void:
@@ -305,7 +310,7 @@ func get_model() -> UnitModel:
 
 
 func configure(p: EloParams) -> void:
-	max_hp = p.player_max_hp
+	max_hp = p.player_max_hp * _up_hp_mult
 	hp = max_hp
 	move_speed = p.player_move_speed
 	base_attack_damage = p.player_attack_damage
@@ -425,19 +430,20 @@ func attack_cooldown_remaining() -> float:
 
 ## D-093: (base + R bonus) x weapon damage_mult (Q bonus and W true damage add outside).
 func attack_damage() -> float:
-	return (base_attack_damage + (kit.r_bonus_ad if _r_left > 0.0 else 0.0)) * _weapon_damage_mult
+	return ((base_attack_damage + (kit.r_bonus_ad if _r_left > 0.0 else 0.0)) * _weapon_damage_mult
+			* _up_damage_mult * _card_factor(LevelingParams.STAT_DAMAGE))
 
 
 # --- D-093 collectible weapons and buffs ----------------------------------------
 
 ## D-093: attack_range x weapon range_mult.
 func get_attack_range() -> float:
-	return attack_range * _weapon_range_mult
+	return attack_range * _weapon_range_mult * _card_factor(LevelingParams.STAT_RANGE)
 
 
 ## D-093: seconds between basic attacks: attack_cooldown / (weapon x "attack_speed" buff).
 func get_attack_interval() -> float:
-	return attack_cooldown / (_weapon_speed_mult * _up_attack_mult)
+	return attack_cooldown / (_weapon_speed_mult * _up_attack_mult * _card_factor(LevelingParams.STAT_RATE))
 
 
 func get_attack_projectile_speed() -> float:
@@ -513,6 +519,37 @@ func set_weapons(defs: Array) -> void:
 			_loadout.append(w)
 	_weapon_slot = 0
 	_apply_weapon(_loadout[0] if not _loadout.is_empty() else null)
+
+
+## D-158: the weapon card adds `def` to the loadout (the hand does not change); false when it is
+## already there or the loadout is full (Arsenal.max_weapons).
+func add_weapon(def: Resource) -> bool:
+	var w: PickupItem = def as PickupItem
+	if w == null or get_weapon_ids().has(w.id):
+		return false
+	if _loadout.is_empty():
+		var a: Arsenal = Arsenal.get_default()
+		var cur: PickupItem = _weapon if _weapon != null else a.get_weapon(get_weapon_id())
+		if cur != null:
+			_loadout.append(cur)
+	if _loadout.size() >= Arsenal.get_default().max_weapons:
+		return false
+	_loadout.append(w)
+	Log.event(WEAPON_LOG, "added", {"id": w.id, "slot": _loadout.size() - 1})
+	return true
+
+
+## D-158: factor of the weapon upgrade card `stat` (dano, cadencia, alcance) on `weapon_id`.
+func set_weapon_card_mult(weapon_id: String, stat: String, mult: float) -> void:
+	_card_mult["%s:%s" % [weapon_id, stat]] = mult
+	if stat == LevelingParams.STAT_RANGE:
+		_resize_range_rings()
+
+
+func _card_factor(stat: String) -> float:
+	if _card_mult.is_empty():
+		return 1.0
+	return float(_card_mult.get("%s:%s" % [get_weapon_id(), stat], 1.0))
 
 
 func get_weapon_ids() -> Array:
@@ -664,10 +701,23 @@ func _upgrade_bonus(stat: String) -> float:
 	return b
 
 
+## D-158: summed bonus (fraction) of the upgrades and tomes on `stat` (PickupItem.STAT_*).
+func get_upgrade_stat_bonus(stat: String) -> float:
+	return _upgrade_bonus(stat)
+
+
 func _refresh_upgrade_mults() -> void:
 	_up_move_mult = 1.0 + _upgrade_bonus(PickupItem.STAT_MOVE_SPEED)
 	_up_cooldown_mult = 1.0 - _upgrade_bonus(PickupItem.STAT_COOLDOWN)
 	_up_attack_mult = 1.0 + _upgrade_bonus(PickupItem.STAT_ATTACK_SPEED)
+	_up_damage_mult = 1.0 + _upgrade_bonus(PickupItem.STAT_DAMAGE)
+	# D-158 vida tome: max hp x (1 + bonus); the current hp goes up by the same amount.
+	var hp_mult: float = 1.0 + _upgrade_bonus(PickupItem.STAT_MAX_HP)
+	if not is_equal_approx(hp_mult, _up_hp_mult):
+		var before: float = max_hp
+		max_hp = max_hp / _up_hp_mult * hp_mult
+		_up_hp_mult = hp_mult
+		hp = clampf(hp + (max_hp - before), 0.0, max_hp)
 
 
 ## The range rings (RangeMarker, AttackMoveIndicator) follow get_attack_range().

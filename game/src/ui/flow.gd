@@ -87,6 +87,7 @@ static func play_extra(mode: String, duration_s: float = 0.0, submode: String = 
 		return out
 	if submode != "":
 		out["submode"] = submode
+	out["leveling"] = true  # D-158 phase 2: experience, level and cards in every submode
 	if duration_s > 0.0 and submode != KitingRun.SUBMODE_SURVIVOR:
 		out["duration_s"] = duration_s
 	return out
