@@ -1,9 +1,11 @@
 extends Node
 ## D-160: engasgo no primeiro uso e na entrada da partida, MEDIDO RENDERIZANDO. NAO e teste GUT (o
-## headless nao compila pipeline de GPU): roda na area de trabalho invisivel (D-022) pelo shot.ps1:
-##   .\scripts\shot.ps1 -Name d160_engasgo -Scene res://tests/perf/engasgo_d160.tscn -Frames 9000
-## (lento: o Movie Maker grava um PNG por quadro; ~3.500 quadros. O JSON e regravado ao fim de cada
-## partida com "parcial": true, entao da para acompanhar.)
+## headless nao compila pipeline de GPU): roda em tempo real na area de trabalho invisivel (D-022) pelo
+## perf.ps1 (o shot.ps1 grava um PNG por quadro e nao cabe no limite de 300 s do Invoke-Hidden):
+##   .\scripts\perf.ps1 -Name d160_engasgo -Scene res://tests/perf/engasgo_d160.tscn -Seconds 280
+## Com o PerfProbe ativo, esta cena desliga a sonda e grava ela mesma o relatorio do perf.ps1
+## (out/perf/d160_engasgo.json) so com os quadros JOGAVEIS, para o perf.ps1 comparar com o orcamento.
+## O veredito da D-160 fica em out/d160/engasgo.json (regravado com "parcial": true a cada partida).
 ## Contrato: tests/CONTRATO_engasgo_d160.md.
 ##
 ## Partidas reais do Kiting pelo caminho do jogo (Flow.build_mode -> Flow.go_to -> tela de carregamento ->
@@ -14,8 +16,8 @@ extends Node
 ## (D-158 f2), formacoes (D-138) e chefe (D-134); particulas (D-142) e luz dinamica (D-144) vem junto.
 ##
 ## Medida por quadro: compilacoes de pipeline (soma dos monitores Performance.PIPELINE_COMPILATIONS_*) e o
-## tempo de trabalho do quadro (do inicio da fisica/processo ate o RenderingServer.frame_post_draw: exclui a
-## gravacao do PNG do Movie Maker). "Jogavel" = o modo esta na arvore e a tela de carregamento ja saiu
+## tempo do quadro (em tempo real: entre dois RenderingServer.frame_post_draw; sob o Movie Maker: do inicio
+## da fisica/processo ate o frame_post_draw, sem a gravacao do PNG). "Jogavel" = o modo esta na arvore e a tela de carregamento ja saiu
 ## (inclui o quadro da entrega). Falha se, em qualquer quadro jogavel: compilou pipeline (> 0) ou passou de
 ## 33 ms (docs/performance.md). Grava out/d160/engasgo.json (--report=<arquivo> muda), imprime
 ## "D160 ENGASGO OK" ou "D160 ENGASGO FAIL: ..." e sai com 0 ou 1.
@@ -42,14 +44,14 @@ const MONITORS: Dictionary = {
 }
 ## [segundo, acao] da partida de referencia (60 s) e das curtas (14 s).
 const REF_TIMELINE: Array = [
-	[1.0, "mover"], [2.0, "dano"], [3.0, "invulneravel"], [3.5, "atacar"], [5.0, "q"], [7.0, "w"],
+	[1.0, "mover"], [2.0, "dano"], [2.4, "dano"], [3.0, "invulneravel"], [3.5, "atacar"], [5.0, "q"], [7.0, "w"],
 	[9.0, "e"], [11.0, "r"], [15.0, "d"], [17.0, "f"], [19.0, "arma2"], [19.5, "atacar"], [23.0, "arma3"],
 	[23.5, "atacar"], [26.0, "abater"], [27.0, "arma1"], [30.0, "mover_longe"], [33.0, "q"], [35.0, "w"],
 	[37.0, "e"], [39.0, "r"], [43.0, "d"], [45.0, "f"], [46.0, "abater"], [48.0, "mover_longe"],
 	[50.0, "atacar"], [52.0, "q"], [54.0, "w"], [56.0, "e"], [58.0, "atacar"],
 ]
 const SHORT_TIMELINE: Array = [
-	[1.0, "mover"], [2.0, "dano"], [3.0, "invulneravel"], [3.2, "atacar"], [4.0, "q"], [5.5, "w"],
+	[1.0, "mover"], [2.0, "dano"], [2.4, "dano"], [3.0, "invulneravel"], [3.2, "atacar"], [4.0, "q"], [5.5, "w"],
 	[6.0, "arma2"], [6.2, "atacar"], [7.0, "e"], [8.0, "r"], [9.0, "arma3"], [9.2, "atacar"],
 	[10.5, "d"], [11.0, "f"], [12.0, "abater"],
 ]
@@ -77,6 +79,13 @@ var _card_t: float = 0.0
 var _cur: Dictionary = {}
 var _results: Array = []
 var _fails: PackedStringArray = []
+## Tempo real (sem Movie Maker): o quadro vai de um frame_post_draw ao seguinte.
+var _realtime: bool = true
+var _last_post_us: int = 0
+## Relatorio no formato do PerfProbe (so quadros jogaveis), quando o perf.ps1 roda esta cena.
+var _probe_out: String = ""
+var _play_ms: PackedFloat32Array = PackedFloat32Array()
+var _play_draws: PackedInt32Array = PackedInt32Array()
 
 
 func _ready() -> void:
@@ -92,6 +101,11 @@ func _ready() -> void:
 	get_tree().physics_frame.connect(_on_frame_start)
 	get_tree().process_frame.connect(_on_frame_start)
 	RenderingServer.frame_post_draw.connect(_on_post_draw)
+	_realtime = Engine.get_write_movie_path() == ""
+	var probe: Node = get_node_or_null(^"/root/PerfProbe")
+	if probe != null and probe.has_method(&"is_active") and bool(probe.call(&"is_active")):
+		_probe_out = str(probe.get("_out_path"))
+		probe.set_process(false)  # a partida inteira cabe aqui; a sonda sairia no meio
 	_begin.call_deferred()
 
 
@@ -174,7 +188,11 @@ func _on_frame_start() -> void:
 
 
 func _on_post_draw() -> void:
-	var ms: float = float(Time.get_ticks_usec() - _frame_start_us) / 1000.0 if _in_frame else 0.0
+	var now_us: int = Time.get_ticks_usec()
+	var ms: float = float(now_us - _frame_start_us) / 1000.0 if _in_frame else 0.0
+	if _realtime:
+		ms = float(now_us - _last_post_us) / 1000.0 if _last_post_us > 0 else 0.0
+	_last_post_us = now_us
 	_in_frame = false
 	var per: Dictionary = {}
 	var pipes: int = 0
@@ -190,6 +208,8 @@ func _on_post_draw() -> void:
 	if _is_playable():
 		var n: int = int(_cur["quadros_jogaveis"])
 		_cur["quadros_jogaveis"] = n + 1
+		_play_ms.append(ms)
+		_play_draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 		_cur["jogavel_max_ms"] = maxf(float(_cur["jogavel_max_ms"]), ms)
 		_cur["pipelines_jogando"] = int(_cur["pipelines_jogando"]) + pipes
 		var by: Dictionary = _cur["pipelines_por_tipo"]
@@ -403,8 +423,42 @@ func _write(partial: bool) -> void:
 func _finish() -> void:
 	_phase = "done"
 	_write(false)
+	_write_probe()
 	if _fails.is_empty():
 		print("D160 ENGASGO OK")
 	else:
 		print("D160 ENGASGO FAIL: " + " | ".join(_fails))
 	get_tree().quit(0 if _fails.is_empty() else 1)
+
+
+## Relatorio no formato do PerfProbe (perf.ps1), so com os quadros jogaveis de todas as partidas.
+func _write_probe() -> void:
+	if _probe_out == "":
+		return
+	var ft: Array = Array(_play_ms)
+	ft.sort()
+	var total: float = 0.0
+	for v: float in ft:
+		total += v
+	var dmax: int = 0
+	var dsum: int = 0
+	for d: int in _play_draws:
+		dmax = maxi(dmax, d)
+		dsum += d
+	var rep: Dictionary = {"godot": Engine.get_version_info().string, "scene": scene_file_path,
+		"frames": ft.size(), "seconds": total / 1000.0,
+		"fps_avg": 1000.0 * ft.size() / maxf(total, 0.001),
+		"frame_ms_p50": _pct(ft, 0.50), "frame_ms_p95": _pct(ft, 0.95), "frame_ms_p99": _pct(ft, 0.99),
+		"frame_ms_max": _pct(ft, 1.0), "draw_calls_avg": float(dsum) / maxf(float(_play_draws.size()), 1.0),
+		"draw_calls_max": dmax, "input_latency_samples": 0, "input_latency_frames_p95": 0,
+		"video_mem_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0}
+	var f: FileAccess = FileAccess.open(_probe_out, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(rep, "  "))
+		f.close()
+
+
+static func _pct(sorted_values: Array, p: float) -> float:
+	if sorted_values.is_empty():
+		return 0.0
+	return float(sorted_values[clampi(int(ceil(p * sorted_values.size())) - 1, 0, sorted_values.size() - 1)])

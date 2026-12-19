@@ -52,11 +52,14 @@ Rodar: `.\scripts\test.ps1 -Filter test_engasgo_d160` (e `-Filter test_carregame
 
 ### Renderizada — `tests/perf/engasgo_d160.tscn` (não é GUT)
 
-    .\scripts\shot.ps1 -Name d160_engasgo -Scene res://tests/perf/engasgo_d160.tscn -Frames 9000
+    .\scripts\perf.ps1 -Name d160_engasgo -Scene res://tests/perf/engasgo_d160.tscn -Seconds 280
+
+- Roda em **tempo real** (sem Movie Maker) na área de trabalho invisível pelo `perf.ps1`: o `shot.ps1` grava um PNG por quadro (~1 quadro/s) e não cabe no limite de 300 s do `Invoke-Hidden`. A cena desliga o `PerfProbe` (a partida inteira não cabe nos segundos dele) e grava ela mesma o relatório do `perf.ps1` (`out/perf/d160_engasgo.json`) **só com os quadros jogáveis**, para o `perf.ps1` comparar com o `scripts/perf-budget.json`. O veredito da D-160 é o `out/d160/engasgo.json`. Total ~4 min.
+- Usa as opções gráficas salvas (`user://graficos.cfg`); os logs do usuário são com tudo ligado (sombras do sol, céu, DOF, motion blur, glow, névoa volumétrica). O cache de pipelines (`user://vulkan/pipelines.*.cache`) não muda a **contagem** de compilações (só o tempo de cada uma), então a regra de zero compilações vale com cache quente ou frio.
 
 - Partidas reais pelo caminho do jogo: `Flow.build_mode` → `Flow.go_to` → tela de carregamento → partida (Misto, Fácil, semente 1001, `leveling` ligado com coleta automática de XP). A primeira é a **referência de 60 s** com a armadura padrão; depois uma partida de **14 s** por armadura restante. As armas do arsenal são distribuídas 3 por partida (todas aparecem).
-- Linha do tempo (segundos de partida): mover com marcador → projétil na heroína (dano) → invulnerável → atacar → Q, W, E, R, D, F → troca para a arma 2 e 3 com ataques → abates (XP, cartas, chefe, formação) → andar longe (blocos novos, D-129) → habilidades de novo. Chefe vivo há 3 s cai; cartas abertas há 0,7 s: escolhe a primeira.
-- Por quadro: compilações (soma de `Performance.PIPELINE_COMPILATIONS_CANVAS/MESH/SURFACE/DRAW/SPECIALIZATION`) e tempo de trabalho do quadro (do início da física/processo até `RenderingServer.frame_post_draw`; não conta a gravação do PNG do Movie Maker).
+- Linha do tempo (segundos de partida): mover com marcador → dois projéteis na heroína (dano; a Armadura de Pedra pode bloquear o primeiro) → invulnerável → atacar → Q, W, E, R, D, F → troca para a arma 2 e 3 com ataques → abates (XP, cartas, chefe, formação) → andar longe (blocos novos, D-129) → habilidades de novo. Chefe vivo há 3 s cai; cartas abertas há 0,7 s: escolhe a primeira.
+- Por quadro: compilações (soma de `Performance.PIPELINE_COMPILATIONS_CANVAS/MESH/SURFACE/DRAW/SPECIALIZATION`) e tempo do quadro (em tempo real: entre dois `RenderingServer.frame_post_draw`; se rodar sob o Movie Maker, do início da física/processo até o `frame_post_draw`, sem a gravação do PNG).
 - Relatório `out/d160/engasgo.json`: `ok`, `failures`, `gpu`, e por partida `pipelines_jogando`, `entrada_pipelines` e `entrada_max_ms` (30 primeiros quadros jogáveis), `jogavel_max_ms`, `acima_33ms`, `pipelines_por_tipo`, `piores` (quadro, tempo, ms, compilações por tipo, último evento), contagem de habilidades, acertos, danos, chefe/cartas/formação, quadros e pior quadro do carregamento (informativo).
 - Imprime `D160 ENGASGO OK` ou `D160 ENGASGO FAIL: ...`. **Passa só com `"ok": true`**: zero compilações e nenhum quadro > 33 ms com a partida jogável, em todas as partidas, e as provas de que cada efeito aconteceu.
 
