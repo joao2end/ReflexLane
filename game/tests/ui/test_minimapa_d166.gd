@@ -709,7 +709,10 @@ func test_baus_fechados_conhecidos() -> void:
 	await _step(_refresh_frames(mm) + 6)
 	ms = _markers(mm)
 	assert_not_null(MM.near_world(ms, MM.K_CHEST, p_far, 0.75), "bau ja visto e fechado: continua marcado de longe")
-	# Aberto: some.
+	# Aberto: some. Abrir exige a heroina no chest_open_radius (D-158 f3): ela vai ate o bau.
+	var beside: Variant = _walkable_at(m, p_near, 1.2)
+	_place_player(m, beside as Vector3 if beside != null else p_near)
+	await _step(2)
 	loot.call(&"open_chest", i_near)
 	await _step(_refresh_frames(mm) + 30)
 	assert_true(bool(((loot.call(&"get_chests") as Array)[i_near] as Dictionary)["open"]), "pre-condicao: bau gratis aberto")
@@ -799,9 +802,10 @@ func _object_growth(on: bool) -> Dictionary:
 	await _step(120)
 	var o1: float = Performance.get_monitor(Performance.OBJECT_COUNT)
 	var nodes1: int = _subtree_count(mm) if mm != null else 0
+	var had_mm: bool = mm != null  # antes do queue_free: o minimapa e liberado junto com o modo
 	m.queue_free()
 	await _step(3)
-	return {"objects": o1 - o0, "nodes0": nodes0, "nodes1": nodes1, "mm": mm != null}
+	return {"objects": o1 - o0, "nodes0": nodes0, "nodes1": nodes1, "mm": had_mm}
 
 
 func test_sem_alocacao_por_quadro() -> void:
