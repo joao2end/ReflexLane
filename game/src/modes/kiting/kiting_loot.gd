@@ -719,6 +719,7 @@ func _open(i: int, need_near: bool) -> bool:
 func _show_denied(i: int, price: int) -> void:
 	_denied_labels[i].text = TEXT_DENIED % (price - get_gold())
 	_denied_labels[i].visible = true
+	_chest_labels[i].visible = false  # the notice takes the price label's place (no overlap)
 	_denied_left[i] = _p.denied_feedback_s
 	_shake_left[i] = _p.denied_shake_s
 	if can_process():
@@ -759,6 +760,8 @@ func _update_denied(i: int, delta: float) -> void:
 		if _denied_left[i] <= 0.0:
 			_denied_left[i] = 0.0
 			_denied_labels[i].visible = false
+			if not bool(_chests[i]["open"]):
+				_chest_labels[i].visible = true
 	if _shake_left[i] > 0.0 or _shake_off[i] != Vector3.ZERO:
 		var total: float = _p.denied_shake_s
 		_shake_left[i] -= delta
