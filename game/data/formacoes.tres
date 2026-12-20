@@ -209,6 +209,7 @@ level_plans = {
 submode_tuning = {
 "misto": {
 "facil": {
+"cunha.charge_seconds": 1.2,
 "escolta.aoe_cooldown_s": 3.0,
 "escolta.hp_mult": 0.3,
 "ranged_stagger_s": 2.0

@@ -146,4 +146,4 @@ merchant_prices = {
 "raro": 80
 }
 auto_first_s = 90.0
-auto_gap_s = 90.0
+auto_gap_s = 80.0
