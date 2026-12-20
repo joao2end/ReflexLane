@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/visual/minimapa_d166.gd" id="1_d166"]
+
+[node name="MinimapaD166" type="Node"]
+script = ExtResource("1_d166")
