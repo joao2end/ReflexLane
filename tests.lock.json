@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-168 descricoes na loja",
-    "locked_at":  "2026-12-20T09:41:40",
+    "item":  "D-105 teste da poca com raio variavel",
+    "locked_at":  "2026-12-20T12:12:19",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "7F49C4C889EEDEDB9D484EDC2BA89D88D697A9E56FE2AD9940138EFA445EEF9D",
                   "game/tests/_support/arma_d126.gd":  "5D6892D635D544A679C5890C34021789BF15A36A4C156FB466AA5CD4D99E0934",
@@ -240,7 +240,7 @@
                   "game/tests/kiting/test_mapa_semantico.gd":  "5A892C439CE6B26A2BFD73D18BDBB0AF543705820B608C1AD1FF54D9F2F4717C",
                   "game/tests/kiting/test_melhorias_d157.gd":  "F42548E7747930BFE195E1B05723432E894C799C216966300AD8708C545674C9",
                   "game/tests/kiting/test_metricas_jogo_d150.gd":  "0C3CA2A5137B6194B1127BA559D4A0FDFE9FDC05923368EF71D8C9CE298C1699",
-                  "game/tests/kiting/test_monstros_d105.gd":  "F9B79B9CFF9394B49F8145FD7E5CEAEE254BCD39C847314613363E491057CC8C",
+                  "game/tests/kiting/test_monstros_d105.gd":  "1F5940651D601B3F9A3373E4EE4F35B2F6F42D540E3B56A0D0F3D4B5D3ABFDF2",
                   "game/tests/kiting/test_mundo_aberto.gd":  "8F40A518B681D30AE879E45226AF4C991B7E8948DADB148B200956F0786FE416",
                   "game/tests/kiting/test_mundo_aberto_jogo.gd":  "11B7A8BAA2312011E08BFEA8ABABAFA19EEFF13CEFE0F47D423CDB45DA116B9A",
                   "game/tests/kiting/test_nevoa_guerra.gd":  "F2AF934233E86F276A228E962FD6AA97A9C7A56DE0D006DAEC7973328FB7A8D4",
