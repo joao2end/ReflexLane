@@ -6,6 +6,8 @@ extends Resource
 
 @export var id: String = ""
 @export var name: String = ""
+## D-168: short effect text for the player (shop details and tooltip), with the numbers of this resource.
+@export_multiline var description: String = ""
 ## Own colour (detail on the heroine, montagem screen).
 @export var color: Color = Color.WHITE
 ## Display names: {"q", "w", "e", "r", "passive"}.
