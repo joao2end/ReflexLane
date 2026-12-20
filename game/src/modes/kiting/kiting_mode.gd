@@ -158,6 +158,13 @@ var _params: EloParams
 var _run: KitingRun
 ## Shared with Player.targets: mutate in place, never reassign.
 var _enemies: Array[Unit] = []
+## D-166: minimap (null when scenario_setup "minimap" is false), the camera it frames and the
+## terrain image built on the loading worker.
+var _minimap_enabled: bool = false
+var _minimap_revealed: bool = false
+var _minimap: KitingMinimap
+var _minimap_image: Image
+var _cam3d: Camera3D
 var _break_left: float = -1.0
 ## D-137: the top panel of the HUD (phase, clock, level; the boss bar grows in it).
 var _hud: KitingTopHud
@@ -303,6 +310,8 @@ func scenario_setup(cfg: Dictionary) -> void:
 		if cfg.has(k) and cfg[k] != null:
 			_loot_cfg[k] = cfg[k]
 	_events_enabled = bool(cfg.get("events", false))
+	_minimap_enabled = bool(cfg.get("minimap", false))
+	_minimap_revealed = bool(cfg.get("minimap_revealed", false))
 	_events_cfg = {"auto": bool(cfg.get("events_auto", false)),
 		"day_night_start": float(cfg.get("day_night_start", 0.0))}
 	for k: String in ["events_auto_first_s", "events_auto_gap_s"]:
@@ -402,6 +411,11 @@ func get_match_mission_stats() -> Dictionary:
 
 
 ## D-116: the toast that announces a completed mission (hidden when there is none).
+## D-166: the minimap Control ("Minimapa"), or null without the "minimap" key.
+func get_minimap() -> Control:
+	return _minimap
+
+
 func get_mission_toast() -> Control:
 	return _arsenal_run.get_toast() if _arsenal_run != null else null
 
@@ -483,6 +497,7 @@ func _resolve_params() -> void:
 func _ready_core() -> void:
 	_resolve_params()
 	var cam: Camera3D = Arena.build(self, Vector3.ZERO, ARENA_SIZE, CAMERA_ORTHO_SIZE)
+	_cam3d = cam
 	_world_params = KitingWorldParams.get_default()
 	_build_map()
 	if _reach == null or _reach.get_map() != _map:
@@ -560,6 +575,10 @@ func _ready_drops() -> void:
 			_leveling.xp_mult_source = _events.get_xp_mult
 		if _concealment != null:
 			_concealment.shade_mult_source = _events.get_hide_mult
+	if _minimap_enabled:
+		_minimap = KitingMinimap.attach(self, MinimapParams.get_default(), _map, _fog, _player, _cam3d, _enemies,
+				_events, _loot, _minimap_image, _minimap_revealed)
+		_minimap_image = null
 
 
 func _ready_rest() -> void:
@@ -961,6 +980,7 @@ func _step_extras() -> bool:
 		var click: ClickFeedbackParams = ClickFeedbackParams.get_default()
 		var out: Dictionary = _extras
 		var models: ItemModels = ItemModels.load_default()
+		var mm_params: MinimapParams = MinimapParams.get_default() if _minimap_enabled else null
 		_extras_task = WorkerThreadPool.add_task(func() -> void:
 			out["reach"] = SpawnReach.new(map, max_len, far)
 			out["fog"] = FogOfWar.blocked_grid(map)
@@ -968,7 +988,10 @@ func _step_extras() -> bool:
 			# D-163: the textured weapon models the heroine instances on entering the tree
 			# (loaded here so that frame only instances them).
 			if models != null:
-				out["weapons"] = ItemModels.scenes_of(models.weapons))
+				out["weapons"] = ItemModels.scenes_of(models.weapons)
+			# D-166: the minimap terrain image (once per match, never on a frame of the match).
+			if mm_params != null:
+				out["minimap"] = KitingMinimap.build_terrain_image(map, mm_params))
 		return true
 	# Waits a bounded slice of this frame for the worker (progress per frame, never a long frame).
 	var until: int = Time.get_ticks_usec() + EXTRAS_WAIT_US
@@ -983,6 +1006,8 @@ func _step_extras() -> bool:
 		_reach = _extras["reach"] as SpawnReach
 	if _extras.get("fog") is PackedByteArray:
 		FogOfWar.keep_blocked_grid(_map, _extras["fog"] as PackedByteArray)
+	if _extras.get("minimap") is Image:
+		_minimap_image = _extras["minimap"] as Image
 	if _extras.get("weapons") is Array:
 		_preloaded_weapons = _extras["weapons"] as Array
 	_extras.clear()

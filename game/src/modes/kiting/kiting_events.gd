@@ -71,7 +71,8 @@ const ALERT_TITLE_FONT: int = 26
 const ALERT_HINT_FONT: int = 19
 const ALERT_PAD: Vector2 = Vector2(18.0, 10.0)
 const PANEL_RIGHT: float = 24.0
-const PANEL_TOP_FRACTION: float = 0.24
+## Merchant panel top (1080p base px): under the D-166 minimap of the top-right corner.
+const PANEL_TOP: float = 304.0
 const PANEL_CARD_W: float = 210.0
 const BASE_SIZE: Vector2 = Vector2(1920.0, 1080.0)
 ## Texts.
@@ -211,6 +212,19 @@ func get_events() -> Array:
 		out.append({"index": e["index"], "kind": e["kind"], "pos": e["pos"], "golden": e["golden"],
 			"state": e["state"]})
 	return out
+
+
+## D-166: per-event reads without copies (the minimap reads them at its update rate).
+func get_event_count() -> int:
+	return _events.size()
+
+
+func get_event_state(i: int) -> String:
+	return str(_events[i]["state"]) if i >= 0 and i < _events.size() else ""
+
+
+func get_event_pos(i: int) -> Vector3:
+	return _events[i]["pos"] as Vector3 if i >= 0 and i < _events.size() else Vector3.ZERO
 
 
 func get_event_node(i: int) -> Node3D:
@@ -833,8 +847,10 @@ func _build_panel(t: HudTheme) -> void:
 	_panel.add_theme_stylebox_override(&"panel", t.panel_box(18, Vector2(18.0, 14.0)))
 	_panel.anchor_left = 1.0
 	_panel.anchor_right = 1.0
-	_panel.anchor_top = PANEL_TOP_FRACTION
-	_panel.anchor_bottom = PANEL_TOP_FRACTION
+	_panel.anchor_top = 0.0
+	_panel.anchor_bottom = 0.0
+	_panel.offset_top = PANEL_TOP
+	_panel.offset_bottom = PANEL_TOP
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_panel.offset_left = -PANEL_RIGHT
 	_panel.offset_right = -PANEL_RIGHT
