@@ -439,7 +439,12 @@ func test_survivor_tiques_regulares_e_efeito_dura_um_pouco_depois_de_sair() -> v
 	var hits: Array[Dictionary] = _record_hits(p)
 	var hp0: float = num(p, "hp")
 	var f0: int = Engine.get_physics_frames()
-	m.call(&"spawn_puddle", p.global_position, 30.0)
+	var pd: Node3D = m.call(&"spawn_puddle", p.global_position, 30.0) as Node3D
+	# D-167: cada poca tem raio proprio (x0,7 a x1,4 do raio do elo); a saida se mede pelo raio da poca criada.
+	var center: Vector3 = p.global_position
+	if pd != null and "radius" in pd:
+		r = float(pd.get("radius"))
+		center = pd.global_position
 	await _step(_frames(3.0 * interval) + 3)
 	var ticks: Array[Dictionary] = _of_kind(hits, KIND_ABILITY)
 	assert_eq(ticks.size(), 3, "3 tiques em 3 intervalos parada na poca")
@@ -449,14 +454,14 @@ func test_survivor_tiques_regulares_e_efeito_dura_um_pouco_depois_de_sair() -> v
 	assert_almost_eq(num(p, "hp"), hp0 - 3.0 * _f(mp, "goo_tick_damage"), 0.01, "Survivor: cada tique tira goo_tick_damage")
 	assert_eq(int((m.call(&"get_run") as Object).get("phase_restarts")), 0, "Survivor nao reinicia")
 	# Sai da poca andando (lenta enquanto dentro).
-	var out: Vector3 = Vector3(r + Player.BODY_RADIUS + 3.0, 0, 0)
+	var out: Vector3 = center + Vector3(r + Player.BODY_RADIUS + 3.0, 0, 0)
 	p.call(&"command_move", out)
 	await _step(1)
 	var a: Vector3 = p.global_position
 	await _step(6)
 	var moved: float = _g(p.global_position, a) * _tps() / 6.0
 	assert_almost_eq(moved, base * (1.0 - _f(mp, "goo_slow")), base * 0.1, "dentro da poca ela anda mais devagar de verdade")
-	var ok: bool = await _until(func() -> bool: return _g(p.global_position, Vector3.ZERO) > r + Player.BODY_RADIUS, 3.0)
+	var ok: bool = await _until(func() -> bool: return _g(p.global_position, center) > r + Player.BODY_RADIUS, 3.0)
 	assert_true(ok, "saiu da poca")
 	var f_exit: int = Engine.get_physics_frames()
 	var n_exit: int = _of_kind(hits, KIND_ABILITY).size()
