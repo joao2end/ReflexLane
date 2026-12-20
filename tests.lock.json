@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "D-167 acido do Gosmento",
-    "locked_at":  "2026-12-20T08:34:15",
+    "item":  "D-166 correcao de 2 testes",
+    "locked_at":  "2026-12-20T09:18:00",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "7F49C4C889EEDEDB9D484EDC2BA89D88D697A9E56FE2AD9940138EFA445EEF9D",
                   "game/tests/_support/arma_d126.gd":  "5D6892D635D544A679C5890C34021789BF15A36A4C156FB466AA5CD4D99E0934",
@@ -322,7 +322,7 @@
                   "game/tests/ui/test_menu.gd":  "5718E39C4ADFE0A773CB5977F8AE02B600FE2C27CC59810701FA3E9B16E0D273",
                   "game/tests/ui/test_menu_d145.gd":  "B5DDEC5C8C0681F4D7FE93FA9EEE24A4AA35B611D403951B388229D5660DC500",
                   "game/tests/ui/test_menu_fundo.gd":  "86034BB8544384DEABD43BB2D9A6686A4614B0B1820799C8DE967BE24CA0C54A",
-                  "game/tests/ui/test_minimapa_d166.gd":  "23FC9AC4BE60ED51795D36B4A9FE6DA0128DD25D0D4E1F492A7A01036F895D3E",
+                  "game/tests/ui/test_minimapa_d166.gd":  "01C3701635B37B1367A55960141B1E57F973C2D1519CEA8077AA34BF41EF7919",
                   "game/tests/ui/test_opcoes_audio.gd":  "21DBD29CA33F88FF2480C427D7EEF3949256E8939AAA7CAD289080BCEC41A5D3",
                   "game/tests/ui/test_resultado.gd":  "509F7388099EAEDDE757B2F000E357CDEB827F67B742F9AB51AC526C1D5C6E85",
                   "game/tests/ui/test_sair_jogo.gd":  "67D5246DE80826F725A6D4972CF6C4494AA923D35DF971C2A322E44E0C28A2CA",
