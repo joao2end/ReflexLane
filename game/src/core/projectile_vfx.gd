@@ -22,6 +22,11 @@ const STYLE_POKE: int = 7
 ## D-105: the Atordoador's stunning bolt (electric violet) and the Gosmento's goo (toxic green).
 const STYLE_STUN: int = 8
 const STYLE_GOO: int = 9
+## D-167: the goo is dark toxic water, not a bright bolt: darker owner color, no white core (the glow
+## stays at the D-073 minimum so it still reads in the fog).
+const GOO_DARKEN: float = 0.4
+const GOO_ENERGY: float = 2.0
+const GOO_CORE_WHITE: float = 0.05
 ## D-126: one style per weapon of the heroine (ids in modelos_itens.tres "projectile").
 const STYLE_W_JATO: int = 10
 const STYLE_W_FLECHA: int = 11
@@ -409,7 +414,8 @@ static func color_of(style: int) -> Color:
 		STYLE_STUN:
 			return Palette.VAZIO_ACENTO.lerp(Palette.CRISTAL_ACENTO, 0.4)
 		STYLE_GOO:
-			return Palette.PLANTA_BASE.lerp(Palette.CRISTAL_BASE, 0.2)
+			# D-167: dark toxic green (realistic acid, no neon).
+			return Palette.PLANTA_BASE.lerp(Palette.CRISTAL_BASE, 0.2).darkened(GOO_DARKEN)
 		STYLE_FLAME:
 			return Palette.TIME_INIMIGO.lerp(Palette.CRISTAL_BASE, 0.4)
 		STYLE_ALLY:
@@ -431,7 +437,7 @@ static func _energy_of(style: int) -> float:
 		STYLE_HERO_LANCE, STYLE_FLAME, STYLE_STUN:
 			return 4.0
 		STYLE_GOO:
-			return 3.0
+			return GOO_ENERGY
 		STYLE_BUBBLE:
 			return 2.5
 	return 3.2
@@ -464,10 +470,10 @@ static func _ramp_of(style: int) -> PackedColorArray:
 			body = color_of(STYLE_STUN)
 			end = Palette.CRISTAL_ACENTO.darkened(0.5)
 		STYLE_GOO:
-			hot = Palette.PLANTA_BASE.lerp(Color.WHITE, 0.5)
+			hot = color_of(STYLE_GOO).lightened(0.15)
 			mid = color_of(STYLE_GOO)
-			body = Palette.PLANTA_BASE.darkened(0.3)
-			end = Palette.PLANTA_BASE.darkened(0.7)
+			body = Palette.PLANTA_BASE.darkened(0.55)
+			end = Palette.PLANTA_BASE.darkened(0.8)
 		STYLE_VOID, STYLE_POKE:
 			hot = Palette.VAZIO_ACENTO.lerp(Color.WHITE, 0.5)
 			mid = Palette.VAZIO_ACENTO
@@ -518,7 +524,7 @@ static func ensure_shared() -> void:
 			core.shader = GLOW_SHADER
 			core.set_shader_parameter(&"emission_color", col)
 			core.set_shader_parameter(&"emission_energy", _energy_of(style))
-			core.set_shader_parameter(&"core_white", 0.75)
+			core.set_shader_parameter(&"core_white", GOO_CORE_WHITE if style == STYLE_GOO else 0.75)
 			core.set_shader_parameter(&"flicker", 1.0 if flame else 0.25)
 			_core_meshes.append(_core_quad)
 		_core_mats.append(core)

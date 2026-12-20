@@ -518,7 +518,7 @@ func _ready_effects() -> void:
 	_impact.watch_player(_player)  # D-148: shake + red vignette when she takes damage
 	_player.attach_fx(self)
 	_click_feedback = ClickFeedback.attach(self, _player, get_ground_height)  # D-155
-	_hazards = KitingHazards.attach(self, _player, _params, _on_ground)
+	_hazards = KitingHazards.attach(self, _player, _params, _on_ground, _map_seed)
 	_impacts = ProjectileImpacts.new(KitingProjectile.IMPACT_POOL)
 	add_child(_impacts)
 	# D-059: nobody stands on top of anybody (runs after every unit moved).

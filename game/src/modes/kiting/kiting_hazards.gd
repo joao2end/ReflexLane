@@ -14,6 +14,8 @@ extends Node3D
 
 const ROOT_NAME: String = "Hazards"
 const FLOAT_EPS: float = 0.000001
+## D-167: salt of the size seed (hash([map_seed, 167])).
+const SIZE_SEED_SALT: int = 167
 
 var _player: Player
 var _params: EloParams
@@ -28,12 +30,16 @@ var _linger_left: float = 0.0
 var _goo_by: String = ""
 ## Bumped by clear(): a tick that restarted the phase stops the rest of the step.
 var _epoch: int = 0
+## D-167: size of each goo (x goo_puddle_scale_min..max of the radius), one draw per goo or
+## manual puddle, seeded by the map seed (same seed, same sizes).
+var _size_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 ## `ground`: Callable(Vector3) -> Vector3 putting a point on the walkable ground.
-static func attach(parent: Node, player: Player, params: EloParams, ground: Callable) -> KitingHazards:
+static func attach(parent: Node, player: Player, params: EloParams, ground: Callable, map_seed: int) -> KitingHazards:
 	var h: KitingHazards = KitingHazards.new()
 	h.name = ROOT_NAME
+	h._size_rng.seed = hash([map_seed, SIZE_SEED_SALT])
 	h._player = player
 	h._params = params
 	h._ground = ground
@@ -44,8 +50,9 @@ static func attach(parent: Node, player: Player, params: EloParams, ground: Call
 ## Materials of every hazard visual (mode prewarm list).
 static func shared_materials() -> Array[Material]:
 	var out: Array[Material] = []
-	out.append_array(KitingGoo.shared_materials())
-	out.append_array(KitingPuddle.shared_materials())
+	for m: Material in KitingGoo.shared_materials() + KitingPuddle.shared_materials():
+		if not out.has(m):
+			out.append(m)
 	return out
 
 
@@ -76,7 +83,7 @@ func throw_goo(from: Vector3, to: Vector3, by: String) -> KitingGoo:
 	var g: KitingGoo = _throw_pool.pop_back() if not _throw_pool.is_empty() else KitingGoo.new()
 	var land: Vector3 = _ground.call(to)
 	var start: Vector3 = _ground.call(from)
-	g.launch(start, land, _params.goo_flight_seconds, _params.goo_puddle_radius, by, land.y)
+	g.launch(start, land, _params.goo_flight_seconds, _draw_radius(), by, land.y)
 	add_child(g)
 	_throws.append(g)
 	Log.event("combat", "goo_thrown", {"by": by, "to": [land.x, land.z], "flight_s": _params.goo_flight_seconds})
@@ -88,10 +95,15 @@ func throw_goo(from: Vector3, to: Vector3, by: String) -> KitingGoo:
 func spawn_puddle(at: Vector3, seconds: float, by: String) -> KitingPuddle:
 	var p: KitingPuddle = _puddle_pool.pop_back() if not _puddle_pool.is_empty() else KitingPuddle.new()
 	var secs: float = _params.goo_puddle_seconds if seconds < 0.0 else seconds
-	p.launch(_ground.call(at), _params.goo_puddle_radius, secs, by)
+	p.launch(_ground.call(at), _draw_radius(), secs, by)
 	add_child(p)
 	_puddles.append(p)
 	return p
+
+
+## D-167: the size of the next goo or puddle (one draw).
+func _draw_radius() -> float:
+	return _params.goo_puddle_radius * _size_rng.randf_range(_params.goo_puddle_scale_min, _params.goo_puddle_scale_max)
 
 
 ## Everything off (phase restart, D-037): no goo, no puddle, not gooed.
@@ -120,9 +132,6 @@ func tick(delta: float) -> void:
 		i -= 1
 	if epoch == _epoch:
 		_tick_goo(delta)
-	if can_process() and is_inside_tree():
-		for p: KitingPuddle in _puddles:
-			p.animate()
 
 
 func _land(index: int) -> void:

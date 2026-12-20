@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="AcidParams" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/acid_params.gd" id="1_ac"]
+
+[resource]
+script = ExtResource("1_ac")
+deep_color = Color(0.08, 0.14, 0.045, 1)
+shallow_color = Color(0.17, 0.22, 0.08, 1)
+opacity_deep = 0.95
+opacity_rim = 0.5
+scum_color = Color(0.34, 0.38, 0.16, 1)
+scum_amount = 0.3
+emission_energy = 0.18
+roughness = 0.06
+specular = 0.5
+fresnel_power = 4.0
+normal_tile_m = Vector2(1.1, 0.45)
+normal_strength = 1.6
+ripple_speed = 0.35
+ripple_cross = 0.7
+ripple_shade = 1.0
+sheen_color = Color(0.4, 0.46, 0.3, 1)
+sheen_amount = 0.3
+rim_points = 48
+edge_irregularity = 0.18
+shape_variants = 4
+shape_seed = 167

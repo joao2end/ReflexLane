@@ -5,8 +5,9 @@ extends Node3D
 ## mark on the ground shows where it lands and how wide the puddle will be (an outer ring of
 ## the puddle radius and an inner ring that closes in as the landing comes). Pure motion:
 ## KitingHazards moves it (advance) and turns the landing into a puddle; pooled.
-## The flight look is a D-073 projectile (ProjectileVfx STYLE_GOO: glowing core, trail) around
-## a small blob.
+## The flight look is a D-073 projectile (ProjectileVfx STYLE_GOO: faint core, trail) around
+## a small blob of the D-167 acid (KitingPuddle.goo_material: realistic toxic water).
+## D-167: `radius` is the size drawn for this goo (KitingHazards); the mark shows that size.
 
 ## Release height (m) and end height (the ground plus a bit) of the arc; extra arc height.
 const RELEASE_HEIGHT: float = 1.1
@@ -26,7 +27,6 @@ const RING_SIDES: int = 6
 const FLOAT_EPS: float = 0.000001
 
 static var _blob_mesh: SphereMesh
-static var _blob_mat: StandardMaterial3D
 static var _ring_mesh: TorusMesh
 static var _fill_mesh: CylinderMesh
 static var _ring_mat: StandardMaterial3D
@@ -49,22 +49,17 @@ var _close: MeshInstance3D
 
 static func shared_materials() -> Array[Material]:
 	_ensure_shared()
-	return [_blob_mat, _ring_mat, _fill_mat, _close_mat]
+	return [KitingPuddle.goo_material(), _ring_mat, _fill_mat, _close_mat]
 
 
 static func _ensure_shared() -> void:
 	if _blob_mesh != null:
 		return
-	var goo: Color = ProjectileVfx.color_of(ProjectileVfx.STYLE_GOO)
 	_blob_mesh = SphereMesh.new()
 	_blob_mesh.radius = BLOB_RADIUS
 	_blob_mesh.height = BLOB_RADIUS * 2.0
 	_blob_mesh.radial_segments = 10
 	_blob_mesh.rings = 5
-	_blob_mat = Arena.material(goo, true)
-	_blob_mat.emission_enabled = true
-	_blob_mat.emission = goo
-	_blob_mat.emission_energy_multiplier = 1.5
 	_ring_mesh = TorusMesh.new()
 	_ring_mesh.inner_radius = MARK_RING_INNER
 	_ring_mesh.outer_radius = 1.0
@@ -105,7 +100,7 @@ static func _mi(mesh: Mesh, mat: Material, node_name: String) -> MeshInstance3D:
 func _init() -> void:
 	_ensure_shared()
 	name = "Goo"
-	_blob = _mi(_blob_mesh, _blob_mat, "Blob")
+	_blob = _mi(_blob_mesh, KitingPuddle.goo_material(), "Blob")
 	add_child(_blob)
 	_vfx = ProjectileVfx.new()
 	add_child(_vfx)
