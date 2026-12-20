@@ -14,6 +14,8 @@ const KIND_RESOURCE: String = "recurso"
 @export var kind: String = KIND_WEAPON
 ## Shown in the shop for the slots; weapons and armors use the arsenal name.
 @export var name: String = ""
+## D-168: short effect text for the player (shop details and tooltip), with the numbers of this resource.
+@export_multiline var description: String = ""
 @export var price: int = 0
 ## Slots and resources: missions done that make the slot available (0 for weapons/armors).
 @export var missions_required: int = 0

@@ -34,7 +34,7 @@ const HINT_DEFAULT: String = "As missões liberam as peças; as %s das partidas 
 const HINT_MISSION: String = "%s — %s (%d/%d)"
 const HINT_SLOT: String = "Conclua %d missões para liberar (%d/%d)."
 const HINT_BUY: String = "Liberada: compre por %d %s."
-const HINT_SHORT: String = "Liberada: faltam %d %s."
+const HINT_SHORT: String = "Liberada por %d %s: faltam %d."
 ## D-164: armors are conquered by their mission (no price, no purchase).
 const STATE_CONQUERED: String = "Conquistada"
 const HINT_CONQUERED: String = "Conquistada: escolha na montagem."
@@ -42,9 +42,15 @@ const HINT_OWNED: String = "Já é sua: escolha na montagem."
 ## D-158 phase 3: the passive items locked at the start (a second panel on the right).
 const ITEMS_SECTION: String = "ITENS DA PARTIDA"
 const ITEM_RARITY: String = "%s · %s"
-const ITEM_TIP: String = "%s · %s
-%s"
 const HINT_ITEM_OWNED: String = "Já é seu: entra no sorteio dos baús e das quedas."
+## D-168: the fixed "Detalhes" panel (name, kind/rarity, effect, how to get it) under the side cards.
+const DETAIL_DEFAULT_NAME: String = "Como funciona"
+const DETAIL_DEFAULT_EFFECT: String = "Passe o mouse (ou o foco) numa peça para ver o que ela faz e como conseguir."
+const KIND_NAMES: Dictionary = {
+	ShopItemDef.KIND_WEAPON: "Arma", ShopItemDef.KIND_SLOT: "Espaço de arma", ShopItemDef.KIND_RESOURCE: "Recurso",
+}
+const KIND_ARMOR: String = "Armadura"
+const KIND_ITEM: String = "Item da partida · %s"
 
 ## --- layout (px at the 1920x1080 reference) ---
 const MARGIN: Vector2 = Vector2(64.0, 32.0)
@@ -82,6 +88,12 @@ const SIZE_BALANCE: int = 30
 const SIZE_SECTION: int = 18
 const SIZE_CARD: int = 19
 const SIZE_DETAIL: int = 19
+const SIZE_DETAIL_NAME: int = 24
+const SIZE_DETAIL_SMALL: int = 18
+## D-168: the details box keeps its height (lines reserved) so hovering never moves the screen.
+const DETAIL_PAD: Vector2 = Vector2(16.0, 10.0)
+const DETAIL_EFFECT_LINES: int = 2
+const DETAIL_HOW_LINES: int = 2
 const SIZE_GHOST: int = 21
 const TITLE_EMBOLDEN: float = 1.1
 const BOLD_EMBOLDEN: float = 0.6
@@ -98,7 +110,12 @@ var _buttons: Dictionary = {}
 var _images: Dictionary = {}
 var _item_buttons: Dictionary = {}
 var _balance: Label
-var _hint: Label
+## D-168: the "Detalhes" labels and the piece they show ("" = the default text).
+var _detail_name: Label
+var _detail_kind: Label
+var _detail_effect: Label
+var _detail_how: Label
+var _detail_id: String = ""
 var _back_button: Button
 var _t: HudTheme
 var _bold: FontVariation
@@ -137,6 +154,22 @@ func buy(id: String) -> bool:
 		Log.event("shop", "bought", {"id": id, "pearls": _store.pearls()})
 	_refresh()
 	return ok
+
+
+## D-168: the effect text of piece `id`, straight from its data (weapon/armor, slot/resource, run item);
+## "" for an unknown id.
+func get_description(id: String) -> String:
+	var w: WeaponDef = _arsenal.get_weapon(id)
+	if w != null:
+		return w.description
+	var ar: ArmorDef = _arsenal.get_armor(id)
+	if ar != null:
+		return ar.description
+	var it: ShopItemDef = _prog.get_item(id)
+	if it != null:
+		return it.description
+	var pi: PassiveItemDef = _loot.get_item(id) if _loot != null else null
+	return pi.description if pi != null else ""
 
 
 ## D-162: the image of piece `id`'s card (null for an unknown id).
@@ -260,12 +293,13 @@ func _balance_chip() -> Control:
 	return chip
 
 
-## A moss panel with `sections` ([kind, title]); the last one also holds the hint line.
-func _panel(sections: Array, with_hint: bool, width: float, columns: int) -> Control:
+## A moss panel with `sections` ([kind, title]); the side one also holds the details box (D-168).
+func _panel(sections: Array, with_details: bool, width: float, columns: int) -> Control:
 	var panel: PanelContainer = PanelContainer.new()
 	panel.name = "Painel"
 	panel.custom_minimum_size = Vector2(width, 0.0)
-	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	# D-168: both panels of the row share its height (the side one ends with the details box).
+	panel.size_flags_vertical = Control.SIZE_FILL
 	panel.add_theme_stylebox_override(&"panel", _t.box(HudTheme.with_alpha(_t.painel, _t.painel_alpha), PANEL_RADIUS,
 		HudTheme.with_alpha(_t.contorno, 0.4), 1, PANEL_PAD))
 	var v: VBoxContainer = VBoxContainer.new()
@@ -283,7 +317,7 @@ func _panel(sections: Array, with_hint: bool, width: float, columns: int) -> Con
 				var ab: Button = _card(card_w)
 				ab.name = "Peca_" + ar.id
 				_images[ar.id] = _add_image(ab, ar.id)
-				var ashow: Callable = func() -> void: _show_hint(ar.id)
+				var ashow: Callable = func() -> void: _show_details(ar.id)
 				ab.focus_entered.connect(ashow)
 				ab.mouse_entered.connect(ashow)
 				grid.add_child(ab)
@@ -295,18 +329,65 @@ func _panel(sections: Array, with_hint: bool, width: float, columns: int) -> Con
 			b.name = "Peca_" + it.id
 			_images[it.id] = _add_image(b, it.id)
 			b.pressed.connect(_on_card_pressed.bind(it.id))
-			var show: Callable = func() -> void: _show_hint(it.id)
+			var show: Callable = func() -> void: _show_details(it.id)
 			b.focus_entered.connect(show)
 			b.mouse_entered.connect(show)
 			grid.add_child(b)
 			_buttons[it.id] = b
 		v.add_child(grid)
-	if with_hint:
-		_hint = _label(HINT_DEFAULT % _prog.currency_name, SIZE_DETAIL, _t.texto_suave, ThemeDB.fallback_font)
-		_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_hint.custom_minimum_size = Vector2(width - PANEL_PAD.x * 2.0, 0.0)
-		v.add_child(_hint)
+	if with_details:
+		# D-168: the details box sits at the bottom of the side panel.
+		var spacer: Control = Control.new()
+		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(spacer)
+		v.add_child(_details_box(width - PANEL_PAD.x * 2.0))
 	return panel
+
+
+## D-168: the fixed "Detalhes" box: name, kind/rarity, effect (from the data) and how to get it.
+func _details_box(width: float) -> Control:
+	var box: PanelContainer = PanelContainer.new()
+	box.name = "Detalhes"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_stylebox_override(&"panel", _t.box(HudTheme.with_alpha(_t.slot, 0.92), CARD_RADIUS,
+		HudTheme.with_alpha(_t.destaque, 0.55), 1, DETAIL_PAD))
+	var v: VBoxContainer = VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override(&"separation", 4)
+	box.add_child(v)
+	var inner: float = width - DETAIL_PAD.x * 2.0
+	# Name on the left and kind/rarity on the right of the same row.
+	var head: HBoxContainer = HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override(&"separation", 12)
+	_detail_name = _label("", SIZE_DETAIL_NAME, _t.texto, _bold)
+	_detail_name.name = "Nome"
+	_detail_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_t.text_shadow(_detail_name)
+	_detail_kind = _label("", SIZE_DETAIL_SMALL, _t.destaque, _bold)
+	_detail_kind.name = "Raridade"
+	_detail_kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_detail_kind.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(_detail_name)
+	head.add_child(_detail_kind)
+	v.add_child(head)
+	_detail_effect = _detail_label("Efeito", SIZE_DETAIL, _t.texto, ThemeDB.fallback_font, inner, DETAIL_EFFECT_LINES)
+	_detail_how = _detail_label("Obtencao", SIZE_DETAIL_SMALL, _t.texto_suave, ThemeDB.fallback_font, inner,
+		DETAIL_HOW_LINES)
+	v.add_child(_detail_effect)
+	v.add_child(_detail_how)
+	return box
+
+
+## A wrapping label that reserves `lines` lines (so the box keeps its height from piece to piece).
+func _detail_label(node_name: String, size: int, color: Color, font: Font, width: float, lines: int) -> Label:
+	var l: Label = _label("", size, color, font)
+	l.name = node_name
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(width, ceilf(font.get_height(size)) * float(lines))
+	return l
 
 
 ## D-158 phase 3: one card per passive item locked at the start (the rarity colour on the dot).
@@ -334,7 +415,7 @@ func _items_panel() -> Control:
 		_images[it.id] = _add_image(b, it.id)
 		b.name = "Item_" + it.id
 		b.pressed.connect(_on_card_pressed.bind(it.id))
-		var show: Callable = func() -> void: _show_item_hint(it.id)
+		var show: Callable = func() -> void: _show_details(it.id)
 		b.focus_entered.connect(show)
 		b.mouse_entered.connect(show)
 		grid.add_child(b)
@@ -484,27 +565,21 @@ func _refresh() -> void:
 			continue
 		var state: String = _store.shop_state(it.id)
 		var line: String = ""
-		var tip: String = ""
 		var affordable: bool = false
 		match state:
 			ProgressStore.SHOP_OWNED:
 				line = STATE_OWNED
-				tip = HINT_OWNED
 			ProgressStore.SHOP_AVAILABLE:
 				line = STATE_PRICE % [it.price, _prog.currency_name]
 				affordable = pearls >= it.price
-				tip = HINT_BUY % [it.price, _prog.currency_name] if affordable else \
-					HINT_SHORT % [it.price - pearls, _prog.currency_name]
 			_:
 				if _by_count(it):
 					line = STATE_SLOT % [it.missions_required, mini(done, it.missions_required), it.missions_required]
-					tip = line
 				else:
 					var m: MissionDef = _arsenal.mission_unlocking(it.id)
 					line = STATE_MISSION % (m.name if m != null else "")
-					tip = m.description if m != null else ""
 		b.text = _name_of(it) + "\n" + line
-		b.tooltip_text = tip
+		b.tooltip_text = _tooltip(it.id)
 		b.disabled = not affordable
 		# Bought in leaf, available without Pearls in soft cream, locked dimmed (all disabled).
 		var off: Color = HudTheme.with_alpha(_t.texto_suave, 0.8)
@@ -520,6 +595,7 @@ func _refresh() -> void:
 		var img: TextureRect = _images.get(it.id, null) as TextureRect
 		if img != null:
 			img.modulate = _image_dim() if state == ProgressStore.SHOP_LOCKED else Color.WHITE
+	_show_details(_detail_id)
 
 
 func _refresh_items(pearls: int) -> void:
@@ -529,23 +605,18 @@ func _refresh_items(pearls: int) -> void:
 		var state: String = _store.shop_state(it.id)
 		var rarity: String = _loot.rarity_name(it.rarity)
 		var line: String = ""
-		var how: String = ""
 		var affordable: bool = false
 		match state:
 			ProgressStore.SHOP_OWNED:
 				line = STATE_OWNED
-				how = HINT_ITEM_OWNED
 			ProgressStore.SHOP_AVAILABLE:
 				line = STATE_PRICE % [it.price, _prog.currency_name]
 				affordable = pearls >= it.price
-				how = HINT_BUY % [it.price, _prog.currency_name] if affordable else \
-					HINT_SHORT % [it.price - pearls, _prog.currency_name]
 			_:
 				var m: MissionDef = _arsenal.get_mission(it.unlock_mission)
 				line = STATE_MISSION % (m.name if m != null else it.unlock_mission)
-				how = m.description if m != null else ""
 		b.text = it.name + "\n" + ITEM_RARITY % [rarity, line]
-		b.tooltip_text = ITEM_TIP % [it.name, rarity, it.description + ("\n" + how if how != "" else "")]
+		b.tooltip_text = _tooltip(it.id)
 		b.disabled = not affordable
 		var off: Color = HudTheme.with_alpha(_t.texto_suave, 0.8)
 		if state == ProgressStore.SHOP_OWNED:
@@ -562,23 +633,6 @@ func _refresh_items(pearls: int) -> void:
 			img.modulate = _image_dim() if state == ProgressStore.SHOP_LOCKED else Color.WHITE
 
 
-func _show_item_hint(id: String) -> void:
-	var it: PassiveItemDef = _loot.get_item(id)
-	if _hint == null or it == null:
-		return
-	match _store.shop_state(id):
-		ProgressStore.SHOP_OWNED:
-			_hint.text = HINT_ITEM_OWNED
-		ProgressStore.SHOP_AVAILABLE:
-			var pearls: int = _store.pearls()
-			_hint.text = HINT_BUY % [it.price, _prog.currency_name] if pearls >= it.price else \
-				HINT_SHORT % [it.price - pearls, _prog.currency_name]
-		_:
-			var m: MissionDef = _arsenal.get_mission(it.unlock_mission)
-			if m != null:
-				_hint.text = HINT_MISSION % [m.name, m.description, int(_store.mission_progress(m.id)), int(m.target)]
-
-
 ## D-164: an armor card has no price and no purchase: "Conquistada" or "Missão: <name>".
 func _refresh_armor(ar: ArmorDef) -> void:
 	var b: Button = _buttons.get(ar.id, null) as Button
@@ -586,14 +640,11 @@ func _refresh_armor(ar: ArmorDef) -> void:
 		return
 	var won: bool = _store.shop_state(ar.id) == ProgressStore.SHOP_CONQUERED
 	var line: String = STATE_CONQUERED
-	var tip: String = HINT_CONQUERED
 	if not won:
 		var m: MissionDef = _arsenal.mission_unlocking(ar.id)
 		line = STATE_MISSION % (m.name if m != null else "")
-		tip = m.description if m != null else ""
-	b.text = ar.name + "
-" + line
-	b.tooltip_text = tip
+	b.text = ar.name + "\n" + line
+	b.tooltip_text = _tooltip(ar.id)
 	b.disabled = true
 	b.add_theme_color_override(&"font_disabled_color", _t.destaque if won else HudTheme.with_alpha(_t.texto_suave, 0.8))
 	b.add_theme_stylebox_override(&"normal", _card_box(HudTheme.with_alpha(_t.slot, 0.92),
@@ -605,35 +656,73 @@ func _refresh_armor(ar: ArmorDef) -> void:
 		img.modulate = Color.WHITE if won else _image_dim()
 
 
-## The focused/hovered card tells how to get it (mission and progress, price, or that it is hers).
-func _show_hint(id: String) -> void:
+## D-168: a card's tooltip: what the piece does, then how to get it.
+func _tooltip(id: String) -> String:
+	var how: String = _how_to_get(id)
+	return get_description(id) + ("\n" + how if how != "" else "")
+
+
+## How to get piece `id` now: its mission (name, task, progress), the missions count, the price, or
+## that it is already hers.
+func _how_to_get(id: String) -> String:
+	var state: String = _store.shop_state(id)
 	if _arsenal.get_armor(id) != null:
-		if _hint == null:
-			return
-		if _store.shop_state(id) == ProgressStore.SHOP_CONQUERED:
-			_hint.text = HINT_CONQUERED
-		else:
-			var am: MissionDef = _arsenal.mission_unlocking(id)
-			if am != null:
-				_hint.text = HINT_MISSION % [am.name, am.description, int(_store.mission_progress(am.id)),
-					int(am.target)]
-		return
-	var it: ShopItemDef = _prog.get_item(id)
-	if _hint == null or it == null:
-		return
-	match _store.shop_state(id):
+		if state == ProgressStore.SHOP_CONQUERED:
+			return HINT_CONQUERED
+		return _mission_hint(_arsenal.mission_unlocking(id))
+	var shop_it: ShopItemDef = _prog.get_item(id)
+	var item: PassiveItemDef = _loot.get_item(id) if _loot != null and shop_it == null else null
+	if shop_it == null and item == null:
+		return ""
+	var price: int = shop_it.price if shop_it != null else item.price
+	match state:
 		ProgressStore.SHOP_OWNED:
-			_hint.text = HINT_OWNED
+			return HINT_OWNED if shop_it != null else HINT_ITEM_OWNED
 		ProgressStore.SHOP_AVAILABLE:
 			var pearls: int = _store.pearls()
-			_hint.text = HINT_BUY % [it.price, _prog.currency_name] if pearls >= it.price else \
-				HINT_SHORT % [it.price - pearls, _prog.currency_name]
-		_:
-			if _by_count(it):
-				var done: int = _store.completed_missions().size()
-				_hint.text = HINT_SLOT % [it.missions_required, mini(done, it.missions_required), it.missions_required]
-			else:
-				var m: MissionDef = _arsenal.mission_unlocking(id)
-				if m != null:
-					_hint.text = HINT_MISSION % [m.name, m.description, int(_store.mission_progress(m.id)),
-						int(m.target)]
+			return HINT_BUY % [price, _prog.currency_name] if pearls >= price else \
+				HINT_SHORT % [price, _prog.currency_name, price - pearls]
+	if shop_it != null and _by_count(shop_it):
+		var done: int = _store.completed_missions().size()
+		return HINT_SLOT % [shop_it.missions_required, mini(done, shop_it.missions_required), shop_it.missions_required]
+	if shop_it != null:
+		return _mission_hint(_arsenal.mission_unlocking(id))
+	return _mission_hint(_arsenal.get_mission(item.unlock_mission))
+
+
+func _mission_hint(m: MissionDef) -> String:
+	if m == null:
+		return ""
+	return HINT_MISSION % [m.name, m.description, int(_store.mission_progress(m.id)), int(m.target)]
+
+
+## D-168: the name, kind (rarity for a run item), effect and how to get piece `id` in the details box;
+## "" shows the default text.
+func _show_details(id: String) -> void:
+	if _detail_name == null:
+		return
+	_detail_id = id
+	var piece_name: String = ""
+	var kind: String = ""
+	if _arsenal.get_armor(id) != null:
+		piece_name = _arsenal.get_armor(id).name
+		kind = KIND_ARMOR
+	elif _prog.get_item(id) != null:
+		var it: ShopItemDef = _prog.get_item(id)
+		piece_name = _name_of(it)
+		kind = str(KIND_NAMES.get(it.kind, ""))
+	elif _loot != null and _loot.get_item(id) != null:
+		var pi: PassiveItemDef = _loot.get_item(id)
+		piece_name = pi.name
+		kind = KIND_ITEM % _loot.rarity_name(pi.rarity)
+	if piece_name == "":
+		_detail_id = ""
+		_detail_name.text = DETAIL_DEFAULT_NAME
+		_detail_kind.text = ""
+		_detail_effect.text = DETAIL_DEFAULT_EFFECT
+		_detail_how.text = HINT_DEFAULT % _prog.currency_name
+		return
+	_detail_name.text = piece_name
+	_detail_kind.text = kind
+	_detail_effect.text = get_description(id)
+	_detail_how.text = _how_to_get(id)

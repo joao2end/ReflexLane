@@ -29,6 +29,8 @@ const SHAPE_BOX: String = "box"
 @export var id: String = ""
 @export var kind: String = KIND_WEAPON
 @export var name: String = ""
+## D-168: short effect text for the player (shop details and tooltip), with the numbers of this resource.
+@export_multiline var description: String = ""
 ## Short text shown as the HUD icon.
 @export var icon: String = ""
 @export var color: Color = Color.WHITE
