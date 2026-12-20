@@ -103,6 +103,10 @@ const ROW_GAP: int = 4
 const TEXT_PRICE: String = "%d de ouro"
 const TEXT_FREE: String = "Grátis"
 const TEXT_OPEN: String = "[%s] Abrir · %s"
+const TEXT_DENIED: String = "Faltam %d de ouro"
+## D-165: the "short of gold" notice floats this far (m) over the price label; the shake wobbles this many times a second.
+const DENIED_LIFT: float = 0.55
+const DENIED_SHAKE_HZ: float = 18.0
 const TEXT_STACKS: String = "×%d"
 const TEXT_TIP: String = "%s — %s\n%s"
 ## Kind of an item for the Seletor (SelectorParams.card_category).
@@ -172,6 +176,12 @@ var _chest_labels: Array[Label3D] = []
 var _chest_lids: Array[Node3D] = []
 var _chest_rings: Array[MeshInstance3D] = []
 var _chests: Array[Dictionary] = []
+## D-165: per chest the model that shakes, the notice label, and the seconds left of the notice / the shake.
+var _chest_bodies: Array[Node3D] = []
+var _denied_labels: Array[Label3D] = []
+var _denied_left: PackedFloat32Array = PackedFloat32Array()
+var _shake_left: PackedFloat32Array = PackedFloat32Array()
+var _shake_off: PackedVector3Array = PackedVector3Array()
 var _opened_paid: int = 0
 ## What each chest label shows now (price x 8 + near x 4 + pays x 2 + free; -1 = redraw).
 var _label_keys: PackedInt32Array = PackedInt32Array()
@@ -645,6 +655,7 @@ func spawn_chest(x: float, z: float, free: bool = false, min_rarity: String = Lo
 	if free:
 		ring.material_override = _ring_material(_p, min_rarity)
 	_chest_labels[i].visible = true
+	_clear_denied(i)
 	_label_keys[i] = -1
 	_update_label(i)
 	return i
@@ -675,6 +686,7 @@ func _open(i: int, need_near: bool) -> bool:
 	var price: int = 0 if free else get_chest_price()
 	if not free and get_gold() < price:
 		Log.event(LOG_CAT, "chest_denied", {"index": i, "price": price, "gold": get_gold()})
+		_show_denied(i, price)
 		return false
 	if not free:
 		_gold -= float(price)
@@ -684,6 +696,7 @@ func _open(i: int, need_near: bool) -> bool:
 	c["lid"] = 0.0
 	_chest_labels[i].visible = false
 	_chest_rings[i].visible = false
+	_clear_denied(i)
 	var id: String = draw_item(str(c["min_rarity"]))
 	var rar: String = ""
 	if id == "":
@@ -700,6 +713,63 @@ func _open(i: int, need_near: bool) -> bool:
 		_label_keys[k] = -1  # the price changed for every chest
 	chest_opened.emit(i, id)
 	return true
+
+
+## D-165: the refused chest shows "Faltam N de ouro", shakes and plays the denied sound.
+func _show_denied(i: int, price: int) -> void:
+	_denied_labels[i].text = TEXT_DENIED % (price - get_gold())
+	_denied_labels[i].visible = true
+	_denied_left[i] = _p.denied_feedback_s
+	_shake_left[i] = _p.denied_shake_s
+	if can_process():
+		Sfx.play(_p.denied_sound, _chests[i]["pos"] as Vector3)
+
+
+func _clear_denied(i: int) -> void:
+	_denied_left[i] = 0.0
+	_shake_left[i] = 0.0
+	_shake_off[i] = Vector3.ZERO
+	_denied_labels[i].visible = false
+	_chest_bodies[i].position = Vector3.ZERO
+
+
+## The notice of chest `i`: {visible, text, remaining}.
+func get_denied_feedback(i: int) -> Dictionary:
+	if i < 0 or i >= _chests.size() or _denied_left[i] <= 0.0:
+		return {"visible": false, "text": "", "remaining": 0.0}
+	return {"visible": true, "text": _denied_labels[i].text, "remaining": _denied_left[i]}
+
+
+func get_denied_label(i: int) -> Label3D:
+	return _denied_labels[i] if i >= 0 and i < _chests.size() else null
+
+
+func is_chest_shaking(i: int) -> bool:
+	return i >= 0 and i < _chests.size() and _shake_left[i] > 0.0
+
+
+## Local offset of the chest model now (y = 0; ZERO outside the shake).
+func get_chest_shake_offset(i: int) -> Vector3:
+	return _shake_off[i] if i >= 0 and i < _chests.size() else Vector3.ZERO
+
+
+func _update_denied(i: int, delta: float) -> void:
+	if _denied_left[i] > 0.0:
+		_denied_left[i] -= delta
+		if _denied_left[i] <= 0.0:
+			_denied_left[i] = 0.0
+			_denied_labels[i].visible = false
+	if _shake_left[i] > 0.0 or _shake_off[i] != Vector3.ZERO:
+		var total: float = _p.denied_shake_s
+		_shake_left[i] -= delta
+		var off: Vector3 = Vector3.ZERO
+		if _shake_left[i] > 0.0:
+			var e: float = total - _shake_left[i]
+			off.x = _p.denied_shake_amp * (_shake_left[i] / total) * sin(e * TAU * DENIED_SHAKE_HZ)
+		else:
+			_shake_left[i] = 0.0
+		_shake_off[i] = off
+		_chest_bodies[i].position = off
 
 
 func _nearest_closed(radius: float) -> int:
@@ -960,6 +1030,7 @@ func _update_drops() -> void:
 func _update_chests(delta: float) -> void:
 	for i: int in _chests.size():
 		var c: Dictionary = _chests[i]
+		_update_denied(i, delta)
 		if bool(c["opening"]):
 			var t: float = minf(float(c["lid"]) + delta / LID_OPEN_SECONDS, 1.0)
 			c["lid"] = t
@@ -1338,10 +1409,12 @@ func _add_chest_node() -> void:
 	root.name = "Bau%d" % i
 	root.visible = false
 	var lid: Node3D = null
+	var body: Node3D
 	if _chest_scene != null:
 		var model: Node3D = _chest_scene.instantiate() as Node3D
 		model.name = "Modelo"
 		root.add_child(model)
+		body = model
 		lid = model.find_child(LID_NODE, true, false) as Node3D
 		_tint_metal(model)
 	else:
@@ -1351,7 +1424,10 @@ func _add_chest_node() -> void:
 		base.mesh = box
 		base.position = Vector3(0.0, CHEST_SIZE * 0.275, 0.0)
 		base.material_override = Arena.material(HudTheme.get_default().contorno)
-		root.add_child(base)
+		body = Node3D.new()
+		body.name = "Modelo"
+		body.add_child(base)
+		root.add_child(body)
 	var ring: MeshInstance3D = MeshInstance3D.new()
 	ring.name = "Raridade"
 	ring.mesh = _ring_mesh
@@ -1375,7 +1451,28 @@ func _add_chest_node() -> void:
 	l.render_priority = 2
 	l.outline_render_priority = 1
 	root.add_child(l)
+	var dl: Label3D = Label3D.new()
+	dl.name = "Recusa"
+	dl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	dl.no_depth_test = true
+	dl.fixed_size = false
+	dl.pixel_size = CHEST_LABEL_PIXEL
+	dl.font_size = CHEST_LABEL_FONT
+	dl.outline_size = 14
+	dl.outline_modulate = HudTheme.with_alpha(t.sombra, 0.9)
+	dl.modulate = t.destaque
+	dl.position = Vector3(0.0, CHEST_LABEL_HEIGHT + DENIED_LIFT, 0.0)
+	dl.visibility_range_end = CHEST_LABEL_RANGE
+	dl.render_priority = 3
+	dl.outline_render_priority = 2
+	dl.visible = false
+	root.add_child(dl)
 	_chests_root.add_child(root)
+	_chest_bodies.append(body)
+	_denied_labels.append(dl)
+	_denied_left.append(0.0)
+	_shake_left.append(0.0)
+	_shake_off.append(Vector3.ZERO)
 	_chest_nodes.append(root)
 	_chest_labels.append(l)
 	_chest_lids.append(lid)
