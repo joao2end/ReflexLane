@@ -87,6 +87,12 @@ const RARITY_COMMON: String = "comum"
 ## Tint of the chest's iron bands (the pack's metal trim, matte).
 @export var chest_metal_tint: Color = Color.WHITE
 @export var chest_open_radius: float = 2.5
+## D-165: a refused chest (short of gold) shows "Faltam N de ouro" for denied_feedback_s, its model
+## shakes for denied_shake_s up to denied_shake_amp (m) and the Sfx event denied_sound plays.
+@export var denied_feedback_s: float = 1.5
+@export var denied_shake_s: float = 0.35
+@export var denied_shake_amp: float = 0.12
+@export var denied_sound: String = "e_shield_block"
 ## Free chests (elite, boss) at once (pool, besides the map ones).
 @export var free_chest_max: int = 6
 ## Gold a chest gives when no item is left in the draw.
