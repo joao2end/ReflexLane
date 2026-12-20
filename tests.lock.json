@@ -1,7 +1,7 @@
 {
     "locked_by":  "rl-testador",
-    "item":  "Traje conquistada",
-    "locked_at":  "2026-12-19T08:56:13",
+    "item":  "D-165 aviso do bau sem ouro",
+    "locked_at":  "2026-12-20T07:57:53",
     "files":  {
                   "game/tests/_support/animacoes.gd":  "7F49C4C889EEDEDB9D484EDC2BA89D88D697A9E56FE2AD9940138EFA445EEF9D",
                   "game/tests/_support/arma_d126.gd":  "5D6892D635D544A679C5890C34021789BF15A36A4C156FB466AA5CD4D99E0934",
@@ -97,6 +97,7 @@
                   "game/tests/CONTRATO_artefato_blocos_d123.md":  "30AE2F32D01484C94CE31BC05F3BFA5A9949CAFC123F85B846B1CC5A28CFF1F0",
                   "game/tests/CONTRATO_balanceamento.md":  "CD3F0003B2D3A84223C86BC5E4B9CD8694A02676CB340E7BD1101A572A3A67ED",
                   "game/tests/CONTRATO_barras_indicador.md":  "3B221FB65429AB157C6CD0CF56819F6F32C0BDAD8C3D203C8B0E07473C2F947F",
+                  "game/tests/CONTRATO_bau_recusa_d165.md":  "3142C84159454DA9E8F70F882E9A03DC36A691C47F98B464692CDBFDCC928135",
                   "game/tests/CONTRATO_blocos_d129.md":  "09136CC1585457D43654B360E82FA0705F749D30C93890113665E4DE85E18824",
                   "game/tests/CONTRATO_bugs_usuario_1.md":  "7A62B91524C145D56D7DDE840EE753ABD49B5E65D50DDC59663018D098945FD1",
                   "game/tests/CONTRATO_cenario_detalhes.md":  "8454AC44515A5F5CB3612F728496CB01CD499D3DB362D8A11082E02CC1B55E74",
@@ -204,6 +205,7 @@
                   "game/tests/kit/test_w_correnteza.gd":  "3F66B937AAAEE8D6FDD65608FD28F06DA873748CEBDCD0144F04DE387B2A614B",
                   "game/tests/kiting/test_alcance_atirador.gd":  "EEFDA1A8EBB561F98343939C0A01EFCAE45B67EE8EE1362A00F7B20DFDDF4498",
                   "game/tests/kiting/test_artefato_blocos_d123.gd":  "0E70003D9BEEA4F0382BAEFF044CED0F42DA8BAAEC9F1D77F6ECD1AB35719EE7",
+                  "game/tests/kiting/test_bau_recusa_d165.gd":  "0A7CCE7A2F38498EFE7AD45BFF0171E9704F51CC76F939CEB7EE3F81D7F35E89",
                   "game/tests/kiting/test_blocos_d129.gd":  "B7E020DCC0030F46270AD93AFAE4AC6568797EC75497AD54A4A273956FC4F675",
                   "game/tests/kiting/test_camera_kiting.gd":  "DD5FE32663D1170E4E31577440E229F7DA27C87B57FD898DFF5C6598ECE7E2FE",
                   "game/tests/kiting/test_camera_kiting_suave.gd":  "0B38290E4147F68CA4969933BD74C546FC66C28AA4EED610E64A146A3DBF8652",
