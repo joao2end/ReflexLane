@@ -39,6 +39,10 @@ extends Resource
 @export var goo_attack_cooldown: float = 3.6
 ## Puddle left where the goo lands: radius (m) and life (s).
 @export var goo_puddle_radius: float = 1.25
+## D-167: each goo draws its own size, x goo_puddle_scale_min..goo_puddle_scale_max of the radius
+## (deterministic by the map seed); the hit area and the landing mark use that size.
+@export var goo_puddle_scale_min: float = 0.7
+@export var goo_puddle_scale_max: float = 1.4
 @export var goo_puddle_seconds: float = 3.4
 ## Fraction taken off the heroine's speed while gooed (0.4 = -40%).
 @export var goo_slow: float = 0.38
