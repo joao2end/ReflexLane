@@ -310,6 +310,11 @@ func test_gosma_mostra_a_marca_voa_em_arco_e_cai_no_tempo() -> void:
 	Log.clear_buffer()
 	var t: Node3D = m.call(&"fire_goo", from, to) as Node3D
 	assert_not_null(t, "fire_goo devolve a gosma")
+	# D-167: cada gosma tem raio proprio (x0,7 a x1,4 do raio do elo); marca e poca usam esse raio.
+	if t != null and "radius" in t:
+		var base_r: float = r
+		r = float(t.get("radius"))
+		assert_between(r, base_r * 0.7 - 0.001, base_r * 1.4 + 0.001, "D-167: raio da gosma dentro da faixa do elo")
 	var throws: Array = m.call(&"get_goo_throws") as Array
 	assert_eq(throws.size(), 1, "a gosma entra em get_goo_throws() no mesmo quadro")
 	if t == null or not need_method(t, "get_mark") or not need_method(t, "get_landing_point") or not need_method(t, "get_time_left"):

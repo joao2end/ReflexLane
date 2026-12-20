@@ -1,4 +1,5 @@
 extends RefCounted
+## D-167 (2026-12-20): goo_windup dos 4 niveis pela metade (0,29; 0,25; 0,2235; 0,2).
 ## D-136: numeros dos 4 niveis (copiados de game/data/elos.tres e game/data/kiting_submodos.tres).
 ## Ampliacao da D-147 (2026-12-18, branch d138/formacoes, commit c4e255a): os niveis deixam de ser
 ## travados nestes valores. A tabela virou REFERENCIA: os testes so exigem a ordem entre niveis
@@ -31,7 +32,7 @@ const BASE: Dictionary = {
 		"ranged_windup": 0.19,
 		"ranged_attack_cooldown": 1.8,
 		"goo_attack_range": 6.5,
-		"goo_windup": 0.58,
+		"goo_windup": 0.29,
 		"goo_flight_seconds": 1.08,
 		"goo_attack_cooldown": 5.5,
 		"goo_puddle_radius": 1.2,
@@ -69,7 +70,7 @@ const BASE: Dictionary = {
 		"ranged_windup": 0.17,
 		"ranged_attack_cooldown": 1.7,
 		"goo_attack_range": 6.5,
-		"goo_windup": 0.5,
+		"goo_windup": 0.25,
 		"goo_flight_seconds": 0.98,
 		"goo_attack_cooldown": 4.0,
 		"goo_puddle_radius": 1.2,
@@ -107,7 +108,7 @@ const BASE: Dictionary = {
 		"ranged_windup": 0.11,
 		"ranged_attack_cooldown": 1.5,
 		"goo_attack_range": 6.5,
-		"goo_windup": 0.447,
+		"goo_windup": 0.2235,
 		"goo_flight_seconds": 0.917,
 		"goo_attack_cooldown": 3.88,
 		"goo_puddle_radius": 1.2225,
@@ -145,7 +146,7 @@ const BASE: Dictionary = {
 		"ranged_windup": 0.092,
 		"ranged_attack_cooldown": 1.43,
 		"goo_attack_range": 6.5,
-		"goo_windup": 0.4,
+		"goo_windup": 0.2,
 		"goo_flight_seconds": 0.85,
 		"goo_attack_cooldown": 3.0,
 		"goo_puddle_radius": 1.4,
