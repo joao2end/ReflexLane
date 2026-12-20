@@ -330,6 +330,11 @@ func is_prewarm_done() -> bool:
 	return _prewarm == null
 
 
+## D-166: unit ground direction she faces (the minimap arrow).
+func get_facing() -> Vector3:
+	return _facing
+
+
 func get_fx() -> HeroFx:
 	return _fx
 

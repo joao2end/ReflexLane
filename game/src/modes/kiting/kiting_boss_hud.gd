@@ -22,6 +22,8 @@ const BAR_ANCHORS: Vector2 = Vector2(0.3, 0.7)
 const BAR_TOP_FRACTION: float = 0.05
 const BANNER_SIZE: int = 84
 const BANNER_TOP_FRACTION: float = 0.24
+## D-166: the warning spans only the center (clear of the minimap in the top-right corner).
+const BANNER_ANCHORS: Vector2 = Vector2(0.3, 0.7)
 const BANNER_OUTLINE: int = 10
 const LAYER: int = 5
 
@@ -90,8 +92,8 @@ func _build() -> void:
 	_banner.name = "AvisoChefe"
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_theme_constant_override(&"outline_size", BANNER_OUTLINE)
-	_banner.anchor_left = 0.0
-	_banner.anchor_right = 1.0
+	_banner.anchor_left = BANNER_ANCHORS.x
+	_banner.anchor_right = BANNER_ANCHORS.y
 	_banner.anchor_top = BANNER_TOP_FRACTION
 	_banner.anchor_bottom = BANNER_TOP_FRACTION
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH

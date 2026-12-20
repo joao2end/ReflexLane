@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="MinimapParams" format=3]
+
+[ext_resource type="Script" path="res://src/core/minimap_params.gd" id="1_minimapa"]
+
+[resource]
+script = ExtResource("1_minimapa")
+size_px = 256.0
+margin_px = 24.0
+update_hz = 8.0
+image_px = 256
+explored_px = 128
+inset_px = 5.0
+hero_px = 12.0
+enemy_px = 7.0
+boss_px = 12.0
+event_px = 10.0
+chest_px = 9.0
+color_walkable = Color(0.435294, 0.560784, 0.290196, 1)
+color_water = Color(0.27451, 0.403922, 0.478431, 1)
+color_blocked = Color(0.603922, 0.541176, 0.439216, 1)
+color_unexplored = Color(0.0666667, 0.0784314, 0.109804, 1)
+relief_shade = 0.1
+color_hero = Color(0.623529, 0.827451, 0.419608, 1)
+color_enemy = Color(0.752941, 0.32549, 0.227451, 1)
+color_boss = Color(0.85098, 0.509804, 0.168627, 1)
+color_event = Color(0.94902, 0.917647, 0.827451, 1)
+color_chest = Color(0.878431, 0.721569, 0.290196, 1)
+color_camera = Color(0.94902, 0.917647, 0.827451, 0.7)
+color_outline = Color(0.0666667, 0.0784314, 0.109804, 1)
+color_frame = Color(0.94902, 0.917647, 0.827451, 0.35)
+corner_radius = 14

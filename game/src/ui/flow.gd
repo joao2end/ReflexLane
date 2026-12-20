@@ -90,6 +90,7 @@ static func play_extra(mode: String, duration_s: float = 0.0, submode: String = 
 	out["leveling"] = true  # D-158 phase 2: experience, level and cards in every submode
 	out["loot"] = true  # D-158 phase 3: gold, passive items and chests in every submode
 	out["events"] = true  # D-161: map events and the full moon in every submode
+	out["minimap"] = true  # D-166: the minimap in the top-right corner
 	if duration_s > 0.0 and submode != KitingRun.SUBMODE_SURVIVOR:
 		out["duration_s"] = duration_s
 	return out
