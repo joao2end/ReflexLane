@@ -36,3 +36,9 @@ Cada um: `color` na paleta, `description` em portugues (<= 120 caracteres) citan
 1. Baus dao itens passivos e as quedas de monstro/chefe sao as 3 melhorias da D-157; os tomos proprios so vem das cartas. Testado: escolha do chefe. Baus/quedas diretas ficam a decidir.
 2. Dano de cada projetil extra (cheio vs. reduzido) nao testado.
 3. Testes antigos que contam 7 tomos (test_nivel_partida_d158, TOMES de seletor_d158) vao conflitar; precisam de emenda travada.
+
+## Decisoes do gerente (acrescentadas)
+- Os tomos novos vem so das cartas de subida de nivel e da escolha extra do chefe (sem queda no chao nem bau).
+- `LevelingParams.extra_projectile_damage = 0.6` (dados): cada projetil extra da Multiplicacao causa 60% do dano; o principal, 100%.
+- Volume: o raio de acerto e real; o projetil acerta inimigo a ate `get_projectile_hit_radius()` (distancia centro a centro no chao) do seu caminho. Teste: inimigo a 1,3x o raio base e atingido com +60%, nao sem Volume.
+- Emendados (D-171) os testes antigos de 7 tomos: `TOMES` em `_support/seletor_d158.gd` e `_support/drops_d163.gd`, `test_nivel_partida_d158.gd`, `test_seletor_store_d158.gd`, `test_seletor_d158.gd`.

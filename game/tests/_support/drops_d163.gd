@@ -28,7 +28,8 @@ const WEAPONS: PackedStringArray = ["jato_agua", "arco_longo", "besta_rapida", "
 const DROP_WEAPONS: PackedStringArray = ["arco_longo", "besta_rapida", "canhao_mare",
 	"disco_bumerangue", "orbe_ricochete", "lanca_geada"]
 const UPGRADES: PackedStringArray = ["velocidade", "ataque", "recarga"]
-const TOMES: PackedStringArray = ["velocidade", "ataque", "recarga", "dano", "vida", "coleta", "experiencia"]
+const TOMES: PackedStringArray = ["velocidade", "ataque", "recarga", "dano", "vida", "coleta", "experiencia",
+	"multiplicacao", "volume", "impeto", "sanguessuga", "couraca"]  # D-171: 12 tomos (5 novos)
 
 ## O que o objeto de cada melhoria representa (o caminho da cena contem uma das palavras, minusculas).
 ## velocidade = bota/pena/asa; ataque = lamina/pedra de amolar; recarga = ampulheta. Tomo = livro.

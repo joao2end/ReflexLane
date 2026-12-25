@@ -729,3 +729,68 @@ func test_seletor_lista_os_12_tomos_e_guarda_os_novos() -> void:
 		assert_true(opts.has(id), "o Seletor lista %s" % id)
 		assert_eq(str(sp.call(&"option_name", "tomo", id)), str(_field(id, 0)), "%s: o Seletor mostra o nome do tomo" % id)
 	assert_eq(int(sp.call(&"min_enabled", "tomo")), 3, "continuam no minimo 3 tomos ligados")
+
+
+# === dano do projetil extra e area de acerto real ==============================================
+
+func test_projetil_extra_da_multiplicacao_causa_60_por_cento() -> void:
+	var p0: Resource = _params()
+	if p0 == null or not need_prop(p0, "extra_projectile_damage"):
+		return
+	assert_almost_eq(float(p0.get("extra_projectile_damage")), 0.6, 0.0001, "D-171: cada projetil extra causa 60% do dano (dado extra_projectile_damage)")
+	var m: Node = await _mode()
+	var l: Node = _lv(m)
+	var p: Node3D = _hero(m)
+	if l == null or p == null:
+		return
+	_pick(l, "multiplicacao", 3)
+	var e: Node3D = enemy(m, 0, true)
+	var dealt: Array[float] = record(e)
+	var full: float = float(p.call(&"attack_damage"))
+	p.call(&"command_attack", e)
+	await wait_until(func() -> bool: return dealt.size() >= 4, 4.0)
+	if dealt.size() < 4:
+		fail_test("pre-condicao: os 4 projeteis do ataque acertaram (%d)" % dealt.size())
+		return
+	var sorted: Array = dealt.slice(0, 4)
+	sorted.sort()
+	for i: int in 3:
+		assert_almost_eq(float(sorted[i]), full * 0.6, 0.01, "projetil extra %d: 60%% de %.2f" % [i, full])
+	assert_almost_eq(float(sorted[3]), full, 0.01, "o projetil principal causa o dano cheio")
+
+
+func test_volume_acerta_quem_passa_um_pouco_fora_do_caminho() -> void:
+	var m0: Node = await _mode()
+	var p0: Node3D = _hero(m0)
+	if p0 == null:
+		return
+	var base_r: float = float(p0.call(&"get_projectile_hit_radius"))
+	m0.queue_free()
+	await step(3)
+	if base_r <= 0.0:
+		fail_test("pre-condicao: raio de acerto base > 0")
+		return
+	var off: float = base_r * 1.3
+	var side_hits: Array = []
+	for n: int in [0, 4]:
+		var m: Node = await _mode({"enemies": [[6, 0, 0], [3, 0, off]]})
+		var l: Node = _lv(m)
+		var p: Node3D = _hero(m)
+		if l == null or p == null:
+			return
+		if n > 0:
+			_pick(l, "volume", n)
+		var target: Node3D = enemy(m, 0, true)
+		var side: Node3D = enemy(m, 1, true)
+		var landed: Array[bool] = []
+		p.connect(&"attack_landed", func(_t: Node3D) -> void: landed.append(true))
+		var sd: Array[float] = record(side)
+		p.call(&"command_attack", target)
+		await wait_until(func() -> bool: return not landed.is_empty(), 4.0)
+		await step(2)
+		assert_false(landed.is_empty(), "pre-condicao: o tiro chegou ao alvo")
+		side_hits.append(sd.size())
+		m.queue_free()
+		await step(3)
+	assert_eq(side_hits[0], 0, "sem Volume: o inimigo a %.2f m do caminho (raio %.2f) nao e atingido" % [off, base_r])
+	assert_gte(side_hits[1], 1, "com Volume (+60%%): o projetil de raio %.2f atinge quem passa a %.2f m do caminho" % [base_r * 1.6, off])

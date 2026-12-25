@@ -65,7 +65,7 @@ func test_opcoes_por_categoria() -> void:
 	tomes.sort()
 	var want: Array = Array(TOMES)
 	want.sort()
-	assert_eq(tomes, want, "os 7 tomos da fase 2")
+	assert_eq(tomes, want, "os 12 tomos (D-171: 7 da fase 2 + 5 novos)")
 	assert_eq((p.call(&"option_ids", "arma", st) as PackedStringArray).size(), 0, "so o Jato: nada para desligar")
 	assert_eq((p.call(&"option_ids", "item", st) as PackedStringArray).size(), 0, "sem itens ate a fase 3")
 	buy_weapon(st, "arco_longo")
@@ -191,7 +191,7 @@ func test_nunca_abaixo_do_minimo_da_categoria() -> void:
 	for id: String in TOMES:
 		if bool(st.call(&"set_selector_enabled", "tomo", id, false)):
 			off += 1
-	assert_eq(off, TOMES.size() - TOME_MIN, "so 4 dos 7 tomos podem sair; 3 ficam")
+	assert_eq(off, TOMES.size() - TOME_MIN, "D-171: so 9 dos 12 tomos podem sair; 3 ficam")
 	var left: int = 0
 	for id: String in TOMES:
 		if bool(st.call(&"selector_enabled", "tomo", id)):

@@ -9,7 +9,8 @@ const SELECTOR_PARAMS_SCRIPT: String = "res://src/core/selector_params.gd"
 const SELECTOR_SCENE: String = "res://src/ui/seletor.tscn"
 const MODE_SCENE: String = "res://src/modes/kiting/kiting_mode.tscn"
 const CATEGORIES_SEL: PackedStringArray = ["arma", "tomo", "item"]
-const TOMES: PackedStringArray = ["velocidade", "ataque", "recarga", "dano", "vida", "coleta", "experiencia"]
+const TOMES: PackedStringArray = ["velocidade", "ataque", "recarga", "dano", "vida", "coleta", "experiencia",
+	"multiplicacao", "volume", "impeto", "sanguessuga", "couraca"]  # D-171: 12 tomos (5 novos)
 const TOME_MIN: int = 3
 const STORE_SELECTOR_METHODS: PackedStringArray = ["selector_unlocked", "selector_off", "selector_enabled",
 	"set_selector_enabled"]

@@ -360,7 +360,7 @@ func test_dados_dos_tomos() -> void:
 	var ids: PackedStringArray = p.call(&"tome_ids") as PackedStringArray
 	for id: String in SHARED + OWN_TOMES:
 		assert_true(ids.has(id), "tome_ids() tem %s" % id)
-	assert_eq(ids.size(), 7, "7 tomos")
+	assert_eq(ids.size(), 12, "12 tomos (D-171: 7 da D-158 + 5 novos)")
 	var shared: Variant = _pval("shared_tomes")
 	if shared != null:
 		var sh: PackedStringArray = PackedStringArray(shared as Array) if shared is Array else shared as PackedStringArray

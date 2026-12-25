@@ -263,7 +263,7 @@ func test_minimo_por_categoria_na_tela() -> void:
 			assert_true(b.button_pressed, "recusado: o botao continua ligado")
 		else:
 			off += 1
-	assert_eq(off, TOMES.size() - TOME_MIN, "so 4 desligam")
+	assert_eq(off, TOMES.size() - TOME_MIN, "D-171: so 9 dos 12 desligam")
 	assert_eq(refused.size(), TOME_MIN, "3 ficam ligados")
 	for id: String in refused:
 		var b2: Button = option_button(s, "tomo", id)
